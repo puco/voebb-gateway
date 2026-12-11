@@ -26,6 +26,7 @@
           {% if loan.renewals %}<li class="muted">{{ icon("renew") }}<span>{{ _("Renewed") }}: {{ loan.renewals }}</span></li>{% endif %}
           {% if show_person %}<li>{{ icon("person") }}<span class="who-tag">{{ p.display_name }}</span></li>{% endif %}
         </ul>
+        {% if shelf and needs_service is defined and needs_service(loan) %}<span class="warn small" title="{{ _('Board and console games, Tonies and similar items can only be returned while the service desk is staffed.') }}">🧑‍💼 {{ _("return at the service desk") }}</span>{% endif %}
         {% if loan.renewal_blocked %}<span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
         {% if caller %}<div class="loan-actions">{{ caller() }}</div>{% endif %}
       </div>

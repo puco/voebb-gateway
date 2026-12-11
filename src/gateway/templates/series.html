@@ -25,7 +25,7 @@
     <tr class="st-{{ v.status }}">
       <td class="num">{{ v.number if v.number is not none else '–' }}</td>
       <td class="cover">{% if v.book.isbn %}<a class="zoom" href="/web/cover/{{ v.book.isbn }}"><img src="/web/cover/{{ v.book.isbn }}" alt="" loading="lazy" width="44" height="66"></a>{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main"><a href="/web/book?{{ {'isbn': v.book.isbn, 'title': v.book.title, 'author': v.book.authors[0] if v.book.authors else ''}|urlencode }}">{{ v.book.title }}</a>
+      <td class="main">{% if v.number is not none %}<span class="vol-no">{{ v.number }}.</span>{% endif %}<a href="/web/book?{{ {'isbn': v.book.isbn, 'title': v.book.title, 'author': v.book.authors[0] if v.book.authors else ''}|urlencode }}">{{ v.book.title }}</a>
         <br><span class="status">
         {%- if v.status == "on_loan" %}✓ {{ _("on loan ({person}), due {date}", person=v.on_loan_by, date=v.earliest_due.strftime('%d.%m.') if v.earliest_due else '?') }}
         {%- elif v.status == "at_your_libraries" %}<b class="ok">{{ _("on the shelf:") }}</b> {% for b in v.branches if is_fav(b) %}{{ b|branch }}{{ ', ' if not loop.last }}{% endfor %}

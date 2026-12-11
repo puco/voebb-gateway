@@ -96,3 +96,25 @@ def test_short_names():
     assert short_name("Neukölln: Helene-Nathan-Bibliothek") == "Helene-Nathan"
     assert short_name("Treptow-Köpenick: Stadtteilbibliothek Altglienicke") == "Altglienicke"
     assert short_name("Somewhere new") == "Somewhere new"
+
+
+def test_service_only_media():
+    from gateway.places import needs_service
+
+    for media in ("Konsolenspiel", "Konventionelles Spiel", "Tonie-Figur", "Laptop"):
+        assert needs_service(media), media
+    for media in ("", "Buch", "DVD", "Spielfilm", "Hörbuch"):
+        assert not needs_service(media), media
+
+
+def test_bundled_service_hours_no_sunday_service_at_kijubi():
+    from datetime import datetime
+
+    from gateway import hours
+    from gateway.places import load_branches
+
+    kijubi = load_branches()["ZLB: Kinder- und Jugendbibliothek mit Lernzentrum"]
+    sunday_noon = datetime(2026, 12, 13, 12, 0, tzinfo=hours.BERLIN)
+    assert hours.status(hours.parse(kijubi["hours"]), sunday_noon).open_now
+    staffed = hours.status(hours.parse(kijubi["staffed"]), sunday_noon)
+    assert not staffed.open_now and staffed.next_day == 0  # Monday

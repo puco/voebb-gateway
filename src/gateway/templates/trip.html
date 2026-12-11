@@ -42,6 +42,19 @@
     {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if today %} · {{ _("Today") }} {{ today }}{% endif %} · {% endif %}
     {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
   </p>
+  {% if service %}
+  <p class="service-line"><b class="{{ 'ok' if service_now else 'warn' }}">🧑‍💼 {{ service }}</b>{% if service_today %} · {{ _("Service desk today") }} {{ service_today }}{% else %} · {{ _("no service desk today") }}{% endif %}</p>
+  {% if not service_now %}
+  <p class="notice small">ⓘ {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
+  {% endif %}
+  {% endif %}
+  {% if service_loans and not service_now %}
+  <p class="notice small warn">⚠ {{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}
+    {% for loan in service_loans %}<b>{{ loan.title }}</b>{{ ', ' if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  {% if expired_cards and service %}
+  <p class="notice small">🪪 {{ _("Expired card ({people}): renewing it needs the service desk.", people=expired_cards|join(', ')) }}</p>
+  {% endif %}
 </section>
 
 <section class="card">

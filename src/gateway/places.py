@@ -92,6 +92,19 @@ def short_name(name: str) -> str:
     return short or name
 
 
+# Media only the service desk lends and takes back (berlin.de "Was bedeutet Service?", ZLB):
+# board and console games, Tonies, laptops, "Bibliothek der Dinge" items, Ozobots.
+SERVICE_ONLY = re.compile(
+    r"konsolen|spiel(?!film)|tonie|laptop|gegenstand|bibliothek der dinge|ozobot|\bding",
+    re.IGNORECASE,
+)
+
+
+def needs_service(media_type: str) -> bool:
+    """True for media that cannot go through the self-service machines."""
+    return bool(media_type and SERVICE_ONLY.search(media_type))
+
+
 def load_branches() -> dict[str, dict]:
     """Bundled branch data, with data/branch_hours.json overrides (service hours) applied."""
     data = resources.files("gateway").joinpath("data")

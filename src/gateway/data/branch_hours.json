@@ -1,3 +1,39 @@
 {
- "_comment": "Overrides for data/branches.json, by full VÖBB branch name. 'staffed' = service desk hours (OSM opening_hours syntax) when they differ from the opening hours, e.g. Open Library branches you can enter with your card outside staffed hours. 'hours' replaces the OSM opening hours."
+ "_comment": "Overrides for data/branches.json, by full VÖBB branch name. 'staffed' = service desk hours (OSM opening_hours syntax) when they differ from the opening hours, e.g. Open Library branches you can enter with your card outside staffed hours. 'hours' replaces the OSM opening hours. 'staffed_source' / 'staffed_checked' say where and when the service hours were read.",
+ "Pankow: Bibliothek am Wasserturm": {
+  "staffed": "Mo 13:00-18:00; Tu 11:00-16:00; We 13:00-18:00; Th 13:00-18:00; Fr 11:00-16:00; Sa off; Su off; PH off",
+  "staffed_source": "https://www.berlin.de/stadtbibliothek-pankow/bibliotheken/bibliothek-am-wasserturm/",
+  "staffed_checked": "2026-12-11"
+ },
+ "Pankow: Heinrich-Böll-Bibliothek": {
+  "staffed": "Mo 10:00-19:00; Tu 10:00-19:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-15:00; Su off; PH off",
+  "staffed_source": "https://www.berlin.de/stadtbibliothek-pankow/bibliotheken/",
+  "staffed_checked": "2026-12-11"
+ },
+ "Pankow: Janusz-Korczak-Bibliothek": {
+  "staffed": "Mo 10:00-19:00; Tu 10:00-19:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-15:00; Su off; PH off",
+  "staffed_source": "https://www.berlin.de/stadtbibliothek-pankow/bibliotheken/",
+  "staffed_checked": "2026-12-11"
+ },
+ "Pankow: Wolfdietrich-Schnurre-Bibliothek": {
+  "hours": "Mo 10:00-19:00; Tu 10:00-17:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-16:00; Su 10:00-16:00; PH off",
+  "staffed": "Mo 10:00-19:00; Tu 10:00-17:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa off; Su off; PH off",
+  "staffed_source": "https://www.berlin.de/stadtbibliothek-pankow/bibliotheken/",
+  "staffed_checked": "2026-12-11"
+ },
+ "ZLB: Amerika-Gedenkbibliothek (AGB)": {
+  "staffed": "Mo 10:00-20:00; Tu-Fr 11:00-19:00; Sa 10:00-19:00; Su off; PH off",
+  "staffed_source": "https://www.zlb.de/en/branches/",
+  "staffed_checked": "2026-12-11"
+ },
+ "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum": {
+  "staffed": "Mo-Fr 13:00-19:00; Sa 10:00-19:00; Su off; PH off",
+  "staffed_source": "https://www.zlb.de/en/branches/ (AGB service hours within the KiBi opening hours; no service on Sundays)",
+  "staffed_checked": "2026-12-11"
+ },
+ "ZLB: Berliner Stadtbibliothek (BStB)": {
+  "staffed": "Mo 10:00-20:00; Tu-Fr 11:00-19:00; Sa 10:00-19:00; Su off; PH off",
+  "staffed_source": "https://www.zlb.de/en/branches/",
+  "staffed_checked": "2026-12-11"
+ }
 }

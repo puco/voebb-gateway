@@ -51,7 +51,7 @@ from .discovery import DiscoveryService
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
-from .places import Places, same_branch, short_name
+from .places import Places, needs_service, same_branch, short_name
 from .service import ActionNotAllowed, VoebbService
 from .store import WishlistEntry
 
@@ -398,6 +398,18 @@ def _hours_status(state: hours.Status | None, weekday: int) -> str:
     return _("Closed")
 
 
+def _service_text(state: hours.Status, weekday: int) -> str:
+    """'Service until 18:00' / 'No service now - next Mon 13:00'."""
+    if state.open_now and state.until:
+        return _("Service until {time}", time=f"{state.until:%H:%M}")
+    if state.next_time is not None and state.next_day is not None:
+        when = f"{state.next_time:%H:%M}"
+        if state.next_day != weekday:
+            when = f"{_day_names()[state.next_day]} {when}"
+        return _("No service now - next {when}", when=when)
+    return _("No service")
+
+
 def _loan_key(loan: Any) -> str:
     """Identifies a loan in the trip bag (barcode; title + due date as a fallback)."""
     return loan.barcode or f"{loan.title}|{loan.due_date}"
@@ -648,6 +660,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         place = places.branch(branch) or {}
         week = hours.parse(place.get("hours", ""))
         now = datetime.now(hours.BERLIN)
+        staffed = hours.parse(place.get("staffed", ""))
+        service_state = hours.status(staffed, now) if staffed else None
+        service_loans = [loan for _p, loan in here if needs_service(loan.media_type)] + [
+            loan for _p, loan in other if _loan_key(loan) in bag and needs_service(loan.media_type)
+        ]
         pick_up = [  # wishlist titles last seen on the shelf here
             e
             for e in await service.wishlist("all")
@@ -677,6 +694,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             choices=sorted(branches.items()),
             sort=sort,
             pick_up=pick_up,
+            service=_service_text(service_state, now.weekday()) if service_state else "",
+            service_now=bool(service_state and service_state.open_now),
+            service_today=hours.span_text(staffed.today(now)) if staffed else "",
+            service_loans=service_loans,
+            needs_service=lambda loan: needs_service(loan.media_type),
+            expired_cards=[p["display_name"] for p in people if p.get("card_expired")],
             bagged=bagged,
             unbagged=[(p, loan) for p, loan in here + other if _loan_key(loan) not in bag],
             packed_here=sum(1 for _p, loan in here if _loan_key(loan) in bag),

@@ -204,3 +204,13 @@ Open http://localhost:8080/web/. `--reload` restarts on code and template change
 `.env` are real: the first dashboard view logs in to each card (9 VÖBB requests per card, then
 cached for 12 h). Keep `VOEBB_POLLER_ENABLED=false` locally so the laptop and the homelab do not
 both poll the same cards.
+
+## Mobile
+
+Phones (≤ 640 px) get a bottom tab bar instead of the header pills: **Loans, Trip, In the
+library, Search** - the things done on the way to or at the library - and **More**, a sheet with
+Wishlist, Discover, Series, Cards, Libraries, Status, the language switch and log-out. "More" is
+a `<details>` element, so it works without JS; a small script closes it on an outside tap or Esc.
+The bar sits above the content (`--tabbar-h`, safe-area inset), below dialogs; the trip page's
+bag bar and undo toast stack above it. Tables turn into stacked rows, toolbars wrap into
+full-width controls, and no page scrolls sideways at 390 px (checked with Playwright).

@@ -128,6 +128,7 @@
   table.series td.num { width:2.2rem; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; color:var(--muted); }
   table.series tr.st-on_loan { opacity:.6; }
   table.series .status { font-size:.9rem; }
+  table.series .vol-no { display:none; font-weight:700; color:var(--muted); margin-right:.3rem; }
   table.series .ok { color:var(--ok, #157f3b); }
   .ready-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(13rem, 1fr)); gap:.7rem; margin:.6rem 0; }
   .ready { display:flex; flex-direction:column; gap:.1rem; padding:.8rem 1rem; border:1px solid var(--line); border-radius:10px; }
@@ -194,7 +195,8 @@
     .js .bag-panel:not(.open) .bag-list { display:none; }
     .bag-summary .chev { display:block; } .bag-panel.open .chev { transform:rotate(180deg); }
     .trip-layout { padding-bottom:5.5rem; }  /* room for the bag bar */
-    .toast { bottom:5.6rem; left:.75rem; right:.75rem; transform:none; max-width:none; }
+    .bag-panel { bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index:1050; max-height:calc(72vh - var(--tabbar-h)); }
+    .toast { z-index:1200; bottom:calc(5.6rem + var(--tabbar-h)); left:.75rem; right:.75rem; transform:none; max-width:none; }
     @keyframes toast-in { from { opacity:0; transform:translateY(.6rem); } }
   }
   tr.packed td { background:color-mix(in srgb, var(--ok) 8%, transparent); }
@@ -250,14 +252,43 @@
   ul.facts li { display:flex; gap:.45rem; align-items:flex-start; line-height:1.3; }
   ul.facts li svg { margin-top:.1rem; }
 
+  /* ---- phone tab bar (hidden on wider screens) ---- */
+  :root { --tabbar-h:0px; }
+  nav.tabbar { display:none; }
   /* ---- phones: rows become cards (cover left, details stacked), bigger tap targets ---- */
   @media (max-width: 640px) {
     :root { --ctl:2.6rem; }
     body { font-size:16px; }
     header { padding:.5rem .75rem; }
-    header nav { order:10; width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-    header nav a { white-space:nowrap; background:var(--bg); }
-    header form .user, header .user { display:none; }
+    header nav.top, header > form, header > .user, header > .langs { display:none; }
+    header { position:static; }
+    :root { --tabbar-h:3.75rem; }
+    body { padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+    nav.tabbar { display:grid; grid-template-columns:repeat(5, 1fr); position:fixed; left:0; right:0; bottom:0; z-index:1100;
+                 height:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom);
+                 background:color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter:blur(10px);
+                 border-top:1px solid var(--line); box-shadow:0 -2px 10px rgba(16,24,40,.06); }
+    nav.tabbar > a, nav.tabbar summary { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem;
+                 height:var(--tabbar-h); color:var(--muted); font-size:.7rem; font-weight:600; line-height:1.1; text-align:center;
+                 cursor:pointer; list-style:none; -webkit-tap-highlight-color:transparent; padding:0 .15rem; }
+    nav.tabbar summary::-webkit-details-marker { display:none; }
+    nav.tabbar > a:hover { text-decoration:none; }
+    nav.tabbar > a.on, nav.tabbar summary.on, details.more[open] summary { color:var(--accent); }
+    nav.tabbar > a.on svg, nav.tabbar summary.on svg { stroke-width:2.4; }
+    nav.tabbar span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    details.more .more-sheet { position:fixed; left:.5rem; right:.5rem; bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .5rem);
+                 display:grid; grid-template-columns:1fr 1fr; gap:.4rem; padding:.75rem; border-radius:14px;
+                 background:var(--card); border:1px solid var(--line); box-shadow:0 10px 40px rgba(16,24,40,.25);
+                 animation:sheet-in .18s ease-out; }
+    details.more .more-sheet > a { display:flex; align-items:center; gap:.6rem; min-height:2.9rem; padding:0 .8rem;
+                 border-radius:10px; color:var(--fg); background:var(--bg); font-weight:500; }
+    details.more .more-sheet > a.on { color:var(--accent); background:var(--soft); }
+    details.more .more-sheet > a:hover { text-decoration:none; }
+    .more-foot { grid-column:1 / -1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem;
+                 padding-top:.6rem; margin-top:.2rem; border-top:1px solid var(--line); }
+    .more-foot .langs a { padding:.45rem .8rem; font-size:.9rem; }
+    @keyframes sheet-in { from { opacity:0; transform:translateY(.75rem); } }
+    .bag-panel { padding-bottom:0; }
     main, main.wide { padding:.6rem; }
     .card { padding:.8rem; border-radius:10px; margin-bottom:.75rem; }
     .row h2 { width:100%; }
@@ -288,10 +319,18 @@
     th.branch { min-width:0; }
     .loan-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
     form.loan-tools h2 { width:auto; }
-    form.loan-tools select[name=card], form.loan-tools select[name=branch] { flex:1 1 40% !important; width:auto !important; }
+    form.loan-tools select[name=card], form.loan-tools select[name=branch], form.loan-tools select[name=media] { flex:1 1 40% !important; width:auto !important; max-width:none; }
+    .renew-row { display:grid; grid-template-columns:1fr 1fr; }
+    .renew-row > * { width:100%; min-width:0; }
+    .renew-row > * > button, .renew-row > a.button { width:100%; justify-content:center; height:auto; min-height:var(--ctl);
+                 white-space:normal; line-height:1.2; padding:.35rem .5rem; text-align:center; }
+    .renew-row button svg { display:none; } .renew-row button { font-size:.9rem; }
+    table.series td.num { display:none; } table.series .vol-no { display:inline; }
+    .renew-row > a.button:first-child:nth-last-child(odd) { grid-column:1 / -1; }
     nav.views { margin-left:auto; }
     .due-badge .date { font-size:1.12rem; }
     .search-foot { flex-direction:column; align-items:stretch; }
+    .search-foot p { flex:none; }
     form.who label { width:100%; } form.who select { flex:1; }
     table.renew tr { grid-template-columns:2rem 1fr; }
     table.renew td.check { grid-column:1; grid-row:1 / span 4; }
@@ -301,13 +340,15 @@
 </style>
 </head>
 <body>
+{% from "_icons.html" import icon %}
+{% set path = here.split('?')[0] %}
+{% macro on(href) %}{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) }}{% endmacro %}
 <header>
   <a class="brand" href="/web/"><img src="/favicon.ico" alt="">VÖBB</a>
   {% if user %}
-  <nav>
-    {% set path = here.split('?')[0] %}
+  <nav class="top">
     {% for href, label in [("/web/", _("Loans")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
-    <a href="{{ href }}" class="{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
+    <a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
     {% endfor %}
   </nav>
   {% if user.anonymous %}<span class="user">{{ user.name }}</span>{% else %}
@@ -322,6 +363,35 @@
   {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
+{% if user %}
+{# phones: four main places + "More" (a <details> sheet - works without JS) #}
+{% set tabs = [("/web/", _("Loans"), "book"), ("/web/trip", _("Trip"), "bag"), ("/web/pickup", _("In the library"), "pickup"), ("/web/search", _("Search"), "search")] %}
+{% set more = [("/web/wishlist", _("Wishlist"), "heart"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
+<nav class="tabbar" aria-label="{{ _('Main') }}">
+  {% for href, label, ic in tabs %}<a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 22) }}<span>{{ label }}</span></a>{% endfor %}
+  <details class="more">
+    {% set ns = namespace(on="") %}{% for mhref, mlabel, mic in more %}{% if on(mhref)|trim %}{% set ns.on = "on" %}{% endif %}{% endfor %}
+    <summary class="{{ ns.on }}">{{ icon("menu", 22) }}<span>{{ _("More") }}</span></summary>
+    <div class="more-sheet">
+      {% for href, label, ic in more %}<a href="{{ href }}" class="{{ on(href) }}">{{ icon(ic, 20) }}<span>{{ label }}</span></a>{% endfor %}
+      <div class="more-foot">
+        <span class="langs">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>
+        {% if user.anonymous %}<span class="muted">{{ user.name }}</span>{% else %}
+        <form class="inline" method="post" action="/web/logout"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <span class="muted">{{ user.name }}</span> <button>{{ _("Log out") }}</button></form>{% endif %}
+      </div>
+    </div>
+  </details>
+</nav>
+<script>
+// "More" sheet: close on outside tap and Esc (it is a <details>, so it works without JS too).
+(() => {
+  const more = document.querySelector("details.more");
+  document.addEventListener("click", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") more.open = false; });
+})();
+</script>
+{% endif %}
 <dialog id="lightbox" aria-label="{{ _('Cover') }}"><img alt=""></dialog>
 <script>
 // Covers open in a lightbox instead of a new tab (links still work without JS).
