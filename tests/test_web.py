@@ -9,10 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.responses import RedirectResponse
 
-from books import BookInfo, Cover
+from books import BookInfo, BookLookup, Cover
 from gateway.app import build_service, create_app
 from gateway.config import ConfigError, Settings
 from gateway.covers import CoverService
+from gateway.discovery import DiscoveryService
 from voebb import Throttle
 
 from .test_accounts import ENV
@@ -39,6 +40,33 @@ class FakePocketId:
 
     async def userinfo(self, token):
         return {}
+
+
+KAFKA = BookInfo(
+    title="Die Verwandlung",
+    authors=("Franz Kafka",),
+    isbn="9783580633257",
+    isbns=("9783580633257",),
+    year=2002,
+    subjects=("Erzählung",),
+    description="Gregor Samsa wacht eines Morgens auf.",
+)
+
+
+class FakeProvider:
+    """Metadata provider without network."""
+
+    name = "fake"
+
+    def __init__(self) -> None:
+        self.searches: list[dict] = []
+
+    async def by_isbn(self, isbn):
+        return KAFKA if isbn in KAFKA.isbns else None
+
+    async def search(self, **criteria):
+        self.searches.append(criteria)
+        return [KAFKA] if "kafka" in str(criteria).casefold() or criteria.get("subject") else []
 
 
 class FakeFetcher:
@@ -84,7 +112,10 @@ def web(tmp_path):
         [BookInfo(title="Der lange Wintertag", authors=("Erika Beispiel",), isbn=ISBN)]
     )
     covers = CoverService(settings, service, discovery, FakeFetcher())  # type: ignore[arg-type]
-    app = create_app(settings, service=service, oauth=oauth, covers=covers)
+    discovery_service = DiscoveryService(settings, service, BookLookup([FakeProvider()]))
+    app = create_app(
+        settings, service=service, oauth=oauth, covers=covers, discovery=discovery_service
+    )
     with TestClient(app, follow_redirects=False) as client:
         client.fakes = fakes  # type: ignore[attr-defined]
         client.oauth = oauth  # type: ignore[attr-defined]
@@ -254,3 +285,47 @@ def test_dashboard_shows_covers_once_resolved(web):
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
     assert web.get("/web/cover/..%2F..%2Fetc%2Fpasswd").status_code in (200, 404)
     assert b"root:" not in web.get("/web/cover/..%2F..%2Fetc%2Fpasswd").content
+
+
+# ---------------------------------------------------------------- discover
+
+
+def test_discover_search_costs_no_voebb_requests(web):
+    login(web)
+    r = web.get("/web/discover", params={"author": "Kafka"})
+    assert r.status_code == 200 and "Die Verwandlung" in r.text
+    assert "/web/book?isbn=9783580633257" in r.text
+    assert f'src="/web/cover/{KAFKA.isbn}"' in r.text
+    assert "search" not in web.fakes["martin"].calls  # metadata only
+
+
+def test_book_page_checks_voebb_once(web):
+    login(web)
+    r = web.get("/web/book", params={"isbn": KAFKA.isbn})
+    assert r.status_code == 200
+    assert "Gregor Samsa" in r.text and "this edition" in r.text
+    assert "/web/item/AK03318824" in r.text
+    assert web.fakes["martin"].calls == {"search": 1}  # one catalogue search (cached after)
+    web.get("/web/book", params={"isbn": KAFKA.isbn})
+    assert web.fakes["martin"].calls == {"search": 1}
+
+
+def test_book_page_needs_isbn_or_title(web):
+    login(web)
+    r = web.get("/web/book")
+    assert r.status_code == 502 and "ISBN or a title" in r.text
+
+
+def test_follow_and_unfollow_author(web):
+    login(web)
+    token = csrf(web, "/web/discover")
+    assert web.post("/web/authors", data={"account": "anna", "name": "Kafka"}).status_code == 403
+    r = web.post("/web/authors", data={"csrf": token, "account": "anna", "name": " Franz  Kafka "})
+    assert r.status_code == 303
+    page = web.get("/web/discover").text
+    assert "now follows Franz Kafka" in page and 'value="Franz Kafka"' in page
+    r = web.post(
+        "/web/authors/remove", data={"csrf": token, "account": "anna", "name": "Franz Kafka"}
+    )
+    assert r.status_code == 303
+    assert 'value="Franz Kafka"' not in web.get("/web/discover").text

@@ -77,3 +77,9 @@ availability as "not checked" instead of failing.
   2026-12-11 with 9783580633257 and 3-580-63325-2). Next: `find_in_voebb(isbn=…)` searches by
   ISBN first (exact) and falls back to title + author for other editions.
 - VÖBB "Neuerwerbungen" page as a free "new in the library" feed?
+
+## In the web app
+
+`/web/discover` (docs/WEB.md): the same metadata search, a book page (`/web/book`) that runs
+`find_in_voebb` for one book on request, "More like this" (`discover(similar_to_isbn=…)`
+without VÖBB checks) and follow/unfollow per person.

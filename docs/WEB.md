@@ -1,7 +1,9 @@
 # Web app (household dashboard)
 
 `https://<your-host>/web/` - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
-catalogue search with per-branch availability and pickup plan, wishlists, gateway status.
+catalogue search with per-branch availability and pickup plan, **Discover** (book search in
+DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), wishlists,
+gateway status.
 Server-rendered (Jinja2, no JavaScript build), served by the same container as `/mcp` and
 `/api`. Code: `src/gateway/web.py`, templates in `src/gateway/templates/`.
 
@@ -47,6 +49,10 @@ itself (discovery, token exchange) - not only the browser.
 - Logging out clears the gateway session; the Pocket ID session stays (single sign-on).
 
 ## Traffic
+
+Discover searches cost no VÖBB requests (metadata providers, cached 30 days). Opening a book
+("Check VÖBB") is one catalogue search (3 requests, cached 1 h); no VÖBB checks happen
+automatically while browsing results.
 
 Pages read through the same cache as MCP/REST. Opening the overview with expired caches
 logs in to each card (9 requests per card); "Refresh" forces one live read per card, at most

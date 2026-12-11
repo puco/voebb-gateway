@@ -39,6 +39,7 @@ from voebb import Format, TrafficLimited, VoebbError
 
 from .config import Settings
 from .covers import CoverService
+from .discovery import DiscoveryService
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -55,6 +56,10 @@ class LoginRequired(Exception):
 
 def _service(request: Request) -> VoebbService:
     return request.app.state.service
+
+
+def _discovery(request: Request) -> DiscoveryService:
+    return request.app.state.discovery
 
 
 def _covers(request: Request) -> CoverService | None:
@@ -353,6 +358,105 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
             options=options,
             branches=service.settings.branches_for(name),
         )
+
+    # ------------------------------------------------------ discover (metadata)
+
+    @router.get("/discover", response_class=HTMLResponse)
+    @friendly
+    async def discover(
+        request: Request,
+        user: User,
+        service: Service,
+        q: str = "",
+        author: str = "",
+        subject: str = "",
+        similar: str = "",
+    ) -> Response:
+        """Book search in DNB / Open Library - costs no VÖBB requests."""
+        q, author, subject, similar = (
+            " ".join(v.split())[:200] for v in (q, author, subject, similar)
+        )
+        discovery = _discovery(request)
+        results = None
+        if similar:
+            results = [
+                d.book
+                for d in await discovery.discover(
+                    similar_to_isbn=similar, limit=12, check_voebb=False
+                )
+            ]
+        elif q or author or subject:
+            results = await discovery.search_books(
+                query=q, author=author, subject=subject, limit=20
+            )
+        followed = [
+            (n, service.display_name(n), await discovery.followed(n)) for n in service.account_names
+        ]
+        return render(
+            request,
+            "discover.html",
+            q=q,
+            author=author,
+            subject=subject,
+            similar=similar,
+            results=results,
+            followed=followed,
+        )
+
+    @router.get("/book", response_class=HTMLResponse)
+    @friendly
+    async def book(
+        request: Request,
+        user: User,
+        isbn: str = "",
+        title: str = "",
+        author: str = "",
+        refresh: bool = False,
+    ) -> Response:
+        """One book: metadata + whether VÖBB has it (one catalogue search, cached)."""
+        if not (isbn or title):
+            raise ValueError("Give an ISBN or a title.")
+        found = await _discovery(request).find_in_voebb(
+            isbn=isbn, title=title[:200], author=author[:200], refresh=refresh
+        )
+        if found is None:
+            raise ValueError("No such book found.")
+        return render(request, "book.html", book=found.book, voebb=found.voebb)
+
+    @router.post("/authors", dependencies=[CSRF])
+    @friendly
+    async def author_follow(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        name: Annotated[str, Form()],
+    ) -> Response:
+        name = " ".join(name.split())[:120]
+        if not name:
+            raise ValueError("Give an author's name.")
+        account = service.resolve(account)
+        await _discovery(request).follow(name, account)
+        flash(
+            request,
+            f"{service.display_name(account)} now follows {name}: new titles are announced weekly.",
+            "ok",
+        )
+        return RedirectResponse("/web/discover", 303)
+
+    @router.post("/authors/remove", dependencies=[CSRF])
+    @friendly
+    async def author_unfollow(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        name: Annotated[str, Form()],
+    ) -> Response:
+        account = service.resolve(account)
+        await _discovery(request).unfollow(name, account)
+        flash(request, f"{service.display_name(account)} no longer follows {name}.")
+        return RedirectResponse("/web/discover", 303)
 
     @router.get("/wishlist", response_class=HTMLResponse)
     @friendly
