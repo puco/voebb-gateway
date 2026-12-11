@@ -2,7 +2,7 @@
 # docker compose --profile tunnel up -d       -> + Cloudflare Tunnel for Claude from anywhere
 services:
   voebb-gateway:
-    image: ghcr.io/YOUR_GH_USER/voebb-gateway:latest
+    image: ghcr.io/puco/voebb-gateway:latest
     build: .
     container_name: voebb-gateway
     restart: unless-stopped

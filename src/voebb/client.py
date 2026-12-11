@@ -57,7 +57,7 @@ RENEW_BUTTON = "Markierte Medien verlängern"
 CHECK_BUTTON = "Markierte Medien verlängerbar?"
 
 DEFAULT_USER_AGENT = (
-    "voebb-gateway/0.1 (personal use; +https://github.com/YOUR_GH_USER/voebb-gateway)"
+    "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
 )
 
 

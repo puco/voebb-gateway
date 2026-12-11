@@ -3,7 +3,7 @@
 ## Homelab with Docker Compose (recommended)
 
 ```bash
-git clone https://github.com/YOUR_GH_USER/voebb-gateway && cd voebb-gateway
+git clone https://github.com/puco/voebb-gateway && cd voebb-gateway
 cp .env.example .env          # fill in card number, password, token, hostnames
 openssl rand -hex 32          # -> VOEBB_API_TOKEN
 mkdir -p data && sudo chown 10001 data   # container runs as uid 10001
