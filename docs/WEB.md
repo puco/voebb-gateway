@@ -92,6 +92,18 @@ picked in "Wishlist for" (session), else the default card.
 
 The trip page lists the same wishes under "Pick up here too" for the branch you are going to.
 
+## Service desk hours
+
+Many branches are open longer than they are staffed (Open Library), and some have no service
+at all on some days (ZLB: no service on Sundays; Wasserturm: none on Saturdays). Without
+service only the machines work: no board/console games, Tonies, laptops or other special items
+(borrowing *and* returning), no new or renewed library cards, no fees paid
+(`places.needs_service` matches the media types). OSM has no service hours for VÖBB, so they
+live in `src/gateway/data/branch_hours.json` (`staffed`, with source URL and date) - so far
+Wasserturm, Heinrich-Böll, Janusz-Korczak, Wolfdietrich-Schnurre (berlin.de) and AGB, KiJuBi,
+BStB (zlb.de). The trip page shows the service state, what is not possible without it, which
+loans need the desk and expired cards; the Libraries page marks "self-service now".
+
 ## Trip to a library
 
 `/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to. "Still to find"
