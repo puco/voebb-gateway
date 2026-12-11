@@ -120,6 +120,11 @@
   nav.views a:hover { background:var(--soft); text-decoration:none; }
   nav.views a.on { background:var(--accent); color:var(--accent-fg); }
   a.button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  dialog#lightbox { padding:0; border:0; background:transparent; max-width:92vw; max-height:92vh; cursor:zoom-out; }
+  dialog#lightbox::backdrop { background:rgba(10,12,18,.8); backdrop-filter:blur(3px); }
+  dialog#lightbox img { display:block; max-width:92vw; max-height:92vh; border-radius:8px; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  a.zoom { cursor:zoom-in; }
+  .trip-grid .loan { cursor:pointer; user-select:none; }
   /* ---- trip ---- */
   .trip-choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(16rem, 1fr)); gap:.6rem; margin:.75rem 0; }
   .trip-choice { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.8rem 1rem;
@@ -259,5 +264,20 @@
   {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
+<dialog id="lightbox" aria-label="{{ _('Cover') }}"><img alt=""></dialog>
+<script>
+// Covers open in a lightbox instead of a new tab (links still work without JS).
+(() => {
+  const box = document.getElementById("lightbox"), img = box.querySelector("img");
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest("a.zoom");
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    img.src = link.href;
+    box.showModal();
+  });
+  box.addEventListener("click", () => box.close());  // click anywhere (or Esc) closes
+})();
+</script>
 </body>
 </html>

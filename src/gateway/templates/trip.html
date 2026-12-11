@@ -10,8 +10,8 @@
   <form method="post" action="/web/trip/bag">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
     <input type="hidden" name="key" value="{{ k }}">
-    {% if k in bag %}<button class="bag in" aria-pressed="true">✓ {{ label_in }}</button>
-    {% else %}<button class="bag" aria-pressed="false">☐ {{ label_out }}</button>{% endif %}
+    <button class="bag{{ ' in' if k in bag }}" aria-pressed="{{ 'true' if k in bag else 'false' }}"
+      data-in="✓ {{ label_in }}" data-out="☐ {{ label_out }}">{{ ('✓ ' ~ label_in) if k in bag else ('☐ ' ~ label_out) }}</button>
   </form>
 {%- endmacro %}
 
@@ -52,8 +52,8 @@
   </p>
   <div class="bag-progress">
     <div class="bar"><span style="width:{{ (100 * packed / total)|round|int if total else 0 }}%"></span></div>
-    <b>{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
-    {% if extra_fees %}<span class="warn">{{ _("+ {fees} return fees", fees=extra_fees|money) }}</span>{% endif %}
+    <b id="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
+    <span class="warn" id="bag-fees">{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
     {% if bag %}<form class="inline" method="post" action="/web/trip/bag">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
       <button name="clear" value="true">{{ _("Empty the bag") }}</button></form>{% endif %}
@@ -63,9 +63,9 @@
 <section class="card">
   <h2>{{ _("To return here") }} <span class="count">{{ total_here }}</span></h2>
   {% if returns %}
-  <div class="loan-grid">
+  <div class="loan-grid trip-grid">
     {% for p, loan in returns %}
-    {% call loan_card(p, loan, show_person=many, extra_class='packed' if loan_key(loan) in bag else '') %}{{ bag_button(loan, _("In the bag"), _("Into the bag")) }}{% endcall %}
+    {% call loan_card(p, loan, show_person=many, extra_class='packed' if loan_key(loan) in bag else '', zoom=false) %}{{ bag_button(loan, _("In the bag"), _("Into the bag")) }}{% endcall %}
     {% endfor %}
   </div>
   {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
@@ -90,5 +90,32 @@
   </table></div>
 </section>
 {% endif %}
+<script>
+// Toggle in place: no reload, no scrolling. The server answers with the new totals.
+(() => {
+  const send = async (form) => {
+    const r = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+    if (!r.ok) { form.submit(); return; }  // fall back to a normal post
+    const state = await r.json();
+    const button = form.querySelector("button.bag");
+    button.classList.toggle("in", state.in_bag);
+    button.setAttribute("aria-pressed", state.in_bag);
+    button.textContent = state.in_bag ? button.dataset.in : button.dataset.out;
+    form.closest(".loan, tr")?.classList.toggle("packed", state.in_bag);
+    document.getElementById("bag-count").textContent = state.count_text;
+    document.getElementById("bag-fees").textContent = state.fees_text;
+    document.querySelector(".bag-progress .bar span").style.width = state.percent + "%";
+  };
+  document.querySelectorAll("form button.bag").forEach((button) => {
+    button.form.addEventListener("submit", (e) => { e.preventDefault(); send(button.form); });
+  });
+  document.querySelectorAll(".trip-grid .loan").forEach((card) => {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button, a")) return;  // the button submits by itself
+      send(card.querySelector("form"));
+    });
+  });
+})();
+</script>
 {% endif %}
 {% endblock %}

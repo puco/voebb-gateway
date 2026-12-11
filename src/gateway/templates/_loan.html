@@ -3,11 +3,12 @@
 {% macro due_class(loan) -%}
   {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
 {%- endmacro %}
-{% macro loan_card(p, loan, show_person=false, extra_class="") -%}
+{% macro loan_card(p, loan, show_person=false, extra_class="", zoom=true) -%}
 {% set isbn = covers.get(loan.barcode) %}
     <article class="loan {{ 'is-' ~ due_class(loan) if due_class(loan) }} {{ extra_class }}" id="loan-{{ loan.barcode }}">
       <div class="cover-wrap">
-        {% if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
+        {% if isbn and zoom %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
+        {% elif isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy">
         {% else %}<div class="nocover big"><span>{{ loan.title[:60] }}</span></div>{% endif %}
         {% set d = loan.days_left %}
         <div class="due-badge {{ due_class(loan) or 'fine' }}">

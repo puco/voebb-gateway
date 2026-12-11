@@ -668,5 +668,18 @@ def test_trip_to_a_library(web):
     page = web.get("/web/trip", params={"branch": branch}).text
     # (both fake cards hold the same copy, so one tick packs it twice)
     assert re.search(r"[1-9] of \d+ in the bag", page) and 'aria-pressed="true"' in page
+    r = web.post(  # in-place toggle from JS: JSON with the new totals, no redirect
+        "/web/trip/bag",
+        data={"csrf": token, "branch": branch, "key": key},
+        headers={"Accept": "application/json"},
+    )
+    assert r.status_code == 200 and r.json()["in_bag"] is False
+    assert "of" in r.json()["count_text"] and r.json()["percent"] == 0
     web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "clear": "true"})
     assert "0 of" in web.get("/web/trip", params={"branch": branch}).text
+
+
+def test_covers_open_in_lightbox_not_new_tab(web):
+    login(web)
+    page = web.get("/web/", params={"view": "cards"}).text
+    assert 'id="lightbox"' in page and 'target="_blank"><img' not in page

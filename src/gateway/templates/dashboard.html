@@ -73,7 +73,7 @@
       <td class="due"><span class="due-pill {{ due_class(loan) or 'fine' }}">{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
         {% set d = loan.days_left %}{% if d is not none %}<span class="due-rel {{ due_class(loan) or 'muted' }}">{{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else ngettext("{n} day left", "{n} days left", d) }}</span>{% endif %}</td>
       <td class="cover">{% set isbn = covers.get(loan.barcode) %}
-        {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
+        {%- if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
         {%- else %}<span class="nocover"></span>{% endif %}</td>
       <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
         {% if loan.media_type %}<br><span class="muted small">{{ media_icon(loan.media_type) }} {{ loan.media_type }}</span>{% endif %}

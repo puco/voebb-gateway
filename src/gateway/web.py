@@ -32,7 +32,7 @@ from urllib.parse import quote, urlencode, urlsplit
 from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
@@ -374,6 +374,24 @@ def _loan_key(loan: Any) -> str:
     return loan.barcode or f"{loan.title}|{loan.due_date}"
 
 
+async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: str) -> dict:
+    """Totals for the trip header after a toggle (same numbers as the page)."""
+    loans = [loan for p in await _people(service) for loan in p.get("loans", [])]
+    here = [loan for loan in loans if same_branch(loan.library, branch)]
+    extra = [
+        loan for loan in loans if not same_branch(loan.library, branch) and _loan_key(loan) in bag
+    ]
+    packed = sum(1 for loan in here if _loan_key(loan) in bag) + len(extra)
+    total = len(here) + len(extra)
+    fees = len(extra) * service.settings.fee_return_transport
+    return {
+        "in_bag": key in bag,
+        "count_text": _("{packed} of {total} in the bag", packed=packed, total=total),
+        "fees_text": _("+ {fees} return fees", fees=money(fees)) if fees else "",
+        "percent": round(100 * packed / total) if total else 0,
+    }
+
+
 def _trip_cache_key(branch: str) -> str:
     return "trip:" + hashlib.sha256(" ".join(branch.casefold().split()).encode()).hexdigest()[:16]
 
@@ -629,6 +647,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         if key:
             bag = [k for k in bag if k != key] if key in bag else [*bag, key[:120]]
         await service.store.cache_put(_trip_cache_key(branch), bag[:300], TRIP_TTL)
+        if "application/json" in request.headers.get("accept", ""):  # in-place toggle (JS)
+            return JSONResponse(await _bag_state(service, branch, bag, key))
         anchor = f"#loan-{quote(key)}" if key else ""
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}{anchor}", 303)
 
