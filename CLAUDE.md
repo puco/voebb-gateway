@@ -82,7 +82,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 
 See `docs/ROADMAP.md`. Order of work:
 
-1. **M2 deploy** – Dockerfile never built yet; compose, tunnel, connector (ROADMAP M2).
+1. **M2 deploy** – image published to ghcr on every push to main; homelab runbook in docs/DEPLOYMENT.md (ROADMAP M2).
 2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),
    M7 Switch games list (docs/GAMES.md).
 

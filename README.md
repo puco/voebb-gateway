@@ -38,10 +38,11 @@ npx @modelcontextprotocol/inspector   # connect to http://localhost:8080/mcp wit
 
 ## Deploy
 
-`docker compose --profile tunnel up -d` on your homelab, then add
-`https://voebb.<your-domain>/mcp` as a custom connector in Claude with the header
-`Authorization: Bearer <token>`. Details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-Home Assistant: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
+Image: `ghcr.io/puco/voebb-gateway:latest` (public, amd64; rebuilt on every push to `main`).
+**[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** is the single source for deploying - a
+deployment contract (port, volume, health check, single instance, env, network) followed by a
+runbook with verification steps; written so an infrastructure agent can follow it.
+Home Assistant: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md). Web app: [docs/WEB.md](docs/WEB.md).
 
 ## Docs
 

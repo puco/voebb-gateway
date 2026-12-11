@@ -1,16 +1,19 @@
-# docker compose up -d                        -> gateway only (LAN / Tailscale)
-# docker compose --profile tunnel up -d       -> + Cloudflare Tunnel for Claude from anywhere
+# Deployment: docs/DEPLOYMENT.md (contract + runbook). Exactly ONE instance - never scale out.
+#   docker compose pull && docker compose up -d            -> gateway only (LAN / Tailscale)
+#   docker compose --profile tunnel up -d                  -> + Cloudflare Tunnel (Claude from anywhere)
+# Local development build instead of the published image: docker build -t ghcr.io/puco/voebb-gateway:latest .
 services:
   voebb-gateway:
-    image: ghcr.io/puco/voebb-gateway:latest
-    build: .
+    image: ghcr.io/puco/voebb-gateway:latest   # pin :sha-<commit> to roll back
     container_name: voebb-gateway
     restart: unless-stopped
     env_file: .env
     volumes:
-      - ./data:/data
+      - ./data:/data                           # must be writable by uid 10001
     ports:
-      - "127.0.0.1:8080:8080"   # local only; remove the 127.0.0.1 prefix if HA runs on another host
+      - "127.0.0.1:8080:8080"   # local only; drop 127.0.0.1 if HA runs on another host
+    stop_grace_period: 10s
+    mem_limit: 256m
     networks: [voebb]
 
   cloudflared:
@@ -20,9 +23,11 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
-    depends_on: [voebb-gateway]
+    depends_on:
+      voebb-gateway:
+        condition: service_healthy
     networks: [voebb]
-    # In the Cloudflare dashboard, route  https://voebb.<your-domain>  ->  http://voebb-gateway:8080
+    # Cloudflare dashboard: public hostname https://voebb.<your-domain> -> http://voebb-gateway:8080
 
 networks:
   voebb: {}

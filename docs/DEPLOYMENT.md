@@ -1,66 +1,115 @@
 # Deployment
 
-## Homelab with Docker Compose (recommended)
+Written for whoever deploys this - a person or an infrastructure agent. Section 1 is the
+contract (what the service needs and guarantees); section 2 is a step-by-step runbook.
+
+## 1. Deployment contract
+
+| Item | Value |
+|---|---|
+| Image | `ghcr.io/puco/voebb-gateway:latest` (public, linux/amd64). Every push to `main` publishes `:latest`, `:main` and `:sha-<short commit>` - pin a `sha-` tag to roll back. |
+| Process | one ASGI server (uvicorn) as uid **10001**, non-root, `python -m gateway` |
+| Port | **8080/tcp** HTTP (change with `VOEBB_PORT`). No TLS inside - terminate TLS in the tunnel / reverse proxy. |
+| Health | `GET /healthz` → 200 `{"ok":true,...}`, no auth. Built-in Docker `HEALTHCHECK` every 60 s. |
+| State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`). Must be writable by uid 10001. Back it up. |
+| Replicas | **exactly 1.** Never scale out or run blue/green side by side: the request budget towards voebb.de and the SQLite file are per instance - two instances double the traffic to the library and race on the database. |
+| Resources | ~115 MiB RAM idle, negligible CPU. 256 MiB limit is plenty. |
+| Shutdown | SIGTERM → graceful stop in < 1 s. |
+| Restarts | safe at any time (cache, wishlist and budget state are on `/data`). |
+| Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secret, web session secret. |
+| Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `openlibrary.org`, optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
+| Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. |
+| Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token is the gate there. `/web` has its own OIDC login. |
+| Clock / TZ | none needed; schedules use Europe/Berlin internally. |
+
+## 2. Runbook (homelab, Docker Compose)
 
 ```bash
-git clone https://github.com/puco/voebb-gateway && cd voebb-gateway
-cp .env.example .env          # fill in card number, password, token, hostnames
-openssl rand -hex 32          # -> VOEBB_API_TOKEN
-mkdir -p data && sudo chown 10001 data   # container runs as uid 10001
-docker compose up -d --build
-curl -s localhost:8080/healthz
-curl -s -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/status
+mkdir -p /srv/voebb-gateway && cd /srv/voebb-gateway
+curl -fsSLO https://raw.githubusercontent.com/puco/voebb-gateway/main/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/puco/voebb-gateway/main/.env.example -o .env
+chmod 600 .env                      # then fill it in (§3)
+mkdir -p data && sudo chown 10001 data
+docker compose pull && docker compose up -d                       # LAN only
+docker compose --profile tunnel up -d                             # + Cloudflare Tunnel
 ```
 
-Runs on amd64 and arm64 (Pi 4/5, HA Green-class boxes, NAS, Proxmox LXC/VM).
+Verify (all must pass):
 
-## Reaching it from anywhere
+```bash
+curl -fsS localhost:8080/healthz                                          # {"ok":true,...}
+curl -fsS -H "Authorization: Bearer $VOEBB_API_TOKEN" localhost:8080/api/v1/accounts
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/api/v1/status     # 401 without token
+curl -s -o /dev/null -w '%{http_code}\n' https://voebb.<domain>/web/      # 303 -> login (web on)
+docker inspect --format '{{.State.Health.Status}}' voebb-gateway            # healthy
+docker logs voebb-gateway | grep 'voebb-gateway up'   # lists accounts, public hosts, web URL
+```
 
-Claude's custom connectors call your server **from Anthropic's cloud**, so `/mcp` must be
-reachable over public HTTPS. A Tailscale-only address works for your own devices and HA, not
-for Claude.
+`/api/v1/accounts` must list every configured card with `"card_configured": true`. It makes
+no request to the library; the first live login happens on the first account read or poll.
 
-### Option A – Cloudflare Tunnel (no open ports)
+**Upgrade:** `docker compose pull && docker compose up -d` (stop-then-start; never run the old
+and new container at the same time). **Rollback:** set `image:` to a `:sha-<commit>` tag.
 
-1. Cloudflare Zero Trust → Networks → Tunnels → create tunnel → copy the token into
-   `CLOUDFLARE_TUNNEL_TOKEN`.
-2. Public hostname `voebb.<your-domain>` → service `http://voebb-gateway:8080`.
-3. `VOEBB_PUBLIC_HOSTS=voebb.<your-domain>` (otherwise MCP answers 421).
-4. `docker compose --profile tunnel up -d`.
-5. Do **not** put Cloudflare Access' interactive login in front of `/mcp` - Claude's servers
-   can't complete it. The bearer token is the gate. Optionally add a WAF rate-limit rule.
+**Backup:** copy `data/` while the container is stopped, or online with
+`sqlite3 data/gateway.sqlite3 ".backup data/backup.sqlite3"`. Losing it only loses wishlists,
+reading history and followed authors - library data is re-read from VÖBB.
 
-### Option B – Tailscale Funnel / reverse proxy
+## 3. Configuration (`.env`)
 
-`tailscale funnel 8080` or Caddy/Traefik with a certificate. Same `VOEBB_PUBLIC_HOSTS` rule.
+Annotated template: [`.env.example`](../.env.example). The gateway validates the config at
+startup and exits with a clear message (never echoing secrets) when something is missing.
 
-## Connect Claude
+| Variable | Required | Notes |
+|---|---|---|
+| `VOEBB_API_TOKEN` | yes | ≥ 32 chars, `openssl rand -hex 32`. Bearer token for `/mcp` and `/api`. |
+| `VOEBB_ACCOUNTS` + `VOEBB_ACCOUNT_<NAME>_CARD` / `_PASSWORD` | yes (or the single-card pair below) | names `a-z0-9_-`, first = default card. Optional per card: `_DISPLAY_NAME`, `_PREFERRED_BRANCHES`, `_ALLOW_ORDER`, `_ALLOW_RENEW`. See [MULTI_ACCOUNT.md](MULTI_ACCOUNT.md). |
+| `VOEBB_CARD_NUMBER`, `VOEBB_PASSWORD` | alternative | single card, account name `default` |
+| `VOEBB_PUBLIC_HOSTS` | for Claude | public hostname(s), comma separated; otherwise `/mcp` answers 421 |
+| `VOEBB_CONTACT` | recommended | URL or e-mail put into the User-Agent sent to voebb.de |
+| `VOEBB_PREFERRED_BRANCHES` | recommended | quoted, comma separated, as VÖBB spells them |
+| `VOEBB_OIDC_ISSUER`, `VOEBB_OIDC_CLIENT_ID`, `VOEBB_OIDC_CLIENT_SECRET`, `VOEBB_OIDC_ALLOWED_GROUP` | for the web app | Pocket ID; see [WEB.md](WEB.md). Web app is off when issuer/client id are unset. |
+| `VOEBB_WEB_PUBLIC_URL`, `VOEBB_WEB_SESSION_SECRET` | with OIDC | `https://voebb.<domain>`; secret ≥ 32 chars |
+| `CLOUDFLARE_TUNNEL_TOKEN` | with `--profile tunnel` | |
+| `VOEBB_HA_WEBHOOK_URL`, `VOEBB_NTFY_URL` | optional | notifications |
+| `VOEBB_POLLER_ENABLED` | default `true` | background account polls (07:40/18:20, staggered per card) and wishlist checks |
+| `VOEBB_DAILY_BUDGET` | default 300 | max requests/day to voebb.de for the whole household |
+| `VOEBB_ALLOW_ORDER` | default `false` | orders cost money; keep off (ordering is not implemented yet) |
 
-Claude → Settings/Customize → Connectors → **Add custom connector**:
+## 4. Public access
 
-- URL: `https://voebb.<your-domain>/mcp`
-- Authentication: the request-header option, header `Authorization`, value `Bearer <token>`
-  (Claude supports static credentials in request headers for remote MCP servers).
+Claude's custom connectors call the server **from Anthropic's cloud**, so `/mcp` needs a public
+HTTPS hostname. A Tailscale-only address works for your own devices and HA, not for Claude.
 
-Test first with MCP Inspector (`npx @modelcontextprotocol/inspector`) or Claude Code:
+**Cloudflare Tunnel (recommended, no open ports):** Zero Trust → Networks → Tunnels → create →
+token into `CLOUDFLARE_TUNNEL_TOKEN`; public hostname `voebb.<domain>` → service
+`http://voebb-gateway:8080`; `VOEBB_PUBLIC_HOSTS=voebb.<domain>`;
+`docker compose --profile tunnel up -d`. Optionally a WAF rate-limit rule.
+
+**Existing reverse proxy (Traefik/Caddy/NPM):** route the hostname to port 8080 on the
+container's network, keep `Host` unchanged, allow request bodies of a few KB and streaming
+responses (MCP uses Server-Sent Events) - no response buffering on `/mcp`.
+
+## 5. Pocket ID (web app)
+
+Create an OIDC client with callback `https://voebb.<domain>/web/auth/callback`, PKCE on, and a
+group `voebb` with the household members. Details and security notes: [WEB.md](WEB.md).
+
+## 6. Connect Claude
+
+Claude → Settings → Connectors → **Add custom connector**: URL `https://voebb.<domain>/mcp`,
+request header `Authorization: Bearer <VOEBB_API_TOKEN>`. Quick test from a shell:
 `claude mcp add --transport http voebb https://voebb.<domain>/mcp --header "Authorization: Bearer <token>"`.
 
-## Security checklist
+## 7. Security checklist
 
-- [ ] Token ≥ 32 random chars; rotate if leaked (restart container).
-- [ ] `.env` readable only by you; never committed.
-- [ ] Port 8080 bound to `127.0.0.1` or the docker network only; public traffic only via tunnel.
-- [ ] `VOEBB_ALLOW_ORDER=false` unless you need it; keep `VOEBB_MAX_ORDER_FEE` low.
-- [ ] Back up `data/` (wishlist, events, throttle state).
-- [ ] Anyone with URL + token can act on your library account - treat it like your card.
+- [ ] `.env` mode 600, never committed; token ≥ 32 random chars, rotate if leaked (restart).
+- [ ] Port 8080 published on `127.0.0.1` or the internal docker network only; public traffic via tunnel/proxy.
+- [ ] No SSO gate in front of `/mcp` and `/api`; `/web` protected by Pocket ID group `voebb`.
+- [ ] `VOEBB_ALLOW_ORDER=false`; `data/` backed up.
+- [ ] Anyone with URL + token can act on all configured library cards - treat it like the cards.
 
-## Upgrade path: OAuth
+## 8. Cloud instead of homelab
 
-When more people (family) use it, replace the static token with OAuth: FastMCP ships auth
-providers (e.g. GitHub/Google OAuth proxy) that also cover Claude's connector flow. Map each
-OAuth identity to its own VÖBB credentials (multi-account, ROADMAP M5).
-
-## Cloud instead of homelab
-
-Works the same (any small VM). Downsides: datacenter IP (may be treated differently by
-VÖBB - unverified), credentials leave your network, one more machine to patch.
+Works the same on any small VM. Downsides: a datacenter IP (VÖBB may treat it differently -
+unverified), credentials leave your network, one more machine to patch.
