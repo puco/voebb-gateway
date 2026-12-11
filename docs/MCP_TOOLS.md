@@ -7,21 +7,21 @@ model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCT
 
 | Tool | Annotations | Live cost | Notes |
 |---|---|---|---|
-| `search_catalog(query, formats?, limit=10, refresh=false)` | read-only | 2–3 on cache miss | formats: `book`, `e_book`, `e_audio`, `cd`, `dvd`, `blu_ray`, `console_game`, … |
+| `search_catalog(query, formats?, limit=10, refresh=false)` | read-only | 2–5 on cache miss | formats: `book`, `e_book`, `e_audio`, `cd`, `dvd`, `blu_ray`, `console_game`, … |
 | `get_item(item_id, refresh=false)` | read-only | 2 on miss | per-branch copies |
-| `get_account(refresh=false)` | read-only | 2–6 on miss | loans with `days_left`, `renewal_blocked`, summary |
-| `renew_loans(barcodes?, dry_run=true)` | destructive | 3–7 | dry run = "verlängerbar?" check |
+| `get_account(refresh=false)` | read-only | 4–9 on miss | loans with `days_left`, `renewal_blocked`, summary |
+| `renew_loans(barcodes?, dry_run=true)` | destructive | 6–11 | dry run = "verlängerbar?" check |
 | `wishlist_list()` | read-only, local | 0 | last known availability |
 | `wishlist_add(item_id, title?, author?, note?, branches?)` | local write | 0 | checked by the poller |
 | `wishlist_remove(item_id)` | local write | 0 | |
 | `gateway_status()` | read-only, local | 0 | budget, breaker, recent events |
-| `plan_pickup(item_id)` | read-only | 1 on miss | options + fees for preferred branches (docs/PICKUP.md) |
+| `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |
 | `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
-| `list_reservations()` | read-only | 2–6 on miss | parser stubbed until M4 |
+| `list_reservations()` | read-only | 4–9 on miss | parser stubbed until M4 |
 | `reading_history(limit)` | read-only, local | 0 | loans seen by the poller |
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
-| `find_in_voebb(isbn \| title, author)` | read-only | 2 on miss | all editions, one VÖBB search |
-| `discover_books(query \| author \| subject \| similar_to_isbn)` | read-only | ≤ 3×2 | VÖBB check for the top 3 only |
+| `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
+| `discover_books(query \| author \| subject \| similar_to_isbn)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 

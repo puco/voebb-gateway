@@ -16,16 +16,16 @@ Status legend: ✅ done in the scaffold · ⬜ to do
   ISBN from VÖBB search results, find_in_voebb, discover_books, reading history,
   followed authors + weekly new-release alerts – docs/DISCOVERY.md
 
-## M1 – Make it work against the live site ⬜ (start here)
+## M1 – Make it work against the live site ✅ (2026-12-11)
 
 - ✅ `uv run python scripts/trace.py search "Kafka"` – live result list parses (2026-12-11)
 - ✅ `scripts/trace.py item AK03318824` (+ `AK34395705`) → `item.html`, `item_lent.html`
 - ✅ `parsers.parse_item_detail` (bibliographic rows + holdings table, header-driven); an item
   page costs 2 requests (permalink + redirect)
-- ⬜ Run `scripts/trace.py account` with your card; compare with fixtures; anonymise and add any
-  differences as new fixtures
-- ⬜ `pytest -m live` once; check `requests sent` matches the cost table in `client.py`
-- ⬜ Decide User-Agent (honest default vs. browser UA) after first live runs
+- ✅ `scripts/trace.py account` – live overview and loans match the fixtures (no new fixtures)
+- ✅ `pytest -m live -s` – costs measured, `client.py` table and `throttle.check` sizes corrected
+- ✅ User-Agent stays honest: `voebb-gateway/0.1 (personal use; <VOEBB_CONTACT>)` - served
+  without problems in the first live runs
 
 ## M2 – Deploy ⬜
 

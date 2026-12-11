@@ -9,13 +9,15 @@ Two independent aDIS sessions share one Throttle:
 Each session has its own lock: aDIS is a state machine, two flows must never
 interleave on the same session.
 
-Request cost of the main flows (budget planning, see docs/TRAFFIC_POLICY.md):
+Request cost of the main flows (budget planning, see docs/TRAFFIC_POLICY.md).
+Opening a session costs 1, every form step 2 (POST + its redirect); measured with
+``pytest -m live -s`` on 2026-12-11 where marked (m):
 
-    search                    2  (start + submit; +1 with format filter)
-    get_item                  1
-    account, fresh login      ~5 (start, *SBK, login POST + redirects, *SZA)
-    account, reused session   2  (*SBK, *SZA)
-    renew                     account + 1
+    search                    3 (m)  (start + submit; 2 on a reused session; +2 with format filter)
+    get_item                  2 (m)  (permalink + redirect)
+    account, fresh login      9 (m)  (start, *SBK, login POST, *SZA - each with redirects)
+    account, reused session   4      (*SBK, *SZA)
+    renew                     account + 2
 """
 
 from __future__ import annotations
@@ -123,7 +125,7 @@ class VoebbClient:
         without JS). No login required."""
         wanted = list(formats or [])
         async with self._public_lock:
-            self.throttle.check(2 + bool(wanted))
+            self.throttle.check(3 + 2 * bool(wanted))
             for attempt in (1, 2):
                 page = await self._ensure_search_box()
                 page = await self._public_session.submit(
@@ -232,7 +234,7 @@ class VoebbClient:
             button = loans_page.find_submit(label)
             if button is None:
                 raise AdisError(f"'{label}' button not found on the loans page")
-            self.throttle.check(1)
+            self.throttle.check(2)  # POST + redirect
             # What a click submits, see mjsInitButtonForElement() in aDISMain.js
             controls = [
                 *(("$RTable_checkbox[]", before[b].checkbox) for b in wanted),
@@ -338,7 +340,7 @@ class VoebbClient:
         await self._drop_account(logout=False)
         if self.credentials is None:
             raise AuthError("no VÖBB credentials configured")
-        self.throttle.check(5)  # don't start a login we can't finish
+        self.throttle.check(9)  # login + loans page: don't start what we can't finish
         self._account = self._new_session()
         await self._account.start()
         page = await self._account.navigate(SCREEN_ACCOUNT)

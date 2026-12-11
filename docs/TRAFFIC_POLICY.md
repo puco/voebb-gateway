@@ -31,12 +31,15 @@ When limited, the gateway serves **stale cache with a warning** (up to 7 days) i
 
 ## Expected daily footprint (estimate - measure via `/api/v1/status`)
 
+Per-flow costs measured live on 2026-12-11 (`pytest -m live -s`): search 3, item 2,
+fresh login + loans 9. Every aDIS form step is a POST plus a redirect.
+
 | Source | Requests/day |
 |---|---|
-| Account poll 2×/day (fresh login ≈ 6) | ~12 |
-| Wishlist: 20 items × ~2 checks/day (opening hours only, ≥ 6 h apart) × 1 | ~40 |
-| Interactive: 10 searches (2) + 10 item lookups (1) | ~30 |
-| **Total** | **~80–100** |
+| Account poll 2×/day (fresh login + loans = 9) | ~18 |
+| Wishlist: 20 items × ~2 checks/day (opening hours only, ≥ 6 h apart) × 2 | ~80 |
+| Interactive: 10 searches (3) + 10 item lookups (2) | ~50 |
+| **Total** | **~150** |
 
 ## Other services (discovery)
 
