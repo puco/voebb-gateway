@@ -106,7 +106,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 - ✅ OAuth for `/mcp` (FastMCP OIDC proxy in front of Pocket ID, group check, DCR for Claude
   connectors); static token still accepted - docs/DEPLOYMENT.md §6. Real claude.ai handshake still to verify.
-- ✅ Daily canary: one known search + item page (~5 req), `canary_failed` event + notification,
+- ✅ Daily canary (opt-in, `VOEBB_CANARY_ENABLED`): one known search + item page (~5 req), `canary_failed` event + notification,
   shown on `/web/status` (docs/TRAFFIC_POLICY.md)
 - ⏸ HA add-on packaging / custom integration on top of the REST API (with M3)
 - ⏸ Write to VÖBB about the project; ask about an official API (once polished)

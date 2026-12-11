@@ -204,7 +204,7 @@ class Settings(BaseSettings):
     new_releases_time: time = time(10, 10)
 
     # --- daily canary (ROADMAP M5): one search + one item page, ~5 requests ---------
-    canary_enabled: bool = True
+    canary_enabled: bool = False  # opt-in: for whoever maintains the parsers, not every install
     canary_time: time = time(6, 50)
     canary_query: str = "Kafka Der Process"  # any stable title with several editions
     canary_item: str = "AK03318824"  # a public catalogue record that should stay put

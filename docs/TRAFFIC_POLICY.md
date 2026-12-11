@@ -52,7 +52,9 @@ search (`VOEBB_CANARY_QUERY`) and one item page (`VOEBB_CANARY_ITEM`) are read l
 background requests - and checked for ids, titles and copies with a branch. A parse failure
 becomes a `canary_failed` event plus a notification (ntfy / HA webhook) and shows on
 `/web/status` (with a "Check now" button); traffic limits and network errors count as skipped.
-`VOEBB_CANARY_ENABLED=false` turns it off.
+**Opt-in** (`VOEBB_CANARY_ENABLED=true`): it is meant for whoever maintains the parsers. Other
+installs rely on a new release when VÖBB changes and don't need to ping VÖBB daily; the
+"Check now" button on `/web/status` works either way.
 
 ## Other services (discovery)
 
