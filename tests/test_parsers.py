@@ -3,16 +3,21 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from bs4 import BeautifulSoup
 
 from voebb import ParseError
 from voebb.models import Format
 from voebb.parsers import (
     _availability,
     format_checkbox_ids,
+    next_page_control,
     parse_account_summary,
+    parse_hit_count,
     parse_item_detail,
     parse_loans,
+    parse_scope_options,
     parse_search_results,
+    split_platform,
 )
 from voebb.session import Page
 
@@ -168,3 +173,69 @@ class TestItemDetail:
     def test_other_screen_raises(self):
         with pytest.raises(ParseError, match="Titel"):
             parse_item_detail(soup("search.html"), "AK03318824")
+
+
+class TestGames:
+    """Scoped search 'Nintendo Switch' at one branch, Medienart = Konsolenspiel (2026-12-11)."""
+
+    def test_result_page_with_platform_and_ean(self):
+        results = parse_search_results(soup("games_switch.html"))
+        assert len(results) == 22  # page size
+        neva = next(r for r in results if r.item_id == "AK35347153")
+        assert neva.title == "Neva : [Nintendo Switch]"
+        assert neva.media_type == "Konsolenspiel"
+        assert neva.available is True
+        assert neva.ean == "5056635612175"
+        assert neva.isbn == ""
+        assert split_platform(neva.title) == ("Neva", "switch")
+
+    def test_hit_count_and_next_page(self):
+        first, second = soup("games_switch.html"), soup("games_switch_p2.html")
+        assert parse_hit_count(first) == 132
+        assert next_page_control(first) == "$Toolbar_3"
+        assert [r.position for r in parse_search_results(second)][:2] == [23, 24]
+
+    def test_last_page_has_no_next(self):
+        page = html("games_switch.html").replace(
+            'title="nächster" class="toolbar_img"', 'title="nächster" class="toolbar_img_dis"'
+        )
+        assert next_page_control(BeautifulSoup(page, "lxml")) is None
+
+    def test_scope_options(self):
+        scopes = parse_scope_options(soup("start.html"))
+        assert scopes[:2] == ["Überall suchen", "Bibliotheksbestand"]
+        assert "Pankow: Bibliothek am Wasserturm" in scopes
+        assert "Bitte auswählen" not in scopes
+        assert "Pankow: Bibliothek am Wasserturm" in parse_scope_options(soup("games_switch.html"))
+
+    @pytest.mark.parametrize(
+        ("title", "expected"),
+        [
+            ("Pikmin 4 : [Nintendo Switch]", ("Pikmin 4", "switch")),
+            ("Splatoon raiders : [Nintendo Switch 2]", ("Splatoon raiders", "switch2")),
+            ("Kukoos : lost pets ; [Nintendo Switch]", ("Kukoos : lost pets", "switch")),
+            (
+                "Gigantosaurus : Das Spiel [Nintendo Switch]",
+                ("Gigantosaurus : Das Spiel", "switch"),
+            ),
+            ("Neva : [PlayStation 5]", ("Neva", "ps5")),
+            ("Konsolenspiele für Nintendo Switch", ("Konsolenspiele für Nintendo Switch", "")),
+            ("Die Verwandlung", ("Die Verwandlung", "")),
+        ],
+    )
+    def test_split_platform(self, title, expected):
+        assert split_platform(title) == expected
+
+    def test_switch2_on_second_page(self):
+        results = parse_search_results(soup("games_switch_p2.html"))
+        platforms = {r.item_id: split_platform(r.title)[1] for r in results}
+        assert platforms["AK35539624"] == "switch2"
+
+    def test_game_item_page(self):
+        item = parse_item_detail(soup("item_game.html"), "AK35347153")
+        assert item.title == "Neva : [Nintendo Switch]"
+        assert item.media_type == "Konsolenspiel"
+        here = [c for c in item.copies if c.branch == "Pankow: Bibliothek am Wasserturm"]
+        assert here and here[0].available
+        assert "4 Wochen" in here[0].order_info
+        assert any("nicht bestellbar" in c.order_info for c in item.copies)

@@ -39,6 +39,8 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `series_overview(series?, volumes?, author?, account?, branches?, max_checks=12)` | read-only | ~5 per checked volume (cached) | each volume: `on_loan` / `at_your_libraries` / `elsewhere` / `all_lent` / `not_in_voebb`; loans cost 0; pass `volumes` (number + title) when known |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
+| `list_games(platform?, available_only=true, branch?, limit=60)` | read-only, local | 0 | games index of the household's branches (docs/GAMES.md); `platform`: `switch` (default setting), `switch2`, `all`, …; `as_of` = oldest branch scan |
+| `refresh_games(branch?)` | open-world, not destructive | ~5–25 | rescan one branch (default: the stalest), at most once a day per branch |
 
 ## Example conversations this enables
 
@@ -52,6 +54,8 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
   → Claude reads the photo, lists the volumes it knows → `series_overview(volumes=[…], account="laura")`
   → `wishlist_add(item_id, account="laura")` for the missing ones (`branches` default to
   none in MCP - pass the person's libraries to alert only there).
+- "Which Switch games can we borrow at Wasserturm right now?" → `list_games(branch="Wasserturm")`
+  → "keep an eye on Mario Kart" → `wishlist_add(item_id)`.
 - "Get it to my library." → `plan_pickup` → `order_item(dry_run=true)` → confirm fee → `order_item(dry_run=false)`.
 
 ## Design rules for new tools

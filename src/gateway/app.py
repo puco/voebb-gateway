@@ -31,6 +31,7 @@ from .auth import BearerAuthMiddleware
 from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
+from .games import GamesService
 from .mcp_auth import build_mcp_auth
 from .mcp_server import build_mcp
 from .notify import Notifier
@@ -147,9 +148,10 @@ def create_app(
     discovery = discovery or DiscoveryService(settings, service, build_lookup(settings))
     covers = covers or build_covers(settings, service, discovery)
     places = places or Places(settings, service.store)
-    poller = Poller(service, settings, discovery, covers)
+    games = GamesService(service)
+    poller = Poller(service, settings, discovery, covers, games)
 
-    mcp = build_mcp(service, discovery)
+    mcp = build_mcp(service, discovery, games)
     hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]
     if mcp_auth := build_mcp_auth(settings):  # OAuth for Claude connectors (docs/DEPLOYMENT.md)
         mcp.auth = mcp_auth
@@ -195,6 +197,7 @@ def create_app(
     app.state.poller = poller
     app.state.covers = covers
     app.state.places = places
+    app.state.games = games
 
     @app.get("/", include_in_schema=False)
     async def root() -> Response:

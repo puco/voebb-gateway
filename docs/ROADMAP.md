@@ -94,13 +94,16 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ⬜ "New in the library" feed – find out what VÖBB offers (Neuerwerbungen search / list)
 - ⏸ HA barcode scan (postponed with M3)
 
-## M7 – Console games (Nintendo Switch) ⬜ – in progress (docs/GAMES.md)
+## M7 – Console games (Nintendo Switch) ✅ (docs/GAMES.md "As built")
 
-- ⬜ Trace `search "Nintendo Switch"` with the Konsolenspiel facet and a branch scope → fixtures
-- ⬜ Branch-scoped search in `VoebbClient.search(scope=…)`; platform parsing (Switch vs. Switch 2)
-- ⬜ `games` table + weekly background seed queries (background budget, spread out)
-- ⬜ `list_games` / `refresh_games` tools, `GET /api/v1/games`, HA sensor
-- ⬜ Check whether games can be ordered/transported or only borrowed at the owning branch
+- ✅ Traced the branch-scoped search + Konsolenspiel facet + "nächster" paging → fixtures
+  (`games_switch*.html`, `item_game.html`)
+- ✅ `VoebbClient.search(scope=…, max_pages=…)`, `search_scopes()`; platform parsing (Switch vs. Switch 2)
+- ✅ `games` / `game_scans` tables (schema v4) + weekly background scans (one branch per tick, background budget)
+- ✅ `list_games` / `refresh_games` tools, `GET /api/v1/games`, `/web/games` with ♡ wishlist
+- ✅ Games can be ordered ("Bestellwunsch möglich"), 4-week loan; no special case in `plan_pickup`
+- ⬜ Game covers: VÖBB's `/vlb/cover/<ean>` refused direct requests (403/404) - off by default
+- ⬜ HA package sensor for `/api/v1/games` (example in docs/HOME_ASSISTANT.md)
 
 ## M5 – Hardening & sharing ⬜
 

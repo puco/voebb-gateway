@@ -25,6 +25,20 @@ renaming the sensors, e.g. `sensor.vobb_anna_loans`. `GET /api/v1/family/due?day
 everyone's loans due soon (each with `account` and `display_name`) for one family card.
 `GET /api/v1/accounts` lists the configured names.
 
+**Switch games on the shelf** (docs/GAMES.md): `GET /api/v1/games?available=true` returns
+`count` and `games[]` (title, platform, `available_at`) from the games index – no VÖBB request:
+
+```yaml
+rest:
+  - resource: http://voebb-gateway:8080/api/v1/games?available=true
+    headers: { Authorization: !secret voebb_auth_header }
+    scan_interval: 3600
+    sensor:
+      - name: "VÖBB Switch games available"
+        value_template: "{{ value_json.count }}"
+        json_attributes: [games, as_of]
+```
+
 ### Gateway → HA alerts
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts

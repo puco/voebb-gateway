@@ -15,7 +15,7 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4  # v4: games index (docs/GAMES.md)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -32,6 +32,32 @@ CREATE TABLE IF NOT EXISTS events (
     payload  TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+"""
+
+# Games index (v4, docs/GAMES.md): catalogue data, shared by everyone. One row per title and
+# search scope (branch); availability is the result list's label for that branch.
+GAME_TABLES = """
+CREATE TABLE IF NOT EXISTS games (
+    item_id       TEXT NOT NULL,
+    branch        TEXT NOT NULL,                 -- VÖBB search scope, e.g. 'Pankow: Bibliothek am Wasserturm'
+    title         TEXT NOT NULL,
+    platform      TEXT NOT NULL DEFAULT '',      -- switch, switch2, ps5, ...
+    year          TEXT NOT NULL DEFAULT '',
+    ean           TEXT NOT NULL DEFAULT '',
+    available     INTEGER,                       -- NULL = unknown
+    availability  TEXT NOT NULL DEFAULT '',
+    first_seen    REAL NOT NULL,
+    last_seen     REAL NOT NULL,
+    PRIMARY KEY (item_id, branch)
+);
+CREATE TABLE IF NOT EXISTS game_scans (
+    branch       TEXT PRIMARY KEY,
+    started_at   REAL NOT NULL,                  -- last attempt (rate limit)
+    finished_at  REAL,                           -- last successful scan
+    hits         INTEGER NOT NULL DEFAULT 0,
+    complete     INTEGER NOT NULL DEFAULT 0,     -- all result pages read
+    error        TEXT
+);
 """
 
 # Per-person tables (v3: keyed by account, docs/MULTI_ACCOUNT.md).
@@ -180,6 +206,7 @@ class Store:
             await self._migrate_v2_to_v3()
         for ddl in ACCOUNT_TABLES.values():
             await db.execute(ddl)
+        await db.executescript(GAME_TABLES)  # v3 -> v4: new tables only
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -432,6 +459,87 @@ class Store:
             "WHERE account = ? AND name = ?",
             (time.time(), json.dumps(known), account, name),
         )
+        await self.db.commit()
+
+    # ------------------------------------------------------------------ games
+
+    async def games_upsert(self, branch: str, games: list[dict[str, Any]], now: float) -> None:
+        """Insert/update the titles one scan of ``branch`` found (``last_seen = now``)."""
+        for g in games:
+            await self.db.execute(
+                """INSERT INTO games (item_id, branch, title, platform, year, ean, available,
+                                      availability, first_seen, last_seen)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(item_id, branch) DO UPDATE SET
+                     title = excluded.title, platform = excluded.platform,
+                     year = excluded.year, ean = excluded.ean, available = excluded.available,
+                     availability = excluded.availability, last_seen = excluded.last_seen""",
+                (
+                    g["item_id"],
+                    branch,
+                    g["title"],
+                    g.get("platform", ""),
+                    g.get("year", ""),
+                    g.get("ean", ""),
+                    None if g.get("available") is None else int(g["available"]),
+                    g.get("availability", ""),
+                    now,
+                    now,
+                ),
+            )
+        await self.db.commit()
+
+    async def games_prune(self, branch: str, before: float) -> int:
+        """Drop ``branch`` rows a complete scan did not see any more."""
+        cur = await self.db.execute(
+            "DELETE FROM games WHERE branch = ? AND last_seen < ?", (branch, before)
+        )
+        await self.db.commit()
+        return cur.rowcount
+
+    async def games(
+        self, platforms: list[str] | None = None, branches: list[str] | None = None
+    ) -> list[dict[str, Any]]:
+        """Rows of the games index (one per title and branch), title order."""
+        sql, args = "SELECT * FROM games WHERE 1 = 1", []
+        if platforms:
+            sql += f" AND platform IN ({','.join('?' * len(platforms))})"
+            args += platforms
+        if branches:
+            sql += f" AND branch IN ({','.join('?' * len(branches))})"
+            args += branches
+        async with self.db.execute(sql + " ORDER BY title COLLATE NOCASE, branch", args) as cur:
+            rows = await cur.fetchall()
+        return [
+            {**dict(r), "available": None if r["available"] is None else bool(r["available"])}
+            for r in rows
+        ]
+
+    async def game_scans(self) -> dict[str, dict[str, Any]]:
+        async with self.db.execute("SELECT * FROM game_scans") as cur:
+            return {r["branch"]: dict(r) for r in await cur.fetchall()}
+
+    async def game_scan_started(self, branch: str, now: float) -> None:
+        await self.db.execute(
+            """INSERT INTO game_scans (branch, started_at) VALUES (?, ?)
+               ON CONFLICT(branch) DO UPDATE SET started_at = excluded.started_at""",
+            (branch, now),
+        )
+        await self.db.commit()
+
+    async def game_scan_finished(
+        self, branch: str, *, hits: int = 0, complete: bool = False, error: str | None = None
+    ) -> None:
+        if error is not None:
+            await self.db.execute(
+                "UPDATE game_scans SET error = ? WHERE branch = ?", (error, branch)
+            )
+        else:
+            await self.db.execute(
+                """UPDATE game_scans SET finished_at = ?, hits = ?, complete = ?, error = NULL
+                   WHERE branch = ?""",
+                (time.time(), hits, int(complete), branch),
+            )
         await self.db.commit()
 
     # ----------------------------------------------------------------- events

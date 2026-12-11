@@ -13,7 +13,9 @@ Request cost of the main flows (budget planning, see docs/TRAFFIC_POLICY.md).
 Opening a session costs 1, every form step 2 (POST + its redirect); measured with
 ``pytest -m live -s`` on 2026-12-11 where marked (m):
 
-    search                    3 (m)  (start + submit; 2 on a reused session; +2 with format filter)
+    search                    3 (m)  (start + submit; 2 on a reused session; +2 with format filter;
+                                     +2 (m) per further result page, 22 hits a page)
+    search_scopes             0-1    (the start page's scope dropdown; 0 on a reused session)
     get_item                  2 (m)  (permalink + redirect)
     account, fresh login      9 (m)  (start, *SBK, login POST, *SZA - each with redirects)
     account, reused session   4      (*SBK, *SZA)
@@ -32,7 +34,14 @@ from dataclasses import dataclass, field
 import httpx
 from bs4 import Tag
 
-from .errors import AdisError, AuthError, NotSupportedYet, SessionExpired, UnknownItem
+from .errors import (
+    AdisError,
+    AuthError,
+    NotSupportedYet,
+    SessionExpired,
+    UnknownItem,
+    UnknownScope,
+)
 from .models import (
     Account,
     Format,
@@ -45,18 +54,22 @@ from .models import (
 )
 from .parsers import (
     format_checkbox_ids,
+    next_page_control,
     parse_account_summary,
+    parse_hit_count,
     parse_item_detail,
     parse_loans,
+    parse_scope_options,
     parse_search_results,
 )
-from .session import SCREEN_ACCOUNT, SCREEN_LOANS, AdisSession, Page, attr, item_url
+from .session import SCREEN_ACCOUNT, SCREEN_LOANS, AdisSession, Page, attr, cover_url, item_url
 from .throttle import Throttle
 
 log = logging.getLogger(__name__)
 
 RENEW_BUTTON = "Markierte Medien verlängern"
 CHECK_BUTTON = "Markierte Medien verlängerbar?"
+SCOPE_ALL = "Überall suchen"  # the search box's default scope
 
 DEFAULT_USER_AGENT = "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
 
@@ -119,27 +132,86 @@ class VoebbClient:
     # ================================================================ catalogue
 
     async def search(
-        self, query: str, formats: Iterable[Format] | None = None, limit: int = 20
+        self,
+        query: str,
+        formats: Iterable[Format] | None = None,
+        limit: int = 20,
+        *,
+        scope: str = "",
+        max_pages: int = 1,
     ) -> list[SearchResult]:
-        """Catalogue search (first result page only - aDIS renders no pagination
-        without JS). No login required."""
+        """Catalogue search. No login required.
+
+        ``scope`` limits it to one branch (a value of :meth:`search_scopes`); the result
+        list's availability then refers to that branch. ``max_pages`` > 1 follows the
+        list's 'nächster' image button (22 hits a page, 2 requests each, works without
+        JS) until the hit count is reached.
+        """
         wanted = list(formats or [])
+        max_pages = max(1, max_pages)
         async with self._public_lock:
-            self.throttle.check(3 + 2 * bool(wanted))
+            self.throttle.check(3 + 2 * bool(wanted) + 2 * (max_pages - 1))
+            controls = {"$Autosuggest": query, "$Button": "Suchen"}
             for attempt in (1, 2):
                 page = await self._ensure_search_box()
-                page = await self._public_session.submit(
-                    {"$Autosuggest": query, "$Button": "Suchen"}
-                )
+                if scope and scope not in parse_scope_options(page.soup):
+                    self._public_used = time.monotonic()  # the open page stays reusable
+                    raise UnknownScope(f"unknown search scope {scope!r}")
+                form = self._public_session.form
+                if scope or (form is not None and "$Select" in form.fields):
+                    # a reused result page keeps the previous search's scope selected
+                    controls["$Select"] = scope or SCOPE_ALL
+                page = await self._public_session.submit(controls)
                 results = parse_search_results(page.soup)
                 if not results and page.is_start_page and attempt == 1:
                     await self._reset_public()  # expired session bounced us home
                     continue
                 break
             if wanted and results:
-                results = await self._filter_formats(page, wanted)
+                page, results = await self._filter_formats(page, wanted)
+            if max_pages > 1 and results:
+                results = await self._more_pages(page, results, max_pages - 1)
             self._public_used = time.monotonic()
             return results[:limit]
+
+    async def search_scopes(self) -> list[str]:
+        """The search scopes VÖBB offers ('Überall suchen', 'Bibliotheksbestand', one per
+        branch such as 'Pankow: Bibliothek am Wasserturm'). 0-1 requests."""
+        async with self._public_lock:
+            page = await self._ensure_search_box()
+            self._public_used = time.monotonic()
+            return parse_scope_options(page.soup)
+
+    async def cover_image(self, code: str) -> tuple[bytes, str] | None:
+        """The catalogue's cover image for an EAN/ISBN-13 (``/vlb/cover/<code>/s``), 1 request.
+        For media without an ISBN (games) - books get theirs from DNB/Open Library."""
+        if not (code.isdigit() and len(code) == 13):
+            raise ValueError(f"not an EAN-13: {code!r}")
+        async with self._public_lock:
+            if self._public is None:
+                self._public = self._new_session()
+            return await self._public.fetch_image(cover_url(code))
+
+    async def _more_pages(
+        self, page: Page, results: list[SearchResult], pages: int
+    ) -> list[SearchResult]:
+        """Follow 'nächster' up to ``pages`` times. Stops at the hit count, on the last
+        page, or when a page brings nothing new - never loops."""
+        total = parse_hit_count(page.soup)
+        seen = {r.position for r in results}
+        for _ in range(pages):
+            if total is not None and len(seen) >= total:
+                break
+            button = next_page_control(page.soup)
+            if button is None:
+                break
+            page = await self._public_session.submit({f"{button}.x": "1", f"{button}.y": "1"})
+            fresh = [r for r in parse_search_results(page.soup) if r.position not in seen]
+            if not fresh:
+                break
+            results.extend(fresh)
+            seen.update(r.position for r in fresh)
+        return results
 
     async def get_item(self, item_id: str) -> ItemDetail:
         """Title detail page with per-branch copies (2 requests: permalink + its redirect)."""
@@ -181,17 +253,19 @@ class VoebbClient:
             await self._public.aclose()
         self._public = self._new_session()
 
-    async def _filter_formats(self, page: Page, formats: list[Format]) -> list[SearchResult]:
+    async def _filter_formats(
+        self, page: Page, formats: list[Format]
+    ) -> tuple[Page, list[SearchResult]]:
         boxes = format_checkbox_ids(page.soup, formats)
         if not boxes:
-            return []
+            return page, []
         button = page.soup.find("input", attrs={"value": "Filtern"})
         if not isinstance(button, Tag):
             raise AdisError("result list has a filter tree but no 'Filtern' button")
         page = await self._public_session.submit(
             {"$CbTree_text": boxes, attr(button, "name"): "Filtern"}
         )
-        return parse_search_results(page.soup)
+        return page, parse_search_results(page.soup)
 
     # ================================================================== account
 

@@ -45,6 +45,8 @@ SCREEN_ACCOUNT = "*SBK"  # Mein Konto
 SCREEN_LOANS = "*SZA"  # Mein Konto - Ausleihen
 
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+MIN_IMAGE_BYTES = 500
+IMAGE_ACCEPT = "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8"
 
 # Set to True (e.g. by the gateway poller) to mark requests as background work,
 # which may only use Throttle.background_share of the daily budget.
@@ -62,6 +64,11 @@ def attr(tag: Tag | None, name: str, default: str = "") -> str:
     if isinstance(value, list):
         return " ".join(str(v) for v in value)
     return default if value is None else str(value)
+
+
+def cover_url(code: str, size: str = "s") -> str:
+    """Cover image the result list shows (VLB, by EAN/ISBN-13), size as on the result list."""
+    return f"{BASE_URL}/vlb/cover/{code}/{size}"
 
 
 def item_url(item_id: str) -> str:
@@ -233,7 +240,24 @@ class AdisSession:
         referer: str | None = None,
         idempotent: bool = True,
     ) -> Page:
-        headers: dict[str, str] = {}
+        response = await self._exchange(
+            method, url, data=data, referer=referer, idempotent=idempotent
+        )
+        return self._absorb(Page(str(response.url), response.text))
+
+    async def _exchange(
+        self,
+        method: str,
+        url: str,
+        *,
+        data: list[tuple[str, str]] | None = None,
+        referer: str | None = None,
+        idempotent: bool = True,
+        missing_ok: bool = False,
+        accept: str | None = None,
+    ) -> httpx.Response:
+        """The only HTTP call site. ``missing_ok``: a 404 is an answer, not a failure."""
+        headers: dict[str, str] = {"Accept": accept} if accept else {}
         content: bytes | None = None
         if data is not None:
             # Encode ourselves: keeps repeated fields ($RTable_checkbox[]) in order.
@@ -241,7 +265,8 @@ class AdisSession:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         if referer:
             headers["Referer"] = referer
-            headers["Origin"] = BASE_URL
+            if data is not None:  # browsers send Origin on POSTs, not on image GETs
+                headers["Origin"] = BASE_URL
         attempt = 0
         while True:
             error: NetworkError | None = None
@@ -260,13 +285,16 @@ class AdisSession:
                         retry_after = _retry_after(response)
                         self.throttle.failure(retry_after=retry_after)
                         error = NetworkError(f"{method} {url} -> HTTP {response.status_code}")
+                    elif response.status_code == 404 and missing_ok:
+                        self.throttle.success()
+                        return response
                     elif response.status_code >= 400:
                         # 403 & co. may mean we are being blocked: count it, never retry
                         self.throttle.failure()
                         raise NetworkError(f"{method} {url} -> HTTP {response.status_code}")
                     else:
                         self.throttle.success()
-                        return self._absorb(Page(str(response.url), response.text))
+                        return response
             # Only replay requests that cannot change the account (navigation).
             if not idempotent or attempt >= self.max_retries:
                 raise error
@@ -288,6 +316,22 @@ class AdisSession:
 
     async def get(self, url: str) -> Page:
         return await self._request("GET", url)
+
+    async def fetch_image(self, url: str) -> tuple[bytes, str] | None:
+        """A static image (catalogue cover) on voebb.de, through the throttle like any page.
+        Does not touch the form state. None when it is missing or not a real image."""
+        if not url.startswith(BASE_URL + "/"):
+            raise AdisError(f"not a voebb.de URL: {url}")
+        # like the <img> on a result list: with the catalogue as referer (hotlink check)
+        response = await self._exchange(
+            "GET", url, referer=START_URL, missing_ok=True, accept=IMAGE_ACCEPT
+        )
+        kind = response.headers.get("content-type", "").split(";")[0].strip()
+        if response.status_code != 200 or not kind.startswith("image/") or "svg" in kind:
+            return None
+        if len(response.content) < MIN_IMAGE_BYTES:  # 1x1 placeholders
+            return None
+        return response.content, kind
 
     async def submit(
         self,

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _("Games") }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="row games-head">
+    <h2>{{ _("Console games") }}</h2>
+    <form class="row inline" method="get" action="/web/games">
+      {% if index.branches|length > 1 %}
+      <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
+        <option value="">{{ _("all my libraries") }}</option>
+        {% for b in index.branches %}<option value="{{ b.branch }}" {{ 'selected' if b.branch == branch }}>{{ b.short }}</option>{% endfor %}
+      </select>{% endif %}
+      {% if platforms|length > 1 %}
+      <select name="platform" aria-label="{{ _('Platform') }}" onchange="this.form.submit()">
+        <option value="">{{ _("my consoles") }}</option>
+        {% for code, label in platforms %}<option value="{{ code }}" {{ 'selected' if code == platform }}>{{ label }}</option>{% endfor %}
+      </select>{% endif %}
+      <nav class="views" aria-label="{{ _('Show') }}">
+        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'all': ''}|urlencode }}" class="{{ 'on' if not show_all }}">{{ _("On the shelf") }}</a>
+        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'all': '1'}|urlencode }}" class="{{ 'on' if show_all }}">{{ _("All") }}</a>
+      </nav>
+      <noscript><button>{{ _("Show") }}</button></noscript>
+    </form>
+  </div>
+  <p class="muted">{{ ngettext("{n} game", "{n} games", index.games|length) }} · {{ platform_names }}
+    · {{ _("Games are lent for 4 weeks at the service desk.") }}</p>
+  {% if index.games %}
+  <div class="loan-grid game-grid">
+    {% for g in index.games %}
+    {% set here_av = g.available_at|length > 0 %}
+    <article class="loan game {{ 'is-off' if not here_av }}">
+      <div class="cover-wrap">
+        {% if g.ean and g.ean in covers %}<img src="/web/game-cover/{{ g.ean }}" alt="" loading="lazy">
+        {% else %}<div class="nocover big" aria-hidden="true">{{ icon("console", 34) }}</div>{% endif %}
+        <span class="platform-tag">{{ g.platform_label }}</span>
+      </div>
+      <div class="body">
+        <b><a href="/web/item/{{ g.item_id }}">{{ g.title }}</a></b>
+        {% if g.year %}<span class="muted small">{{ g.year }}</span>{% endif %}
+        <ul class="facts">
+          {% for b in g.branches %}
+          <li class="{{ 'ok' if b.available else 'muted' }}">{{ icon("library") }}<span>{{ b.short }} · {% if b.available %}{{ _("on the shelf") }}{% elif b.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+        {% if people %}
+        <form class="inline wish" method="post" action="/web/wishlist">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+          <input type="hidden" name="item_id" value="{{ g.item_id }}"><input type="hidden" name="title" value="{{ g.title }}">
+          <input type="hidden" name="account" value="{{ who }}">
+          {% if g.item_id in wished %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥ {{ _("Watching") }}</button>
+          {% else %}<button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>{% endif %}
+        </form>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% elif index.branches %}
+  <p class="empty">{{ _("No games on the shelf right now.") if not show_all else _("Nothing found.") }}</p>
+  {% else %}
+  <p class="empty">{{ _("The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).") }}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ _("Libraries in the index") }}</h2>
+  {% if index.branches %}
+  <ul class="game-branches">
+    {% for b in index.branches %}
+    <li>{{ b.branch|branch }} · <span class="muted">{% if b.scanned_at %}{{ _("scanned {when}", when=b.ago) }}{% else %}{{ _("not scanned yet") }}{% endif %}{% if b.error %} · <span class="warn">{{ b.error }}</span>{% endif %}</span>
+      <form class="inline" method="post" action="/web/games/refresh">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ b.branch }}">
+        <button class="small" title="{{ _('At most once a day per library') }}">{{ icon("renew") }} {{ _("Rescan") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">{{ _("None yet.") }}</p>{% endif %}
+  <p class="muted small">{{ _("Your preferred libraries are scanned weekly. A Switch, Switch OLED or Lite plays Switch games only; Switch 2 titles are listed when VOEBB_GAME_PLATFORMS includes switch2.") }}</p>
+</section>
+{% endblock %}
