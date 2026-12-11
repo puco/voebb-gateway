@@ -96,7 +96,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 ## M5 – Hardening & sharing ⬜
 
-- ⬜ OAuth (FastMCP auth provider) instead of static token
+- ✅ OAuth for `/mcp` (FastMCP OIDC proxy in front of Pocket ID, group check, DCR for Claude connectors); static token still accepted - docs/DEPLOYMENT.md §6. Real claude.ai handshake still to verify.
 - ⬜ HA add-on packaging / custom integration on top of the REST API
 - ⬜ Daily "canary" parse of a known catalogue page → `parse_error` alert before you notice
 - ⬜ Write to VÖBB about the project; ask about an official API

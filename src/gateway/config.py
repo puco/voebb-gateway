@@ -128,6 +128,16 @@ class Settings(BaseSettings):
     # Trusted LAN only: requests to the LAN address skip the login (docs/WEB.md).
     web_no_login: bool = False
 
+    # --- OAuth for /mcp (Claude connector, docs/DEPLOYMENT.md §6) ----------------
+    # On when a dedicated Pocket ID client id is set; uses VOEBB_OIDC_ISSUER and
+    # VOEBB_OIDC_ALLOWED_GROUP. Pocket ID callback: <public url>/auth/callback
+    mcp_oidc_client_id: str = ""
+    mcp_oidc_client_secret: SecretStr = SecretStr("")  # empty = public client (PKCE only)
+    # Signs the gateway's own MCP tokens + encrypts the proxy state; default: client secret
+    mcp_oauth_signing_key: SecretStr = SecretStr("")
+    # Public base URL of the gateway (OAuth issuer, resource URL); default VOEBB_WEB_PUBLIC_URL
+    public_url: str = ""
+
     # --- storage ------------------------------------------------------------
     data_dir: Path = Path("./data")
 
@@ -238,6 +248,31 @@ class Settings(BaseSettings):
                     "web app (VOEBB_OIDC_ISSUER/CLIENT_ID or VOEBB_WEB_NO_LOGIN set) also needs: "
                     + ", ".join(missing)
                 )
+        if self.mcp_oauth_enabled:
+            key = (
+                self.mcp_oauth_signing_key.get_secret_value()
+                or self.mcp_oidc_client_secret.get_secret_value()
+            )
+            missing = [
+                name
+                for name, ok in (
+                    ("VOEBB_OIDC_ISSUER", bool(self.oidc_issuer)),
+                    (
+                        "VOEBB_PUBLIC_URL (or VOEBB_WEB_PUBLIC_URL)",
+                        self.public_base_url.startswith(("https://", "http://")),
+                    ),
+                    (
+                        "VOEBB_MCP_OIDC_CLIENT_SECRET or VOEBB_MCP_OAUTH_SIGNING_KEY (>= 32 chars)",
+                        len(key) >= 32,
+                    ),
+                    ("VOEBB_API_TOKEN", bool(self.api_token.get_secret_value())),
+                )
+                if not ok
+            ]
+            if missing:
+                raise ConfigError(
+                    "MCP OAuth (VOEBB_MCP_OIDC_CLIENT_ID set) also needs: " + ", ".join(missing)
+                )
         if self.web_no_login:
             host = (urlsplit(self.web_public_url).hostname or "").lower()
             if not is_lan_host(host) or host in {h.lower() for h in self.public_hosts}:
@@ -255,6 +290,14 @@ class Settings(BaseSettings):
     @property
     def web_enabled(self) -> bool:
         return self.oidc_enabled or self.web_no_login
+
+    @property
+    def mcp_oauth_enabled(self) -> bool:
+        return bool(self.mcp_oidc_client_id)
+
+    @property
+    def public_base_url(self) -> str:
+        return (self.public_url or self.web_public_url).rstrip("/")
 
     def _parse_accounts(self) -> dict[str, AccountConfig]:
         if not self.accounts:
@@ -343,6 +386,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "gateway.sqlite3"
+
+    @property
+    def mcp_oauth_dir(self) -> Path:
+        return self.data_dir / "mcp-oauth"
 
     @property
     def throttle_state_path(self) -> Path:

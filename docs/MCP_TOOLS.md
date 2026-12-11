@@ -1,7 +1,16 @@
 # MCP tools
 
-Endpoint: `https://<your-host>/mcp` (Streamable HTTP, stateless), header
-`Authorization: Bearer <VOEBB_API_TOKEN>`. Server instructions (sent on `initialize`) tell the
+Endpoint: `https://<your-host>/mcp` (Streamable HTTP, stateless).
+
+**Auth:** header `Authorization: Bearer <VOEBB_API_TOKEN>`, or - when
+`VOEBB_MCP_OIDC_CLIENT_ID` is set - OAuth 2.1 per the MCP authorization spec (protected
+resource metadata at `/.well-known/oauth-protected-resource/mcp`, dynamic client
+registration, PKCE), with login delegated to Pocket ID and the same `groups` rule as the web
+app. Unauthenticated requests get 401 with a `WWW-Authenticate` header pointing to the
+resource metadata. Setup: [DEPLOYMENT.md §6](DEPLOYMENT.md#6-connect-claude); code:
+`src/gateway/mcp_auth.py`.
+
+Server instructions (sent on `initialize`) tell the
 model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCTIONS` in
 `src/gateway/mcp_server.py`.
 
