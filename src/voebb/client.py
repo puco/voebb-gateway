@@ -30,8 +30,17 @@ from dataclasses import dataclass, field
 import httpx
 from bs4 import Tag
 
-from .errors import AdisError, AuthError, SessionExpired, UnknownItem
-from .models import Account, Format, ItemDetail, Loan, RenewResult, SearchResult
+from .errors import AdisError, AuthError, NotSupportedYet, SessionExpired, UnknownItem
+from .models import (
+    Account,
+    Format,
+    ItemDetail,
+    Loan,
+    OrderPreview,
+    RenewResult,
+    Reservation,
+    SearchResult,
+)
 from .parsers import (
     format_checkbox_ids,
     parse_account_summary,
@@ -255,6 +264,34 @@ class VoebbClient:
                 )
             )
         return results
+
+    # ============================================================ orders (M4)
+
+    async def reservations(self) -> list[Reservation]:
+        """Open reservations/orders ('Vormerkungen'/'Bestellungen') of the account.
+
+        TODO(M4): trace.py account -> click the 'Vormerkungen' entry on the overview
+        (page.find_link("Vormerkung")), save + anonymise the page, write
+        parsers.parse_reservations() header-driven like parse_loans().
+        """
+        raise NotSupportedYet("reading reservations is not implemented yet (ROADMAP M4)")
+
+    async def order(
+        self, item_id: str, pickup_branch: str, *, confirm: bool = False
+    ) -> OrderPreview:
+        """Order/reserve a title for pickup at ``pickup_branch``.
+
+        Intended flow (to be verified with scripts/trace.py, ROADMAP M4):
+          1. GET item permalink -> click 'Bestellen/Vormerken' (login if asked)
+          2. choose Ausgabeort = pickup_branch in the dropdown -> 'weiter'
+          3. confirmation page: parse fee + pickup -> return OrderPreview (confirm=False stops HERE)
+          4. confirm=True: submit the final button ONCE with idempotent=False, then verify via
+             reservations(); never retry - a duplicate order is a duplicate fee.
+        """
+        raise NotSupportedYet(
+            "placing orders is not implemented yet - the VÖBB order pages still need to be "
+            "captured (ROADMAP M4)"
+        )
 
     async def logout_if_idle(self, max_idle: float | None = None) -> bool:
         """Politely end an idle account session (call from a periodic task)."""

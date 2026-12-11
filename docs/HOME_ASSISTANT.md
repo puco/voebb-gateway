@@ -29,6 +29,14 @@ Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. 
 | `due_soon` | after an account poll, loans due within `VOEBB_DUE_SOON_DAYS` | `loans[]` |
 | `parse_error` | VÖBB page could not be parsed (site changed?) | – |
 | `auth_error` | login rejected | – |
+| `new_releases` | weekly: new titles by followed authors | `books[]` (title, isbn, in_voebb) |
+| `ordered` | an order was placed | `item_id`, `fee` |
+
+### Barcode scan → "is it in the library?"
+
+Scan an ISBN with the HA companion app (or any scanner that can call a URL) and call
+`GET /api/v1/lookup?isbn=<isbn>` from a script/automation; reply with a notification built from
+`voebb.in_catalogue`, `voebb.available_now` and `voebb.matches[0].title`.
 
 ## 2. Assist / voice via the MCP Client integration
 

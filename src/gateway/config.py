@@ -73,9 +73,32 @@ class Settings(BaseSettings):
 
     # --- safety -----------------------------------------------------------------
     allow_renew: bool = True
-    allow_reserve: bool = False  # reservations can cost a fee - opt in explicitly
+    allow_order: bool = False  # orders/reservations cost money - opt in explicitly
+    max_order_fee: float = 2.00  # refuse options more expensive than this
+    max_orders_per_day: int = 3
+    allow_home_delivery: bool = False
 
-    @field_validator("public_hosts", "active_weekdays", mode="before")
+    # --- pickup planner (docs/PICKUP.md) -------------------------------------------
+    # Ordered by preference; substring match against VÖBB branch names, e.g. "Pankow"
+    preferred_branches: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    fee_holding: float = 1.00
+    fee_transport: float = 1.00
+    fee_return_transport: float = 1.00
+    fee_home_delivery: float = 3.50
+
+    # --- discovery / book metadata (docs/DISCOVERY.md) ------------------------------
+    dnb_enabled: bool = True
+    openlibrary_enabled: bool = True
+    google_books_api_key: SecretStr = SecretStr("")  # optional; descriptions fallback
+    metadata_min_interval_seconds: float = 1.0  # per provider
+    metadata_daily_cap: int = 2000  # per provider, our own safety net
+    ttl_metadata: int = 30 * 24 * 3600
+    discovery_voebb_checks: int = 3  # max VÖBB lookups per discover call
+    new_releases_enabled: bool = True
+    new_releases_weekday: int = 0  # Monday
+    new_releases_time: time = time(10, 10)
+
+    @field_validator("public_hosts", "active_weekdays", "preferred_branches", mode="before")
     @classmethod
     def _split_list(cls, value: object) -> object:
         return _split(value)

@@ -2,7 +2,9 @@
 
 Self-hosted gateway for your **VÖBB** library account (Verbund der Öffentlichen Bibliotheken
 Berlins): an **MCP server** for Claude and a small **REST API** for Home Assistant, with
-background checks for due dates and a wishlist that alerts you when a title is on the shelf.
+background checks for due dates, a wishlist that alerts you when a title is on the shelf,
+a pickup planner for your preferred branches, and book discovery via open bibliographic
+data (German National Library, Open Library).
 
 VÖBB has no public API. The gateway drives the aDIS/BMS web catalogue over plain HTTP (no
 browser) through a strict traffic guard: one request at a time, a few seconds apart, a daily
@@ -19,9 +21,9 @@ poller (due, wishlist) ┘        └─► HA webhook / ntfy alerts
 ## Status
 
 Scaffold with working core: login, account & loans, renew (incl. dry-run check), catalogue
-search, wishlist, MCP + REST + poller, 48 offline tests against real anonymised VÖBB pages.
-**Item detail parsing (per-branch availability) is the next step** – see
-[docs/ROADMAP.md](docs/ROADMAP.md) M1.
+search (with ISBNs), wishlist, pickup planner, discovery (DNB / Open Library), reading history,
+followed authors, MCP + REST + poller – 87 offline tests. **Next:** item detail parsing (M1),
+then multiple named accounts (M2.5) – see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start (development)
 
@@ -50,6 +52,9 @@ Home Assistant: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
 | [docs/ADISWEB.md](docs/ADISWEB.md) | what we know about the aDIS protocol on voebb.de |
 | [docs/TRAFFIC_POLICY.md](docs/TRAFFIC_POLICY.md) | limits, TTLs, expected footprint |
 | [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md) | tool catalogue and rules for new tools |
+| [docs/PICKUP.md](docs/PICKUP.md) | pickup planner, VÖBB fees, order safety |
+| [docs/DISCOVERY.md](docs/DISCOVERY.md) | metadata providers, ISBN matching, followed authors |
+| [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) | design for family cards (next milestone) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | milestones and open questions |
 
 ## Credits

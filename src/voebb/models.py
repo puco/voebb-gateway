@@ -51,6 +51,7 @@ class SearchResult:
     available: bool | None = None  # None = unknown
     cover_url: str = ""
     url: str = ""  # permalink to the item page
+    isbn: str = ""  # ISBN-13, taken from the cover URL (/vlb/cover/<isbn>/s) - free, no request
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,3 +139,29 @@ class RenewResult:
     success: bool  # renewed (or: renewable, when check_only)
     message: str = ""  # VÖBB's note for this row
     checked_only: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Reservation:
+    """An open reservation/order ('Vormerkung' / 'Bestellung'). Parser: ROADMAP M4."""
+
+    title: str
+    pickup_branch: str = ""
+    status: str = ""  # raw text, e.g. "in Bearbeitung", "bereitgestellt bis 20.12."
+    ready: bool = False
+    ready_until: date | None = None
+    queue_position: int | None = None
+    item_id: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OrderPreview:
+    """What VÖBB shows on the order confirmation step, before the final click."""
+
+    item_id: str
+    title: str
+    pickup_branch: str
+    fee_text: str = ""  # raw, as shown by VÖBB
+    fee: float | None = None
+    pickup_options: tuple[str, ...] = ()  # entries of the Ausgabeort dropdown
+    placed: bool = False  # True only after the final confirmation was submitted

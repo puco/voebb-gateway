@@ -15,7 +15,7 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cache (
@@ -44,6 +44,22 @@ CREATE TABLE IF NOT EXISTS events (
     payload  TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+CREATE TABLE IF NOT EXISTS loan_history (
+    key           TEXT PRIMARY KEY,              -- barcode, or title|author when missing
+    title         TEXT NOT NULL,
+    author        TEXT NOT NULL DEFAULT '',
+    media_type    TEXT NOT NULL DEFAULT '',
+    library       TEXT NOT NULL DEFAULT '',
+    first_seen    REAL NOT NULL,
+    last_seen     REAL NOT NULL,
+    returned_at   REAL                           -- inferred: absent from a later poll
+);
+CREATE TABLE IF NOT EXISTS followed_authors (
+    name             TEXT PRIMARY KEY,
+    added_at         REAL NOT NULL,
+    last_checked_at  REAL,
+    known            TEXT NOT NULL DEFAULT '[]'  -- match keys of titles already reported
+);
 """
 
 
@@ -231,6 +247,68 @@ class Store:
         await self.db.commit()
         return before, await self.wishlist_get(item_id)
 
+    # ------------------------------------------------------------ loan history
+
+    async def history_record(self, loans: list[dict[str, str]]) -> None:
+        """Upsert the currently borrowed items; mark vanished ones as returned."""
+        now = time.time()
+        keys = []
+        for loan in loans:
+            key = loan.get("barcode") or f"{loan['title']}|{loan.get('author', '')}"
+            keys.append(key)
+            await self.db.execute(
+                """INSERT INTO loan_history (key, title, author, media_type, library, first_seen, last_seen)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET last_seen = excluded.last_seen, returned_at = NULL""",
+                (
+                    key,
+                    loan["title"],
+                    loan.get("author", ""),
+                    loan.get("media_type", ""),
+                    loan.get("library", ""),
+                    now,
+                    now,
+                ),
+            )
+        marks = ",".join("?" * len(keys)) or "''"
+        await self.db.execute(
+            f"UPDATE loan_history SET returned_at = ? WHERE returned_at IS NULL AND key NOT IN ({marks})",
+            (now, *keys),
+        )
+        await self.db.commit()
+
+    async def history(self, limit: int = 200) -> list[dict[str, Any]]:
+        async with self.db.execute(
+            "SELECT * FROM loan_history ORDER BY first_seen DESC LIMIT ?", (limit,)
+        ) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+    # -------------------------------------------------------- followed authors
+
+    async def authors(self) -> list[dict[str, Any]]:
+        async with self.db.execute("SELECT * FROM followed_authors ORDER BY name") as cur:
+            rows = await cur.fetchall()
+        return [{**dict(r), "known": json.loads(r["known"])} for r in rows]
+
+    async def author_follow(self, name: str) -> None:
+        await self.db.execute(
+            "INSERT OR IGNORE INTO followed_authors (name, added_at) VALUES (?, ?)",
+            (name, time.time()),
+        )
+        await self.db.commit()
+
+    async def author_unfollow(self, name: str) -> bool:
+        cur = await self.db.execute("DELETE FROM followed_authors WHERE name = ?", (name,))
+        await self.db.commit()
+        return cur.rowcount > 0
+
+    async def author_checked(self, name: str, known: list[str]) -> None:
+        await self.db.execute(
+            "UPDATE followed_authors SET last_checked_at = ?, known = ? WHERE name = ?",
+            (time.time(), json.dumps(known), name),
+        )
+        await self.db.commit()
+
     # ----------------------------------------------------------------- events
 
     async def event(self, kind: str, **payload: Any) -> None:
@@ -239,6 +317,13 @@ class Store:
             (time.time(), kind, json.dumps(to_jsonable_python(payload))),
         )
         await self.db.commit()
+
+    async def count_events(self, kind: str, since: float) -> int:
+        async with self.db.execute(
+            "SELECT COUNT(*) FROM events WHERE kind = ? AND ts >= ?", (kind, since)
+        ) as cur:
+            row = await cur.fetchone()
+        return int(row[0]) if row else 0
 
     async def recent_events(self, limit: int = 50) -> list[dict[str, Any]]:
         async with self.db.execute(

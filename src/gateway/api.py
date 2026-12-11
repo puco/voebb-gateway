@@ -15,8 +15,18 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
-from voebb import AuthError, Format, ParseError, TrafficLimited, UnknownItem, VoebbError
+from books import ProviderError
+from voebb import (
+    AuthError,
+    Format,
+    NotSupportedYet,
+    ParseError,
+    TrafficLimited,
+    UnknownItem,
+    VoebbError,
+)
 
+from .discovery import Discovered, DiscoveryService
 from .service import ActionNotAllowed, Fetched, VoebbService
 
 router = APIRouter(prefix="/api/v1")
@@ -27,6 +37,26 @@ def get_service(request: Request) -> VoebbService:
 
 
 Service = Annotated[VoebbService, Depends(get_service)]
+
+
+def get_discovery(request: Request) -> DiscoveryService:
+    return request.app.state.discovery
+
+
+Discovery = Annotated[DiscoveryService, Depends(get_discovery)]
+
+
+def _discovered(d: Discovered) -> dict[str, Any]:
+    return {
+        "book": to_jsonable_python(d.book),
+        "voebb": {
+            "checked": d.voebb.checked,
+            "in_catalogue": d.voebb.in_catalogue,
+            "available_now": d.voebb.available_now,
+            "matches": to_jsonable_python(d.voebb.matches),
+            "note": d.voebb.note,
+        },
+    }
 
 
 def _meta(fetched: Fetched) -> dict[str, Any]:
@@ -164,6 +194,106 @@ async def wishlist_remove(item_id: str, service: Service) -> dict:
     return {"removed": item_id}
 
 
+# ----------------------------------------------------------- pickup & orders
+
+
+@router.get("/items/{item_id}/pickup")
+async def pickup_plan(item_id: str, service: Service, refresh: bool = False) -> dict:
+    fetched, options = await service.pickup_plan(item_id, refresh=refresh)
+    return {**_meta(fetched), "title": fetched.data.title, "options": to_jsonable_python(options)}
+
+
+class OrderRequest(BaseModel):
+    item_id: str
+    pickup_branch: str = ""
+    dry_run: bool = True
+
+
+@router.post("/orders")
+async def order(body: OrderRequest, service: Service) -> dict:
+    return to_jsonable_python(
+        await service.order_item(body.item_id, body.pickup_branch, dry_run=body.dry_run)
+    )
+
+
+@router.get("/reservations")
+async def reservations(service: Service, refresh: bool = False) -> dict:
+    fetched = await service.reservations(refresh=refresh)
+    return {
+        **_meta(fetched),
+        "count": len(fetched.data),
+        "reservations": to_jsonable_python(fetched.data),
+    }
+
+
+@router.get("/history")
+async def history(service: Service, limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
+    return {"history": await service.reading_history(limit)}
+
+
+# ------------------------------------------------------------------ discovery
+
+
+@router.get("/books/{isbn}")
+async def book(isbn: str, discovery: Discovery) -> dict:
+    found = await discovery.book_info(isbn=isbn)
+    if found is None:
+        raise HTTPException(404, "no metadata found for this ISBN")
+    return to_jsonable_python(found)
+
+
+@router.get("/lookup")
+async def lookup(
+    discovery: Discovery, isbn: str = "", title: str = "", author: str = "", refresh: bool = False
+) -> dict:
+    """ISBN scan / title -> is it in VÖBB? (e.g. from an HA barcode-scanner automation)"""
+    if not (isbn or title):
+        raise HTTPException(422, "isbn or title required")
+    found = await discovery.find_in_voebb(isbn=isbn, title=title, author=author, refresh=refresh)
+    if found is None:
+        raise HTTPException(404, "nothing found")
+    return _discovered(found)
+
+
+@router.get("/discover")
+async def discover(
+    discovery: Discovery,
+    q: str = "",
+    author: str = "",
+    subject: str = "",
+    similar_to_isbn: str = "",
+    limit: Annotated[int, Query(ge=1, le=20)] = 8,
+) -> dict:
+    if not (q or author or subject or similar_to_isbn):
+        raise HTTPException(422, "give q, author, subject or similar_to_isbn")
+    found = await discovery.discover(
+        query=q, author=author, subject=subject, similar_to_isbn=similar_to_isbn, limit=limit
+    )
+    return {"results": [_discovered(d) for d in found]}
+
+
+class AuthorBody(BaseModel):
+    name: str
+
+
+@router.get("/authors")
+async def authors(discovery: Discovery) -> dict:
+    return {"authors": await discovery.followed()}
+
+
+@router.post("/authors", status_code=201)
+async def follow(body: AuthorBody, discovery: Discovery) -> dict:
+    await discovery.follow(body.name)
+    return {"following": body.name}
+
+
+@router.delete("/authors/{name}")
+async def unfollow(name: str, discovery: Discovery) -> dict:
+    if not await discovery.unfollow(name):
+        raise HTTPException(404, "not followed")
+    return {"removed": name}
+
+
 # --------------------------------------------------------------------- errors
 
 
@@ -188,6 +318,9 @@ def install_error_handlers(app: FastAPI) -> None:
 
     # most specific first
     simple(UnknownItem, 404, "unknown_item")
+    simple(NotSupportedYet, 501, "not_implemented_yet")
+    simple(ProviderError, 503, "metadata_unavailable")
+    simple(ValueError, 422, "invalid_input")
     simple(ActionNotAllowed, 403, "not_allowed")
     simple(AuthError, 502, "voebb_auth_failed")
     simple(ParseError, 502, "voebb_page_changed")

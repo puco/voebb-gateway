@@ -28,8 +28,10 @@ from voebb import (
     AuthError,
     Format,
     ItemDetail,
+    OrderPreview,
     ParseError,
     RenewResult,
+    Reservation,
     SearchResult,
     Throttle,
     UnknownItem,
@@ -39,6 +41,7 @@ from voebb import (
 
 from .config import Settings
 from .notify import Notifier
+from .pickup import Fees, PickupOption, plan_pickup
 from .store import Store, WishlistEntry
 
 log = logging.getLogger(__name__)
@@ -48,6 +51,7 @@ MIN_REFRESH_SECONDS = 120  # a forced refresh within this window returns the cac
 ACCOUNT = TypeAdapter(Account)
 ITEM = TypeAdapter(ItemDetail)
 RESULTS = TypeAdapter(list[SearchResult])
+RESERVATIONS = TypeAdapter(list[Reservation])
 
 
 @dataclass
@@ -179,8 +183,25 @@ class VoebbService:
             raise AuthError(
                 "no VÖBB card number / password configured (VOEBB_CARD_NUMBER/PASSWORD)"
             )
+
+        async def fetch() -> Account:
+            account = await self.client.account()
+            await self.store.history_record(
+                [
+                    {
+                        "barcode": loan.barcode,
+                        "title": loan.title,
+                        "author": loan.author,
+                        "media_type": loan.media_type,
+                        "library": loan.library,
+                    }
+                    for loan in account.loans
+                ]
+            )
+            return account
+
         return await self._cached(
-            "account", self.settings.ttl_account, self.client.account, ACCOUNT, refresh=refresh
+            "account", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh
         )
 
     async def renew(self, barcodes: list[str] | None, *, dry_run: bool = True) -> list[RenewResult]:
@@ -197,6 +218,108 @@ class VoebbService:
                 ],
             )
         return results
+
+    # ========================================================== pickup & orders
+
+    @property
+    def fees(self) -> Fees:
+        s = self.settings
+        return Fees(s.fee_holding, s.fee_transport, s.fee_return_transport, s.fee_home_delivery)
+
+    async def pickup_plan(
+        self, item_id: str, *, refresh: bool = False
+    ) -> tuple[Fetched[ItemDetail], list[PickupOption]]:
+        fetched = await self.item(item_id, refresh=refresh)
+        options = plan_pickup(
+            fetched.data,
+            self.settings.preferred_branches,
+            self.fees,
+            allow_home_delivery=self.settings.allow_home_delivery,
+        )
+        return fetched, options
+
+    async def reservations(self, *, refresh: bool = False) -> Fetched[list[Reservation]]:
+        return await self._cached(
+            "reservations",
+            self.settings.ttl_account,
+            self.client.reservations,
+            RESERVATIONS,
+            refresh=refresh,
+        )
+
+    async def order_item(
+        self, item_id: str, pickup_branch: str = "", *, dry_run: bool = True
+    ) -> dict[str, Any]:
+        """Order/reserve a title. dry_run=True never submits the final confirmation.
+
+        Guards (enforced here, not just in prompts): opt-in setting, per-order fee cap,
+        daily order cap, duplicate check against current loans.
+        """
+        s = self.settings
+        _, options = await self.pickup_plan(item_id)
+        pickup_branch = pickup_branch or (s.preferred_branches[0] if s.preferred_branches else "")
+        orderable = [o for o in options if o.needs_order]
+        option = next(
+            (
+                o
+                for o in orderable
+                if pickup_branch and pickup_branch.casefold() in o.pickup_branch.casefold()
+            ),
+            orderable[0] if orderable else None,
+        )
+        if option is None:
+            raise ActionNotAllowed("no orderable copy found for this title")
+        if option.kind == "home_delivery" and not s.allow_home_delivery:
+            raise ActionNotAllowed("home delivery is disabled (VOEBB_ALLOW_HOME_DELIVERY=false)")
+        if option.fee > s.max_order_fee:
+            raise ActionNotAllowed(
+                f"this option costs {option.fee:.2f} €, above the limit of {s.max_order_fee:.2f} € "
+                "(VOEBB_MAX_ORDER_FEE)"
+            )
+        result: dict[str, Any] = {"dry_run": dry_run, "option": option, "expected_fee": option.fee}
+        try:
+            account = (await self.account()).data
+            title = (await self.item(item_id)).data.title.casefold()
+            if any(loan.title.casefold() == title for loan in account.loans):
+                raise ActionNotAllowed("you already have this title on loan")
+        except (AuthError, ActionNotAllowed):
+            raise
+        except VoebbError as err:
+            result["warning"] = f"could not check current loans: {err}"
+        if dry_run:
+            try:
+                preview: OrderPreview = await self.client.order(
+                    item_id, option.pickup_branch, confirm=False
+                )
+                result["preview"] = preview
+            except VoebbError as err:  # NotSupportedYet until M4 is captured
+                result["preview"] = None
+                result["note"] = (
+                    f"VÖBB confirmation page not available: {err}. Fee is our estimate."
+                )
+            return result
+        if not s.allow_order:
+            raise ActionNotAllowed("ordering is disabled (VOEBB_ALLOW_ORDER=false)")
+        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        if await self.store.count_events("ordered", since) >= s.max_orders_per_day:
+            raise ActionNotAllowed(f"daily order limit of {s.max_orders_per_day} reached")
+        placed = await self.client.order(item_id, option.pickup_branch, confirm=True)
+        await self.store.cache_expire("reservations")
+        await self.store.event(
+            "ordered", item_id=item_id, pickup=option.pickup_branch, fee=option.fee
+        )
+        await self.notifier.send(
+            "ordered",
+            "VÖBB order placed",
+            f"{placed.title} -> {placed.pickup_branch or 'home'}",
+            item_id=item_id,
+            fee=placed.fee or option.fee,
+        )
+        result["preview"] = placed
+        return result
+
+    async def reading_history(self, limit: int = 100) -> list[dict[str, Any]]:
+        return await self.store.history(limit)
 
     # ================================================================ wishlist
 

@@ -1,0 +1,38 @@
+{
+  "kind": "books#volumes",
+  "totalItems": 1,
+  "items": [
+    {
+      "id": "gb-1",
+      "volumeInfo": {
+        "title": "Die Dorfgeschichte",
+        "subtitle": "Roman",
+        "authors": [
+          "Juli Zeh"
+        ],
+        "publisher": "Luchterhand",
+        "publishedDate": "2016-03-14",
+        "description": "Ein Dorf in Brandenburg, ein Windpark und alte Rechnungen.",
+        "industryIdentifiers": [
+          {
+            "type": "ISBN_13",
+            "identifier": "9783630870014"
+          },
+          {
+            "type": "ISBN_10",
+            "identifier": "363087001X"
+          }
+        ],
+        "pageCount": 635,
+        "categories": [
+          "Fiction"
+        ],
+        "language": "de",
+        "imageLinks": {
+          "thumbnail": "http://books.google.com/books/content?id=gb-1&printsec=frontcover&img=1"
+        }
+      }
+    }
+  ],
+  "_comment": "Hand-made fixture in Google Books volumes format."
+}

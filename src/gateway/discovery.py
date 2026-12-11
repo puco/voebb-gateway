@@ -1,0 +1,269 @@
+"""Book discovery: open metadata first, VÖBB only for "can I get it?".
+
+* Metadata (DNB / Open Library / Google Books) is cached for ``ttl_metadata`` (30 days)
+  and never touches the VÖBB budget.
+* VÖBB checks are ONE title search per work (all editions matched locally via ISBN from
+  the result list's cover URLs), capped at ``discovery_voebb_checks`` per call, and go
+  through VoebbService (cache + throttle).
+* Followed authors: weekly DNB/Open Library query for recent titles; new ones are
+  checked against VÖBB (capped) and announced via the notifier. The first check of an
+  author only seeds the known list (no flood of "new" alerts).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from books import BookInfo, BookLookup, ProviderError, normalize, normalize_title, surname
+from voebb import SearchResult, TrafficLimited, VoebbError
+
+from .config import Settings
+from .service import Fetched, VoebbService
+
+log = logging.getLogger(__name__)
+
+BOOK = TypeAdapter(BookInfo | None)
+BOOKS = TypeAdapter(list[BookInfo])
+NEGATIVE_TTL = 24 * 3600  # "no metadata found" is cached for a day only
+
+
+@dataclass
+class VoebbAvailability:
+    checked: bool
+    matches: list[SearchResult] = field(default_factory=list)
+    as_of: str = ""
+    note: str = ""
+
+    @property
+    def in_catalogue(self) -> bool | None:
+        return bool(self.matches) if self.checked else None
+
+    @property
+    def available_now(self) -> bool | None:
+        if not self.checked:
+            return None
+        if any(m.available for m in self.matches):
+            return True
+        return None if any(m.available is None for m in self.matches) else False
+
+
+@dataclass
+class Discovered:
+    book: BookInfo
+    voebb: VoebbAvailability
+
+
+def match_results(book: BookInfo, results: list[SearchResult]) -> list[SearchResult]:
+    """VÖBB hits that are the same work: ISBN overlap, else title + author surname."""
+    isbns = set(book.isbns) | ({book.isbn} if book.isbn else set())
+    want_title = normalize_title(book.title)
+    want_author = surname(book.authors[0]) if book.authors else ""
+    matched = []
+    for result in results:
+        if result.isbn and result.isbn in isbns:
+            matched.append(result)
+            continue
+        # VÖBB titles often carry the author first ("Franz Kafka, Die Verwandlung"),
+        # so look for the normalised title as a whole-word phrase anywhere.
+        same_title = bool(want_title) and f" {want_title} " in f" {normalize_title(result.title)} "
+        author_ok = not want_author or want_author in f"{result.author} {result.title}".casefold()
+        if same_title and author_ok:
+            matched.append(result)
+    # exact ISBN hits first, then available ones
+    return sorted(matched, key=lambda r: (r.isbn not in isbns, r.available is not True))
+
+
+class DiscoveryService:
+    def __init__(self, settings: Settings, voebb: VoebbService, lookup: BookLookup) -> None:
+        self.settings = settings
+        self.voebb = voebb
+        self.lookup = lookup
+        self.store = voebb.store
+
+    async def aclose(self) -> None:
+        await self.lookup.aclose()
+
+    # ----------------------------------------------------------------- metadata
+
+    async def book_info(
+        self, *, isbn: str = "", title: str = "", author: str = ""
+    ) -> BookInfo | None:
+        if isbn:
+            norm = normalize(isbn)
+            if norm is None:
+                raise ValueError(f"not a valid ISBN: {isbn!r}")
+            key = f"meta:isbn:{norm}"
+            if (entry := await self.store.cache_get(key)) and entry.fresh:
+                return BOOK.validate_python(entry.value)
+            book = await self.lookup.by_isbn(norm)  # ProviderError (outage) is never cached
+            ttl = self.settings.ttl_metadata if book else NEGATIVE_TTL
+            await self.store.cache_put(key, book, ttl)
+            return book
+        books = await self.search_books(title=title, author=author, limit=1)
+        return books[0] if books else None
+
+    async def search_books(self, **criteria: Any) -> list[BookInfo]:
+        limit = criteria.pop("limit", 10)
+        key = "meta:search:" + "|".join(
+            f"{k}={str(v).casefold()}" for k, v in sorted(criteria.items()) if v
+        )
+        if (entry := await self.store.cache_get(key)) and entry.fresh:
+            return BOOKS.validate_python(entry.value)[:limit]
+        books = await self.lookup.search(**criteria, limit=max(limit, 10))
+        await self.store.cache_put(
+            key, books, self.settings.ttl_metadata if books else NEGATIVE_TTL
+        )
+        return books[:limit]
+
+    # ---------------------------------------------------------------- VÖBB side
+
+    async def availability(self, book: BookInfo, *, refresh: bool = False) -> VoebbAvailability:
+        """One VÖBB title search for the whole work; editions matched locally."""
+        author = surname(book.authors[0]) if book.authors else ""
+        query = f"{book.title} {author}".strip()
+        try:
+            fetched: Fetched[list[SearchResult]] = await self.voebb.search(
+                query, limit=20, refresh=refresh
+            )
+        except TrafficLimited as err:
+            return VoebbAvailability(checked=False, note=f"VÖBB not checked: {err}")
+        except VoebbError as err:
+            return VoebbAvailability(checked=False, note=f"VÖBB lookup failed: {err}")
+        return VoebbAvailability(
+            checked=True,
+            matches=match_results(book, fetched.data),
+            as_of=fetched.describe(),
+            note=fetched.warning or "",
+        )
+
+    async def find_in_voebb(
+        self, *, isbn: str = "", title: str = "", author: str = "", refresh: bool = False
+    ) -> Discovered | None:
+        try:
+            book = await self.book_info(isbn=isbn, title=title, author=author)
+        except ProviderError as err:
+            log.info("metadata unavailable, searching VÖBB directly: %s", err)
+            book = None
+        if book is None and (title or isbn):
+            # Unknown to metadata providers - still try VÖBB with what we have.
+            book = BookInfo(
+                title=title or isbn,
+                authors=(author,) if author else (),
+                isbn=normalize(isbn) or "",
+                isbns=(normalize(isbn),) if normalize(isbn) else (),
+            )
+        if book is None:
+            return None
+        return Discovered(book, await self.availability(book, refresh=refresh))
+
+    async def discover(
+        self,
+        *,
+        query: str = "",
+        author: str = "",
+        subject: str = "",
+        similar_to_isbn: str = "",
+        limit: int = 8,
+        check_voebb: bool = True,
+    ) -> list[Discovered]:
+        """Metadata search (free) + VÖBB availability for the top N (budgeted)."""
+        exclude: set[str] = set()
+        if similar_to_isbn:
+            seed = await self.book_info(isbn=similar_to_isbn)
+            if seed is None or not seed.subjects:
+                return []
+            subject = subject or seed.subjects[0]
+            exclude.add(seed.match_key)
+        books = [
+            b
+            for b in await self.search_books(
+                query=query, author=author, subject=subject, limit=limit + 2
+            )
+            if b.match_key not in exclude
+        ][:limit]
+        checks = self.settings.discovery_voebb_checks if check_voebb else 0
+        out = []
+        for index, book in enumerate(books):
+            if index < checks:
+                out.append(Discovered(book, await self.availability(book)))
+            else:
+                out.append(
+                    Discovered(book, VoebbAvailability(False, note="not checked (budget cap)"))
+                )
+        return out
+
+    # ---------------------------------------------------------- followed authors
+
+    async def follow(self, name: str) -> None:
+        await self.store.author_follow(" ".join(name.split()))
+
+    async def unfollow(self, name: str) -> bool:
+        return await self.store.author_unfollow(" ".join(name.split()))
+
+    async def followed(self) -> list[dict[str, Any]]:
+        return await self.store.authors()
+
+    async def recent_titles(self, author: str, *, years_back: int = 1) -> list[BookInfo]:
+        year_from = datetime.now().year - years_back
+        wanted = surname(author)
+        books = await self.search_books(author=author, year_from=year_from, limit=25)
+        return [
+            b
+            for b in books
+            if (b.year or 0) >= year_from and any(surname(a) == wanted for a in b.authors)
+        ]
+
+    async def check_new_releases(self, *, notify: bool = True) -> list[Discovered]:
+        """For each followed author: report titles not seen before (capped VÖBB checks)."""
+        found: list[Discovered] = []
+        budget = self.settings.discovery_voebb_checks
+        for author in await self.store.authors():
+            try:
+                titles = await self.recent_titles(author["name"])
+            except Exception:
+                log.exception("new-release check failed for %s", author["name"])
+                continue
+            known = set(author["known"])
+            new = [b for b in titles if b.match_key not in known]
+            first_run = author["last_checked_at"] is None
+            await self.store.author_checked(
+                author["name"], sorted(known | {b.match_key for b in titles})
+            )
+            if first_run or not new:
+                continue
+            for book in new:
+                if budget > 0:
+                    availability = await self.availability(book)
+                    budget -= 1
+                else:
+                    availability = VoebbAvailability(False, note="not checked (budget cap)")
+                found.append(Discovered(book, availability))
+        if notify and found:
+            lines = []
+            for d in found:
+                state = (
+                    "in VÖBB, available"
+                    if d.voebb.available_now
+                    else "in VÖBB"
+                    if d.voebb.in_catalogue
+                    else "not in VÖBB yet"
+                    if d.voebb.checked
+                    else "VÖBB not checked"
+                )
+                lines.append(f"• {d.book.display} – {state}")
+            await self.store.event("new_releases", titles=[d.book.display for d in found])
+            await self.voebb.notifier.send(
+                "new_releases",
+                f"{len(found)} new book(s) by authors you follow",
+                "\n".join(lines),
+                books=[
+                    {"title": d.book.title, "isbn": d.book.isbn, "in_voebb": d.voebb.in_catalogue}
+                    for d in found
+                ],
+            )
+        return found

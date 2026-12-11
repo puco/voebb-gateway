@@ -10,6 +10,11 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 - ✅ Gateway: config, bearer auth, SQLite cache/wishlist/events, service (single-flight, stale
   fallback, refresh guard), MCP tools, REST API, poller, notifier
 - ✅ Docker, compose (+ cloudflared), HA package, CI, docs
+- ✅ Pickup planner (pure logic + tests), order/reservation tools with dry-run and guards
+  (VÖBB flow still stubbed → M4) – docs/PICKUP.md
+- ✅ Discovery: `src/books` (ISBN utils, DNB SRU, Open Library, Google Books, merging),
+  ISBN from VÖBB search results, find_in_voebb, discover_books, reading history,
+  followed authors + weekly new-release alerts – docs/DISCOVERY.md
 
 ## M1 – Make it work against the live site ⬜ (start here)
 
@@ -30,26 +35,49 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 - ⬜ Add as Claude custom connector; try the three example conversations in `MCP_TOOLS.md`
 - ⬜ Watch `requests_today` for a week; tune TTLs / poll times
 
+## M2.5 – Multiple named accounts (family cards) ⬜
+
+Design ready in docs/MULTI_ACCOUNT.md. Do it **before** the database holds real data.
+
+- ⬜ `Settings.accounts` (env `VOEBB_ACCOUNTS` + per-account vars, back-compat single card)
+- ⬜ one VoebbClient per account, one shared Throttle; account-scoped cache keys
+- ⬜ store schema v3: `account` column on wishlist / loan_history / followed_authors + migration
+- ⬜ `account` parameter on account-scoped MCP tools + `list_accounts`, `account="all"` views
+- ⬜ REST `/api/v1/accounts/{name}/…`, `/api/v1/family/due`; HA package per person
+- ⬜ staggered account polls; per-person notifications
+
 ## M3 – Home Assistant ⬜
 
 - ⬜ Install `deploy/homeassistant/voebb.yaml`, fix entity ids, test webhook alerts
 - ⬜ Verify whether HA's MCP Client integration supports static header auth (see HOME_ASSISTANT.md)
 - ⬜ Dashboard card (loans list from `sensor.vobb_loans` attributes)
 
-## M4 – More account features ⬜
+## M4 – Orders, reservations, fees ⬜ (docs/PICKUP.md)
 
-- ⬜ Reservations list (`Vormerkungen`) + fees (`Gebührenkonto`): trace → fixture → parser → tool
+- ⬜ Trace the "Bestellen/Vormerken" flow up to (not including) the final confirmation;
+  fixtures for each step; does a confirmation step exist at all?
+- ⬜ Implement `VoebbClient.order()` (confirm=False → `OrderPreview`; confirm=True → one
+  non-retried POST, verify via reservations) and `parse_order_preview`
+- ⬜ `Vormerkungen`/`Bestellungen` page → `parse_reservations` → `VoebbClient.reservations()`
+- ⬜ Default pickup location ("Ausgabeort") from the account settings page
+- ⬜ Fees page (`Gebührenkonto`) → `get_fees` tool
+- ⬜ Wishlist alert "available at Mitte – order to your branch for 2 €?" (HA actionable notification)
 - ⬜ Check for an account "Merkliste" and optionally sync it into the wishlist
-- ⬜ `reserve_item` (opt-in, dry-run first, show fee)
-- ⬜ Use the wishlist's `available_since` for "still available?" hints
+
+## M6 – Discovery, live verification ⬜ (docs/DISCOVERY.md)
+
+- ⬜ Capture real DNB / Open Library / Google Books responses → replace hand-made fixtures
+- ⬜ DNB: verify CQL index names via `operation=explain` and `jhr` behaviour
+- ⬜ VÖBB: does an ISBN in the search box return that edition? → ISBN-first `find_in_voebb`
+- ⬜ VÖBB "Neuerwerbungen" as a "new in the library" feed?
+- ⬜ HA: barcode scan (companion app) → `/api/v1/lookup?isbn=` → notification
+- ⬜ Series tracking ("volume 4 is at Wasserturm") from DNB 490/800 fields
 
 ## M5 – Hardening & sharing ⬜
 
 - ⬜ OAuth (FastMCP auth provider) instead of static token
-- ⬜ Multiple cards (family): per-account credentials, one shared throttle
 - ⬜ HA add-on packaging / custom integration on top of the REST API
 - ⬜ Daily "canary" parse of a known catalogue page → `parse_error` alert before you notice
-- ⬜ Metadata enrichment from DNB / Open Library instead of extra VÖBB requests
 - ⬜ Write to VÖBB about the project; ask about an official API
 
 ## Open questions

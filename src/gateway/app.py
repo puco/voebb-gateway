@@ -3,9 +3,9 @@
 Wiring (all objects are created eagerly, IO happens in the lifespan):
 
     Settings -> Throttle -> VoebbClient ─┐
-                Store, Notifier ─────────┴> VoebbService -> REST router
-                                                         -> MCP tools
-                                                         -> Poller
+                Store, Notifier ─────────┴> VoebbService ─┬> REST router
+    BookLookup (DNB, Open Library, Google) ─> DiscoveryService ┼> MCP tools
+                                                              └> Poller
 
 Gotcha: FastMCP's session manager lives in the *MCP app's* lifespan, and a
 mounted sub-app's lifespan never runs on its own - so our lifespan enters it
@@ -20,11 +20,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from books import BookLookup, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
 from voebb import Credentials, Throttle, VoebbClient
 
 from .api import install_error_handlers, router
 from .auth import BearerAuthMiddleware
 from .config import Settings
+from .discovery import DiscoveryService
 from .mcp_server import build_mcp
 from .notify import Notifier
 from .poller import Poller
@@ -63,13 +65,38 @@ def build_service(settings: Settings, *, client: VoebbClient | None = None) -> V
     )
 
 
-def create_app(settings: Settings | None = None, *, service: VoebbService | None = None) -> FastAPI:
+def build_lookup(settings: Settings) -> BookLookup:
+    """Metadata providers, each with its own polite limiter (not the VÖBB budget)."""
+    common = {"user_agent": settings.user_agent}
+
+    def limiter() -> RateLimiter:
+        return RateLimiter(
+            settings.metadata_min_interval_seconds, daily_cap=settings.metadata_daily_cap
+        )
+
+    providers = []
+    if settings.dnb_enabled:
+        providers.append(DnbSru(limiter=limiter(), **common))
+    if settings.openlibrary_enabled:
+        providers.append(OpenLibrary(limiter=limiter(), **common))
+    if key := settings.google_books_api_key.get_secret_value():
+        providers.append(GoogleBooks(api_key=key, limiter=limiter(), **common))
+    return BookLookup(providers)
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    service: VoebbService | None = None,
+    discovery: DiscoveryService | None = None,
+) -> FastAPI:
     settings = settings or Settings()
     token = settings.api_token.get_secret_value()
     service = service or build_service(settings)
-    poller = Poller(service, settings)
+    discovery = discovery or DiscoveryService(settings, service, build_lookup(settings))
+    poller = Poller(service, settings, discovery)
 
-    mcp = build_mcp(service)
+    mcp = build_mcp(service, discovery)
     mcp_app = mcp.http_app(
         path="/mcp",
         stateless_http=True,  # survives restarts/proxies; our tools need no server->client push
@@ -94,11 +121,13 @@ def create_app(settings: Settings | None = None, *, service: VoebbService | None
             finally:
                 await poller.stop()
         await service.client.aclose()
+        await discovery.aclose()
         await service.notifier.aclose()
         await service.store.close()
 
     app = FastAPI(title="voebb-gateway", version="0.1.0", lifespan=lifespan)
     app.state.service = service
+    app.state.discovery = discovery
     app.state.poller = poller
 
     @app.get("/healthz", include_in_schema=False)

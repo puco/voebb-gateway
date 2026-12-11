@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from gateway.app import build_service, create_app
 from gateway.config import Settings
-from voebb import Account, BudgetExhausted, Copy, ItemDetail, Throttle
+from voebb import Account, BudgetExhausted, Copy, ItemDetail, NotSupportedYet, Throttle
 from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
 
 from .conftest import soup
@@ -58,6 +58,14 @@ class FakeClient:
             ),
         )
 
+    async def reservations(self):
+        self._hit("reservations")
+        raise NotSupportedYet("reading reservations is not implemented yet (ROADMAP M4)")
+
+    async def order(self, item_id, pickup_branch, *, confirm=False):
+        self._hit("order")
+        raise NotSupportedYet("placing orders is not implemented yet (ROADMAP M4)")
+
     async def renew(self, barcodes=None, *, check_only=False):
         self._hit("renew")
         return []
@@ -78,6 +86,7 @@ def settings(tmp_path) -> Settings:
         password="pw",
         data_dir=tmp_path,
         poller_enabled=False,
+        preferred_branches=["Janusz-Korczak"],
     )
 
 
@@ -255,3 +264,52 @@ def test_mcp_rejects_foreign_host_header(http):
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
     )
     assert r.status_code == 421
+
+
+# ------------------------------------------------------------ pickup & orders
+
+
+def test_pickup_plan_endpoint(http):
+    body = http.get("/api/v1/items/AK1/pickup", headers=AUTH).json()
+    first = body["options"][0]
+    assert first["kind"] == "walk_in" and "Janusz-Korczak" in first["pickup_branch"]
+    assert first["fee"] == 0
+
+
+def test_order_dry_run_estimates_fee_without_ordering(http, fake):
+    r = http.post("/api/v1/orders", json={"item_id": "AK1"}, headers=AUTH)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["dry_run"] is True and body["expected_fee"] == 1.0  # hold at preferred branch
+    assert "not implemented" in body["note"]
+    assert fake.calls.get("order") == 1  # preview attempted, never confirmed
+
+
+def test_real_order_needs_opt_in(http):
+    r = http.post("/api/v1/orders", json={"item_id": "AK1", "dry_run": False}, headers=AUTH)
+    assert r.status_code == 403 and "VOEBB_ALLOW_ORDER" in r.json()["detail"]
+
+
+def test_real_order_reports_not_implemented_when_allowed(http, settings):
+    settings.allow_order = True
+    r = http.post("/api/v1/orders", json={"item_id": "AK1", "dry_run": False}, headers=AUTH)
+    assert r.status_code == 501
+
+
+def test_order_fee_cap(http, settings):
+    settings.max_order_fee = 0.5
+    r = http.post("/api/v1/orders", json={"item_id": "AK1"}, headers=AUTH)
+    assert r.status_code == 403 and "MAX_ORDER_FEE" in r.json()["detail"]
+
+
+def test_reservations_not_implemented_is_501(http):
+    assert http.get("/api/v1/reservations", headers=AUTH).status_code == 501
+
+
+def test_history_after_account_fetch(http):
+    http.get("/api/v1/account", headers=AUTH)
+    assert len(http.get("/api/v1/history", headers=AUTH).json()["history"]) == 5
+
+
+def test_lookup_rejects_invalid_isbn(http):
+    assert http.get("/api/v1/books/123", headers=AUTH).status_code == 422

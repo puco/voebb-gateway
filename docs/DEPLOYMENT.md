@@ -50,7 +50,7 @@ Test first with MCP Inspector (`npx @modelcontextprotocol/inspector`) or Claude 
 - [ ] Token ≥ 32 random chars; rotate if leaked (restart container).
 - [ ] `.env` readable only by you; never committed.
 - [ ] Port 8080 bound to `127.0.0.1` or the docker network only; public traffic only via tunnel.
-- [ ] `VOEBB_ALLOW_RESERVE=false` unless you need it.
+- [ ] `VOEBB_ALLOW_ORDER=false` unless you need it; keep `VOEBB_MAX_ORDER_FEE` low.
 - [ ] Back up `data/` (wishlist, events, throttle state).
 - [ ] Anyone with URL + token can act on your library account - treat it like your card.
 

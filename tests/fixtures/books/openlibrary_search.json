@@ -1,0 +1,40 @@
+{
+  "numFound": 1,
+  "start": 0,
+  "numFoundExact": true,
+  "docs": [
+    {
+      "key": "/works/OL1000001W",
+      "title": "Die Dorfgeschichte",
+      "author_name": [
+        "Juli Zeh"
+      ],
+      "first_publish_year": 2016,
+      "isbn": [
+        "9783442710010",
+        "9783630870014",
+        "notanisbn",
+        "9783641170011"
+      ],
+      "cover_i": 1234567,
+      "language": [
+        "ger",
+        "eng"
+      ],
+      "number_of_pages_median": 640,
+      "publisher": [
+        "Luchterhand",
+        "btb"
+      ],
+      "edition_count": 6,
+      "subject": [
+        "Fiction",
+        "Brandenburg (Germany)",
+        "Village communities"
+      ]
+    }
+  ],
+  "q": "",
+  "offset": null,
+  "_comment": "Hand-made fixture in Open Library search.json format; replace with a captured response (ROADMAP M6)."
+}

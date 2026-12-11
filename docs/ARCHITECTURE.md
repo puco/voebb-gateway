@@ -27,6 +27,8 @@ flowchart LR
     SVC[VoebbService<br/>cache · single-flight · stale fallback]
     DB[(SQLite<br/>cache · wishlist · events)]
     CLI[VoebbClient<br/>public + account session]
+    DISC[DiscoveryService]
+    BL[BookLookup<br/>DNB · Open Library · Google]
     THR[Throttle<br/>gap · budget · breaker]
     NOTE[Notifier]
   end
@@ -42,6 +44,11 @@ flowchart LR
   POLL --> SVC
   SVC <--> DB
   SVC --> CLI --> THR --> V
+  MCP --> DISC
+  API --> DISC
+  POLL --> DISC
+  DISC --> SVC
+  DISC --> BL --> META[(open metadata APIs)]
   SVC --> NOTE --> HAW
 ```
 
@@ -97,5 +104,8 @@ flowchart LR
 5. **Wishlist tracking lives in the gateway, not in an agent.** Deterministic polling + diffing
    is cheap and reliable; the agent curates the list and acts on alerts.
 6. **SQLite.** Single user, tiny data, zero ops.
-7. **Write actions default to dry-run**; reservations are opt-in (`VOEBB_ALLOW_RESERVE`) because
-   they can cost a fee.
+7. **Write actions default to dry-run**; orders are opt-in (`VOEBB_ALLOW_ORDER`) with fee and
+   daily caps because they cost money even when not collected.
+8. **Discovery uses open metadata, VÖBB only for availability** (docs/DISCOVERY.md). `src/books`
+   is a separate package with its own limiters; the VÖBB budget is never spent on enrichment.
+9. **Multi-account = many clients, one Throttle** (docs/MULTI_ACCOUNT.md).

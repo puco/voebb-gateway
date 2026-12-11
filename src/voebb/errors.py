@@ -56,3 +56,7 @@ class BudgetExhausted(TrafficLimited):
 
 class CircuitOpen(TrafficLimited):
     """Too many consecutive failures; live requests are paused for a while."""
+
+
+class NotSupportedYet(VoebbError):
+    """A flow whose aDIS pages have not been captured/implemented yet (see ROADMAP)."""

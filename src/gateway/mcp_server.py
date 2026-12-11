@@ -22,16 +22,19 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 from pydantic_core import to_jsonable_python
 
+from books import ProviderError
 from voebb import (
     AuthError,
     Format,
     Loan,
+    NotSupportedYet,
     ParseError,
     TrafficLimited,
     UnknownItem,
     VoebbError,
 )
 
+from .discovery import Discovered, DiscoveryService
 from .service import ActionNotAllowed, VoebbService
 
 INSTRUCTIONS = """\
@@ -47,6 +50,15 @@ How to use it well:
   from the cached data and tell the user.
 - Typical flow: search_catalog -> get_item(item_id) for per-branch availability ->
   optionally wishlist_add to be alerted when it becomes available.
+- Discovery: book_info / discover_books / new_releases use open bibliographic data
+  (German National Library, Open Library) and cost nothing at VÖBB; only the top few
+  results are checked against the VÖBB catalogue. Use your own book knowledge for
+  recommendations, then ground them with these tools (reading_history shows what the
+  user borrowed before).
+- Getting a book: plan_pickup(item_id) lists options (walk in, hold, order to a preferred
+  branch, reserve, home delivery) with VÖBB fees. Fees are charged even if the book is
+  never collected - always show the fee and get an explicit yes before
+  order_item(dry_run=false).
 - renew_loans changes the real library account. Always call it with dry_run=true first,
   show the user which items can be renewed, and only call dry_run=false after the user
   confirms.
@@ -84,6 +96,12 @@ def _friendly[**P, R](fn: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]
             ) from err
         except ActionNotAllowed as err:
             raise ToolError(str(err)) from err
+        except ProviderError as err:
+            raise ToolError(f"Book metadata services are unreachable right now ({err}).") from err
+        except NotSupportedYet as err:
+            raise ToolError(f"{err}. Tell the user this feature is still being built.") from err
+        except ValueError as err:
+            raise ToolError(str(err)) from err
         except VoebbError as err:
             raise ToolError(f"VÖBB request failed: {err}") from err
 
@@ -99,7 +117,27 @@ def _loan(loan: Loan) -> dict:
     return {**_dump(data), "days_left": loan.days_left}
 
 
-def build_mcp(service: VoebbService) -> FastMCP:
+def _discovered(d: Discovered) -> dict:
+    book = _dump(d.book)
+    book.pop("sources", None)
+    if len(book.get("isbns", [])) > 8:
+        book["isbns"] = book["isbns"][:8]
+    if len(book.get("description", "")) > 600:
+        book["description"] = book["description"][:600] + "…"
+    return {
+        "book": book,
+        "voebb": {
+            "checked": d.voebb.checked,
+            "in_catalogue": d.voebb.in_catalogue,
+            "available_now": d.voebb.available_now,
+            "matches": _dump(d.voebb.matches[:5]),
+            "as_of": d.voebb.as_of,
+            "note": d.voebb.note,
+        },
+    }
+
+
+def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) -> FastMCP:
     mcp = FastMCP("voebb", instructions=INSTRUCTIONS, version="0.1.0")
 
     # ---------------------------------------------------------------- catalogue
@@ -212,6 +250,70 @@ def build_mcp(service: VoebbService) -> FastMCP:
         """Stop watching a title."""
         return {"removed": await service.wishlist_remove(item_id)}
 
+    # ---------------------------------------------------------- pickup & orders
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def plan_pickup(
+        item_id: Annotated[
+            str, Field(description="Catalogue id from search_catalog / find_in_voebb")
+        ],
+        refresh: bool = False,
+    ) -> dict:
+        """Best ways to get a title given the user's preferred branches: walk in (free),
+        have it held, order it to a preferred branch, reserve it, or home delivery -
+        each with VÖBB's fee and timing. Best option first."""
+        fetched, options = await service.pickup_plan(item_id, refresh=refresh)
+        return {
+            "as_of": fetched.describe(),
+            "title": fetched.data.title,
+            "preferred_branches": service.settings.preferred_branches,
+            "options": [{**_dump(o), "summary": o.summary} for o in options],
+            "fees_note": "VÖBB charges these fees even if the item is never collected.",
+        }
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+        )
+    )
+    @_friendly
+    async def order_item(
+        item_id: str,
+        pickup_branch: Annotated[
+            str,
+            Field(
+                description="Branch to collect at (substring ok). Empty = first preferred branch."
+            ),
+        ] = "",
+        dry_run: Annotated[
+            bool, Field(description="true = only preview the order and fee (default)")
+        ] = True,
+    ) -> dict:
+        """Order or reserve a title for pickup at a branch. COSTS MONEY (usually 1-2 €, charged
+        even if never collected). Call with dry_run=true first, show the fee and pickup branch,
+        and use dry_run=false only after the user explicitly agreed to that fee."""
+        return _dump(await service.order_item(item_id, pickup_branch, dry_run=dry_run))
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def list_reservations(refresh: bool = False) -> dict:
+        """Open reservations/orders of the account and whether they are ready for pickup."""
+        fetched = await service.reservations(refresh=refresh)
+        return {"as_of": fetched.describe(), "reservations": _dump(fetched.data)}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    @_friendly
+    async def reading_history(limit: Annotated[int, Field(ge=1, le=300)] = 50) -> dict:
+        """Everything the gateway has seen the user borrow (recorded since the gateway runs),
+        newest first. Use it to ground recommendations in the user's taste."""
+        return {"history": await service.reading_history(limit)}
+
+    # ---------------------------------------------------------------- discovery
+
+    if discovery is not None:
+        _register_discovery(mcp, discovery)
+
     # ------------------------------------------------------------------- status
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
@@ -221,3 +323,83 @@ def build_mcp(service: VoebbService) -> FastMCP:
         return _dump(await service.status())
 
     return mcp
+
+
+def _register_discovery(mcp: FastMCP, discovery: DiscoveryService) -> None:
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def book_info(isbn: str = "", title: str = "", author: str = "") -> dict:
+        """Bibliographic details (all edition ISBNs, subjects, series, description, cover)
+        from the German National Library / Open Library. No VÖBB request."""
+        if not (isbn or title):
+            raise ValueError("give an isbn or a title")
+        book = await discovery.book_info(isbn=isbn, title=title, author=author)
+        return {"book": _dump(book) if book else None}
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def find_in_voebb(
+        isbn: str = "", title: str = "", author: str = "", refresh: bool = False
+    ) -> dict:
+        """Is this book (any edition/format) in the VÖBB catalogue and on a shelf? Resolves
+        all ISBNs of the work, then runs ONE VÖBB search and matches editions. Use the
+        item_id of a match with plan_pickup."""
+        if not (isbn or title):
+            raise ValueError("give an isbn or a title")
+        found = await discovery.find_in_voebb(
+            isbn=isbn, title=title, author=author, refresh=refresh
+        )
+        return _discovered(found) if found else {"book": None}
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def discover_books(
+        query: Annotated[str, Field(description="Free text, e.g. 'Brandenburg Dorfroman'")] = "",
+        author: str = "",
+        subject: str = "",
+        similar_to_isbn: Annotated[
+            str, Field(description="Find books sharing this book's main subject")
+        ] = "",
+        limit: Annotated[int, Field(ge=1, le=20)] = 8,
+        check_voebb: bool = True,
+    ) -> dict:
+        """Find books via open bibliographic data and show VÖBB availability for the top
+        few (the rest say 'not checked' to protect the VÖBB request budget)."""
+        if not (query or author or subject or similar_to_isbn):
+            raise ValueError("give at least one of query, author, subject, similar_to_isbn")
+        found = await discovery.discover(
+            query=query,
+            author=author,
+            subject=subject,
+            similar_to_isbn=similar_to_isbn,
+            limit=limit,
+            check_voebb=check_voebb,
+        )
+        return {"results": [_discovered(d) for d in found]}
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def new_releases(author: str, years_back: Annotated[int, Field(ge=0, le=5)] = 1) -> dict:
+        """Recent titles by an author (from national library data). No VÖBB request;
+        follow up with find_in_voebb for the ones the user cares about."""
+        books = await discovery.recent_titles(author, years_back=years_back)
+        return {"author": author, "titles": _dump(books)}
+
+    @mcp.tool(annotations=LOCAL_WRITE)
+    @_friendly
+    async def follow_author(name: str) -> dict:
+        """Get a weekly alert when a new book by this author appears (and whether VÖBB has it)."""
+        await discovery.follow(name)
+        return {"following": [a["name"] for a in await discovery.followed()]}
+
+    @mcp.tool(annotations=LOCAL_WRITE)
+    @_friendly
+    async def unfollow_author(name: str) -> dict:
+        """Stop new-release alerts for an author."""
+        return {"removed": await discovery.unfollow(name)}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    @_friendly
+    async def list_followed_authors() -> dict:
+        """Authors with new-release alerts and when they were last checked."""
+        return {"authors": await discovery.followed()}

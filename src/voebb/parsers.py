@@ -26,6 +26,7 @@ _RENEWALS_RE = re.compile(r"(?P<n>\d+)\s+Verlängerung")
 # Notes on rows that cannot be renewed (yet); also never twice on the same day
 _RENEWAL_BLOCKED = ("nicht möglich", "nicht verlängerbar", "Heute verlängert")
 _FACET_COUNT = re.compile(r"\s*\(\d+\)$")
+_COVER_ISBN = re.compile(r"/cover/(97[89]\d{10})(?:/|$)")
 _FORMAT_FACET_LABELS = {Format.BOOK: "Buch (Print)", Format.DEVICE: "Gerät (Laptop u.a.)"}
 
 
@@ -191,6 +192,8 @@ def parse_search_results(soup: BeautifulSoup) -> list[SearchResult]:
         media_icon = li.select_one(".rList_medium img")
         cover = li.select_one(".rList_cover img")
         availability = attr(avail_icon, "alt") or attr(avail_icon, "title")
+        cover_url = attr(cover, "data-src") or attr(cover, "src")
+        isbn_match = _COVER_ISBN.search(cover_url)
         results.append(
             SearchResult(
                 position=int(number) if number.isdigit() else index,
@@ -202,8 +205,9 @@ def parse_search_results(soup: BeautifulSoup) -> list[SearchResult]:
                 media_type=attr(media_icon, "alt") or attr(media_icon, "title"),
                 availability=availability,
                 available=_availability(availability),
-                cover_url=attr(cover, "data-src") or attr(cover, "src"),
+                cover_url=cover_url,
                 url=attr(link, "href") if isinstance(link, Tag) else "",
+                isbn=isbn_match.group(1) if isbn_match else "",
             )
         )
     return results

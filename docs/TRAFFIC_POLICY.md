@@ -38,6 +38,13 @@ When limited, the gateway serves **stale cache with a warning** (up to 7 days) i
 | Interactive: 10 searches (2) + 10 item lookups (1) | ~30 |
 | **Total** | **~80–100** |
 
+## Other services (discovery)
+
+DNB, Open Library and Google Books are separate APIs with their own published limits. Each has
+its own limiter (≥ 1 s between requests, daily cap 2000) and a 30-day cache, and they never use
+the VÖBB budget. Discovery may trigger at most `VOEBB_DISCOVERY_VOEBB_CHECKS` (3) VÖBB searches
+per call. Open Library asks for an identifying User-Agent with contact → set `VOEBB_CONTACT`.
+
 ## Be a good citizen
 
 - Set `VOEBB_CONTACT` so the User-Agent carries a way to reach you.

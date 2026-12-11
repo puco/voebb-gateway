@@ -25,13 +25,16 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/voebb/session.py` | Form state machine, `Page`, the *only* HTTP call site | |
 | `src/voebb/parsers.py` | **All** VÖBB selectors | |
 | `src/voebb/client.py` | Flows: search, get_item, account, renew | |
-| `src/gateway/service.py` | Cache, single-flight, stale fallback, wishlist logic | voebb |
+| `src/books/` | Book metadata: ISBN utils, DNB/Open Library/Google providers, merging | httpx, lxml only |
+| `src/gateway/service.py` | Cache, single-flight, stale fallback, wishlist, orders, history | voebb |
+| `src/gateway/pickup.py` | Pickup planner (pure) | voebb models |
+| `src/gateway/discovery.py` | Discovery: metadata cache, VÖBB matching, followed authors | books, service |
 | `src/gateway/mcp_server.py` | MCP tools (thin) | service |
 | `src/gateway/api.py` | REST for HA (thin) | service |
 | `src/gateway/poller.py` | Background polling (marked BACKGROUND) | service |
 | `tests/fixtures/adis/` | Real, anonymised VÖBB pages | |
 
-`src/voebb` must never import from `gateway` - it is meant to be reusable (e.g. HA integration).
+`src/voebb` and `src/books` must never import from `gateway` (or each other) - they are reusable.
 
 ## Hard rules (do not break - see docs/TRAFFIC_POLICY.md)
 
@@ -44,6 +47,10 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 6. Background work runs with `BACKGROUND.set(True)` (limited to `background_share`).
 7. **No personal data in the repo.** Account pages must be anonymised before they become fixtures.
 8. Credentials only from env/secrets; never log them, never return them from a tool.
+9. **Money:** orders/reservations never happen without `dry_run=False` + `VOEBB_ALLOW_ORDER`,
+   respect fee/daily caps, the final POST is never retried, and nothing in the poller orders.
+10. Metadata providers have their own limiters; discovery may call VÖBB at most
+    `discovery_voebb_checks` times per call.
 
 ## Conventions
 
@@ -69,8 +76,16 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 
 ## Current state / next up
 
-See `docs/ROADMAP.md`. The next blocking task is **M1: `parse_item_detail`** - it raises
-`ParseError` until an item page fixture exists; `get_item` and wishlist checks depend on it.
+See `docs/ROADMAP.md`. Order of work:
+
+1. **M1: `parse_item_detail`** – raises `ParseError` until an item page fixture exists;
+   `get_item`, `plan_pickup`, `order_item` and wishlist checks depend on it.
+2. **M2.5: multiple named accounts** – design in `docs/MULTI_ACCOUNT.md`; do it before the
+   SQLite schema holds real data.
+3. M2 deploy, M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md).
+
+Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.order`,
+`VoebbClient.reservations`.
 
 ## Gotchas
 

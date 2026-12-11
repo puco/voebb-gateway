@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand-made fixture in the DNB SRU 1.1 / MARC21-xml format (structure per DNB docs and a
+     sample record fetched 2026-12-11). Values are illustrative; ISBNs are synthetic but
+     checksum-valid. Replace with a captured response (ROADMAP M6). -->
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/">
+  <version>1.1</version>
+  <numberOfRecords>2</numberOfRecords>
+  <records>
+    <record>
+      <recordSchema>MARC21-xml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+          <leader>00000nam a2200000 c 4500</leader>
+          <controlfield tag="001">1100000001</controlfield>
+          <controlfield tag="008">160101s2016    gw |||||r|||||||||||ger</controlfield>
+          <datafield tag="020" ind1=" " ind2=" ">
+            <subfield code="a">9783630870014</subfield>
+            <subfield code="c">Festeinband : EUR 24.99 (DE)</subfield>
+            <subfield code="9">978-3-630-87001-4</subfield>
+          </datafield>
+          <datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield></datafield>
+          <datafield tag="100" ind1="1" ind2=" ">
+            <subfield code="a">Zeh, Juli</subfield><subfield code="d">1974-</subfield>
+            <subfield code="e">Verfasser</subfield><subfield code="4">aut</subfield>
+          </datafield>
+          <datafield tag="245" ind1="1" ind2="0">
+            <subfield code="a">Die Dorfgeschichte</subfield>
+            <subfield code="b">Roman</subfield>
+            <subfield code="c">Juli Zeh</subfield>
+          </datafield>
+          <datafield tag="264" ind1=" " ind2="1">
+            <subfield code="a">München</subfield><subfield code="b">Luchterhand</subfield>
+            <subfield code="c">2016</subfield>
+          </datafield>
+          <datafield tag="300" ind1=" " ind2=" "><subfield code="a">635 Seiten</subfield></datafield>
+          <datafield tag="650" ind1=" " ind2="7"><subfield code="a">Dorf</subfield></datafield>
+          <datafield tag="689" ind1="0" ind2="0"><subfield code="a">Brandenburg</subfield></datafield>
+          <datafield tag="689" ind1="0" ind2="1"><subfield code="a">Dorfgemeinschaft</subfield></datafield>
+          <datafield tag="776" ind1="0" ind2="8">
+            <subfield code="i">Erscheint auch als</subfield><subfield code="n">Online-Ausgabe</subfield>
+            <subfield code="z">9783641170011</subfield>
+          </datafield>
+        </record>
+      </recordData>
+      <recordPosition>1</recordPosition>
+    </record>
+    <record>
+      <recordSchema>MARC21-xml</recordSchema>
+      <recordPacking>xml</recordPacking>
+      <recordData>
+        <record xmlns="http://www.loc.gov/MARC21/slim" type="Bibliographic">
+          <leader>00000nim a2200000 c 4500</leader>
+          <controlfield tag="001">1100000002</controlfield>
+          <controlfield tag="008">250624r20252022gw |||||o|||||||||||ger</controlfield>
+          <datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield></datafield>
+          <datafield tag="100" ind1="1" ind2=" ">
+            <subfield code="a">Zeh, Juli</subfield><subfield code="4">aut</subfield>
+          </datafield>
+          <datafield tag="245" ind1="1" ind2="0">
+            <subfield code="a">Die Dorfgeschichte</subfield><subfield code="b">Lesung</subfield>
+          </datafield>
+          <datafield tag="300" ind1=" " ind2=" "><subfield code="a">1 Online-Ressource (4 CDs, 1642 min)</subfield></datafield>
+          <datafield tag="700" ind1="1" ind2=" ">
+            <subfield code="a">Muster, Erika</subfield><subfield code="4">nrt</subfield><subfield code="e">Erzähler</subfield>
+          </datafield>
+          <datafield tag="710" ind1="2" ind2=" "><subfield code="a">Der Hörverlag</subfield></datafield>
+          <datafield tag="787" ind1="0" ind2="8"><subfield code="z">9783844520019</subfield></datafield>
+        </record>
+      </recordData>
+      <recordPosition>2</recordPosition>
+    </record>
+  </records>
+</searchRetrieveResponse>

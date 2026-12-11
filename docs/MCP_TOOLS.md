@@ -15,6 +15,15 @@ model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCT
 | `wishlist_add(item_id, title?, author?, note?, branches?)` | local write | 0 | checked by the poller |
 | `wishlist_remove(item_id)` | local write | 0 | |
 | `gateway_status()` | read-only, local | 0 | budget, breaker, recent events |
+| `plan_pickup(item_id)` | read-only | 1 on miss | options + fees for preferred branches (docs/PICKUP.md) |
+| `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
+| `list_reservations()` | read-only | 2–6 on miss | parser stubbed until M4 |
+| `reading_history(limit)` | read-only, local | 0 | loans seen by the poller |
+| `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
+| `find_in_voebb(isbn \| title, author)` | read-only | 2 on miss | all editions, one VÖBB search |
+| `discover_books(query \| author \| subject \| similar_to_isbn)` | read-only | ≤ 3×2 | VÖBB check for the top 3 only |
+| `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
+| `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 
 ## Example conversations this enables
 
@@ -22,6 +31,9 @@ model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCT
   → confirm → `renew_loans(dry_run=false)`.
 - "Is the new Juli Zeh novel at Pankow or Prenzlauer Berg?" → `search_catalog` → `get_item`.
 - "Tell me when it's back." → `wishlist_add(item_id, branches=["Pankow"])` → HA push later.
+- "Something like Unterleuten I can pick up today?" → `reading_history` + Claude's taste →
+  `discover_books(similar_to_isbn=…)` / `find_in_voebb` → `plan_pickup`.
+- "Get it to my library." → `plan_pickup` → `order_item(dry_run=true)` → confirm fee → `order_item(dry_run=false)`.
 
 ## Design rules for new tools
 
@@ -36,7 +48,7 @@ model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCT
 
 ## Ideas (later)
 
-- `reserve_item(item_id, pickup_branch, dry_run=true)` - opt-in, may cost a fee.
-- `list_reservations()`, `get_fees()`.
+- `get_fees()`, `cancel_reservation()`.
+- `account` parameter on every account-scoped tool (docs/MULTI_ACCOUNT.md).
 - MCP resources: `voebb://account`, `voebb://wishlist` for clients that attach resources.
 - Prompt: "weekly library check" (due dates + wishlist + suggestions).

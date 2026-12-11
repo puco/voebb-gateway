@@ -5,6 +5,7 @@
 * wishlist: ONE item per tick (default every 20 min), only during branch
   opening hours, oldest check first, each item at most every N hours. This
   spreads requests evenly instead of bursting through the list.
+* new releases: weekly, titles by followed authors (DNB/Open Library), VÖBB checks capped.
 * housekeeping: log out idle sessions, purge very old cache rows.
 
 Loops never die: every iteration catches and logs errors.
@@ -21,6 +22,7 @@ from voebb import BACKGROUND, TrafficLimited, VoebbError
 from voebb.throttle import BERLIN
 
 from .config import Settings
+from .discovery import DiscoveryService
 from .service import VoebbService
 
 log = logging.getLogger(__name__)
@@ -43,9 +45,12 @@ def in_active_window(now: datetime, settings: Settings) -> bool:
 
 
 class Poller:
-    def __init__(self, service: VoebbService, settings: Settings) -> None:
+    def __init__(
+        self, service: VoebbService, settings: Settings, discovery: DiscoveryService | None = None
+    ) -> None:
         self.service = service
         self.settings = settings
+        self.discovery = discovery
         self._tasks: list[asyncio.Task] = []
         self._due_alerted: set[str] = set()
 
@@ -56,6 +61,8 @@ class Poller:
         loops = [self._wishlist_loop(), self._housekeeping_loop()]
         if self.settings.has_credentials:
             loops.append(self._account_loop())
+        if self.discovery and self.settings.new_releases_enabled:
+            loops.append(self._new_releases_loop())
         self._tasks = [asyncio.create_task(loop) for loop in loops]
 
     async def stop(self) -> None:
@@ -104,6 +111,25 @@ class Poller:
                 log.info("wishlist check skipped: %s", err)
             except Exception:
                 log.exception("wishlist check crashed")
+
+    async def _new_releases_loop(self) -> None:
+        """Weekly: new titles by followed authors (metadata is free; VÖBB checks capped)."""
+        BACKGROUND.set(True)
+        while True:
+            now = datetime.now(BERLIN)
+            days = (self.settings.new_releases_weekday - now.weekday()) % 7
+            wake = datetime.combine(
+                now.date() + timedelta(days=days), self.settings.new_releases_time, BERLIN
+            )
+            if wake <= now:
+                wake += timedelta(days=7)
+            await asyncio.sleep((wake - now).total_seconds())
+            try:
+                if self.discovery:
+                    found = await self.discovery.check_new_releases()
+                    log.info("new-release check: %d new title(s)", len(found))
+            except Exception:
+                log.exception("new-release check crashed")
 
     async def _housekeeping_loop(self) -> None:
         ticks = 0
