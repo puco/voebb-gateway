@@ -55,6 +55,7 @@ Home Assistant: [docs/HOME_ASSISTANT.md](docs/HOME_ASSISTANT.md).
 | [docs/PICKUP.md](docs/PICKUP.md) | pickup planner, VÖBB fees, order safety |
 | [docs/DISCOVERY.md](docs/DISCOVERY.md) | metadata providers, ISBN matching, followed authors |
 | [docs/MULTI_ACCOUNT.md](docs/MULTI_ACCOUNT.md) | design for family cards (next milestone) |
+| [docs/GAMES.md](docs/GAMES.md) | design for Switch games availability lists |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | milestones and open questions |
 
 ## Credits

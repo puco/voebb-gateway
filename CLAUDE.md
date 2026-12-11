@@ -82,7 +82,8 @@ See `docs/ROADMAP.md`. Order of work:
    `get_item`, `plan_pickup`, `order_item` and wishlist checks depend on it.
 2. **M2.5: multiple named accounts** – design in `docs/MULTI_ACCOUNT.md`; do it before the
    SQLite schema holds real data.
-3. M2 deploy, M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md).
+3. M2 deploy, M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),
+   M7 Switch games list (docs/GAMES.md).
 
 Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.order`,
 `VoebbClient.reservations`.

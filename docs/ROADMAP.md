@@ -73,6 +73,14 @@ Design ready in docs/MULTI_ACCOUNT.md. Do it **before** the database holds real 
 - ⬜ HA: barcode scan (companion app) → `/api/v1/lookup?isbn=` → notification
 - ⬜ Series tracking ("volume 4 is at Wasserturm") from DNB 490/800 fields
 
+## M7 – Console games (Nintendo Switch) ⬜ (docs/GAMES.md)
+
+- ⬜ Trace `search "Nintendo Switch"` with the Konsolenspiel facet and a branch scope → fixtures
+- ⬜ Branch-scoped search in `VoebbClient.search(scope=…)`; platform parsing (Switch vs. Switch 2)
+- ⬜ `games` table + weekly background seed queries (background budget, spread out)
+- ⬜ `list_games` / `refresh_games` tools, `GET /api/v1/games`, HA sensor
+- ⬜ Check whether games can be ordered/transported or only borrowed at the owning branch
+
 ## M5 – Hardening & sharing ⬜
 
 - ⬜ OAuth (FastMCP auth provider) instead of static token
