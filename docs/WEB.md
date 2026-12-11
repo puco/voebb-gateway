@@ -48,6 +48,20 @@ itself (discovery, token exchange) - not only the browser.
   `VOEBB_ALLOW_RENEW` (per card) is respected; ordering is not offered yet (ROADMAP M4).
 - Logging out clears the gateway session; the Pocket ID session stays (single sign-on).
 
+## Your libraries vs. the rest of VÖBB
+
+"Available" is split by the person's preferred branches (`VOEBB_PREFERRED_BRANCHES` or the
+per-card override, same matching as the pickup planner):
+
+- ★ green "On the shelf at your libraries: …" (other branches listed muted as "Also at")
+- orange "Only at other VÖBB libraries: …"
+- without preferred branches: neutral "On the shelf at: …"
+
+Item page and wishlist use data they already have. The book page opens the item pages of up to
+2 available matches (2 requests each, cached 30 min). Search results only use item pages
+that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
+picked in "Wishlist for" (session), else the default card.
+
 ## Wishlist from Discover
 
 "♡ Wishlist" on a Discover result or book page adds the book for the chosen person without

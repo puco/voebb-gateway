@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_where.html" import where %}
 {% block title %}{{ book.title }}{% endblock %}
 {% block content %}
 {% if people|length > 1 %}<form class="card row who" method="get" action="/web/who">
@@ -38,8 +39,11 @@
   {% elif not voebb.matches %}
     <p>{{ _("Not in the VÖBB catalogue (searched for title and author).") }}</p>
   {% else %}
-    <p class="{{ 'ok' if voebb.available_now else 'muted' }}">
-      {{ _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}
+    {% set splits = where_by_item.values()|list %}
+    {% set at_mine = splits|selectattr('mine')|list %}
+    {% set known = splits|selectattr('known')|list %}
+    <p class="{{ 'ok' if at_mine or (voebb.available_now and not known) else 'warn' if known and voebb.available_now else 'muted' }}">
+      {{ _("Available now at your libraries") if at_mine else _("Available only at other VÖBB libraries") if known and splits|selectattr('any')|list else _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}
       · {{ voebb.as_of|tx }}</p>
     <div class="table-wrap"><table class="cards">
       <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
@@ -47,7 +51,7 @@
       <tr>
         <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}{% if r.isbn %}{{ ' · ' if r.author }}ISBN {{ r.isbn }}{% endif %}</span></td>
         <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
-        <td class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</td>
+        <td>{% if r.item_id in where_by_item %}{{ where(where_by_item[r.item_id]) }}{% else %}<span class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </table></div>

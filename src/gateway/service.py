@@ -215,6 +215,11 @@ class VoebbService:
         result.data = result.data[:limit]
         return result
 
+    async def peek_item(self, item_id: str) -> ItemDetail | None:
+        """A fresh cached item page, or None - never asks VÖBB."""
+        entry = await self.store.cache_get(f"item:{item_id}")
+        return ITEM.validate_python(entry.value) if entry and entry.fresh else None
+
     async def item(self, item_id: str, *, refresh: bool = False) -> Fetched[ItemDetail]:
         return await self._cached(
             f"item:{item_id}",

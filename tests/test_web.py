@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 
@@ -14,6 +15,7 @@ from gateway.app import build_service, create_app
 from gateway.config import ConfigError, Settings
 from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
+from gateway.pickup import split_available
 from voebb import Throttle
 
 from .test_accounts import ENV
@@ -103,7 +105,13 @@ def web_settings(tmp_path, **overrides) -> Settings:
 
 @pytest.fixture
 def web(tmp_path):
-    settings = web_settings(tmp_path)
+    with web_client(tmp_path) as client:
+        yield client
+
+
+@contextlib.contextmanager
+def web_client(tmp_path, **overrides):
+    settings = web_settings(tmp_path, **overrides)
     throttle = Throttle(daily_budget=50, state_file=settings.throttle_state_path)
     fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
@@ -305,9 +313,11 @@ def test_book_page_checks_voebb_once(web):
     assert r.status_code == 200
     assert "Gregor Samsa" in r.text and "this edition" in r.text
     assert "/web/item/AK03318824" in r.text
-    assert web.fakes["martin"].calls == {"search": 1}  # one catalogue search (cached after)
+    calls = dict(web.fakes["martin"].calls)
+    assert calls["search"] == 1  # one catalogue search (cached after)
+    assert calls.get("item", 0) <= 2  # at most BOOK_ITEM_CHECKS available matches opened
     web.get("/web/book", params={"isbn": KAFKA.isbn})
-    assert web.fakes["martin"].calls == {"search": 1}
+    assert web.fakes["martin"].calls == calls  # all cached on the second view
 
 
 def test_book_page_needs_isbn_or_title(web):
@@ -545,3 +555,45 @@ def test_book_page_rows_show_isbn(web):
     login(web)
     page = web.get("/web/book", params={"isbn": KAFKA.isbn}).text
     assert "ISBN 9783580633257" in page.split("this edition", 1)[1]  # in the VÖBB record row
+
+
+def test_split_mine_vs_other():
+    s = split_available(["Mitte: B", "Pankow: A", "Spandau: C"], ["spandau", "pankow"])
+    assert s.mine == ("Spandau: C", "Pankow: A") and s.other == ("Mitte: B",) and s.known
+    assert not split_available(["Mitte: B"], []).known
+
+
+@pytest.mark.parametrize(
+    ("preferred", "expected"),
+    [
+        ("Pankow", "On the shelf at your libraries: Pankow: Janusz-Korczak-Bibliothek"),
+        ("Spandau", "Only at other VÖBB libraries: Pankow: Janusz-Korczak-Bibliothek"),
+        ("", "On the shelf at: Pankow: Janusz-Korczak-Bibliothek"),
+    ],
+)
+def test_item_page_says_whether_it_is_at_my_libraries(tmp_path, preferred, expected):
+    with web_client(tmp_path, preferred_branches=preferred) as client:
+        login(client)
+        page = client.get("/web/item/AK03318824").text
+        assert expected in page
+
+
+def test_book_page_says_available_at_my_libraries(tmp_path):
+    with web_client(tmp_path, preferred_branches="Pankow") as client:
+        login(client)
+        page = client.get("/web/book", params={"isbn": KAFKA.isbn}).text
+        assert "Available now at your libraries" in page
+    with web_client(tmp_path / "b", preferred_branches="Spandau") as client:
+        login(client)
+        page = client.get("/web/book", params={"isbn": KAFKA.isbn}).text
+        assert "Available only at other VÖBB libraries" in page
+
+
+def test_search_uses_cached_item_pages_only(tmp_path):
+    with web_client(tmp_path, preferred_branches="Pankow") as client:
+        login(client)
+        page = client.get("/web/search", params={"q": "Kafka"}).text
+        assert "your libraries" not in page and "item" not in client.fakes["martin"].calls
+        client.get("/web/item/AK03318824")
+        page = client.get("/web/search", params={"q": "Kafka"}).text
+        assert "★ On the shelf at your libraries" in page

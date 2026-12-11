@@ -43,6 +43,7 @@ from .covers import CoverService
 from .discovery import DiscoveryService
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
+from .pickup import is_preferred, split_available
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -50,9 +51,10 @@ log = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
-TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES)
+TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES, split=split_available)
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
+BOOK_ITEM_CHECKS = 2  # book page: item pages opened to see which branches have it
 # Discover's language filter: ISO 639-2 code -> name in that language (no translation needed)
 BOOK_LANGUAGES = {
     "ger": "Deutsch", "eng": "English", "slo": "Slovenčina", "cze": "Čeština",
@@ -227,6 +229,20 @@ def _who(request: Request, service: VoebbService) -> str:
     return (
         chosen if chosen in service.settings.account_configs else service.settings.default_account
     )
+
+
+async def _cached_splits(service: VoebbService, results: list[Any], who: str) -> dict[str, Any]:
+    """item_id -> BranchSplit for results whose item page is cached (no VÖBB request)."""
+    preferred = service.settings.branches_for(who)
+    splits = {}
+    for result in results:
+        if (
+            result.item_id
+            and result.available
+            and (item := await service.peek_item(result.item_id))
+        ):
+            splits[result.item_id] = split_available(item.available_branches, preferred)
+    return splits
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -470,6 +486,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             formats=[f.name.lower() for f in Format],
             results=results,
             as_of=as_of,
+            splits_by_item=await _cached_splits(service, results or [], _who(request, service)),
         )
 
     @router.get("/item/{item_id}", response_class=HTMLResponse)
@@ -491,6 +508,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             account=name,
             options=options,
             branches=service.settings.branches_for(name),
+            here_split=split_available(
+                fetched.data.available_branches, service.settings.branches_for(name)
+            ),
+            mine_branches={
+                c.branch
+                for c in fetched.data.copies
+                if is_preferred(c.branch, service.settings.branches_for(name))
+            },
         )
 
     # ------------------------------------------------------ discover (metadata)
@@ -559,7 +584,19 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         if found is None:
             raise ValueError(_("No such book found."))
-        return render(request, "book.html", book=found.book, voebb=found.voebb)
+        service = _service(request)
+        preferred = service.settings.branches_for(_who(request, service))
+        where: dict[str, Any] = {}
+        for match in [m for m in found.voebb.matches if m.available and m.item_id][
+            :BOOK_ITEM_CHECKS
+        ]:
+            try:
+                item = (await service.item(match.item_id)).data  # 2 requests, cached 30 min
+            except (TrafficLimited, VoebbError) as err:
+                log.info("book page: item %s not opened: %s", match.item_id, err)
+                break
+            where[match.item_id] = split_available(item.available_branches, preferred)
+        return render(request, "book.html", book=found.book, voebb=found.voebb, where_by_item=where)
 
     @router.post("/authors", dependencies=[CSRF])
     @friendly
@@ -615,7 +652,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             (n, service.display_name(n), [e for e in entries if e.account == n])
             for n in service.account_names
         ]
-        return render(request, "wishlist.html", by_person=by_person)
+        preferred = {n: service.settings.branches_for(n) for n in service.account_names}
+        return render(request, "wishlist.html", by_person=by_person, preferred=preferred)
 
     @router.post("/wishlist", dependencies=[CSRF])
     @friendly

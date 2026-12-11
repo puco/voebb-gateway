@@ -1,16 +1,18 @@
 {% extends "base.html" %}
+{% from "_where.html" import where %}
 {% block title %}{{ item.title }}{% endblock %}
 {% block content %}
 <section class="card">
   <h2 style="margin-top:0">{{ item.title }}</h2>
   <p class="muted">{{ item.author }}{% if item.year %} · {{ item.year }}{% endif %}{% if item.media_type %} · {{ item.media_type }}{% endif %}{% if item.isbn %} · ISBN {{ item.isbn }}{% endif %}
     {% if item.url %}· <a href="{{ item.url }}" target="_blank" rel="noopener">{{ _("open in VÖBB") }}</a>{% endif %}</p>
+  <p>{{ where(here_split) }}</p>
   <p class="muted">{{ as_of|tx }}</p>
   <div class="table-wrap"><table class="cards">
     <tr><th>{{ _("Branch") }}</th><th>{{ _("Location / shelf mark") }}</th><th>{{ _("Status") }}</th><th>{{ _("Loan / order") }}</th></tr>
     {% for c in item.copies %}
     <tr>
-      <td class="main">{{ c.branch }}</td>
+      <td class="main">{% if c.branch in mine_branches %}<span class="ok" title="{{ _('one of your libraries') }}">★</span> {% endif %}{{ c.branch }}</td>
       <td class="muted">{{ c.location }}{% if c.shelf_mark %}<br>{{ c.shelf_mark }}{% endif %}</td>
       <td class="{{ 'ok' if c.available else 'muted' }}">{{ c.status }}</td>
       <td class="muted">{{ c.order_info }}</td>

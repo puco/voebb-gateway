@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_where.html" import where %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
 {% block content %}
 {% for name, display_name, entries in by_person %}
@@ -13,7 +14,7 @@
         {% else %}<a href="/web/item/{{ e.item_id }}?account={{ name }}">{{ e.title or e.item_id }}</a>{% endif %}
         {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}</td>
       <td>{% if e.pending %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
-          {% elif e.available %}<span class="ok">{{ _("available: {branches}", branches=e.available_branches|join(', ')) }}</span>
+          {% elif e.available %}{{ where(split(e.available_branches, preferred[name])) }}
           {% elif e.available is none %}<span class="muted">{{ _("not checked yet") }}</span>
           {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
           {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}</td>

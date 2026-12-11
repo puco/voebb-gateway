@@ -49,6 +49,34 @@ def _pref_index(branch: str, preferred: list[str]) -> int | None:
     return next((i for i, p in enumerate(preferred) if p.casefold() in low), None)
 
 
+def is_preferred(branch: str, preferred: list[str]) -> bool:
+    return _pref_index(branch, preferred) is not None
+
+
+@dataclass(frozen=True)
+class BranchSplit:
+    """Branches with a copy on the shelf, split into the person's preferred ones and the
+    rest of VÖBB. ``known`` is False when the person has no preferred branches."""
+
+    mine: tuple[str, ...]
+    other: tuple[str, ...]
+    known: bool
+
+    @property
+    def any(self) -> bool:
+        return bool(self.mine or self.other)
+
+
+def split_available(branches: list[str] | tuple[str, ...], preferred: list[str]) -> BranchSplit:
+    ordered = sorted(
+        set(branches),
+        key=lambda b: (_pref_index(b, preferred) is None, _pref_index(b, preferred) or 0, b),
+    )
+    mine = tuple(b for b in ordered if is_preferred(b, preferred))
+    other = tuple(b for b in ordered if not is_preferred(b, preferred))
+    return BranchSplit(mine, other, bool(preferred))
+
+
 def _earliest_due(copies: list[Copy]) -> date | None:
     dates = [c.due_date for c in copies if c.due_date]
     return min(dates) if dates else None
