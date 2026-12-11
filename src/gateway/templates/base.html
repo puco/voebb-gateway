@@ -214,7 +214,9 @@
   .open-pill, .closed-pill { display:inline-block; padding:0 .5rem; border-radius:999px; font-size:.8rem; font-weight:600; }
   .open-pill { background:color-mix(in srgb, var(--ok) 15%, transparent); color:var(--ok); }
   .closed-pill { background:var(--soft); color:var(--muted); }
-  details.week summary { cursor:pointer; color:var(--muted); font-size:.85rem; margin-top:.15rem; }
+  details.week summary { cursor:pointer; font-size:.9rem; }
+  table.libs td { vertical-align:top; padding-top:.45rem; padding-bottom:.45rem; }
+  table.libs td.num { white-space:nowrap; }
   table.week { width:auto; margin:.3rem 0; font-size:.85rem; }
   table.week th, table.week td { border:0; padding:.05rem .9rem .05rem 0; text-transform:none; letter-spacing:0; font-size:.85rem; }
   table.week tr.today { font-weight:700; }
@@ -336,6 +338,7 @@
     td.action .stack > * { flex:1; }
     table.cards > tbody > tr > td.branch { white-space:normal; }
     table.libs td:nth-child(2), table.libs td:nth-child(3) { min-width:0; }
+    table.cards.libs > tbody > tr > td:nth-child(2)::before { content:none; }
     th.branch { min-width:0; }
     .loan-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
     form.loan-tools h2 { width:auto; }
