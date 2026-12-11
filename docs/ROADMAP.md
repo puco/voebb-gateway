@@ -29,8 +29,9 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 
 ## M2 – Deploy ⬜
 
-- ⬜ Push repo to GitHub, let `docker.yml` build the image (verify the Dockerfile builds - it was
-  written but not built in the scaffold environment)
+- ✅ Dockerfile builds and runs (2026-12-11): trixie, root-owned code, health check on
+  `VOEBB_PORT`; CI (`ci.yml`) tests 3.13–3.15, then builds, smoke-tests and pushes the image
+- ⬜ Push repo to GitHub; first CI run pushes `ghcr.io/puco/voebb-gateway`
 - ⬜ Compose on the homelab, tunnel, `VOEBB_PUBLIC_HOSTS`
 - ⬜ Add as Claude custom connector; try the three example conversations in `MCP_TOOLS.md`
 - ⬜ Watch `requests_today` for a week; tune TTLs / poll times

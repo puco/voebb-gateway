@@ -1,12 +1,8 @@
-.env
-.git
-.venv
-data
-trace
-tests
-docs
-scripts
-deploy
+# Allow-list: the image needs only these. Everything else (.env, data, .claude, traces,
+# archives, docs, tests) never reaches the build context.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
 **/__pycache__
-.pytest_cache
-.ruff_cache
