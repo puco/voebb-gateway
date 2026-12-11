@@ -135,14 +135,57 @@
                  border:1px solid var(--line); border-radius:10px; color:var(--fg); background:var(--card); }
   .trip-choice:hover { border-color:var(--accent); text-decoration:none; box-shadow:var(--shadow-up); }
   .trip-head h2 { font-size:1.35rem; }
-  .bag-progress { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-top:.6rem; }
-  .bag-progress .bar { flex:1 1 12rem; max-width:24rem; height:.6rem; border-radius:999px; background:var(--soft); overflow:hidden; }
-  .bag-progress .bar span { display:block; height:100%; background:var(--ok); border-radius:999px; transition:width .2s; }
   .loan-actions { margin-top:.6rem; } .loan-actions form, .loan-actions button { width:100%; }
   button.bag.in { background:var(--ok); border-color:var(--ok); color:#fff; }
-  .loan.packed { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok); }
-  .loan.packed .cover-wrap::after { content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-           font-size:3.5rem; font-weight:700; color:#fff; background:color-mix(in srgb, var(--ok) 45%, transparent); }
+  /* shelf mark, styled like the label on a book spine */
+  .shelf { display:inline-block; align-self:flex-start; font:600 .78rem/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+           padding:.05rem .4rem; border-radius:4px; background:#fff6cc; color:#4a3b00; border:1px solid #e8d27a; white-space:nowrap; }
+  @media (prefers-color-scheme: dark) { .shelf { background:#3a3315; color:#f5e7a8; border-color:#6b5d22; } }
+  .loan .body .shelf { margin-bottom:.3rem; font-size:.85rem; }
+  .trip-layout { display:grid; grid-template-columns:minmax(0, 1fr) 19rem; gap:1.1rem; align-items:start; }
+  .trip-main > .card:first-child { margin-top:0; }
+  .find-head { justify-content:space-between; } .find-head h2 { margin:0; }
+  .trip-card[hidden] { display:none; }
+  .bag-panel { position:sticky; top:4.5rem; display:flex; flex-direction:column; max-height:calc(100vh - 6rem);
+               background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .bag-summary { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:auto 1fr auto; gap:.15rem .6rem;
+                 align-items:center; padding:.8rem 1rem .7rem; width:100%; }
+  .bag-summary .bag-icon { font-size:1.6rem; grid-row:1 / 3; grid-column:1; }
+  .bag-summary .bag-text { display:flex; flex-direction:column; line-height:1.25; } .bag-summary .bag-fees { font-size:.85rem; }
+  .bag-summary .meter { grid-column:2 / -1; grid-row:2; height:.4rem; border-radius:999px; background:var(--soft); overflow:hidden; }
+  .bag-summary .meter span { display:block; height:100%; background:var(--ok); border-radius:999px; transition:width .3s; }
+  .bag-summary .bag-text { grid-column:2; grid-row:1; }
+  .bag-summary .chev { grid-column:3; grid-row:1; color:var(--muted); transition:transform .2s; display:none; }
+  .bag-summary.bump .bag-icon { animation:bump .45s; }
+  @keyframes bump { 30% { transform:scale(1.35) rotate(-8deg); } 60% { transform:scale(.95); } }
+  .bag-list { overflow:auto; padding:0 1rem .8rem; border-top:1px solid var(--line); }
+  .bag-list ul { list-style:none; margin:0; padding:0; }
+  .bag-list li { display:grid; grid-template-columns:34px minmax(0, 1fr) auto; gap:.6rem; align-items:center; padding:.45rem 0; border-bottom:1px solid var(--line); }
+  .bag-list li[hidden] { display:none; }
+  .bag-list li img, .bag-list li .nocover { width:34px; height:50px; object-fit:cover; border-radius:3px; }
+  .bag-list .t { display:flex; flex-direction:column; min-width:0; }
+  .bag-list .title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500; }
+  .bag-list button.out { padding:0 .6rem; }
+  .bag-list .bag-empty { margin:.8rem 0 0; } .bag-list form.clear { display:block; margin-top:.7rem; }
+  .bag-list form.clear[hidden] { display:none; }
+  .toast { position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:30; display:flex; gap:1rem; align-items:center;
+           max-width:min(92vw, 30rem); padding:.6rem .6rem .6rem 1rem; border-radius:10px; background:#1d2433; color:#fff; box-shadow:var(--shadow-up);
+           animation:toast-in .2s ease-out; }
+  .toast[hidden] { display:none; }
+  .toast .msg { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .toast .undo { background:transparent; color:#9ec1ff; border:0; font-weight:700; }
+  @keyframes toast-in { from { opacity:0; transform:translate(-50%, .6rem); } }
+  ::view-transition-group(*) { animation-duration:.38s; animation-timing-function:cubic-bezier(.2,.8,.2,1); }
+  @media (max-width: 900px) {
+    .trip-layout { grid-template-columns:minmax(0, 1fr); }
+    .bag-panel { position:fixed; left:0; right:0; bottom:0; top:auto; z-index:20; max-height:72vh; border-radius:16px 16px 0 0;
+                 border-bottom:0; box-shadow:0 -6px 24px rgba(16,24,40,.18); padding-bottom:env(safe-area-inset-bottom); }
+    .js .bag-panel:not(.open) .bag-list { display:none; }
+    .bag-summary .chev { display:block; } .bag-panel.open .chev { transform:rotate(180deg); }
+    .trip-layout { padding-bottom:5.5rem; }  /* room for the bag bar */
+    .toast { bottom:5.6rem; left:.75rem; right:.75rem; transform:none; max-width:none; }
+    @keyframes toast-in { from { opacity:0; transform:translateY(.6rem); } }
+  }
   tr.packed td { background:color-mix(in srgb, var(--ok) 8%, transparent); }
   table.libs td.main { width:auto; }
   table.libs td:nth-child(2) { min-width:15rem; }
@@ -232,7 +275,7 @@
     table.cards td.branch { white-space:normal; }
     table.libs td:nth-child(2), table.libs td:nth-child(3) { min-width:0; }
     th.branch { min-width:0; }
-    .loan-grid { grid-template-columns:repeat(2, 1fr); gap:.6rem; }
+    .loan-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
     form.loan-tools h2 { width:auto; }
     form.loan-tools select[name=card], form.loan-tools select[name=branch] { flex:1 1 40% !important; width:auto !important; }
     nav.views { margin-left:auto; }

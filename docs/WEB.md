@@ -77,12 +77,18 @@ picked in "Wishlist for" (session), else the default card.
 
 ## Trip to a library
 
-`/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to and see every
-loan of the household borrowed there as cover cards, each with "Into the bag". The bag is kept
-on the server for 3 days (cache key `trip:<branch>`), so packing on one phone and checking on
-another works. Below: loans from other libraries, which can be added too - with the notice
-that VÖBB charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per item
-returned at a library it does not belong to; the header adds those fees up. No VÖBB requests.
+`/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to. "Still to find"
+shows every household loan borrowed there as cover cards with the **shelf mark** as a spine label,
+sorted by shelf mark (natural order: 1.2 < 1.10 < Mus …), title, author, due date or card. Tap a
+card to pack it: it moves into the bag (View Transitions animation; a side panel on desktop, a
+bottom bar on phones that opens into the list). Tap the cover for the lightbox instead. Every
+move shows a toast with **Undo**; ↩ in the bag takes an item out again. The bag is kept on the
+server for 3 days (cache key `trip:<branch>`), so packing on one phone and checking on another
+works. Below: loans from other libraries, which can be added too - with the notice that VÖBB
+charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per item returned at a
+library it does not belong to; the bag adds those fees up. `POST /web/trip/bag` takes
+`put=in|out` (idempotent, used by the JS and Undo); without JS the forms post and redirect.
+No VÖBB requests.
 
 ## Libraries page
 

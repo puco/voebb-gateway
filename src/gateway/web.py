@@ -21,6 +21,7 @@ import functools
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
@@ -108,10 +109,24 @@ def _text_key(text: str) -> tuple[bool, str]:
     return (not folded or len(folded) < 2, folded)  # empty / placeholder ("X") last
 
 
+def _shelf_key(mark: str) -> tuple:
+    """Natural order of shelf marks: "1.2 LANG" < "1.10 ABC" < "Mus 400 VIOL"; empty last."""
+    parts = re.findall(r"\d+|[^\d\s.]+", nfc(mark or "").casefold())
+    return (not parts, [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts])
+
+
 LOAN_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "due": lambda r: (r[1].due_date or date.max, _text_key(r[1].title)),
     "title": lambda r: (_text_key(r[1].title), r[1].due_date or date.max),
     "author": lambda r: (_text_key(r[1].author), _text_key(r[1].title)),
+}
+
+TRIP_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
+    "shelf": lambda r: (_shelf_key(r[1].shelf_mark), _text_key(r[1].title)),
+    "title": LOAN_SORTS["title"],
+    "author": LOAN_SORTS["author"],
+    "due": LOAN_SORTS["due"],
+    "card": lambda r: (r[0].get("display_name", ""), _shelf_key(r[1].shelf_mark)),
 }
 BOOK_ITEM_CHECKS = 2
 TRIP_TTL = (
@@ -583,7 +598,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.get("/trip", response_class=HTMLResponse)
     @friendly
-    async def trip(request: Request, user: User, service: Service, branch: str = "") -> Response:
+    async def trip(
+        request: Request, user: User, service: Service, branch: str = "", sort: str = ""
+    ) -> Response:
         """Going to one branch: what to return there (tick into the bag), and what else could
         go along (returning at another branch costs the return-transport fee)."""
         people = await _people(service)
@@ -605,6 +622,15 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         here = [(p, loan) for p, loan in loans if same_branch(loan.library, branch)]
         other = [(p, loan) for p, loan in loans if not same_branch(loan.library, branch)]
         extra = [loan for _p, loan in other if _loan_key(loan) in bag]
+        if sort in TRIP_SORTS:
+            request.session["trip_sort"] = sort
+        sort = request.session.get("trip_sort", "shelf")
+        here.sort(key=TRIP_SORTS.get(sort, TRIP_SORTS["shelf"]))
+        order = {k: i for i, k in enumerate(await _trip_bag(service, branch))}
+        bagged = sorted(  # the bag list: last packed first
+            [(p, loan) for p, loan in loans if _loan_key(loan) in bag],
+            key=lambda r: -order.get(_loan_key(r[1]), 0),
+        )
         place = places.branch(branch) or {}
         week = hours.parse(place.get("hours", ""))
         now = datetime.now(hours.BERLIN)
@@ -630,6 +656,19 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             covers=covers,
             loan_key=_loan_key,
             choices=sorted(branches.items()),
+            sort=sort,
+            bagged=bagged,
+            unbagged=[(p, loan) for p, loan in here + other if _loan_key(loan) not in bag],
+            packed_here=sum(1 for _p, loan in here if _loan_key(loan) in bag),
+            same=same_branch,
+            vt=lambda loan: "l" + hashlib.sha1(_loan_key(loan).encode()).hexdigest()[:12],
+            percent=round(
+                100
+                * (sum(1 for _p, loan in here if _loan_key(loan) in bag) + len(extra))
+                / (len(here) + len(extra))
+            )
+            if (here or extra)
+            else 0,
         )
 
     @router.post("/trip/bag", dependencies=[CSRF])
@@ -641,11 +680,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         branch: Annotated[str, Form()],
         key: Annotated[str, Form()] = "",
         clear: Annotated[bool, Form()] = False,
+        put: Annotated[str, Form()] = "",
     ) -> Response:
-        """Tick a loan into (or out of) the bag for this trip; ``clear`` empties the bag."""
+        """Tick a loan into (or out of) the bag for this trip; ``clear`` empties the bag.
+        ``put`` = "in" / "out" sets the state (JS, undo); without it the key toggles."""
         bag = [] if clear else await _trip_bag(service, branch)
         if key:
-            bag = [k for k in bag if k != key] if key in bag else [*bag, key[:120]]
+            want = (key not in bag) if put not in ("in", "out") else put == "in"
+            bag = [k for k in bag if k != key] + ([key[:120]] if want else [])
         await service.store.cache_put(_trip_cache_key(branch), bag[:300], TRIP_TTL)
         if "application/json" in request.headers.get("accept", ""):  # in-place toggle (JS)
             return JSONResponse(await _bag_state(service, branch, bag, key))

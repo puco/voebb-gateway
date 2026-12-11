@@ -3,7 +3,7 @@
 {% macro due_class(loan) -%}
   {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
 {%- endmacro %}
-{% macro loan_card(p, loan, show_person=false, extra_class="", zoom=true) -%}
+{% macro loan_card(p, loan, show_person=false, extra_class="", zoom=true, shelf=false) -%}
 {% set isbn = covers.get(loan.barcode) %}
     <article class="loan {{ 'is-' ~ due_class(loan) if due_class(loan) }} {{ extra_class }}" id="loan-{{ loan.barcode }}">
       <div class="cover-wrap">
@@ -17,6 +17,7 @@
         </div>
       </div>
       <div class="body">
+        {% if shelf and loan.shelf_mark %}<span class="shelf" title="{{ _('Shelf mark (on the spine)') }}">{{ loan.shelf_mark }}</span>{% endif %}
         <b>{{ loan.title }}</b>
         {% if loan.author|length > 1 %}<span class="muted author">{{ loan.author }}</span>{% endif %}
         <ul class="facts">

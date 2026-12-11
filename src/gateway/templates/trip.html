@@ -5,15 +5,6 @@
 {% from "_icons.html" import icon, media_icon %}
 {% from "_loan.html" import loan_card with context %}
 {% set many = people|length > 1 %}
-{% macro bag_button(loan, label_in, label_out) -%}
-  {%- set k = loan_key(loan) -%}
-  <form method="post" action="/web/trip/bag">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-    <input type="hidden" name="key" value="{{ k }}">
-    <button class="bag{{ ' in' if k in bag }}" aria-pressed="{{ 'true' if k in bag else 'false' }}"
-      data-in="✓ {{ label_in }}" data-out="☐ {{ label_out }}">{{ ('✓ ' ~ label_in) if k in bag else ('☐ ' ~ label_out) }}</button>
-  </form>
-{%- endmacro %}
 
 {% if not branch %}
 {# ---- where to? ---- #}
@@ -34,7 +25,9 @@
 </section>
 
 {% else %}
-{# ---- the trip ---- #}
+{# ---- the trip: still to find (left), the bag (side panel / bottom sheet on phones) ---- #}
+<div class="trip-layout" data-branch="{{ branch }}" data-csrf="{{ csrf }}">
+<div class="trip-main">
 <section class="card trip-head">
   <div class="row">
     <h2>{{ _("Trip to {branch}", branch=branch|branch) }}</h2>
@@ -48,26 +41,38 @@
   <p class="muted">
     {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if today %} · {{ _("Today") }} {{ today }}{% endif %} · {% endif %}
     {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
-    <span class="muted" title="{{ branch }}"> · {{ branch }}</span>
   </p>
-  <div class="bag-progress">
-    <div class="bar"><span style="width:{{ (100 * packed / total)|round|int if total else 0 }}%"></span></div>
-    <b id="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
-    <span class="warn" id="bag-fees">{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
-    {% if bag %}<form class="inline" method="post" action="/web/trip/bag">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-      <button name="clear" value="true">{{ _("Empty the bag") }}</button></form>{% endif %}
-  </div>
 </section>
 
 <section class="card">
-  <h2>{{ _("To return here") }} <span class="count">{{ total_here }}</span></h2>
+  <div class="row find-head">
+    <h2>{{ _("Still to find") }} <span class="count" id="left-count">{{ total_here - packed_here }}</span></h2>
+    <form class="inline" method="get" action="/web/trip">
+      <input type="hidden" name="branch" value="{{ branch }}">
+      <label class="muted small">{{ _("Sort") }}
+      <select name="sort" onchange="this.form.submit()">
+        {% for k, label in [("shelf", _("Shelf mark")), ("title", _("Title")), ("author", _("Author")), ("due", _("Due date")), ("card", _("Card"))] %}
+        <option value="{{ k }}" {{ 'selected' if k == sort }}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <noscript><button>{{ _("Show") }}</button></noscript>
+    </form>
+  </div>
   {% if returns %}
+  <p class="muted small hint">{{ _("Tap a card to put it into the bag, the cover to see it bigger.") }}</p>
   <div class="loan-grid trip-grid">
-    {% for p, loan in returns %}
-    {% call loan_card(p, loan, show_person=many, extra_class='packed' if loan_key(loan) in bag else '', zoom=false) %}{{ bag_button(loan, _("In the bag"), _("Into the bag")) }}{% endcall %}
+    {% for p, loan in returns %}{% set k = loan_key(loan) %}
+    <div class="trip-card" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ 'hidden' if k in bag }}>
+    {% call loan_card(p, loan, show_person=many, shelf=true) %}
+      <form method="post" action="/web/trip/bag">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
+        <button class="bag">🎒 {{ _("Into the bag") }}</button>
+      </form>
+    {% endcall %}
+    </div>
     {% endfor %}
   </div>
+  <p class="empty all-packed" {{ 'hidden' if packed_here < total_here }}>🎉 {{ _("Everything is in the bag.") }}</p>
   {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
 </section>
 
@@ -77,43 +82,140 @@
   <p class="notice">ⓘ {{ _("You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.", fee=fee|money) }}</p>
   <div class="table-wrap"><table class="cards">
     <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th class="branch">{{ _("Branch") }}</th><th></th></tr>
-    {% for p, loan in other %}{% set isbn = covers.get(loan.barcode) %}
-    <tr id="loan-{{ loan.barcode }}" class="{{ 'packed' if loan_key(loan) in bag }}">
+    {% for p, loan in other %}{% set isbn = covers.get(loan.barcode) %}{% set k = loan_key(loan) %}
+    <tr class="other-row {{ 'packed' if k in bag }}" data-key="{{ k }}">
       <td class="due"><b>{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</b></td>
-      <td class="cover">{% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
+      <td class="cover">{% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>{% else %}<span class="nocover"></span>{% endif %}</td>
+      <td class="main">{{ loan.title }}{% if loan.shelf_mark %} <span class="shelf">{{ loan.shelf_mark }}</span>{% endif %}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
         {% if many %}<br><span class="who-tag">{{ p.display_name }}</span>{% endif %}</td>
       <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
-      <td class="action">{{ bag_button(loan, _("In the bag") ~ " · +" ~ fee|money, _("Add to bag")) }}</td>
+      <td class="action"><form method="post" action="/web/trip/bag">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+        <input type="hidden" name="key" value="{{ k }}">
+        <button class="bag{{ ' in' if k in bag }}" data-in="✓ {{ _('In the bag') }} · +{{ fee|money }}" data-out="+ {{ _('Add to bag') }}">{{ ('✓ ' ~ _('In the bag') ~ ' · +' ~ fee|money) if k in bag else ('+ ' ~ _('Add to bag')) }}</button>
+      </form></td>
     </tr>
     {% endfor %}
   </table></div>
 </section>
 {% endif %}
+</div>
+
+<aside class="bag-panel" id="bag" aria-label="{{ _('The bag') }}">
+  <button type="button" class="bag-summary" aria-expanded="false" aria-controls="bag-list">
+    <span class="bag-icon" aria-hidden="true">🎒</span>
+    <span class="bag-text"><b class="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
+      <span class="warn bag-fees">{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span></span>
+    <span class="chev" aria-hidden="true">▴</span>
+    <span class="meter"><span style="width:{{ percent }}%"></span></span>
+  </button>
+  <div class="bag-list" id="bag-list">
+    <ul>
+      {% for p, loan in bagged + unbagged %}{% set k = loan_key(loan) %}{% set isbn = covers.get(loan.barcode) %}
+      <li data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}-b" {{ '' if k in bag else 'hidden' }}>
+        {% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="34" height="50">{% else %}<span class="nocover"></span>{% endif %}
+        <span class="t"><span class="title">{{ loan.title }}</span>
+          <span class="muted small">{% if loan.shelf_mark %}<span class="shelf">{{ loan.shelf_mark }}</span> {% endif %}{% if not same(loan.library, branch) %}<span class="warn">+{{ fee|money }}</span>{% endif %}</span></span>
+        <form method="post" action="/web/trip/bag">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+          <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
+          <button class="out" title="{{ _('Take out of the bag') }}" aria-label="{{ _('Take out of the bag') }}">↩</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small bag-empty" {{ 'hidden' if bag }}>{{ _("The bag is empty. Tap a card to pack it.") }}</p>
+    <form class="inline clear" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <button name="clear" value="true">{{ _("Empty the bag") }}</button></form>
+  </div>
+</aside>
+</div>
+<div class="toast" id="toast" role="status" hidden><span class="msg"></span><button type="button" class="undo">{{ _("Undo") }}</button></div>
 <script>
-// Toggle in place: no reload, no scrolling. The server answers with the new totals.
 (() => {
-  const send = async (form) => {
-    const r = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-    if (!r.ok) { form.submit(); return; }  // fall back to a normal post
-    const state = await r.json();
-    const button = form.querySelector("button.bag");
-    button.classList.toggle("in", state.in_bag);
-    button.setAttribute("aria-pressed", state.in_bag);
-    button.textContent = state.in_bag ? button.dataset.in : button.dataset.out;
-    form.closest(".loan, tr")?.classList.toggle("packed", state.in_bag);
-    document.getElementById("bag-count").textContent = state.count_text;
-    document.getElementById("bag-fees").textContent = state.fees_text;
-    document.querySelector(".bag-progress .bar span").style.width = state.percent + "%";
+  const root = document.querySelector(".trip-layout");
+  document.documentElement.classList.add("js");
+  const panel = document.getElementById("bag"), summary = panel.querySelector(".bag-summary");
+  const list = panel.querySelector("ul"), toast = document.getElementById("toast");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const T = { packed: {{ _("In the bag: {title}")|tojson }}, out: {{ _("Taken out: {title}")|tojson }} };
+  const sel = (k) => `[data-key="${CSS.escape(k)}"]`;
+  const titleOf = (k) => list.querySelector(sel(k) + " .title")?.textContent || "";
+  const sheetOpen = () => getComputedStyle(panel.querySelector(".bag-list")).display !== "none";
+  let toastTimer;
+
+  const show = (key, inBag) => {  // move the item between "still to find" and the bag
+    const card = root.querySelector(".trip-card" + sel(key));
+    const row = root.querySelector(".other-row" + sel(key));
+    const item = list.querySelector("li" + sel(key));
+    if (card) card.hidden = inBag;
+    if (row) {
+      row.classList.toggle("packed", inBag);
+      const b = row.querySelector("button.bag"); b.classList.toggle("in", inBag);
+      b.textContent = inBag ? b.dataset.in : b.dataset.out;
+    }
+    if (item) { item.hidden = !inBag; if (inBag) list.prepend(item); }
+    const left = root.querySelectorAll(".trip-card:not([hidden])").length;
+    document.getElementById("left-count").textContent = left;
+    root.querySelector(".all-packed")?.toggleAttribute("hidden", left > 0);
+    const any = !!list.querySelector("li:not([hidden])");
+    panel.querySelector(".bag-empty").hidden = any;
+    panel.querySelector("form.clear").hidden = !any;
   };
-  document.querySelectorAll("form button.bag").forEach((button) => {
-    button.form.addEventListener("submit", (e) => { e.preventDefault(); send(button.form); });
+  const animate = (key, inBag, change) => {
+    if (reduce || !document.startViewTransition) { change(); return; }
+    // phones: with the sheet closed the card flies into the bag bar
+    const card = root.querySelector(".trip-card" + sel(key));
+    const target = !sheetOpen() && card ? summary : null;
+    const name = card?.style.viewTransitionName;
+    if (target && inBag) {
+      const vt = document.startViewTransition(() => { change(); target.style.viewTransitionName = name; card.style.viewTransitionName = "none"; });
+      vt.finished.finally(() => { target.style.viewTransitionName = ""; card.style.viewTransitionName = name; bump(); });
+    } else {
+      document.startViewTransition(change).finished.finally(bump);
+    }
+  };
+  const bump = () => { summary.classList.remove("bump"); void summary.offsetWidth; summary.classList.add("bump"); };
+  const totals = (s) => {
+    panel.querySelector(".bag-count").textContent = s.count_text;
+    panel.querySelector(".bag-fees").textContent = s.fees_text;
+    panel.querySelector(".meter span").style.width = s.percent + "%";
+  };
+  const post = async (key, put) => {
+    const body = new FormData();
+    body.set("csrf", root.dataset.csrf); body.set("branch", root.dataset.branch);
+    body.set("key", key); body.set("put", put);
+    const r = await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
+    if (!r.ok) throw new Error(r.status);
+    totals(await r.json());
+  };
+  const setBag = (key, inBag, { undo = true } = {}) => {
+    animate(key, inBag, () => show(key, inBag));
+    post(key, inBag ? "in" : "out").catch(() => { show(key, !inBag); location.reload(); });
+    if (undo) {
+      toast.querySelector(".msg").textContent = (inBag ? T.packed : T.out).replace("{title}", titleOf(key));
+      toast.querySelector(".undo").onclick = () => { toast.hidden = true; setBag(key, !inBag, { undo: false }); };
+      toast.hidden = false; clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => (toast.hidden = true), 6000);
+    }
+  };
+
+  root.addEventListener("submit", (e) => {
+    const form = e.target, key = form.elements.key?.value;
+    if (!key) return;  // "Empty the bag" posts normally
+    e.preventDefault();
+    const put = form.elements.put?.value;  // other-library rows toggle
+    setBag(key, put ? put === "in" : list.querySelector("li" + sel(key)).hidden);
   });
-  document.querySelectorAll(".trip-grid .loan").forEach((card) => {
-    card.addEventListener("click", (e) => {
-      if (e.target.closest("button, a")) return;  // the button submits by itself
-      send(card.querySelector("form"));
-    });
+  root.addEventListener("click", (e) => {
+    const card = e.target.closest(".trip-card");
+    if (!card || e.target.closest("a, button, select")) return;  // cover = lightbox
+    setBag(card.dataset.key, true);
+  });
+  summary.addEventListener("click", () => {
+    const open = panel.classList.toggle("open");
+    summary.setAttribute("aria-expanded", open);
   });
 })();
 </script>

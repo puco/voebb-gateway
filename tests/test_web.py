@@ -659,24 +659,39 @@ def test_trip_to_a_library(web):
     page = web.get("/web/trip").text
     assert 'href="/web/trip?branch=' in page  # branches with loans to pick from
     branch = urllib.parse.unquote_plus(page.split('href="/web/trip?branch=', 1)[1].split('"', 1)[0])
-    page = web.get("/web/trip", params={"branch": branch}).text
-    assert "To return here" in page and "0 of" in page
+    page = web.get("/web/trip", params={"branch": branch, "sort": "shelf"}).text
+    assert "Still to find" in page and "0 of" in page and 'class="shelf"' in page
     token = csrf(web, "/web/trip?" + urllib.parse.urlencode({"branch": branch}))
     key = page.split('name="key" value="', 1)[1].split('"', 1)[0]
-    r = web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key})
+    r = web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
     assert r.status_code == 303 and "/web/trip?branch=" in r.headers["location"]
     page = web.get("/web/trip", params={"branch": branch}).text
     # (both fake cards hold the same copy, so one tick packs it twice)
-    assert re.search(r"[1-9] of \d+ in the bag", page) and 'aria-pressed="true"' in page
-    r = web.post(  # in-place toggle from JS: JSON with the new totals, no redirect
+    assert re.search(r"[1-9] of \d+ in the bag", page)
+    assert (
+        f'class="trip-card" data-key="{key}"' in page.split("hidden>", 1)[0] + "hidden>"
+    )  # card hidden
+    r = web.post(  # "put" is idempotent: a second "in" keeps it in, JSON for the JS
         "/web/trip/bag",
-        data={"csrf": token, "branch": branch, "key": key},
+        data={"csrf": token, "branch": branch, "key": key, "put": "in"},
         headers={"Accept": "application/json"},
     )
-    assert r.status_code == 200 and r.json()["in_bag"] is False
-    assert "of" in r.json()["count_text"] and r.json()["percent"] == 0
+    assert r.status_code == 200 and r.json()["in_bag"] is True
+    r = web.post(  # undo
+        "/web/trip/bag",
+        data={"csrf": token, "branch": branch, "key": key, "put": "out"},
+        headers={"Accept": "application/json"},
+    )
+    assert r.json()["in_bag"] is False and r.json()["percent"] == 0
     web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "clear": "true"})
     assert "0 of" in web.get("/web/trip", params={"branch": branch}).text
+
+
+def test_shelf_marks_sort_naturally():
+    from gateway.web import _shelf_key
+
+    marks = ["Mus 400 VIOL", "1.10 ABC", "", "1.2 LANG", "1.2 BEIS"]
+    assert sorted(marks, key=_shelf_key) == ["1.2 BEIS", "1.2 LANG", "1.10 ABC", "Mus 400 VIOL", ""]
 
 
 def test_covers_open_in_lightbox_not_new_tab(web):
