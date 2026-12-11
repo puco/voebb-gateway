@@ -2,13 +2,15 @@
 
 ## Goals and constraints
 
-- Use one VÖBB account from **anywhere**: Claude (web, desktop, phone) via MCP, and
-  Home Assistant via REST, plus background alerts (due dates, wishlist).
+- Use the household's VÖBB cards from **anywhere**: Claude (web, desktop, phone) via MCP,
+  Home Assistant via REST, a web app for the family (docs/WEB.md), plus background alerts
+  (due dates, wishlist).
 - **No official API.** We emulate the aDIS/BMS web UI over plain HTTP. No headless browser:
   small image, fast start, runs on a Pi.
 - **Minimal traffic to voebb.de** is a first-class requirement (robots.txt disallows the
   session paths; it is public infrastructure; your card is what gets blocked).
-- Single user, self-hosted (homelab preferred: residential IP, next to HA, credentials stay home).
+- One household, self-hosted (homelab preferred: residential IP, next to HA, credentials stay
+  home). Several cards share one throttle and one budget (docs/MULTI_ACCOUNT.md).
 
 ## Components
 
