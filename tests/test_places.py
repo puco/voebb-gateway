@@ -74,7 +74,10 @@ def test_libraries_page_and_distances_on_item_page(tmp_path):
         assert page.index("Berliner Stadtbibliothek") < page.index("Stadtteilbibliothek Kladow")
         item = c.get("/web/item/AK03318824").text
         assert 'title="Pankow: Janusz-Korczak-Bibliothek">' in item
-        assert "★" in item and '<span class="km">· ' in item
+        assert "★" in item and '<span class="km">' not in item  # favourite: no distance
+    with web_client(tmp_path / "b", home_coords="52.52186,13.41322") as c:
+        login(c)
+        assert '<span class="km">· ' in c.get("/web/item/AK03318824").text
 
 
 def test_no_home_no_distances(tmp_path):

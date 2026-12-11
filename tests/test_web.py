@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import re
 import time
+import urllib.parse
 
 import pytest
 from fastapi.testclient import TestClient
@@ -651,3 +652,21 @@ def test_loan_sort_keys():
     assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["due"])] == ["c", "b", "A"]
     assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["title"])] == ["A", "b", "c"]
     assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["author"])] == ["c", "A", "b"]
+
+
+def test_trip_to_a_library(web):
+    login(web)
+    page = web.get("/web/trip").text
+    assert 'href="/web/trip?branch=' in page  # branches with loans to pick from
+    branch = urllib.parse.unquote_plus(page.split('href="/web/trip?branch=', 1)[1].split('"', 1)[0])
+    page = web.get("/web/trip", params={"branch": branch}).text
+    assert "To return here" in page and "0 of" in page
+    token = csrf(web, "/web/trip?" + urllib.parse.urlencode({"branch": branch}))
+    key = page.split('name="key" value="', 1)[1].split('"', 1)[0]
+    r = web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key})
+    assert r.status_code == 303 and "/web/trip?branch=" in r.headers["location"]
+    page = web.get("/web/trip", params={"branch": branch}).text
+    # (both fake cards hold the same copy, so one tick packs it twice)
+    assert re.search(r"[1-9] of \d+ in the bag", page) and 'aria-pressed="true"' in page
+    web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "clear": "true"})
+    assert "0 of" in web.get("/web/trip", params={"branch": branch}).text

@@ -120,6 +120,21 @@
   nav.views a:hover { background:var(--soft); text-decoration:none; }
   nav.views a.on { background:var(--accent); color:var(--accent-fg); }
   a.button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  /* ---- trip ---- */
+  .trip-choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(16rem, 1fr)); gap:.6rem; margin:.75rem 0; }
+  .trip-choice { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.8rem 1rem;
+                 border:1px solid var(--line); border-radius:10px; color:var(--fg); background:var(--card); }
+  .trip-choice:hover { border-color:var(--accent); text-decoration:none; box-shadow:var(--shadow-up); }
+  .trip-head h2 { font-size:1.35rem; }
+  .bag-progress { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-top:.6rem; }
+  .bag-progress .bar { flex:1 1 12rem; max-width:24rem; height:.6rem; border-radius:999px; background:var(--soft); overflow:hidden; }
+  .bag-progress .bar span { display:block; height:100%; background:var(--ok); border-radius:999px; transition:width .2s; }
+  .loan-actions { margin-top:.6rem; } .loan-actions form, .loan-actions button { width:100%; }
+  button.bag.in { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .loan.packed { border-color:var(--ok); box-shadow:0 0 0 1px var(--ok); }
+  .loan.packed .cover-wrap::after { content:"✓"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+           font-size:3.5rem; font-weight:700; color:#fff; background:color-mix(in srgb, var(--ok) 45%, transparent); }
+  tr.packed td { background:color-mix(in srgb, var(--ok) 8%, transparent); }
   table.libs td.main { width:auto; }
   table.libs td:nth-child(2) { min-width:15rem; }
   table.libs td:nth-child(3) { min-width:11rem; }

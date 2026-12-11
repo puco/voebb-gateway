@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Trip") }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_loan.html" import loan_card with context %}
+{% set many = people|length > 1 %}
+{% macro bag_button(loan, label_in, label_out) -%}
+  {%- set k = loan_key(loan) -%}
+  <form method="post" action="/web/trip/bag">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+    <input type="hidden" name="key" value="{{ k }}">
+    {% if k in bag %}<button class="bag in" aria-pressed="true">✓ {{ label_in }}</button>
+    {% else %}<button class="bag" aria-pressed="false">☐ {{ label_out }}</button>{% endif %}
+  </form>
+{%- endmacro %}
+
+{% if not branch %}
+{# ---- where to? ---- #}
+<section class="card">
+  <h2>{{ _("Trip to the library") }}</h2>
+  <p class="muted">{{ _("Pick the library you are going to: you will see everything to return there and can tick it into the bag.") }}</p>
+  {% if choices %}
+  <div class="trip-choices">
+    {% for b, n in choices %}
+    <a class="trip-choice" href="/web/trip?{{ {'branch': b}|urlencode }}">
+      <span>{{ b|branch }}</span>
+      <span class="muted">{{ ngettext("{n} loan", "{n} loans", n) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">{{ _("No loans - nothing to return.") }}</p>{% endif %}
+  <p class="muted small"><a href="/web/libraries">{{ _("All libraries by distance") }}</a></p>
+</section>
+
+{% else %}
+{# ---- the trip ---- #}
+<section class="card trip-head">
+  <div class="row">
+    <h2>{{ _("Trip to {branch}", branch=branch|branch) }}</h2>
+    <form class="inline" method="get" action="/web/trip">
+      <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
+        {% for b, n in choices %}<option value="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }} ({{ n }})</option>{% endfor %}
+      </select>
+      <noscript><button>{{ _("Show") }}</button></noscript>
+    </form>
+  </div>
+  <p class="muted">
+    {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if today %} · {{ _("Today") }} {{ today }}{% endif %} · {% endif %}
+    {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
+    <span class="muted" title="{{ branch }}"> · {{ branch }}</span>
+  </p>
+  <div class="bag-progress">
+    <div class="bar"><span style="width:{{ (100 * packed / total)|round|int if total else 0 }}%"></span></div>
+    <b>{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
+    {% if extra_fees %}<span class="warn">{{ _("+ {fees} return fees", fees=extra_fees|money) }}</span>{% endif %}
+    {% if bag %}<form class="inline" method="post" action="/web/trip/bag">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <button name="clear" value="true">{{ _("Empty the bag") }}</button></form>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>{{ _("To return here") }} <span class="count">{{ total_here }}</span></h2>
+  {% if returns %}
+  <div class="loan-grid">
+    {% for p, loan in returns %}
+    {% call loan_card(p, loan, show_person=many, extra_class='packed' if loan_key(loan) in bag else '') %}{{ bag_button(loan, _("In the bag"), _("Into the bag")) }}{% endcall %}
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
+</section>
+
+{% if other %}
+<section class="card">
+  <h2>{{ _("Borrowed at other libraries") }} <span class="count">{{ other|length }}</span></h2>
+  <p class="notice">ⓘ {{ _("You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.", fee=fee|money) }}</p>
+  <div class="table-wrap"><table class="cards">
+    <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th class="branch">{{ _("Branch") }}</th><th></th></tr>
+    {% for p, loan in other %}{% set isbn = covers.get(loan.barcode) %}
+    <tr id="loan-{{ loan.barcode }}" class="{{ 'packed' if loan_key(loan) in bag }}">
+      <td class="due"><b>{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</b></td>
+      <td class="cover">{% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
+      <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
+        {% if many %}<br><span class="who-tag">{{ p.display_name }}</span>{% endif %}</td>
+      <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
+      <td class="action">{{ bag_button(loan, _("In the bag") ~ " · +" ~ fee|money, _("Add to bag")) }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

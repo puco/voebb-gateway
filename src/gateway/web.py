@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import hashlib
 import hmac
 import logging
 import secrets
@@ -26,7 +27,7 @@ from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
@@ -49,7 +50,7 @@ from .discovery import DiscoveryService
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
-from .places import Places, short_name
+from .places import Places, same_branch, short_name
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -76,12 +77,11 @@ def _branch(context: Any, name: str, account: str | None = None) -> Markup:
         return Markup("")
     preferred = context["preferred_for"](account or context.get("who", ""))
     km = context.get("km")
-    distance = km(name) if km else None
+    favourite = is_preferred(name, preferred)
+    distance = km(name) if km and not favourite else None  # ★ says enough for your own
     return Markup('<span class="bname" title="{full}">{star}{short}{dist}</span>').format(
         full=name,
-        star=Markup('<span class="fav" aria-label="favourite">★</span> ')
-        if is_preferred(name, preferred)
-        else "",
+        star=Markup('<span class="fav" aria-label="favourite">★</span> ') if favourite else "",
         short=short_name(name),
         dist=Markup(' <span class="km">· {}</span>').format(km_text(distance))
         if distance is not None
@@ -89,7 +89,14 @@ def _branch(context: Any, name: str, account: str | None = None) -> Markup:
     )
 
 
+def money(euros: float) -> str:
+    """'1.00 €' / '1,00 €'."""
+    text = f"{euros:.2f} €"
+    return text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text
+
+
 TEMPLATES.env.filters["km"] = km_text
+TEMPLATES.env.filters["money"] = money
 TEMPLATES.env.filters["branch"] = _branch
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
@@ -106,7 +113,10 @@ LOAN_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "title": lambda r: (_text_key(r[1].title), r[1].due_date or date.max),
     "author": lambda r: (_text_key(r[1].author), _text_key(r[1].title)),
 }
-BOOK_ITEM_CHECKS = 2  # book page: item pages opened to see which branches have it
+BOOK_ITEM_CHECKS = 2
+TRIP_TTL = (
+    3 * 86400
+)  # a packed bag is remembered this long  # book page: item pages opened to see which branches have it
 # Discover's language filter: ISO 639-2 code -> name in that language (no translation needed)
 BOOK_LANGUAGES = {
     "ger": "Deutsch", "eng": "English", "slo": "Slovenčina", "cze": "Čeština",
@@ -359,6 +369,20 @@ def _hours_status(state: hours.Status | None, weekday: int) -> str:
     return _("Closed")
 
 
+def _loan_key(loan: Any) -> str:
+    """Identifies a loan in the trip bag (barcode; title + due date as a fallback)."""
+    return loan.barcode or f"{loan.title}|{loan.due_date}"
+
+
+def _trip_cache_key(branch: str) -> str:
+    return "trip:" + hashlib.sha256(" ".join(branch.casefold().split()).encode()).hexdigest()[:16]
+
+
+async def _trip_bag(service: VoebbService, branch: str) -> list[str]:
+    entry = await service.store.cache_get(_trip_cache_key(branch))
+    return list(entry.value) if entry and entry.fresh and isinstance(entry.value, list) else []
+
+
 def flash(request: Request, message: str, kind: str = "info") -> None:
     request.session["flash"] = {"message": message, "kind": kind}
 
@@ -536,6 +560,77 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     async def cards(request: Request, user: User, service: Service) -> Response:
         """Library cards: validity, pickup code, reservations, refresh."""
         return render(request, "cards.html", people=await _people(service))
+
+    # ------------------------------------------------------ trip to a library
+
+    @router.get("/trip", response_class=HTMLResponse)
+    @friendly
+    async def trip(request: Request, user: User, service: Service, branch: str = "") -> Response:
+        """Going to one branch: what to return there (tick into the bag), and what else could
+        go along (returning at another branch costs the return-transport fee)."""
+        people = await _people(service)
+        loans = [(p, loan) for p in people for loan in p.get("loans", [])]
+        loans.sort(key=LOAN_SORTS["due"])
+        branches: dict[str, int] = {}
+        for _p, loan in loans:
+            if loan.library:
+                branches[loan.library] = branches.get(loan.library, 0) + 1
+        places = _places(request)
+        if not branch:
+            choices = sorted(
+                branches.items(),
+                key=lambda b: (places.km(b[0]) is None, places.km(b[0]) or 0, b[0]),
+            )
+            return render(request, "trip.html", branch="", choices=choices, people=people)
+        branch = next((b for b in branches if same_branch(b, branch)), branch)
+        bag = set(await _trip_bag(service, branch))
+        here = [(p, loan) for p, loan in loans if same_branch(loan.library, branch)]
+        other = [(p, loan) for p, loan in loans if not same_branch(loan.library, branch)]
+        extra = [loan for _p, loan in other if _loan_key(loan) in bag]
+        place = places.branch(branch) or {}
+        week = hours.parse(place.get("hours", ""))
+        now = datetime.now(hours.BERLIN)
+        covers: dict[str, str] = {}
+        if service.settings.covers_enabled and (cover_service := _covers(request)):
+            covers = await cover_service.isbns_for([loan for _p, loan in loans])
+        return render(
+            request,
+            "trip.html",
+            branch=branch,
+            people=people,
+            returns=here,
+            other=other,
+            bag=bag,
+            packed=sum(1 for _p, loan in here if _loan_key(loan) in bag) + len(extra),
+            total=len(here) + len(extra),
+            total_here=len(here),
+            fee=service.settings.fee_return_transport,
+            extra_fees=len(extra) * service.settings.fee_return_transport,
+            place=place,
+            open_state=_hours_status(hours.status(week, now), now.weekday()) if week else "",
+            today=hours.span_text(week.today(now)) if week else "",
+            covers=covers,
+            loan_key=_loan_key,
+            choices=sorted(branches.items()),
+        )
+
+    @router.post("/trip/bag", dependencies=[CSRF])
+    @friendly
+    async def trip_bag(
+        request: Request,
+        user: User,
+        service: Service,
+        branch: Annotated[str, Form()],
+        key: Annotated[str, Form()] = "",
+        clear: Annotated[bool, Form()] = False,
+    ) -> Response:
+        """Tick a loan into (or out of) the bag for this trip; ``clear`` empties the bag."""
+        bag = [] if clear else await _trip_bag(service, branch)
+        if key:
+            bag = [k for k in bag if k != key] if key in bag else [*bag, key[:120]]
+        await service.store.cache_put(_trip_cache_key(branch), bag[:300], TRIP_TTL)
+        anchor = f"#loan-{quote(key)}" if key else ""
+        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}{anchor}", 303)
 
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str) -> Response:

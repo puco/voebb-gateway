@@ -1,0 +1,31 @@
+{# One loan as a cover card (Loans "Cards" view, trip page). The caller adds actions. #}
+{% from "_icons.html" import icon, media_icon %}
+{% macro due_class(loan) -%}
+  {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
+{%- endmacro %}
+{% macro loan_card(p, loan, show_person=false, extra_class="") -%}
+{% set isbn = covers.get(loan.barcode) %}
+    <article class="loan {{ 'is-' ~ due_class(loan) if due_class(loan) }} {{ extra_class }}" id="loan-{{ loan.barcode }}">
+      <div class="cover-wrap">
+        {% if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
+        {% else %}<div class="nocover big"><span>{{ loan.title[:60] }}</span></div>{% endif %}
+        {% set d = loan.days_left %}
+        <div class="due-badge {{ due_class(loan) or 'fine' }}">
+          <span class="date">{{ icon("calendar") }} {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
+          {% if d is not none %}<span class="rel">{{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else ngettext("{n} day left", "{n} days left", d) }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="body">
+        <b>{{ loan.title }}</b>
+        {% if loan.author|length > 1 %}<span class="muted author">{{ loan.author }}</span>{% endif %}
+        <ul class="facts">
+          <li class="muted">{{ icon("library") }}<span>{{ loan.library|branch(p.name) }}</span></li>
+          <li class="muted">{{ media_icon(loan.media_type) }}<span>{{ loan.media_type or _("Book") }}</span></li>
+          {% if loan.renewals %}<li class="muted">{{ icon("renew") }}<span>{{ _("Renewed") }}: {{ loan.renewals }}</span></li>{% endif %}
+          {% if show_person %}<li>{{ icon("person") }}<span class="who-tag">{{ p.display_name }}</span></li>{% endif %}
+        </ul>
+        {% if loan.renewal_blocked %}<span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
+        {% if caller %}<div class="loan-actions">{{ caller() }}</div>{% endif %}
+      </div>
+    </article>
+{%- endmacro %}

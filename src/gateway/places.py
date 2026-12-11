@@ -76,6 +76,10 @@ SHORT_RULES = [
 _SHORT_FOLDED: dict[str, str] = {}
 
 
+def same_branch(a: str, b: str) -> bool:
+    return bool(a and b) and _key(a) == _key(b)
+
+
 def short_name(name: str) -> str:
     """'Pankow: Bibliothek am Wasserturm' -> 'Wasserturm'; unknown names keep their own text."""
     if not _SHORT_FOLDED:

@@ -51,7 +51,7 @@
         {% if r.staffed %}<p class="notice small">ⓘ {{ _("Service desk hours differ from opening hours: outside them the library is open for self-service with your library card.") }}</p>{% endif %}
       </td>
       <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ r.place.lat }}&mlon={{ r.place.lon }}#map=17/{{ r.place.lat }}/{{ r.place.lon }}" target="_blank" rel="noopener">{{ r.place.address or _("map") }}</a></td>
-      <td class="num" data-label="{{ _('Distance') }}">{{ r.km|km }}</td>
+      <td class="num" data-label="{{ _('Distance') }}">{{ r.km|km }}<br><a class="small" href="/web/trip?{{ {'branch': r.name}|urlencode }}">🎒 {{ _("Trip") }}</a></td>
     </tr>
     {% endfor %}
   </table></div>

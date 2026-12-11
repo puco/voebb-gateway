@@ -75,6 +75,15 @@ Item page and wishlist use data they already have. The book page opens the item 
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
 
+## Trip to a library
+
+`/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to and see every
+loan of the household borrowed there as cover cards, each with "Into the bag". The bag is kept
+on the server for 3 days (cache key `trip:<branch>`), so packing on one phone and checking on
+another works. Below: loans from other libraries, which can be added too - with the notice
+that VÖBB charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per item
+returned at a library it does not belong to; the header adds those fees up. No VÖBB requests.
+
 ## Libraries page
 
 `/web/libraries`: every branch nearest-first, as a list or a map (Leaflet, bundled under
