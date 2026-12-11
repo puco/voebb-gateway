@@ -53,6 +53,19 @@
   .book-head img { border-radius:4px; flex:none; }
 
   /* ---- phones: rows become cards (cover left, details stacked), bigger tap targets ---- */
+  th.branch, td.branch { min-width:22rem; }
+  nav.views { display:flex; gap:.4rem; justify-content:flex-end; margin:0 0 .6rem; }
+  nav.views a { padding:.3rem .8rem; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--muted); font-size:.9rem; }
+  nav.views a.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .loan-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:1rem; }
+  .loan { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .loan.is-bad { border-color:var(--bad); }
+  .loan.is-warn { border-color:var(--warn); }
+  .loan img, .loan .nocover.big { display:block; width:100%; aspect-ratio:2 / 3; height:auto; object-fit:cover; border-radius:0; }
+  .loan .nocover.big { display:flex; align-items:center; justify-content:center; padding:1rem; text-align:center; font-weight:600; color:var(--muted); }
+  .loan .body { display:flex; flex-direction:column; gap:.2rem; padding:.6rem .7rem .7rem; font-size:.9rem; }
+  .loan .author { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .loan .body b { font-size:.98rem; line-height:1.25; }
   @media (max-width: 640px) {
     body { font-size:16px; }
     header { padding:.5rem .75rem; }
@@ -84,6 +97,8 @@
     table.cards td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); }
     table.cards td.num { font-size:.88rem; }
     table.cards td.zero { display:none; }
+    table.cards td.branch { min-width:0; }
+    .loan-grid { grid-template-columns:repeat(2, 1fr); gap:.6rem; }
     table.renew tr { grid-template-columns:2rem 1fr; }
     table.renew td.check { grid-column:1; grid-row:1 / span 4; }
     table.renew td.check input { width:1.4rem; height:1.4rem; min-height:0; }

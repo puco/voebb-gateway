@@ -1,6 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Loans") }}{% endblock %}
 {% block content %}
+{% macro due(loan) -%}
+  {%- set d = loan.days_left -%}
+  {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
+  {% if d is not none %}<span class="{{ 'bad' if d < 0 else 'warn' if d == 0 else 'muted' }}">({{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else _("{n} d", n=d) }})</span>{% endif %}
+{%- endmacro %}
+{% if people %}
+<nav class="views" aria-label="{{ _('View') }}">
+  <a href="/web/?view=list" class="{{ 'on' if view == 'list' }}" {{ 'aria-current=page' if view == 'list' }}>☰ {{ _("List") }}</a>
+  <a href="/web/?view=cards" class="{{ 'on' if view == 'cards' }}" {{ 'aria-current=page' if view == 'cards' }}>▦ {{ _("Cards") }}</a>
+</nav>
+{% endif %}
 {% for p in people %}
 <section class="card">
   <div class="row">
@@ -30,22 +41,39 @@
       {% if p.summary.pickup_code %} · {{ _("pickup code {code}", code=p.summary.pickup_code) }}{% endif %}
       {% if valid %} · {{ _("card valid until {date}", date=valid.strftime('%d.%m.%Y')) }}{% endif %}
     </p>
-    {% if p.loans %}
+    {% if p.loans and view == 'cards' %}
+    <div class="loan-grid">
+      {% for loan in p.loans %}
+      {% set d = loan.days_left %}{% set isbn = covers.get(loan.barcode) %}
+      <article class="loan {{ 'is-bad' if d is not none and d < 0 else 'is-warn' if d is not none and d <= 3 else '' }}">
+        {% if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
+        {% else %}<div class="nocover big"><span>{{ loan.title[:60] }}</span></div>{% endif %}
+        <div class="body">
+          <b>{{ loan.title }}</b>
+          {% if loan.author|length > 1 %}<span class="muted author">{{ loan.author }}</span>{% endif %}
+          <span class="due {{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}">{{ due(loan) }}</span>
+          <span class="muted">{{ loan.library|with_km }}</span>
+          {% if loan.renewals %}<span class="muted">{{ _("Renewed") }}: {{ loan.renewals }}</span>{% endif %}
+          {% if loan.renewal_blocked %}<span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% elif p.loans %}
     <div class="table-wrap"><table class="cards">
-      <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th>{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th></tr>
+      <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th class="branch">{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th></tr>
       {% for loan in p.loans %}
       {% set d = loan.days_left %}
       <tr>
         <td class="due {{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}">
-          {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
-          {% if d is not none %}<span class="{{ 'bad' if d < 0 else 'warn' if d == 0 else 'muted' }}">({{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else _("{n} d", n=d) }})</span>{% endif %}
+          {{ due(loan) }}
         </td>
         <td class="cover">{% set isbn = covers.get(loan.barcode) %}
           {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
           {%- else %}<span class="nocover"></span>{% endif %}</td>
-        <td class="main">{{ loan.title }}{% if loan.author %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
+        <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
           {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}</td>
-        <td class="muted">{{ loan.library }}</td>
+        <td class="muted branch">{{ loan.library|with_km }}</td>
         <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals }}</td>
       </tr>
       {% endfor %}

@@ -48,6 +48,12 @@ itself (discovery, token exchange) - not only the browser.
   `VOEBB_ALLOW_RENEW` (per card) is respected; ordering is not offered yet (ROADMAP M4).
 - Logging out clears the gateway session; the Pocket ID session stays (single sign-on).
 
+## Loans: list and cards
+
+The Loans page has two views, switched at the top and remembered for the browser session
+(`/web/?view=list|cards`): the compact list (due, cover, title, branch, renewals) and cards with
+large covers - handy for finding a book on the shelf at home. Phones show two cards per row.
+
 ## Your libraries vs. the rest of VÖBB
 
 "Available" is split by the person's preferred branches (`VOEBB_PREFERRED_BRANCHES` or the

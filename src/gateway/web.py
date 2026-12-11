@@ -75,6 +75,7 @@ TEMPLATES.env.filters["km"] = km_text
 TEMPLATES.env.filters["with_km"] = _with_km
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
+LOAN_VIEWS = ("list", "cards")
 BOOK_ITEM_CHECKS = 2  # book page: item pages opened to see which branches have it
 # Discover's language filter: ISO 639-2 code -> name in that language (no translation needed)
 BOOK_LANGUAGES = {
@@ -404,7 +405,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.get("/", response_class=HTMLResponse)
     @friendly
-    async def dashboard(request: Request, user: User, service: Service) -> Response:
+    async def dashboard(request: Request, user: User, service: Service, view: str = "") -> Response:
+        if view in LOAN_VIEWS:
+            request.session["loans_view"] = view  # remembered for this browser session
+        view = request.session.get("loans_view", "list")
         people = []
         for name, fetched in (await service.all_accounts()).items():
             entry: dict[str, Any] = {"name": name, "display_name": service.display_name(name)}
@@ -430,7 +434,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             covers = await cover_service.isbns_for(loans)
             if len(covers) < len([loan for loan in loans if loan.barcode]):
                 cover_service.kick(loans)  # metadata only, never VÖBB; shows on next load
-        return render(request, "dashboard.html", people=people, covers=covers)
+        return render(request, "dashboard.html", people=people, covers=covers, view=view)
 
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str) -> Response:

@@ -278,7 +278,7 @@ def test_cover_needs_login(web):
 def test_dashboard_shows_covers_once_resolved(web):
     login(web)
     page = web.get("/web/").text  # starts the metadata lookup in the background
-    for _ in range(40):
+    for _ in range(200):  # background task; generous for slow CI
         if f'src="/web/cover/{ISBN}"' in page:
             break
         time.sleep(0.05)
@@ -497,7 +497,7 @@ def test_wishlist_from_discover_finds_the_voebb_record(web):
     )
     assert r.status_code == 303 and r.headers["location"] == "/web/discover?author=Kafka"
     # the background lookup swaps the placeholder for the VÖBB record and checks it
-    for _ in range(40):
+    for _ in range(200):  # background task; generous for slow CI
         page = web.get("/web/wishlist").text
         if "/web/item/AK03318824?account=anna" in page:
             break
@@ -517,7 +517,7 @@ def test_wishlist_from_discover_not_in_catalogue(web):
         "/web/wishlist/book",
         data={"csrf": token, "account": "anna", "title": "Ganz neues Buch", "author": "X Y"},
     )
-    for _ in range(40):
+    for _ in range(200):  # background task; generous for slow CI
         page = web.get("/web/wishlist").text
         if "not in the VÖBB catalogue yet" in page:
             break
@@ -597,3 +597,14 @@ def test_search_uses_cached_item_pages_only(tmp_path):
         client.get("/web/item/AK03318824")
         page = client.get("/web/search", params={"q": "Kafka"}).text
         assert "★ On the shelf at your libraries" in page
+
+
+def test_loans_list_and_card_views(web):
+    login(web)
+    page = web.get("/web/").text
+    assert 'class="loan-grid"' not in page and 'td class="muted branch"' in page
+    page = web.get("/web/", params={"view": "cards"}).text
+    assert 'class="loan-grid"' in page and 'href="/web/?view=cards" class="on"' in page
+    assert 'class="loan-grid"' in web.get("/web/").text  # remembered
+    assert 'class="loan-grid"' not in web.get("/web/", params={"view": "list"}).text
+    assert 'class="loan-grid"' not in web.get("/web/", params={"view": "bogus"}).text
