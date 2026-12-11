@@ -604,7 +604,38 @@ def test_loans_list_and_card_views(web):
     page = web.get("/web/").text
     assert 'class="loan-grid"' not in page and 'td class="muted branch"' in page
     page = web.get("/web/", params={"view": "cards"}).text
-    assert 'class="loan-grid"' in page and 'href="/web/?view=cards" class="on"' in page
+    assert 'class="loan-grid"' in page and 'value="cards" class="on"' in page
+    assert 'class="due-badge' in page and 'class="ico"' in page
     assert 'class="loan-grid"' in web.get("/web/").text  # remembered
     assert 'class="loan-grid"' not in web.get("/web/", params={"view": "list"}).text
     assert 'class="loan-grid"' not in web.get("/web/", params={"view": "bogus"}).text
+
+
+def test_loans_are_mixed_sorted_and_filtered(web):
+    login(web)
+    page = web.get("/web/", params={"view": "list"}).text
+    assert page.count('class="card person"') == 2 and page.count("<h2>Loans</h2>") == 1
+    assert '<option value="anna"' in page  # card filter
+    only = web.get("/web/", params={"card": "anna"}).text
+    assert "<th>Card</th>" not in only  # one card: no card column
+    by_title = web.get("/web/", params={"sort": "title"}).text
+    assert 'value="title" selected' in by_title
+    assert 'value="title" selected' in web.get("/web/").text  # sort remembered
+    none = web.get("/web/", params={"branch": "Nowhere"}).text
+    assert "No loans match these filters." in none and "Clear filters" in none
+
+
+def test_loan_sort_keys():
+    from datetime import date
+
+    from gateway.web import LOAN_SORTS
+    from voebb import Loan
+
+    rows = [
+        ({}, Loan(title="b", author="X", due_date=date(2026, 1, 2))),
+        ({}, Loan(title="A", author="Zeh", due_date=None)),
+        ({}, Loan(title="c", author="Adams", due_date=date(2026, 1, 1))),
+    ]
+    assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["due"])] == ["c", "b", "A"]
+    assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["title"])] == ["A", "b", "c"]
+    assert [r[1].title for r in sorted(rows, key=LOAN_SORTS["author"])] == ["c", "A", "b"]

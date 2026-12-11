@@ -20,6 +20,8 @@
   header .brand { margin-right:auto; }
   nav a { margin-right:.9rem; }
   main { max-width:1100px; margin:0 auto; padding:1rem; }
+  main.wide { max-width:none; padding:1rem 1.5rem; }
+  main.wide section.person { display:inline-block; vertical-align:top; width:min(100%, 34rem); margin-right:1rem; }
   a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem;
           margin-bottom:1rem; }
@@ -54,9 +56,26 @@
 
   /* ---- phones: rows become cards (cover left, details stacked), bigger tap targets ---- */
   th.branch, td.branch { min-width:22rem; }
-  nav.views { display:flex; gap:.4rem; justify-content:flex-end; margin:0 0 .6rem; }
-  nav.views a { padding:.3rem .8rem; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--muted); font-size:.9rem; }
-  nav.views a.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  form.loan-tools { gap:.5rem; }
+  form.loan-tools select { width:auto; max-width:16rem; }
+  nav.views { display:flex; gap:.3rem; margin-left:auto; }
+  nav.views button { padding:.3rem .8rem; border-radius:999px; color:var(--muted); font-size:.9rem; }
+  nav.views button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  section.person h2 { font-size:1.05rem; }
+  section.person p { margin:.3rem 0; }
+  .who-tag { display:inline-block; padding:.05rem .5rem; border-radius:999px; background:var(--line); color:var(--fg); font-size:.8rem; width:fit-content; }
+  .small { font-size:.82rem; }
+  .cover-wrap { position:relative; }
+  svg.ico { vertical-align:-2px; flex:none; }
+  ul.facts { list-style:none; margin:.2rem 0 0; padding:0; display:flex; flex-direction:column; gap:.25rem; }
+  ul.facts li { display:flex; gap:.4rem; align-items:flex-start; }
+  ul.facts li svg { margin-top:.15rem; }
+  .due-badge { position:absolute; left:.5rem; right:.5rem; bottom:.5rem; display:flex; flex-direction:column; align-items:center;
+               padding:.35rem .4rem; border-radius:8px; color:#fff; background:rgba(29,36,51,.88); line-height:1.15; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .due-badge .date { font-size:1.35rem; font-weight:700; letter-spacing:.02em; }
+  .due-badge .rel { font-size:.8rem; font-weight:600; }
+  .due-badge.bad { background:var(--bad); }
+  .due-badge.warn { background:var(--warn); }
   .loan-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:1rem; }
   .loan { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .loan.is-bad { border-color:var(--bad); }
@@ -99,6 +118,9 @@
     table.cards td.zero { display:none; }
     table.cards td.branch { min-width:0; }
     .loan-grid { grid-template-columns:repeat(2, 1fr); gap:.6rem; }
+    form.loan-tools select[name=card], form.loan-tools select[name=branch] { flex:1 1 40% !important; width:auto !important; min-width:0; }
+    main.wide { padding:1rem; }
+    .due-badge .date { font-size:1.15rem; }
     table.renew tr { grid-template-columns:2rem 1fr; }
     table.renew td.check { grid-column:1; grid-row:1 / span 4; }
     table.renew td.check input { width:1.4rem; height:1.4rem; min-height:0; }
@@ -121,7 +143,7 @@
   {% endif %}
   <span class="langs" title="{{ _('Language') }}">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>
 </header>
-<main>
+<main class="{% block main_class %}{% endblock %}">
   {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>

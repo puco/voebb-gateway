@@ -3,7 +3,10 @@
  "Address": "Adresse",
  "Alert me when VÖBB has it on the shelf": "Benachrichtigen, sobald es im VÖBB im Regal steht",
  "Alert me when available (wishlist)": "Benachrichtigen, wenn verfügbar (Merkliste)",
+ "All branches": "Alle Bibliotheken",
+ "All cards": "Alle Ausweise",
  "All libraries by distance": "Alle Bibliotheken nach Entfernung",
+ "All media types": "Alle Medienarten",
  "Also at: {branches}": "Auch in: {branches}",
  "At VÖBB": "Im VÖBB",
  "Author": "Autor/in",
@@ -14,18 +17,22 @@
  "Available only at other VÖBB libraries": "Nur in anderen VÖBB-Bibliotheken verfügbar",
  "Back": "Zurück",
  "Back to the overview": "Zurück zur Übersicht",
+ "Book": "Buch",
  "Book metadata services are unreachable right now ({reason}).": "Die Buchdaten-Dienste sind gerade nicht erreichbar ({reason}).",
  "Bookmobiles and libraries without a public address are not listed.": "Fahrbibliotheken und Bibliotheken ohne öffentliche Adresse fehlen.",
  "Branch": "Bibliothek",
  "Cache age per card (minutes):": "Alter der Daten pro Ausweis (Minuten):",
+ "Card": "Ausweis",
  "Cards": "Karten",
  "Check VÖBB": "Im VÖBB prüfen",
  "Check renewals…": "Verlängerungen prüfen…",
+ "Clear filters": "Filter zurücksetzen",
  "Could not load this card: {error}": "Dieser Ausweis konnte nicht geladen werden: {error}",
  "Details": "Details",
  "Discover": "Entdecken",
  "Distance": "Entfernung",
  "Due": "Fällig",
+ "Due date": "Fälligkeit",
  "Fetch live from VÖBB": "Aktuell vom VÖBB abrufen",
  "Find books": "Bücher finden",
  "Follow": "Folgen",
@@ -53,11 +60,12 @@
  "Log out": "Abmelden",
  "Logged out": "Abgemeldet",
  "Login failed: {reason}": "Anmeldung fehlgeschlagen: {reason}",
+ "Media type": "Medienart",
  "More like this": "Ähnliche Bücher",
  "New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).": "Neue Titel dieser Autor/innen werden wöchentlich gesucht und gemeldet (Home Assistant / ntfy).",
  "No lendable copy known.": "Kein ausleihbares Exemplar bekannt.",
  "No library cards configured (VOEBB_ACCOUNTS).": "Keine Bibliotheksausweise eingerichtet (VOEBB_ACCOUNTS).",
- "No loans.": "Keine Ausleihen.",
+ "No loans match these filters.": "Keine Ausleihen passen zu diesen Filtern.",
  "No physical copies listed.": "Keine physischen Exemplare verzeichnet.",
  "No such book found.": "Kein solches Buch gefunden.",
  "None yet.": "Noch keine.",
@@ -91,6 +99,7 @@
  "Show": "Anzeigen",
  "Showing older data - VÖBB could not be asked just now.": "Ältere Daten – der VÖBB konnte gerade nicht gefragt werden.",
  "Something went wrong": "Etwas ist schiefgelaufen",
+ "Sort": "Sortieren",
  "Status": "Status",
  "Stop following": "Nicht mehr folgen",
  "Straight-line distance from home.": "Luftlinie von zu Hause.",
@@ -186,6 +195,10 @@
   "{n} Bücher"
  ],
  "{n} d": "{n} T",
+ "{n} day left": [
+  "noch {n} Tag",
+  "noch {n} Tage"
+ ],
  "{n} day overdue": [
   "{n} Tag überfällig",
   "{n} Tage überfällig"
@@ -204,5 +217,6 @@
   "{n} Treffer"
  ],
  "{person} no longer follows {author}.": "{person} folgt {author} nicht mehr.",
- "{person} now follows {author}: new titles are announced weekly.": "{person} folgt jetzt {author}: neue Titel werden wöchentlich gemeldet."
+ "{person} now follows {author}: new titles are announced weekly.": "{person} folgt jetzt {author}: neue Titel werden wöchentlich gemeldet.",
+ "{shown} of {total}": "{shown} von {total}"
 }
