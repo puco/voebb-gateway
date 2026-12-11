@@ -188,6 +188,7 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
             "flash": request.session.pop("flash", None),
             "today": date.today(),
             "lang": lang,
+            "who": _who(request, service),
             "here": request.url.path + (f"?{request.url.query}" if request.url.query else ""),
             **context,
         },
@@ -212,6 +213,14 @@ async def _resolve_soon(discovery: DiscoveryService, entry: Any) -> None:
         log.info("wishlist lookup postponed: %s", err)
     except Exception:
         log.exception("wishlist lookup failed")
+
+
+def _who(request: Request, service: VoebbService) -> str:
+    """Whose wishlist the ♡ buttons add to (picker on Discover / book page)."""
+    chosen = request.session.get("who", "")
+    return (
+        chosen if chosen in service.settings.account_configs else service.settings.default_account
+    )
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -650,6 +659,15 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             ),
             "ok",
         )
+        return RedirectResponse(_safe_next(next), 303)
+
+    @router.get("/who")
+    @friendly
+    async def choose_person(
+        request: Request, user: User, service: Service, account: str, next: str = "/web/discover"
+    ) -> Response:
+        """The person picker: remember whose wishlist the ♡ buttons add to."""
+        request.session["who"] = service.resolve(account)
         return RedirectResponse(_safe_next(next), 303)
 
     @router.post("/wishlist/remove", dependencies=[CSRF])

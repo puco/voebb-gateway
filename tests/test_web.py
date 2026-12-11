@@ -517,3 +517,15 @@ def test_wishlist_from_discover_not_in_catalogue(web):
 
 async def _no_results(query, formats=None, limit=20):
     return []
+
+
+def test_wishlist_person_is_picked_once_at_the_top(web):
+    login(web)
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert page.count('action="/web/who"') == 1  # one picker, not one per result
+    assert 'name="account" value="martin"' in page  # default card
+    r = web.get("/web/who", params={"account": "anna", "next": "/web/discover?author=Kafka"})
+    assert r.headers["location"] == "/web/discover?author=Kafka"
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert 'name="account" value="anna"' in page and 'value="anna" selected' in page
+    assert web.get("/web/who", params={"account": "bob"}).status_code == 502  # unknown person
