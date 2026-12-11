@@ -100,7 +100,7 @@ availability as "not checked" instead of failing.
 - VÖBB: an ISBN in `$Autosuggest` returns exactly that edition's records (9783580633257 and
   3-580-63325-2) - used as the safety net above.
 
-## New in the library (open)
+## New in the library (decided against, 2026-12-11)
 
 What VÖBB offers (traced 2026-12-11):
 

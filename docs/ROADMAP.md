@@ -91,7 +91,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ `find_in_voebb`: title search, plus an ISBN search when the scanned edition is not among the hits
 - ✅ Series overview: volumes from metadata, status per volume (2026-12-11)
 - ✅ Series volumes from DNB series links (800/830 `$w` → `partof`) fill gaps of the title search
-- ⬜ "New in the library" feed – traced, options in docs/DISCOVERY.md; pick one
+- ✖ "New in the library" feed – traced (options in docs/DISCOVERY.md), not wanted for now
 - ⏸ HA barcode scan (postponed with M3)
 
 ## M7 – Console games (Nintendo Switch) ⬜ – in progress (docs/GAMES.md)
