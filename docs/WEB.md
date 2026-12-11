@@ -50,8 +50,10 @@ itself (discovery, token exchange) - not only the browser.
 
 ## Loans
 
-One list for the whole household (each loan tagged with its card), with per-card status and
-actions (refresh, check renewals, card expiry, pickup code) in small boxes above it.
+One list for the whole household (each loan tagged with its card) with a "Check renewals…"
+button per card. Card details (validity, pickup code, reservations, refresh) are on the
+**Cards** page (`/web/cards`); Loans only shows a one-line alert when a card expired or could
+not be loaded.
 
 - **Sort:** due date (default), title, author - remembered for the browser session.
 - **Filter:** card, branch, media type (URL parameters `card`, `branch`, `media`).
@@ -72,6 +74,13 @@ Item page and wishlist use data they already have. The book page opens the item 
 2 available matches (2 requests each, cached 30 min). Search results only use item pages
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
+
+## Branch names
+
+Branches show a short name (`KiJuBi`, `AGB`, `Wasserturm`, `Helene-Nathan`, …) with the full
+VÖBB name on hover, a ★ when the branch is one of the person's preferred branches, and the
+distance from home. Short names: overrides in `places.SHORT`, otherwise `SHORT_RULES` strip
+"Stadtteilbibliothek", "-Bibliothek", the district and so on.
 
 ## Distances
 

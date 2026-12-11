@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Cards") }}{% endblock %}
+{% block content %}
+<div class="people">
+{% for p in people %}
+<section class="card person">
+  <div class="row">
+    <h2>{{ p.display_name }}{% if not p.error %} <span class="count">{{ p.loans|length }}</span>{% endif %}</h2>
+    {% if not p.error %}
+    <form class="inline" method="post" action="/web/refresh">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}"><input type="hidden" name="next" value="/web/cards">
+      <button title="{{ _('Fetch live from VÖBB') }}">{{ _("Refresh") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if p.error %}
+    <p class="bad">{{ _("Could not load this card: {error}", error=p.error) }}</p>
+  {% else %}
+    <p class="muted">{{ p.as_of|tx }}</p>
+    {% if p.stale %}<p class="warn">{{ _("Showing older data - VÖBB could not be asked just now.") }}</p>{% endif %}
+    {% set valid = p.summary.card_valid_until %}
+    {% if p.card_expired %}<p class="bad">{{ _("Library card expired on {date} - renew it at a branch.", date=valid.strftime('%d.%m.%Y')) }}</p>
+    {% elif p.card_expires_soon %}<p class="warn">{{ _("Library card expires on {date}.", date=valid.strftime('%d.%m.%Y')) }}</p>{% endif %}
+    <p class="muted">
+      {% if p.summary.ready_for_pickup %}<b class="ok">{{ _("{n} ready for pickup", n=p.summary.ready_for_pickup) }}</b> · {% endif %}
+      {{ _("Reservations: {n}", n=p.summary.reservations if p.summary.reservations is not none else "?") }}
+      {% if p.summary.pickup_code %} · {{ _("pickup code {code}", code=p.summary.pickup_code) }}{% endif %}
+      {% if valid %} · {{ _("card valid until {date}", date=valid.strftime('%d.%m.%Y')) }}{% endif %}
+    </p>
+  {% endif %}
+</section>
+{% else %}
+<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>
+{% endfor %}
+</div>
+
+{% endblock %}

@@ -13,48 +13,16 @@
 {%- endmacro %}
 {% set many = people|length > 1 %}
 
-{# ---- one line per card: status and actions ---- #}
-{% for p in people %}
-<section class="card person">
-  <div class="row">
-    <h2>{{ p.display_name }}</h2>
-    {% if not p.error %}
-    <span class="muted">{{ ngettext("{n} loan", "{n} loans", p.loans|length) }} · {{ p.as_of|tx }}</span>
-    <form class="inline" method="post" action="/web/refresh">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button title="{{ _('Fetch live from VÖBB') }}">{{ _("Refresh") }}</button>
-    </form>
-    <form class="inline" method="post" action="/web/renew/check">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button class="primary">{{ _("Check renewals…") }}</button>
-    </form>
-    {% endif %}
-  </div>
-  {% if p.error %}
-    <p class="bad">{{ _("Could not load this card: {error}", error=p.error) }}</p>
-  {% else %}
-    {% if p.stale %}<p class="warn">{{ _("Showing older data - VÖBB could not be asked just now.") }}</p>{% endif %}
-    {% set valid = p.summary.card_valid_until %}
-    {% if p.card_expired %}<p class="bad">{{ _("Library card expired on {date} - renew it at a branch.", date=valid.strftime('%d.%m.%Y')) }}</p>
-    {% elif p.card_expires_soon %}<p class="warn">{{ _("Library card expires on {date}.", date=valid.strftime('%d.%m.%Y')) }}</p>{% endif %}
-    <p class="muted">
-      {% if p.summary.ready_for_pickup %}<b class="ok">{{ _("{n} ready for pickup", n=p.summary.ready_for_pickup) }}</b> · {% endif %}
-      {{ _("Reservations: {n}", n=p.summary.reservations if p.summary.reservations is not none else "?") }}
-      {% if p.summary.pickup_code %} · {{ _("pickup code {code}", code=p.summary.pickup_code) }}{% endif %}
-      {% if valid %} · {{ _("card valid until {date}", date=valid.strftime('%d.%m.%Y')) }}{% endif %}
-    </p>
-  {% endif %}
-</section>
-{% else %}
-<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>
-{% endfor %}
+{% set troubled = people|selectattr('error')|list + people|selectattr('card_expired')|list %}
+{% if troubled %}<p class="flash warn">{% for p in troubled %}{{ p.display_name }}: {{ _("could not be loaded") if p.error else _("library card expired") }}{{ ' · ' if not loop.last }}{% endfor %} – <a href="/web/cards">{{ _("Cards") }}</a></p>{% endif %}
+{% if not people %}<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>{% endif %}
 
 {# ---- all loans together ---- #}
 {% if total %}
 <section class="card">
   <form class="row loan-tools" method="get" action="/web/">
     <h2>{{ _("Loans") }}</h2>
-    <span class="muted">{{ _("{shown} of {total}", shown=rows|length, total=total) if rows|length != total else ngettext("{n} loan", "{n} loans", total) }}</span>
+    <span class="muted total">{{ _("{shown} of {total}", shown=rows|length, total=total) if rows|length != total else ngettext("{n} loan", "{n} loans", total) }}</span>
     <label class="muted">{{ _("Sort") }}
       <select name="sort" onchange="this.form.submit()">
         {% for key, label in [("due", _("Due date")), ("title", _("Title")), ("author", _("Author"))] %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
@@ -65,7 +33,7 @@
     </select>{% endif %}
     {% if branches|length > 1 or branch %}<select name="branch" aria-label="{{ _('Branch') }}" onchange="this.form.submit()">
       <option value="">{{ _("All branches") }}</option>
-      {% for b in branches %}<option value="{{ b }}" {{ 'selected' if b == branch }}>{{ b }}</option>{% endfor %}
+      {% for b in branches %}<option value="{{ b }}" title="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }}</option>{% endfor %}
     </select>{% endif %}
     {% if media_types|length > 1 or media %}<select name="media" aria-label="{{ _('Media type') }}" onchange="this.form.submit()">
       <option value="">{{ _("All media types") }}</option>
@@ -79,6 +47,14 @@
       {% endfor %}
     </nav>
   </form>
+  <div class="renew-row">
+    {% for p in people if p.loans and (not card or p.name == card) %}
+    <form class="inline" method="post" action="/web/renew/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
+      <button class="primary">{{ icon("renew") }} {{ _("Check renewals…") }}{% if many %} · {{ p.display_name }}{% endif %}</button>
+    </form>
+    {% endfor %}
+  </div>
 
   {% if not rows %}<p class="muted">{{ _("No loans match these filters.") }}</p>
   {% elif view == 'cards' %}
@@ -98,7 +74,7 @@
         <b>{{ loan.title }}</b>
         {% if loan.author|length > 1 %}<span class="muted author">{{ loan.author }}</span>{% endif %}
         <ul class="facts">
-          <li class="muted">{{ icon("library") }}<span>{{ loan.library|with_km }}</span></li>
+          <li class="muted">{{ icon("library") }}<span>{{ loan.library|branch(p.name) }}</span></li>
           <li class="muted">{{ media_icon(loan.media_type) }}<span>{{ loan.media_type or _("Book") }}</span></li>
           {% if loan.renewals %}<li class="muted">{{ icon("renew") }}<span>{{ _("Renewed") }}: {{ loan.renewals }}</span></li>{% endif %}
           {% if many and not card %}<li>{{ icon("person") }}<span class="who-tag">{{ p.display_name }}</span></li>{% endif %}
@@ -113,7 +89,8 @@
     <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th>{% if many and not card %}<th>{{ _("Card") }}</th>{% endif %}<th class="branch">{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th></tr>
     {% for p, loan in rows %}
     <tr>
-      <td class="due {{ due_class(loan) }}">{{ due(loan) }}</td>
+      <td class="due"><span class="due-pill {{ due_class(loan) or 'fine' }}">{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
+        {% set d = loan.days_left %}{% if d is not none %}<span class="due-rel {{ due_class(loan) or 'muted' }}">{{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else ngettext("{n} day left", "{n} days left", d) }}</span>{% endif %}</td>
       <td class="cover">{% set isbn = covers.get(loan.barcode) %}
         {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
         {%- else %}<span class="nocover"></span>{% endif %}</td>
@@ -121,8 +98,8 @@
         {% if loan.media_type %}<br><span class="muted small">{{ media_icon(loan.media_type) }} {{ loan.media_type }}</span>{% endif %}
         {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}</td>
       {% if many and not card %}<td data-label="{{ _('Card') }}"><span class="who-tag">{{ p.display_name }}</span></td>{% endif %}
-      <td class="muted branch">{{ loan.library|with_km }}</td>
-      <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals }}</td>
+      <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
+      <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals or '–' }}</td>
     </tr>
     {% endfor %}
   </table></div>

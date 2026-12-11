@@ -22,6 +22,8 @@ from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 
+from markupsafe import Markup, escape
+
 LANGUAGES = {"en": "English", "de": "Deutsch", "sk": "Slovenčina"}
 DEFAULT = "en"
 # close relatives that read the other language well
@@ -47,6 +49,9 @@ def plural_index(lang: str, n: int) -> int:
 def gettext(message: str, /, **values: object) -> str:
     found = catalog(CURRENT.get()).get(message)
     text = found if isinstance(found, str) and found else message
+    if any(isinstance(v, Markup) for v in values.values()):
+        # HTML values (e.g. branch names with hover): escape the text, keep the markup
+        return Markup(escape(text)).format(**values)
     return text.format(**values) if values else text
 
 

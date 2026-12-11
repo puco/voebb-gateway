@@ -1,0 +1,7 @@
+{# "Wishlist for" picker: whose wishlist the ♡ buttons add to (remembered in the session). #}
+{% if people|length > 1 %}<form class="who" method="get" action="/web/who">
+  <input type="hidden" name="next" value="{{ here }}">
+  <label>♡ {{ _("Wishlist for") }}
+    <select name="account" onchange="this.form.submit()">{% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == who }}>{{ d }}</option>{% endfor %}</select></label>
+  <noscript><button>{{ _("Show") }}</button></noscript>
+</form>{% endif %}

@@ -34,6 +34,7 @@ from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Query, Req
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
+from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
@@ -46,7 +47,7 @@ from .discovery import DiscoveryService
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
-from .places import Places
+from .places import Places, short_name
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -66,14 +67,28 @@ def km_text(km: float | None) -> str:
 
 
 @pass_context
-def _with_km(context: Any, branch: str) -> str:
+def _branch(context: Any, name: str, account: str | None = None) -> Markup:
+    """Branch as shown everywhere: ★ if it is one of the person's preferred branches, short
+    name, distance; full name on hover. ``account`` defaults to the "Wishlist for" person."""
+    if not name:
+        return Markup("")
+    preferred = context["preferred_for"](account or context.get("who", ""))
     km = context.get("km")
-    distance = km(branch) if km else None
-    return f"{branch} ({km_text(distance)})" if distance is not None else branch
+    distance = km(name) if km else None
+    return Markup('<span class="bname" title="{full}">{star}{short}{dist}</span>').format(
+        full=name,
+        star=Markup('<span class="fav" aria-label="favourite">★</span> ')
+        if is_preferred(name, preferred)
+        else "",
+        short=short_name(name),
+        dist=Markup(' <span class="km">· {}</span>').format(km_text(distance))
+        if distance is not None
+        else "",
+    )
 
 
 TEMPLATES.env.filters["km"] = km_text
-TEMPLATES.env.filters["with_km"] = _with_km
+TEMPLATES.env.filters["branch"] = _branch
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
 LOAN_VIEWS = ("list", "cards")
@@ -242,6 +257,11 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
             "lang": lang,
             "who": _who(request, service),
             "km": _places(request).km,
+            "preferred_for": service.settings.branches_for,
+            "is_fav": lambda name: is_preferred(
+                name, service.settings.branches_for(_who(request, service))
+            ),
+            "short": short_name,
             "split": lambda branches, preferred: split_available(
                 branches, preferred, _places(request).km
             ),
@@ -293,6 +313,30 @@ async def _cached_splits(
         ):
             splits[result.item_id] = split_available(item.available_branches, preferred, km)
     return splits
+
+
+async def _people(service: VoebbService) -> list[dict[str, Any]]:
+    """Each card: loans + summary, or the error (Loans and Cards pages)."""
+    people = []
+    for name, fetched in (await service.all_accounts()).items():
+        entry: dict[str, Any] = {"name": name, "display_name": service.display_name(name)}
+        if isinstance(fetched, VoebbError):
+            entry["error"] = f"{type(fetched).__name__}: {fetched}"
+        else:
+            account = fetched.data
+            valid = account.summary.card_valid_until
+            entry.update(
+                as_of=fetched.describe(),
+                stale=fetched.source == "stale",
+                summary=account.summary,
+                loans=account.loans,
+                card_expired=bool(valid and valid < date.today()),
+                card_expires_soon=bool(
+                    valid and 0 <= (valid - date.today()).days <= CARD_WARN_DAYS
+                ),
+            )
+        people.append(entry)
+    return people
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -435,25 +479,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             request.session["loans_sort"] = sort
         view = request.session.get("loans_view", "list")
         sort = request.session.get("loans_sort", "due")
-        people = []
-        for name, fetched in (await service.all_accounts()).items():
-            entry: dict[str, Any] = {"name": name, "display_name": service.display_name(name)}
-            if isinstance(fetched, VoebbError):
-                entry["error"] = f"{type(fetched).__name__}: {fetched}"
-            else:
-                account = fetched.data
-                valid = account.summary.card_valid_until
-                entry.update(
-                    as_of=fetched.describe(),
-                    stale=fetched.source == "stale",
-                    summary=account.summary,
-                    loans=account.loans,
-                    card_expired=bool(valid and valid < date.today()),
-                    card_expires_soon=bool(
-                        valid and 0 <= (valid - date.today()).days <= CARD_WARN_DAYS
-                    ),
-                )
-            people.append(entry)
+        people = await _people(service)
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
             loans = [loan for p in people for loan in p.get("loans", [])]
@@ -485,6 +511,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             media_types=sorted({loan.media_type for _, loan in everything if loan.media_type}),
         )
 
+    @router.get("/cards", response_class=HTMLResponse)
+    @friendly
+    async def cards(request: Request, user: User, service: Service) -> Response:
+        """Library cards: validity, pickup code, reservations, refresh."""
+        return render(request, "cards.html", people=await _people(service))
+
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str) -> Response:
         found = await cover_service.image(isbn) if (cover_service := _covers(request)) else None
@@ -496,7 +528,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.post("/refresh", dependencies=[CSRF])
     @friendly
     async def refresh(
-        request: Request, user: User, service: Service, account: Annotated[str, Form()]
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        next: Annotated[str, Form()] = "/web/cards",
     ) -> Response:
         fetched = await service.account(account, refresh=True)
         flash(
@@ -504,7 +540,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             f"{service.display_name(service.resolve(account))}: "
             + translate_generated(fetched.describe()),
         )
-        return RedirectResponse("/web/", 303)
+        return RedirectResponse(_safe_next(next), 303)
 
     @router.post("/renew/check", dependencies=[CSRF])
     @friendly
@@ -604,11 +640,6 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 service.settings.branches_for(name),
                 _places(request).km,
             ),
-            mine_branches={
-                c.branch
-                for c in fetched.data.copies
-                if is_preferred(c.branch, service.settings.branches_for(name))
-            },
         )
 
     # ------------------------------------------------------ discover (metadata)

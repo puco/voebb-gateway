@@ -34,6 +34,60 @@ def _key(name: str) -> str:
     return " ".join(name.casefold().translate(_FOLD).split())
 
 
+# Short names for the branch list ("KiJuBi", "Wasserturm"); the rest follow SHORT_RULES.
+SHORT = {
+    "ZLB: Amerika-Gedenkbibliothek (AGB)": "AGB",
+    "ZLB: Berliner Stadtbibliothek (BStB)": "BStB",
+    "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum": "KiJuBi",
+    "ZLB Kinder- und Jugendbibliothek": "KiJuBi",
+    "ZLB Zentral- und Landesbibliothek": "ZLB",
+    "ZLB: Außenmagazin": "ZLB Magazin",
+    "Friedrichshain-Kreuzberg: Mittelpunktbibliothek Wilhelm Liebknecht / Namik Kemal": "Liebknecht/Kemal",
+    "Friedrichshain-Kreuzberg: Schulbibliothek Blücherstr. (nicht öffentlich)": "Schulbibl. Blücherstr.",
+    "Marzahn-Hellersdorf: Musikbibliothek (in der Mark-Twain-Bibliothek)": "Musikbibl. Mark Twain",
+    "Neukoelln: Heimatmuseum Neukölln (kein Ausgabeort)": "Museum Neukölln",
+    "Pankow: Museum Pankow - Termin nach Absprache": "Museum Pankow",
+    "Reinickendorf: Bibliothek am Schäfersee  Stadtteilbibliothek Reinickendorf-Ost": "Schäfersee",
+    "Reinickendorf: Bibliothek Reinickendorf - West": "Reinickendorf-West",
+    "Spandau: Schulbibliothek Carlo Schmid (nicht oeffentlich)": "Schulbibl. Carlo Schmid",
+    "Treptow-Koepenick: Mittelpunktbibliothek Köpenick Alter Markt": "Köpenick",
+    "Treptow-Koepenick: Mittelpunktbibliothek Treptow Alte Feuerwache": "Alte Feuerwache",
+    "Treptow-Koepenick: Stadtteilbibliothek Adlershof Stefan Heym": "Adlershof",
+    "Treptow-Koepenick: Stadtteilbibliothek Alt-Treptow Manfred Bofinger": "Alt-Treptow",
+    "Mitte: Hansabibliothek": "Hansa",
+    "Marzahn-Hellersdorf: Stadtteilbibliothek Kaulsdorf - Nord": "Kaulsdorf-Nord",
+    "Mitte: Fahrbibliothek Mitte Bus 1": "Bücherbus Mitte 1",
+    "Mitte: Fahrbibliothek Mitte Bus 2": "Bücherbus Mitte 2",
+    "Mitte: Fahrbibliothek Mitte Bus 3": "Bücherbus Mitte 3",
+    "Reinickendorf: Grosser Bücherbus Reinickendorf": "Bücherbus Reinickendorf",
+    "Reinickendorf: Kleiner Bücherbus Reinickendorf": "Kleiner Bücherbus Reinickendorf",
+    "Spandau: Fahrbibliothek Spandau": "Bücherbus Spandau",
+    "Treptow-Koepenick: Fahrbibliothek Treptow-Köpenick Kleiner Bus": "Kleiner Bücherbus Treptow-Köpenick",
+}  # fmt: skip
+SHORT_RULES = [
+    (re.compile(r"^(Stadtteil|Mittelpunkt|Bezirkszentral|Haupt|Familien)bibliothek\s+"), ""),
+    (re.compile(r"^Bibliothek\s+(am|an der|im)\s+"), ""),
+    (re.compile(r"^Bibliothek\s+"), ""),
+    (re.compile(r"-Bibliothek\b"), ""),
+    (re.compile(r"\s+mit\s+.*$"), ""),
+    (re.compile(r"^Fahrbibliothek\s+"), "Bücherbus "),
+    (re.compile(r"\s+Spandau$"), ""),
+]
+_SHORT_FOLDED: dict[str, str] = {}
+
+
+def short_name(name: str) -> str:
+    """'Pankow: Bibliothek am Wasserturm' -> 'Wasserturm'; unknown names keep their own text."""
+    if not _SHORT_FOLDED:
+        _SHORT_FOLDED.update({_key(k): v for k, v in SHORT.items()})
+    if found := _SHORT_FOLDED.get(_key(name)):
+        return found
+    short = name.partition(": ")[2] or name
+    for pattern, replacement in SHORT_RULES:
+        short = pattern.sub(replacement, short).strip()
+    return short or name
+
+
 def load_branches() -> dict[str, dict]:
     raw = resources.files("gateway").joinpath("data/branches.json").read_text(encoding="utf-8")
     return json.loads(raw)

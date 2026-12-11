@@ -73,12 +73,23 @@ def test_libraries_page_and_distances_on_item_page(tmp_path):
         assert "Amerika-Gedenkbibliothek" in page and " km" in page
         assert page.index("Berliner Stadtbibliothek") < page.index("Stadtteilbibliothek Kladow")
         item = c.get("/web/item/AK03318824").text
-        assert "Pankow: Janusz-Korczak-Bibliothek (" in item and " km)" in item
+        assert 'title="Pankow: Janusz-Korczak-Bibliothek">' in item
+        assert "★" in item and '<span class="km">· ' in item
 
 
 def test_no_home_no_distances(tmp_path):
     with web_client(tmp_path) as c:
         login(c)
         assert "VOEBB_HOME_ADDRESS" in c.get("/web/libraries").text
-        assert " km)" not in c.get("/web/item/AK03318824").text
+        assert 'class="km"' not in c.get("/web/item/AK03318824").text
         assert KAFKA.isbn  # same fixtures as test_web
+
+
+def test_short_names():
+    from gateway.places import short_name
+
+    assert short_name("ZLB: Kinder- und Jugendbibliothek mit Lernzentrum") == "KiJuBi"
+    assert short_name("Pankow: Bibliothek am Wasserturm") == "Wasserturm"
+    assert short_name("Neukölln: Helene-Nathan-Bibliothek") == "Helene-Nathan"
+    assert short_name("Treptow-Köpenick: Stadtteilbibliothek Altglienicke") == "Altglienicke"
+    assert short_name("Somewhere new") == "Somewhere new"

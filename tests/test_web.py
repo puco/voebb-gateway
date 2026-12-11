@@ -566,9 +566,18 @@ def test_split_mine_vs_other():
 @pytest.mark.parametrize(
     ("preferred", "expected"),
     [
-        ("Pankow", "On the shelf at your libraries: Pankow: Janusz-Korczak-Bibliothek"),
-        ("Spandau", "Only at other VÖBB libraries: Pankow: Janusz-Korczak-Bibliothek"),
-        ("", "On the shelf at: Pankow: Janusz-Korczak-Bibliothek"),
+        (
+            "Pankow",
+            'On the shelf at your libraries: <span class="bname" title="Pankow: Janusz-Korczak-Bibliothek"><span class="fav"',
+        ),
+        (
+            "Spandau",
+            'Only at other VÖBB libraries: <span class="bname" title="Pankow: Janusz-Korczak-Bibliothek">Janusz-Korczak</span>',
+        ),
+        (
+            "",
+            'On the shelf at: <span class="bname" title="Pankow: Janusz-Korczak-Bibliothek">Janusz-Korczak</span>',
+        ),
     ],
 )
 def test_item_page_says_whether_it_is_at_my_libraries(tmp_path, preferred, expected):
@@ -596,7 +605,7 @@ def test_search_uses_cached_item_pages_only(tmp_path):
         assert "your libraries" not in page and "item" not in client.fakes["martin"].calls
         client.get("/web/item/AK03318824")
         page = client.get("/web/search", params={"q": "Kafka"}).text
-        assert "★ On the shelf at your libraries" in page
+        assert "On the shelf at your libraries" in page and "★" in page
 
 
 def test_loans_list_and_card_views(web):
@@ -614,7 +623,10 @@ def test_loans_list_and_card_views(web):
 def test_loans_are_mixed_sorted_and_filtered(web):
     login(web)
     page = web.get("/web/", params={"view": "list"}).text
-    assert page.count('class="card person"') == 2 and page.count("<h2>Loans</h2>") == 1
+    assert 'class="card person"' not in page and page.count("<h2>Loans</h2>") == 1
+    assert page.count('action="/web/renew/check"') == 2  # one per card
+    cards = web.get("/web/cards").text
+    assert cards.count('class="card person"') == 2 and "renew/check" not in cards
     assert '<option value="anna"' in page  # card filter
     only = web.get("/web/", params={"card": "anna"}).text
     assert "<th>Card</th>" not in only  # one card: no card column

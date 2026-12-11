@@ -4,7 +4,7 @@
 {% block content %}
 {% for name, display_name, entries in by_person %}
 <section class="card">
-  <h2 style="margin-top:0">{{ display_name }}</h2>
+  <h2>{{ display_name }}</h2>
   {% if entries %}
   <div class="table-wrap"><table class="cards">
     <tr><th>{{ _("Title") }}</th><th>{{ _("Status") }}</th><th></th></tr>
@@ -24,7 +24,7 @@
     </tr>
     {% endfor %}
   </table></div>
-  {% else %}<p class="muted">{{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") }}</p>{% endif %}
+  {% else %}<p class="empty">♡ {{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") }}</p>{% endif %}
 </section>
 {% endfor %}
 {% endblock %}
