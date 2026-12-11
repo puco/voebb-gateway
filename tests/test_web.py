@@ -329,3 +329,114 @@ def test_follow_and_unfollow_author(web):
     )
     assert r.status_code == 303
     assert 'value="Franz Kafka"' not in web.get("/web/discover").text
+
+
+# --------------------------------------------------------------- languages
+
+
+def test_language_from_browser_then_switcher(web):
+    login(web)
+    r = web.get("/web/", headers={"Accept-Language": "de-DE,de;q=0.9"})
+    assert '<html lang="de">' in r.text and "Ausleihen" in r.text
+    r = web.get("/web/lang/sk", params={"next": "/web/wishlist"})
+    assert r.status_code == 303 and r.headers["location"] == "/web/wishlist"
+    page = web.get("/web/wishlist", headers={"Accept-Language": "de"}).text
+    assert '<html lang="sk">' in page and "Zoznam želaní" in page  # the choice beats the header
+    assert (
+        web.get("/web/lang/xx", params={"next": "https://evil.example"}).headers["location"]
+        == "/web/"
+    )
+
+
+def test_flash_and_errors_are_translated(web):
+    login(web)
+    web.get("/web/lang/de")
+    token = csrf(web, "/web/discover")
+    web.post("/web/authors", data={"csrf": token, "account": "anna", "name": "Franz Kafka"})
+    assert "folgt jetzt Franz Kafka" in web.get("/web/discover").text
+    r = web.get("/web/book")
+    assert r.status_code == 502 and "Bitte eine ISBN oder einen Titel angeben." in r.text
+
+
+def test_switcher_works_without_login(web):
+    r = web.get("/web/lang/de", params={"next": "/web/"})
+    assert r.status_code == 303 and "voebb_lang=de" in r.headers["set-cookie"]
+    assert "httponly" in r.headers["set-cookie"].lower()
+
+
+# ------------------------------------------------------ no login (trusted LAN)
+
+LAN = "http://voebb.lan:8080"
+
+
+def lan_app(tmp_path, **overrides):
+    values = {
+        "oidc_issuer": "",
+        "oidc_client_id": "",
+        "web_no_login": True,
+        "web_public_url": LAN,
+        "public_hosts": "voebb.example.org",
+        **overrides,
+    }
+    settings = web_settings(tmp_path, **values)
+    throttle = Throttle(daily_budget=50, state_file=settings.throttle_state_path)
+    fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
+    service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
+    covers = CoverService(settings, service, FakeDiscovery(), FakeFetcher())  # type: ignore[arg-type]
+    oauth = FakeOAuth() if settings.oidc_enabled else None
+    return create_app(settings, service=service, covers=covers, oauth=oauth)
+
+
+def lan_client(app, address="192.168.1.20", base_url=LAN):
+    return TestClient(app, base_url=base_url, client=(address, 50000), follow_redirects=False)
+
+
+def test_no_login_on_the_lan(tmp_path):
+    with lan_client(lan_app(tmp_path)) as client:
+        r = client.get("/web/")
+        assert r.status_code == 200 and "Martin" in r.text and "Anna" in r.text
+        assert "Home network" in r.text and "/web/logout" not in r.text
+        # forms still need the CSRF token
+        r = client.post("/web/renew", data={"account": "martin", "barcodes": ["1"]})
+        assert r.status_code == 403
+        assert client.get("/web/login").headers["location"] == "/web/"
+
+
+@pytest.mark.parametrize(
+    ("address", "base_url", "headers"),
+    [
+        ("192.168.1.20", "https://voebb.example.org", {}),  # tunnel hostname
+        ("172.18.0.5", LAN, {"cf-connecting-ip": "8.8.8.8"}),  # via Cloudflare
+        ("192.168.1.20", LAN, {"x-forwarded-for": "8.8.8.8"}),  # public proxy client
+        ("8.8.8.8", LAN, {}),
+        ("::ffff:8.8.8.8", LAN, {}),  # IPv4-mapped public address
+        ("192.0.2.1", LAN, {}),  # documentation range: not a LAN  # public source address
+        ("192.168.1.20", "http://other.example.net", {}),  # unexpected host
+    ],
+)
+def test_no_login_refuses_anything_not_from_the_lan(tmp_path, address, base_url, headers):
+    with lan_client(lan_app(tmp_path), address, base_url) as client:
+        r = client.get("/web/", headers=headers)
+        assert r.status_code == 403
+        assert "Martin" not in r.text
+
+
+def test_no_login_with_oidc_falls_back_to_login_from_outside(tmp_path):
+    app = lan_app(tmp_path, oidc_issuer="https://id.example.org", oidc_client_id="voebb")
+    with lan_client(app, "192.168.1.20", "https://voebb.example.org") as client:
+        assert client.get("/web/").headers["location"].startswith("/web/login")
+    with lan_client(app) as client:
+        assert client.get("/web/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "url", ["https://voebb.example.org", "http://8.8.8.8:8080", "http://voebb.example.lan.evil.com"]
+)
+def test_no_login_refused_for_public_urls(tmp_path, url):
+    with pytest.raises(ConfigError, match="VOEBB_WEB_NO_LOGIN"):
+        web_settings(tmp_path, web_no_login=True, web_public_url=url)
+
+
+def test_no_login_refused_when_lan_name_is_also_a_public_host(tmp_path):
+    with pytest.raises(ConfigError, match="VOEBB_WEB_NO_LOGIN"):
+        web_settings(tmp_path, web_no_login=True, web_public_url=LAN, public_hosts="voebb.lan")

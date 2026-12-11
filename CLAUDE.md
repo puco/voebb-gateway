@@ -12,6 +12,7 @@ uv sync                                  # install (Python ≥ 3.13; container u
 uv run pytest -q                         # offline tests (live tests are excluded)
 uv run ruff check . && uv run ruff format .
 uv run python -m gateway                 # run locally (needs .env, see .env.example)
+uv run uvicorn gateway.app:create_app --factory --reload --port 8080   # dev server (docs/WEB.md)
 uv run python scripts/trace.py search "Kafka" --out /tmp/trace   # capture live pages
 uv run pytest -m live                    # ~10 real requests - by hand only
 ```
@@ -62,6 +63,8 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 - Library models are frozen dataclasses (no pydantic in `src/voebb`).
 - Errors: raise the most specific `voebb.errors` class; the MCP layer turns them into
   actionable `ToolError` text, the REST layer into status codes (`api.install_error_handlers`).
+- Web UI text: always `_()` / `ngettext()` + entries in `locales/de.json` and `sk.json`
+  (tests/test_i18n.py enforces it). English source text is the key.
 - MCP tools: return `as_of`, accept `refresh`, set `ToolAnnotations`; writes default to dry-run.
   Checklist in `docs/MCP_TOOLS.md`.
 - Tests: `respx` for HTTP, fixtures for HTML, `FakeClient` (tests/test_gateway.py) for the service.

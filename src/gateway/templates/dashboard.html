@@ -1,59 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Loans{% endblock %}
+{% block title %}{{ _("Loans") }}{% endblock %}
 {% block content %}
 {% for p in people %}
 <section class="card">
   <div class="row">
     <h2>{{ p.display_name }}</h2>
     {% if not p.error %}
-    <span class="muted">{{ p.loans|length }} loans · {{ p.as_of }}</span>
+    <span class="muted">{{ ngettext("{n} loan", "{n} loans", p.loans|length) }} · {{ p.as_of|tx }}</span>
     <form class="inline" method="post" action="/web/refresh">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button title="Fetch live from VÖBB">Refresh</button>
+      <button title="{{ _('Fetch live from VÖBB') }}">{{ _("Refresh") }}</button>
     </form>
     <form class="inline" method="post" action="/web/renew/check">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button class="primary">Check renewals…</button>
+      <button class="primary">{{ _("Check renewals…") }}</button>
     </form>
     {% endif %}
   </div>
   {% if p.error %}
-    <p class="bad">Could not load this card: {{ p.error }}</p>
+    <p class="bad">{{ _("Could not load this card: {error}", error=p.error) }}</p>
   {% else %}
-    {% if p.stale %}<p class="warn">Showing older data - VÖBB could not be asked just now.</p>{% endif %}
+    {% if p.stale %}<p class="warn">{{ _("Showing older data - VÖBB could not be asked just now.") }}</p>{% endif %}
     {% set valid = p.summary.card_valid_until %}
-    {% if p.card_expired %}<p class="bad">Library card expired on {{ valid.strftime('%d.%m.%Y') }} - renew it at a branch.</p>
-    {% elif p.card_expires_soon %}<p class="warn">Library card expires on {{ valid.strftime('%d.%m.%Y') }}.</p>{% endif %}
+    {% if p.card_expired %}<p class="bad">{{ _("Library card expired on {date} - renew it at a branch.", date=valid.strftime('%d.%m.%Y')) }}</p>
+    {% elif p.card_expires_soon %}<p class="warn">{{ _("Library card expires on {date}.", date=valid.strftime('%d.%m.%Y')) }}</p>{% endif %}
     <p class="muted">
-      {% if p.summary.ready_for_pickup %}<b class="ok">{{ p.summary.ready_for_pickup }} ready for pickup</b> · {% endif %}
-      Reservations: {{ p.summary.reservations if p.summary.reservations is not none else "?" }}
-      {% if p.summary.pickup_code %} · pickup code {{ p.summary.pickup_code }}{% endif %}
-      {% if valid %} · card valid until {{ valid.strftime('%d.%m.%Y') }}{% endif %}
+      {% if p.summary.ready_for_pickup %}<b class="ok">{{ _("{n} ready for pickup", n=p.summary.ready_for_pickup) }}</b> · {% endif %}
+      {{ _("Reservations: {n}", n=p.summary.reservations if p.summary.reservations is not none else "?") }}
+      {% if p.summary.pickup_code %} · {{ _("pickup code {code}", code=p.summary.pickup_code) }}{% endif %}
+      {% if valid %} · {{ _("card valid until {date}", date=valid.strftime('%d.%m.%Y')) }}{% endif %}
     </p>
     {% if p.loans %}
-    <div class="table-wrap"><table>
-      <tr><th>Due</th><th class="cover"></th><th>Title</th><th>Branch</th><th class="num">Renewed</th></tr>
+    <div class="table-wrap"><table class="cards">
+      <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th>{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th></tr>
       {% for loan in p.loans %}
       {% set d = loan.days_left %}
       <tr>
-        <td class="{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}" style="white-space:nowrap">
+        <td class="due {{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}">
           {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
-          {% if d is not none %}<span class="muted">({{ d }} d)</span>{% endif %}
+          {% if d is not none %}<span class="muted">({{ _("{n} d", n=d) }})</span>{% endif %}
         </td>
         <td class="cover">{% set isbn = covers.get(loan.barcode) %}
           {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
           {%- else %}<span class="nocover"></span>{% endif %}</td>
-        <td>{{ loan.title }}{% if loan.author %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
-          {% if loan.renewal_blocked %}<br><span class="warn">cannot be renewed</span>{% endif %}</td>
+        <td class="main">{{ loan.title }}{% if loan.author %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
+          {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}</td>
         <td class="muted">{{ loan.library }}</td>
-        <td class="num">{{ loan.renewals }}</td>
+        <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals }}</td>
       </tr>
       {% endfor %}
     </table></div>
-    {% else %}<p class="muted">No loans.</p>{% endif %}
+    {% else %}<p class="muted">{{ _("No loans.") }}</p>{% endif %}
   {% endif %}
 </section>
 {% else %}
-<p class="card">No library cards configured (VOEBB_ACCOUNTS).</p>
+<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>
 {% endfor %}
 {% endblock %}

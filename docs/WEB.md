@@ -1,6 +1,6 @@
 # Web app (household dashboard)
 
-`https://<your-host>/web/` - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
+`https://<your-host>/web/` (English / Deutsch / Slovenčina, works on phones) - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, **Discover** (book search in
 DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), wishlists,
 gateway status.
@@ -57,3 +57,54 @@ automatically while browsing results.
 Pages read through the same cache as MCP/REST. Opening the overview with expired caches
 logs in to each card (9 requests per card); "Refresh" forces one live read per card, at most
 every 2 minutes.
+
+## Languages
+
+English, German and Slovak. The switcher (EN · DE · SK, top right) stores the choice in a
+cookie `voebb_lang` for a year; without it the browser's `Accept-Language` decides (Czech
+→ Slovak, anything else unknown → English). Catalogs: `src/gateway/locales/{de,sk}.json`, keyed
+by the English text; code in `src/gateway/i18n.py`. Text that comes from VÖBB itself (copy
+status, renewal messages, branch names) stays as VÖBB writes it.
+
+New text in a template or in `web.py` must go through `_()` / `ngettext()` and get a German
+and Slovak entry - `tests/test_i18n.py` fails otherwise (also on unused entries and on
+placeholders that differ between languages).
+
+## Phones
+
+Tables turn into cards below 640 px (cover left, details stacked), the menu scrolls sideways,
+buttons and inputs get finger-sized. Checked with headless Chrome at 390 px width.
+
+## No login on the home network (`VOEBB_WEB_NO_LOGIN`)
+
+For a kitchen tablet or local development: requests to the LAN address skip the login and
+see every card ("Home network" instead of a name). Guards:
+
+- At startup the gateway refuses `VOEBB_WEB_NO_LOGIN=true` unless `VOEBB_WEB_PUBLIC_URL` is
+  `localhost`, a private/loopback IP or a `.lan` / `.local` / `.home.arpa` / `.internal` name
+  that is not in `VOEBB_PUBLIC_HOSTS`.
+- Per request: the `Host` must be that LAN name (or localhost), the client and every
+  `X-Forwarded-For` address must be private (RFC 1918, loopback, link-local, ULA, 100.64/10),
+  and Cloudflare headers (`cf-connecting-ip`, …) or `Forwarded` mean "not LAN".
+- Anything else gets the normal Pocket ID login if OIDC is configured, otherwise 403. So the
+  tunnel hostname keeps requiring Pocket ID even with no-login on.
+- Forms still carry CSRF tokens. Anyone who can reach the LAN address can renew loans - only
+  use it on a network you trust.
+
+## Local development
+
+```bash
+# Option A - no login (fastest):
+VOEBB_WEB_NO_LOGIN=true VOEBB_WEB_PUBLIC_URL=http://localhost:8080 \
+VOEBB_WEB_SESSION_SECRET=$(openssl rand -hex 32) VOEBB_POLLER_ENABLED=false \
+  uv run uvicorn gateway.app:create_app --factory --reload --port 8080
+
+# Option B - real Pocket ID login: add http://localhost:8080/web/auth/callback as a second
+# callback URL of the Pocket ID client, set VOEBB_OIDC_* and
+# VOEBB_WEB_PUBLIC_URL=http://localhost:8080 in .env, then the same uvicorn command.
+```
+
+Open http://localhost:8080/web/. `--reload` restarts on code and template changes. The cards in
+`.env` are real: the first dashboard view logs in to each card (9 VÖBB requests per card, then
+cached for 12 h). Keep `VOEBB_POLLER_ENABLED=false` locally so the laptop and the homelab do not
+both poll the same cards.

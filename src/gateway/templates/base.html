@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,14 +15,15 @@
   body { margin:0; font:15px/1.45 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
   header { display:flex; flex-wrap:wrap; gap:.25rem 1rem; align-items:center; padding:.6rem 1rem;
            background:var(--card); border-bottom:1px solid var(--line); }
-  header b { margin-right:auto; }
+  header .brand { margin-right:auto; }
   nav a { margin-right:.9rem; }
   main { max-width:1100px; margin:0 auto; padding:1rem; }
   a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem;
           margin-bottom:1rem; }
   .row { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; }
-  .row h2 { margin:0 auto 0 0; font-size:1.15rem; }
+  h2 { font-size:1.15rem; }
+  .row h2 { margin:0 auto 0 0; }
   .muted { color:var(--muted); font-size:.88rem; }
   .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
   .flash { padding:.6rem .8rem; border-radius:8px; margin-bottom:1rem; border:1px solid var(--line);
@@ -36,24 +37,69 @@
            border:1px solid var(--line); background:var(--card); color:var(--fg); }
   button { cursor:pointer; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
   form.inline { display:inline; }
+  .langs a { margin-left:.4rem; font-size:.85rem; color:var(--muted); }
+  .langs a.current { color:var(--fg); font-weight:700; }
   .table-wrap { overflow-x:auto; }
   td.cover, th.cover { width:44px; padding-right:0; }
   td.cover img, .nocover { display:block; width:44px; height:66px; object-fit:cover; border-radius:3px;
            background:var(--line); }
+  td.due, td.action { white-space:nowrap; }
+  .book-head { display:flex; gap:1rem; align-items:flex-start; }
+  .book-head img { border-radius:4px; flex:none; }
+
+  /* ---- phones: rows become cards (cover left, details stacked), bigger tap targets ---- */
+  @media (max-width: 640px) {
+    body { font-size:16px; }
+    header { padding:.5rem .75rem; }
+    header nav { order:10; width:100%; display:flex; overflow-x:auto; gap:.25rem;
+                 -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    header nav a { margin:0; padding:.45rem .7rem; border-radius:999px; background:var(--bg);
+                   white-space:nowrap; }
+    header .langs a { padding:.35rem .2rem; }
+    header form .muted { display:none; }
+    main { padding:.6rem; }
+    .card { padding:.75rem; border-radius:8px; margin-bottom:.75rem; }
+    .row h2 { width:100%; }
+    button, input, select { min-height:2.6rem; padding:.45rem .75rem; }
+    form.row input, form.row select { flex:1 1 100% !important; min-width:0 !important; }
+    form.row button { flex:1 1 auto; }
+    .langs button, td button { min-height:2.2rem; }
+    .table-wrap { overflow-x:visible; }
+    table.cards, table.cards tbody { display:block; }
+    table.cards tr:first-child:has(th) { display:none; }
+    table.cards tr { display:grid; grid-template-columns:52px 1fr; column-gap:.7rem;
+                     padding:.6rem 0; border-bottom:1px solid var(--line); }
+    table.cards:not(:has(td.cover)) tr { grid-template-columns:1fr; }
+    table.cards td { grid-column:-2; border:0; padding:.05rem 0; text-align:left; }
+    table.cards td:empty { display:none; }
+    table.cards td.cover { grid-column:1; grid-row:1 / span 6; }
+    table.cards td.cover img, table.cards .nocover { width:52px; height:78px; }
+    table.cards td.main { order:-1; font-size:1rem; }
+    table.cards td.inline-sm { display:inline; }
+    table.cards td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); }
+    table.cards td.num { font-size:.88rem; }
+    table.cards td.zero { display:none; }
+    table.renew tr { grid-template-columns:2rem 1fr; }
+    table.renew td.check { grid-column:1; grid-row:1 / span 4; }
+    table.renew td.check input { width:1.4rem; height:1.4rem; min-height:0; }
+    .book-head img { width:84px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <b>📚 VÖBB</b>
+  <b class="brand">📚 VÖBB</b>
   {% if user %}
   <nav>
-    <a href="/web/">Loans</a><a href="/web/search">Search</a><a href="/web/discover">Discover</a><a href="/web/wishlist">Wishlist</a><a href="/web/status">Status</a>
+    <a href="/web/">{{ _("Loans") }}</a><a href="/web/search">{{ _("Search") }}</a><a href="/web/discover">{{ _("Discover") }}</a><a href="/web/wishlist">{{ _("Wishlist") }}</a><a href="/web/status">{{ _("Status") }}</a>
   </nav>
+  {% if user.anonymous %}<span class="muted">{{ user.name }}</span>{% else %}
   <form class="inline" method="post" action="/web/logout">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span class="muted">{{ user.name }}</span> <button>Log out</button>
-  </form>
+    <span class="muted">{{ user.name }}</span> <button>{{ _("Log out") }}</button>
+  </form>{% endif %}
   {% endif %}
+  <span class="langs" title="{{ _('Language') }}">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>
 </header>
 <main>
   {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}

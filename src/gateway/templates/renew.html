@@ -1,28 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Renew · {{ display_name }}{% endblock %}
+{% block title %}{{ _("Renew") }} · {{ display_name }}{% endblock %}
 {% block content %}
 <section class="card">
-  <h2>Renew loans – {{ display_name }}</h2>
-  <p class="muted">VÖBB was asked which loans can be renewed. Nothing has changed yet.</p>
+  <h2>{{ _("Renew loans – {name}", name=display_name) }}</h2>
+  <p class="muted">{{ _("VÖBB was asked which loans can be renewed. Nothing has changed yet.") }}</p>
   {% set renewable = results|selectattr("success")|list %}
   <form method="post" action="/web/renew">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ account }}">
-    <div class="table-wrap"><table>
-      <tr><th></th><th>Title</th><th>Due</th><th>VÖBB says</th></tr>
+    <div class="table-wrap"><table class="cards renew">
+      <tr><th></th><th>{{ _("Title") }}</th><th>{{ _("Due") }}</th><th>{{ _("VÖBB says") }}</th></tr>
       {% for r in results %}
       <tr>
-        <td>{% if r.success %}<input type="checkbox" name="barcodes" value="{{ r.barcode }}" checked>{% endif %}</td>
-        <td>{{ r.title }}</td>
+        <td class="check">{% if r.success %}<input type="checkbox" name="barcodes" value="{{ r.barcode }}" checked>{% endif %}</td>
+        <td class="main">{{ r.title }}</td>
         <td>{{ r.due_date.strftime('%d.%m.%Y') if r.due_date else '' }}</td>
-        <td class="{{ 'ok' if r.success else 'muted' }}">{{ r.message or ('renewable' if r.success else 'not renewable') }}</td>
+        <td class="{{ 'ok' if r.success else 'muted' }}">{{ r.message or (_('renewable') if r.success else _('not renewable')) }}</td>
       </tr>
       {% endfor %}
     </table></div>
     <p>
-      {% if not allowed %}<span class="warn">Renewing is switched off for this card (VOEBB_ALLOW_RENEW).</span>
-      {% elif renewable %}<button class="primary">Renew selected</button>
-      {% else %}<span class="muted">Nothing can be renewed right now.</span>{% endif %}
-      <a href="/web/">Back</a>
+      {% if not allowed %}<span class="warn">{{ _("Renewing is switched off for this card (VOEBB_ALLOW_RENEW).") }}</span>
+      {% elif renewable %}<button class="primary">{{ _("Renew selected") }}</button>
+      {% else %}<span class="muted">{{ _("Nothing can be renewed right now.") }}</span>{% endif %}
+      <a href="/web/">{{ _("Back") }}</a>
     </p>
   </form>
 </section>

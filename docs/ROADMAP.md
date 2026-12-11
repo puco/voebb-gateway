@@ -53,6 +53,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ `/web`: loans of every card, renew check + confirm, search, item + pickup plan, wishlists, status
 - ✅ OIDC (Authlib, PKCE), `groups` claim gate, signed session cookie, CSRF on every form
 - ⬜ Pocket ID client + `voebb` group; set `VOEBB_OIDC_*` / `VOEBB_WEB_*`; first real login
+- ✅ English / German / Slovak with switcher + Accept-Language; phone layout; `VOEBB_WEB_NO_LOGIN` for the LAN
 - ✅ Discover page: DNB / Open Library search, book page with "Check VÖBB", similar books, followed authors
 - ✅ Cover thumbnails for loans (docs/COVERS.md): metadata ISBN (free) + exact edition via VÖBB (≤ 20 req/day)
 

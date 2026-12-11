@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Logged out{% endblock %}
+{% block title %}{{ _("Logged out") }}{% endblock %}
 {% block content %}
-<section class="card"><h2 style="margin-top:0">Logged out</h2>
-<p><a href="/web/login">Log in again</a></p></section>
+<section class="card"><h2 style="margin-top:0">{{ _("Logged out") }}</h2>
+<p><a href="/web/login">{{ _("Log in again") }}</a></p></section>
 {% endblock %}

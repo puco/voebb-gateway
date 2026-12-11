@@ -69,7 +69,8 @@ startup and exits with a clear message (never echoing secrets) when something is
 | `VOEBB_CONTACT` | recommended | URL or e-mail put into the User-Agent sent to voebb.de |
 | `VOEBB_PREFERRED_BRANCHES` | recommended | quoted, comma separated, as VÖBB spells them |
 | `VOEBB_OIDC_ISSUER`, `VOEBB_OIDC_CLIENT_ID`, `VOEBB_OIDC_CLIENT_SECRET`, `VOEBB_OIDC_ALLOWED_GROUP` | for the web app | Pocket ID; see [WEB.md](WEB.md). Web app is off when issuer/client id are unset. |
-| `VOEBB_WEB_PUBLIC_URL`, `VOEBB_WEB_SESSION_SECRET` | with OIDC | `https://voebb.<domain>`; secret ≥ 32 chars |
+| `VOEBB_WEB_NO_LOGIN` | optional | `true` = no login for requests to a LAN-only `VOEBB_WEB_PUBLIC_URL` (e.g. `http://voebb.lan:8080`); refused for public URLs. See [WEB.md](WEB.md). |
+| `VOEBB_WEB_PUBLIC_URL`, `VOEBB_WEB_SESSION_SECRET` | with OIDC or no-login | `https://voebb.<domain>`; secret ≥ 32 chars |
 | `CLOUDFLARE_TUNNEL_TOKEN` | with `--profile tunnel` | |
 | `VOEBB_HA_WEBHOOK_URL`, `VOEBB_NTFY_URL` | optional | notifications |
 | `VOEBB_POLLER_ENABLED` | default `true` | background account polls (07:40/18:20, staggered per card) and wishlist checks |

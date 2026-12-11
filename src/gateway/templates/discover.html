@@ -1,50 +1,49 @@
 {% extends "base.html" %}
-{% block title %}Discover{% endblock %}
+{% block title %}{{ _("Discover") }}{% endblock %}
 {% block content %}
 <form class="card row" method="get" action="/web/discover">
-  <input name="q" value="{{ q }}" placeholder="Title or keywords" style="flex:2; min-width:12rem" autofocus>
-  <input name="author" value="{{ author }}" placeholder="Author" style="flex:1; min-width:9rem">
-  <input name="subject" value="{{ subject }}" placeholder="Subject, e.g. Pferde" style="flex:1; min-width:9rem">
-  <button class="primary">Find books</button>
+  <input name="q" value="{{ q }}" placeholder="{{ _('Title or keywords') }}" style="flex:2; min-width:12rem" autofocus>
+  <input name="author" value="{{ author }}" placeholder="{{ _('Author') }}" style="flex:1; min-width:9rem">
+  <input name="subject" value="{{ subject }}" placeholder="{{ _('Subject, e.g. horses') }}" style="flex:1; min-width:9rem">
+  <button class="primary">{{ _("Find books") }}</button>
 </form>
-<p class="muted">Searches the German National Library and Open Library - free, no VÖBB requests.
-  "Check VÖBB" asks the library catalogue for one book.</p>
+<p class="muted">{{ _("Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.") }}</p>
 
 {% if results is not none %}
 <section class="card">
-  <p class="muted">{{ results|length }} books{% if similar %} similar to ISBN {{ similar }}{% endif %}</p>
-  <div class="table-wrap"><table>
+  <p class="muted">{{ ngettext("{n} book", "{n} books", results|length) }}{% if similar %} {{ _("similar to ISBN {isbn}", isbn=similar) }}{% endif %}</p>
+  <div class="table-wrap"><table class="cards">
     {% for b in results %}
     {% set link = '/web/book?' ~ ({'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode) %}
     <tr>
       <td class="cover">{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td><a href="{{ link }}">{{ b.title }}</a>{% if b.subtitle %} <span class="muted">– {{ b.subtitle }}</span>{% endif %}
+      <td class="main"><a href="{{ link }}">{{ b.title }}</a>{% if b.subtitle %} <span class="muted">– {{ b.subtitle }}</span>{% endif %}
         <br><span class="muted">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.publisher %} · {{ b.publisher }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span></td>
-      <td style="white-space:nowrap"><a href="{{ link }}">Check VÖBB</a></td>
+      <td class="action"><a href="{{ link }}">{{ _("Check VÖBB") }}</a></td>
     </tr>
-    {% else %}<tr><td class="muted">Nothing found.</td></tr>{% endfor %}
+    {% else %}<tr><td class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}
 
 <section class="card">
-  <h2 style="margin-top:0">Followed authors</h2>
-  <p class="muted">New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).</p>
+  <h2 style="margin-top:0">{{ _("Followed authors") }}</h2>
+  <p class="muted">{{ _("New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).") }}</p>
   {% for name, display_name, authors in followed %}
   <p><b>{{ display_name }}:</b>
     {% for a in authors %}
       <form class="inline" method="post" action="/web/authors/remove">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}"><input type="hidden" name="name" value="{{ a.name }}">
-        <a href="/web/discover?{{ {'author': a.name}|urlencode }}">{{ a.name }}</a> <button title="Stop following">×</button>
+        <a href="/web/discover?{{ {'author': a.name}|urlencode }}">{{ a.name }}</a> <button title="{{ _('Stop following') }}">×</button>
       </form>
-    {% else %}<span class="muted">nobody yet</span>{% endfor %}
+    {% else %}<span class="muted">{{ _("nobody yet") }}</span>{% endfor %}
   </p>
   {% endfor %}
   <form class="row" method="post" action="/web/authors">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input name="name" placeholder="Author's name" value="{{ author }}" required>
+    <input name="name" placeholder="{{ _("Author's name") }}" value="{{ author }}" required>
     <select name="account">{% for n, d in people %}<option value="{{ n }}">{{ d }}</option>{% endfor %}</select>
-    <button>Follow</button>
+    <button>{{ _("Follow") }}</button>
   </form>
 </section>
 {% endblock %}

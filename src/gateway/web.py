@@ -37,15 +37,20 @@ from starlette.middleware.sessions import SessionMiddleware
 from books import ProviderError
 from voebb import Format, TrafficLimited, VoebbError
 
-from .config import Settings
+from .config import Settings, is_lan_ip
 from .covers import CoverService
 from .discovery import DiscoveryService
+from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
+from .i18n import gettext as _
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
 
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
+TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
+TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES)
+LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30  # warn when a library card expires within this many days
 
 
@@ -75,12 +80,51 @@ PLACEHOLDER = (
 )
 
 
-def current_user(request: Request) -> dict[str, Any]:
-    """The logged-in household member, or LoginRequired (-> redirect to /web/login)."""
+PROXY_MARKERS = ("cf-connecting-ip", "cf-ray", "true-client-ip", "forwarded")
+
+
+def lan_request(request: Request, settings: Settings) -> bool:
+    """May this request skip the login (VOEBB_WEB_NO_LOGIN)? Only if it is addressed to the
+    LAN URL (or localhost), comes from a private/loopback address and did not pass a public
+    proxy - the same container also answers on the Cloudflare tunnel hostname."""
+    if not settings.web_no_login:
+        return False
+    host = (request.url.hostname or "").lower()
+    lan_host = (urlsplit(settings.web_public_url).hostname or "").lower()
+    if host not in {lan_host, "localhost", "127.0.0.1", "::1"}:
+        return False
+    if host in {h.lower() for h in settings.public_hosts}:
+        return False
+    if any(marker in request.headers for marker in PROXY_MARKERS):
+        return False
+    addresses = [request.client.host if request.client else ""]
+    for header in ("x-forwarded-for", "x-real-ip"):
+        addresses += [a.strip() for a in request.headers.get(header, "").split(",") if a.strip()]
+    return all(is_lan_ip(address) for address in addresses)
+
+
+def viewer(request: Request) -> dict[str, Any] | None:
+    """The person using the page: logged in via OIDC, or the anonymous LAN household."""
     user = request.session.get("user")
+    if user and user.get("exp", 0) >= time.time():
+        return user
     settings: Settings = request.app.state.service.settings
-    if not user or user.get("exp", 0) < time.time():
+    if lan_request(request, settings):
+        return {"sub": "", "name": _("Home network"), "anonymous": True, "groups": []}
+    return None
+
+
+def current_user(request: Request) -> dict[str, Any]:
+    """The logged-in household member, the LAN household (no-login mode), or
+    LoginRequired (-> redirect to /web/login)."""
+    settings: Settings = request.app.state.service.settings
+    user = viewer(request)
+    if user and user.get("anonymous"):
+        return user
+    if not user:
         request.session.pop("user", None)
+        if not settings.oidc_enabled:
+            raise HTTPException(403, _("This page is only available on the home network."))
         raise LoginRequired(
             request.url.path + (f"?{request.url.query}" if request.url.query else "")
         )
@@ -103,7 +147,7 @@ def _csrf_token(request: Request) -> str:
 def check_csrf(request: Request, csrf: Annotated[str, Form()] = "") -> None:
     expected = request.session.get("csrf", "")
     if not expected or not hmac.compare_digest(csrf, expected):
-        raise HTTPException(403, "invalid form token - reload the page and try again")
+        raise HTTPException(403, _("invalid form token - reload the page and try again"))
 
 
 CSRF = Depends(check_csrf)
@@ -116,17 +160,34 @@ def _safe_next(url: str | None) -> str:
     return url
 
 
+def request_language(request: Request) -> str:
+    """Language switcher cookie first, else the browser's Accept-Language."""
+    chosen = request.cookies.get(LANG_COOKIE, "")
+    if chosen in LANGUAGES:
+        return chosen
+    return negotiate(request.headers.get("accept-language", ""))
+
+
+async def use_language(request: Request) -> None:
+    """Router dependency: flash messages and errors are translated at creation time."""
+    CURRENT.set(request_language(request))
+
+
 def render(request: Request, template: str, status: int = 200, **context: Any) -> HTMLResponse:
     service = _service(request)
+    lang = request_language(request)
+    CURRENT.set(lang)
     return TEMPLATES.TemplateResponse(
         request,
         template,
         {
-            "user": request.session.get("user"),
+            "user": viewer(request),
             "csrf": _csrf_token(request),
             "people": [(n, service.display_name(n)) for n in service.settings.account_configs],
             "flash": request.session.pop("flash", None),
             "today": date.today(),
+            "lang": lang,
+            "here": request.url.path + (f"?{request.url.query}" if request.url.query else ""),
             **context,
         },
         status_code=status,
@@ -145,16 +206,19 @@ def friendly(fn: Callable[..., Awaitable[Response]]) -> Callable[..., Awaitable[
         try:
             return await fn(request, *args, **kwargs)
         except TrafficLimited as err:
-            when = f" Live lookups resume around {err.retry_at:%H:%M}." if err.retry_at else ""
-            message = f"VÖBB is not being asked right now: {err}.{when}"
+            message = _("VÖBB is not being asked right now: {reason}.", reason=err)
+            if err.retry_at:
+                message += " " + _(
+                    "Live lookups resume around {time}.", time=f"{err.retry_at:%H:%M}"
+                )
         except ActionNotAllowed as err:
-            message = str(err)
+            message = _("This action is switched off in the gateway settings: {reason}", reason=err)
         except ProviderError as err:
-            message = f"Book metadata services are unreachable right now ({err})."
+            message = _("Book metadata services are unreachable right now ({reason}).", reason=err)
         except VoebbError as err:
-            message = f"VÖBB request failed: {type(err).__name__}: {err}"
+            message = _("VÖBB request failed: {reason}", reason=f"{type(err).__name__}: {err}")
         except ValueError as err:
-            message = str(err)
+            message = _(str(err))
         return render(request, "error.html", status=502, message=message)
 
     return wrapper
@@ -175,19 +239,41 @@ def make_oauth(settings: Settings) -> OAuth:
     return oauth
 
 
-def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
+def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     callback_url = settings.web_public_url.rstrip("/") + "/web/auth/callback"
-    router = APIRouter(prefix="/web", include_in_schema=False)
+    router = APIRouter(prefix="/web", include_in_schema=False, dependencies=[Depends(use_language)])
+
+    # -------------------------------------------------------------- language
+
+    @router.get("/lang/{code}")
+    async def set_language(code: str, next: str = "/web/") -> Response:
+        """Language switcher: remember the choice for a year (no login needed)."""
+        response = RedirectResponse(_safe_next(next), 303)
+        if code in LANGUAGES:
+            response.set_cookie(
+                LANG_COOKIE,
+                code,
+                max_age=365 * 86400,
+                path="/web",
+                samesite="lax",
+                httponly=True,
+                secure=settings.web_public_url.startswith("https://"),
+            )
+        return response
 
     # ------------------------------------------------------------- login flow
 
     @router.get("/login")
     async def login(request: Request, next: str = "/web/") -> Response:
+        if oauth is None:  # no-login mode without OIDC: nothing to log in to
+            return RedirectResponse(_safe_next(next), 303)
         request.session["next"] = _safe_next(next)
         return await oauth.pocketid.authorize_redirect(request, callback_url)
 
     @router.get("/auth/callback", name="auth_callback")
     async def auth_callback(request: Request) -> Response:
+        if oauth is None:
+            return RedirectResponse("/web/", 303)
         try:
             token = await oauth.pocketid.authorize_access_token(request)
             claims = dict(token.get("userinfo") or {})
@@ -195,7 +281,9 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
                 claims.update(await oauth.pocketid.userinfo(token=token))
         except (OAuthError, ValueError) as err:
             log.warning("OIDC login failed: %s", err)
-            return render(request, "error.html", status=400, message=f"Login failed: {err}")
+            return render(
+                request, "error.html", status=400, message=_("Login failed: {reason}", reason=err)
+            )
         groups = claims.get("groups") or []
         if settings.oidc_allowed_group and settings.oidc_allowed_group not in groups:
             log.warning("OIDC login refused for %s: not in group", claims.get("sub"))
@@ -203,8 +291,10 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
                 request,
                 "error.html",
                 status=403,
-                message=f"Your account is not in the '{settings.oidc_allowed_group}' group. "
-                "Ask the Pocket ID admin to add you.",
+                message=_(
+                    "Your account is not in the '{group}' group. Ask the Pocket ID admin to add you.",
+                    group=settings.oidc_allowed_group,
+                ),
             )
         next_url = _safe_next(request.session.get("next"))
         request.session.clear()  # new session after login (no fixation)
@@ -269,7 +359,11 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
         request: Request, user: User, service: Service, account: Annotated[str, Form()]
     ) -> Response:
         fetched = await service.account(account, refresh=True)
-        flash(request, f"{service.display_name(service.resolve(account))}: {fetched.describe()}")
+        flash(
+            request,
+            f"{service.display_name(service.resolve(account))}: "
+            + translate_generated(fetched.describe()),
+        )
         return RedirectResponse("/web/", 303)
 
     @router.post("/renew/check", dependencies=[CSRF])
@@ -299,14 +393,19 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
     ) -> Response:
         name = service.resolve(account)
         if not barcodes:
-            flash(request, "Nothing selected - no loans were renewed.", "warn")
+            flash(request, _("Nothing selected - no loans were renewed."), "warn")
             return RedirectResponse("/web/", 303)
         results = await service.renew(barcodes, name, dry_run=False)
         ok = sum(r.success for r in results)
         log.info("web renew by %s for %s: %d/%d", user.get("sub"), name, ok, len(results))
         flash(
             request,
-            f"{service.display_name(name)}: {ok} of {len(results)} renewed.",
+            _(
+                "{name}: {ok} of {total} renewed.",
+                name=service.display_name(name),
+                ok=ok,
+                total=len(results),
+            ),
             "ok" if ok == len(results) else "warn",
         )
         return RedirectResponse("/web/", 303)
@@ -415,12 +514,12 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
     ) -> Response:
         """One book: metadata + whether VÖBB has it (one catalogue search, cached)."""
         if not (isbn or title):
-            raise ValueError("Give an ISBN or a title.")
+            raise ValueError(_("Give an ISBN or a title."))
         found = await _discovery(request).find_in_voebb(
             isbn=isbn, title=title[:200], author=author[:200], refresh=refresh
         )
         if found is None:
-            raise ValueError("No such book found.")
+            raise ValueError(_("No such book found."))
         return render(request, "book.html", book=found.book, voebb=found.voebb)
 
     @router.post("/authors", dependencies=[CSRF])
@@ -434,12 +533,16 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
     ) -> Response:
         name = " ".join(name.split())[:120]
         if not name:
-            raise ValueError("Give an author's name.")
+            raise ValueError(_("Give an author's name."))
         account = service.resolve(account)
         await _discovery(request).follow(name, account)
         flash(
             request,
-            f"{service.display_name(account)} now follows {name}: new titles are announced weekly.",
+            _(
+                "{person} now follows {author}: new titles are announced weekly.",
+                person=service.display_name(account),
+                author=name,
+            ),
             "ok",
         )
         return RedirectResponse("/web/discover", 303)
@@ -455,7 +558,14 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
     ) -> Response:
         account = service.resolve(account)
         await _discovery(request).unfollow(name, account)
-        flash(request, f"{service.display_name(account)} no longer follows {name}.")
+        flash(
+            request,
+            _(
+                "{person} no longer follows {author}.",
+                person=service.display_name(account),
+                author=name,
+            ),
+        )
         return RedirectResponse("/web/discover", 303)
 
     @router.get("/wishlist", response_class=HTMLResponse)
@@ -481,7 +591,15 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
     ) -> Response:
         name = service.resolve(account)
         await service.wishlist_add(item_id, name, title=title, author=author)
-        flash(request, f"Watching '{title or item_id}' for {service.display_name(name)}.", "ok")
+        flash(
+            request,
+            _(
+                "Watching '{title}' for {person}.",
+                title=title or item_id,
+                person=service.display_name(name),
+            ),
+            "ok",
+        )
         return RedirectResponse(f"/web/item/{quote(item_id)}?account={quote(name)}", 303)
 
     @router.post("/wishlist/remove", dependencies=[CSRF])
@@ -506,7 +624,8 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
 
 def install_web(app: FastAPI, settings: Settings, oauth: OAuth | None = None) -> None:
     """Mount the web app (only called when OIDC is configured). Tests pass ``oauth``."""
-    oauth = oauth or make_oauth(settings)
+    if oauth is None and settings.oidc_enabled:
+        oauth = make_oauth(settings)
     app.state.oauth = oauth
     app.include_router(build_router(settings, oauth))
 

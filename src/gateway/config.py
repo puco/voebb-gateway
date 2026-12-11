@@ -9,6 +9,7 @@ account named ``default``.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from datetime import time
 from functools import cached_property
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
 from pydantic import Field, PrivateAttr, SecretStr, field_validator, model_validator
@@ -31,6 +33,37 @@ def _split(value: object) -> object:
 ACCOUNT_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 RESERVED_NAMES = frozenset({"all"})
 DEFAULT_ACCOUNT = "default"
+
+
+LAN_SUFFIXES = (".lan", ".local", ".home.arpa", ".internal", ".localhost")
+
+
+LAN_NETWORKS = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",  # loopback, RFC 1918
+        "169.254.0.0/16", "100.64.0.0/10",  # link-local, CGNAT (Tailscale)
+        "::1/128", "fc00::/7", "fe80::/10",  # IPv6 loopback, ULA, link-local
+    )
+)  # fmt: skip
+
+
+def is_lan_ip(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address.strip("[]"))
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return any(ip in net for net in LAN_NETWORKS)
+
+
+def is_lan_host(host: str) -> bool:
+    """localhost, a loopback/private/link-local IP, or a LAN-only DNS name."""
+    host = host.strip("[]").lower()
+    if host == "localhost" or host.endswith(LAN_SUFFIXES):
+        return True
+    return is_lan_ip(host)
 
 
 class ConfigError(Exception):
@@ -92,6 +125,8 @@ class Settings(BaseSettings):
     web_public_url: str = ""  # e.g. https://voebb.example.org - builds the callback URL
     web_session_secret: SecretStr = SecretStr("")  # >= 32 chars: openssl rand -hex 32
     web_session_hours: int = 7 * 24
+    # Trusted LAN only: requests to the LAN address skip the login (docs/WEB.md).
+    web_no_login: bool = False
 
     # --- storage ------------------------------------------------------------
     data_dir: Path = Path("./data")
@@ -194,13 +229,26 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ConfigError(
-                    "web app (VOEBB_OIDC_ISSUER/CLIENT_ID set) also needs: " + ", ".join(missing)
+                    "web app (VOEBB_OIDC_ISSUER/CLIENT_ID or VOEBB_WEB_NO_LOGIN set) also needs: "
+                    + ", ".join(missing)
+                )
+        if self.web_no_login:
+            host = (urlsplit(self.web_public_url).hostname or "").lower()
+            if not is_lan_host(host) or host in {h.lower() for h in self.public_hosts}:
+                raise ConfigError(
+                    "VOEBB_WEB_NO_LOGIN=true is only allowed when VOEBB_WEB_PUBLIC_URL is a "
+                    "localhost, private-IP or .lan/.local/.home.arpa/.internal address that is "
+                    f"not in VOEBB_PUBLIC_HOSTS (got {host!r})"
                 )
         return self
 
     @property
-    def web_enabled(self) -> bool:
+    def oidc_enabled(self) -> bool:
         return bool(self.oidc_issuer and self.oidc_client_id)
+
+    @property
+    def web_enabled(self) -> bool:
+        return self.oidc_enabled or self.web_no_login
 
     def _parse_accounts(self) -> dict[str, AccountConfig]:
         if not self.accounts:

@@ -1,45 +1,45 @@
 {% extends "base.html" %}
 {% block title %}{{ book.title }}{% endblock %}
 {% block content %}
-<section class="card row" style="align-items:flex-start; flex-wrap:nowrap">
-  {% if book.isbn %}<img src="/web/cover/{{ book.isbn }}" alt="" width="110" style="border-radius:4px; flex:none">{% endif %}
+<section class="card book-head">
+  {% if book.isbn %}<img src="/web/cover/{{ book.isbn }}" alt="" width="110">{% endif %}
   <div>
     <h2 style="margin:0">{{ book.title }}</h2>
     {% if book.subtitle %}<p style="margin:.2rem 0">{{ book.subtitle }}</p>{% endif %}
     <p class="muted">
       {% for a in book.authors %}<a href="/web/discover?{{ {'author': a}|urlencode }}">{{ a }}</a>{{ ', ' if not loop.last }}{% endfor %}
       {% if book.year %} · {{ book.year }}{% endif %}{% if book.publisher %} · {{ book.publisher }}{% endif %}
-      {% if book.page_count %} · {{ book.page_count }} pages{% endif %}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}
-      {% if book.series %}<br>Series: {{ book.series }} {{ book.series_number }}{% endif %}
+      {% if book.page_count %} · {{ ngettext("{n} page", "{n} pages", book.page_count) }}{% endif %}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}
+      {% if book.series %}<br>{{ _("Series: {series}", series=(book.series ~ " " ~ book.series_number)|trim) }}{% endif %}
     </p>
     {% if book.description %}<p>{{ book.description|truncate(900) }}</p>{% endif %}
     {% if book.subjects %}<p class="muted">{% for s in book.subjects[:8] %}<a href="/web/discover?{{ {'subject': s}|urlencode }}">{{ s }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
-    {% if book.isbn %}<p><a href="/web/discover?{{ {'similar': book.isbn}|urlencode }}">More like this</a></p>{% endif %}
+    {% if book.isbn %}<p><a href="/web/discover?{{ {'similar': book.isbn}|urlencode }}">{{ _("More like this") }}</a></p>{% endif %}
   </div>
 </section>
 
 <section class="card">
-  <h2 style="margin-top:0">At VÖBB</h2>
+  <h2 style="margin-top:0">{{ _("At VÖBB") }}</h2>
   {% if not voebb.checked %}
-    <p class="warn">{{ voebb.note or "VÖBB was not checked." }}</p>
+    <p class="warn">{{ voebb.note|tx if voebb.note else _("VÖBB was not checked.") }}</p>
   {% elif not voebb.matches %}
-    <p>Not in the VÖBB catalogue (searched for title and author).</p>
+    <p>{{ _("Not in the VÖBB catalogue (searched for title and author).") }}</p>
   {% else %}
     <p class="{{ 'ok' if voebb.available_now else 'muted' }}">
-      {{ "Available now" if voebb.available_now else "In the catalogue, nothing reported available" if voebb.available_now is false else "In the catalogue" }}
-      · {{ voebb.as_of }}</p>
-    <div class="table-wrap"><table>
-      <tr><th>Record</th><th>Year</th><th>Format</th><th>Availability</th></tr>
+      {{ _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}
+      · {{ voebb.as_of|tx }}</p>
+    <div class="table-wrap"><table class="cards">
+      <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
       {% for r in voebb.matches %}
       <tr>
-        <td><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">this edition</span>{% endif %}<br><span class="muted">{{ r.author }}</span></td>
-        <td>{{ r.year }}</td><td>{{ r.media_type }}</td>
+        <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}</span></td>
+        <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
         <td class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</td>
       </tr>
       {% endfor %}
     </table></div>
-    <p class="muted">Open a record for branches, pickup plan and the wishlist.</p>
+    <p class="muted">{{ _("Open a record for branches, pickup plan and the wishlist.") }}</p>
   {% endif %}
-  {% if voebb.note and voebb.checked %}<p class="muted">{{ voebb.note }}</p>{% endif %}
+  {% if voebb.note and voebb.checked %}<p class="muted">{{ voebb.note|tx }}</p>{% endif %}
 </section>
 {% endblock %}

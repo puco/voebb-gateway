@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Problem{% endblock %}
+{% block title %}{{ _("Problem") }}{% endblock %}
 {% block content %}
-<section class="card"><h2 style="margin-top:0">Something went wrong</h2>
-<p>{{ message }}</p><p><a href="/web/">Back to the overview</a></p></section>
+<section class="card"><h2 style="margin-top:0">{{ _("Something went wrong") }}</h2>
+<p>{{ message }}</p><p><a href="/web/">{{ _("Back to the overview") }}</a></p></section>
 {% endblock %}

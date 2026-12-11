@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Search{% endblock %}
+{% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
 <form class="card row" method="get" action="/web/search">
-  <input name="q" value="{{ q }}" placeholder="Title, author, keywords or ISBN" style="flex:1; min-width:14rem" autofocus>
+  <input name="q" value="{{ q }}" placeholder="{{ _('Title, author, keywords or ISBN') }}" style="flex:1; min-width:14rem" autofocus>
   <select name="format">
-    <option value="">all formats</option>
-    {% for f in formats %}<option value="{{ f }}" {{ 'selected' if f == format }}>{{ f.replace('_', ' ') }}</option>{% endfor %}
+    <option value="">{{ _("all formats") }}</option>
+    {% for f in formats %}<option value="{{ f }}" {{ 'selected' if f == format }}>{{ _(f.replace('_', ' ')) }}</option>{% endfor %}
   </select>
-  <button class="primary">Search</button>
+  <button class="primary">{{ _("Search") }}</button>
 </form>
 {% if results is not none %}
 <section class="card">
-  <p class="muted">{{ results|length }} results · {{ as_of }}</p>
-  <div class="table-wrap"><table>
-    <tr><th>Title</th><th>Year</th><th>Format</th><th>Availability</th></tr>
+  <p class="muted">{{ ngettext("{n} result", "{n} results", results|length) }} · {{ as_of|tx }}</p>
+  <div class="table-wrap"><table class="cards">
+    <tr><th>{{ _("Title") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
     {% for r in results %}
     <tr>
-      <td><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span></td>
-      <td>{{ r.year }}</td><td>{{ r.media_type }}</td>
+      <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span></td>
+      <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
       <td class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</td>
     </tr>
-    {% else %}<tr><td colspan="4" class="muted">Nothing found.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="4" class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}
