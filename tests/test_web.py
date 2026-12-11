@@ -1,0 +1,211 @@
+"""Web app (/web): OIDC login with a fake Pocket ID client, session, CSRF, pages."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.responses import RedirectResponse
+
+from gateway.app import build_service, create_app
+from gateway.config import ConfigError, Settings
+from voebb import Throttle
+
+from .test_accounts import ENV
+from .test_gateway import TOKEN, FakeClient
+
+SECRET = "s" * 40
+
+
+class FakePocketId:
+    """Stands in for Authlib's registered client."""
+
+    def __init__(self) -> None:
+        self.claims = {"sub": "u1", "name": "Mama", "email": "m@example.org", "groups": ["voebb"]}
+
+    async def authorize_redirect(self, request, redirect_uri):
+        request.session["_state_test"] = {"redirect_uri": redirect_uri}
+        return RedirectResponse(
+            f"https://id.example.org/authorize?redirect_uri={redirect_uri}", 302
+        )
+
+    async def authorize_access_token(self, request):
+        return {"access_token": "x", "userinfo": dict(self.claims)}
+
+    async def userinfo(self, token):
+        return {}
+
+
+class FakeOAuth:
+    def __init__(self) -> None:
+        self.pocketid = FakePocketId()
+
+
+def web_settings(tmp_path, **overrides) -> Settings:
+    values = {
+        "_env_file": None,
+        "api_token": TOKEN,
+        "accounts": "martin,anna",
+        "account_env": ENV,
+        "data_dir": tmp_path,
+        "poller_enabled": False,
+        "oidc_issuer": "https://id.example.org",
+        "oidc_client_id": "voebb",
+        "web_public_url": "http://testserver",  # TestClient speaks http: no Secure cookie
+        "web_session_secret": SECRET,
+        **overrides,
+    }
+    return Settings(**values)
+
+
+@pytest.fixture
+def web(tmp_path):
+    settings = web_settings(tmp_path)
+    throttle = Throttle(daily_budget=50, state_file=settings.throttle_state_path)
+    fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
+    service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
+    oauth = FakeOAuth()
+    app = create_app(settings, service=service, oauth=oauth)
+    with TestClient(app, follow_redirects=False) as client:
+        client.fakes = fakes  # type: ignore[attr-defined]
+        client.oauth = oauth  # type: ignore[attr-defined]
+        yield client
+
+
+def login(client: TestClient, next_url: str = "/web/") -> None:
+    r = client.get("/web/login", params={"next": next_url})
+    assert r.status_code == 302 and r.headers["location"].startswith("https://id.example.org/")
+    assert "redirect_uri=http://testserver/web/auth/callback" in r.headers["location"]
+    r = client.get("/web/auth/callback", params={"code": "c", "state": "s"})
+    assert r.status_code == 303, r.text
+
+
+def csrf(client: TestClient, path: str = "/web/") -> str:
+    match = re.search(r'name="csrf" value="([^"]+)"', client.get(path).text)
+    assert match
+    return match.group(1)
+
+
+# ------------------------------------------------------------------ config
+
+
+def test_web_needs_session_secret_and_public_url(tmp_path):
+    with pytest.raises(ConfigError, match="VOEBB_WEB_SESSION_SECRET") as info:
+        web_settings(tmp_path, web_session_secret="short", web_public_url="")
+    assert "VOEBB_WEB_PUBLIC_URL" in str(info.value)
+
+
+def test_web_is_off_without_oidc(tmp_path):
+    settings = Settings(_env_file=None, api_token=TOKEN, data_dir=tmp_path, poller_enabled=False)
+    with TestClient(create_app(settings), follow_redirects=False) as client:
+        assert client.get("/web/").status_code == 404
+        assert client.get("/").status_code == 404
+
+
+# ------------------------------------------------------------------- login
+
+
+def test_pages_redirect_to_login(web):
+    assert web.get("/").headers["location"] == "/web/"
+    r = web.get("/web/search", params={"q": "kafka"})
+    assert r.status_code == 303
+    assert r.headers["location"] == "/web/login?next=/web/search%3Fq%3Dkafka"
+
+
+def test_login_then_dashboard_shows_every_card(web):
+    login(web)
+    r = web.get("/web/")
+    assert r.status_code == 200
+    assert "Martin" in r.text and "Anna" in r.text and "Mama" in r.text
+    assert web.fakes["anna"].calls == {"account": 1}
+
+
+def test_login_returns_to_the_requested_page_but_never_off_site(web):
+    web.get("/web/login", params={"next": "/web/wishlist"})
+    r = web.get("/web/auth/callback")
+    assert r.headers["location"] == "/web/wishlist"
+    for evil in ("https://evil.example/web/", "//evil.example/web/", "/mcp"):
+        web.get("/web/login", params={"next": evil})
+        assert web.get("/web/auth/callback").headers["location"] == "/web/"
+
+
+def test_user_outside_the_group_is_refused(web):
+    web.oauth.pocketid.claims["groups"] = ["family"]
+    web.get("/web/login")
+    r = web.get("/web/auth/callback")
+    assert r.status_code == 403 and "voebb" in r.text
+    assert web.get("/web/").status_code == 303  # still not logged in
+
+
+def test_session_cookie_is_scoped_and_http_only(web):
+    login(web)
+    cookie = next(c for c in web.cookies.jar if c.name == "voebb_web")
+    assert cookie.path == "/web"
+    assert cookie.has_nonstandard_attr("HttpOnly") or "httponly" in str(cookie._rest).lower()
+
+
+def test_session_does_not_open_the_api(web):
+    login(web)
+    assert web.get("/api/v1/status").status_code == 401  # API stays bearer-only
+
+
+# ----------------------------------------------------------- forms & pages
+
+
+def test_post_without_csrf_token_is_refused(web):
+    login(web)
+    r = web.post("/web/renew", data={"account": "anna", "barcodes": ["00000000011"]})
+    assert r.status_code == 403
+    assert "renew" not in web.fakes["anna"].calls
+
+
+def test_renew_check_then_confirm(web):
+    login(web)
+    token = csrf(web)
+    r = web.post("/web/renew/check", data={"csrf": token, "account": "martin"})
+    assert r.status_code == 200 and "Nothing has changed yet" in r.text
+    r = web.post(
+        "/web/renew", data={"csrf": token, "account": "martin", "barcodes": ["00000000011"]}
+    )
+    assert r.status_code == 303
+    assert web.fakes["martin"].calls["renew"] == 2  # the check + the real renewal
+
+
+def test_renew_switch_off_is_respected(web):
+    login(web)
+    token = csrf(web)
+    r = web.post("/web/renew/check", data={"csrf": token, "account": "anna"})
+    assert "switched off" in r.text  # the check works, the button is not offered
+    r = web.post("/web/renew", data={"csrf": token, "account": "anna", "barcodes": ["1"]})
+    assert r.status_code == 502 and "disabled" in r.text
+    assert web.fakes["anna"].calls["renew"] == 1  # only the check reached VÖBB
+
+
+def test_search_item_and_wishlist(web):
+    login(web)
+    r = web.get("/web/search", params={"q": "kafka"})
+    assert r.status_code == 200 and "/web/item/AK03318824" in r.text
+    r = web.get("/web/item/AK1", params={"account": "anna"})
+    assert r.status_code == 200 and "Janusz-Korczak" in r.text
+    token = csrf(web, "/web/item/AK1")
+    r = web.post(
+        "/web/wishlist",
+        data={"csrf": token, "item_id": "AK1", "account": "anna", "title": "Die Verwandlung"},
+    )
+    assert r.status_code == 303
+    page = web.get("/web/wishlist").text
+    assert "Die Verwandlung" in page
+
+
+def test_unknown_account_shows_an_error_page(web):
+    login(web)
+    r = web.get("/web/item/AK1", params={"account": "bob"})
+    assert r.status_code == 502 and "unknown account" in r.text
+
+
+def test_logout_ends_the_session(web):
+    login(web)
+    r = web.post("/web/logout", data={"csrf": csrf(web)})
+    assert r.status_code == 200 and "Logged out" in r.text
+    assert web.get("/web/").status_code == 303

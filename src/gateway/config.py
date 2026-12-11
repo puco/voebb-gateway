@@ -33,9 +33,12 @@ RESERVED_NAMES = frozenset({"all"})
 DEFAULT_ACCOUNT = "default"
 
 
-class AccountConfigError(Exception):
-    """Bad VOEBB_ACCOUNTS setup. Deliberately not a ValueError: pydantic would wrap it
+class ConfigError(Exception):
+    """Bad account / web setup. Deliberately not a ValueError: pydantic would wrap it
     in a ValidationError that echoes the whole input - passwords included."""
+
+
+AccountConfigError = ConfigError  # older name
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +60,7 @@ def _bool(raw: str, key: str) -> bool:
         return True
     if low in {"0", "false", "no", "off"}:
         return False
-    raise AccountConfigError(f"{key}: expected true/false, got {raw!r}")
+    raise ConfigError(f"{key}: expected true/false, got {raw!r}")
 
 
 class Settings(BaseSettings):
@@ -80,6 +83,15 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8080
     log_level: str = "INFO"
+
+    # --- web app (docs/WEB.md): enabled when OIDC issuer + client id are set ----
+    oidc_issuer: str = ""  # e.g. https://id.example.org (Pocket ID's APP_URL)
+    oidc_client_id: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")  # empty = public client (PKCE only)
+    oidc_allowed_group: str = "voebb"  # 'groups' claim must contain it; "" = any user
+    web_public_url: str = ""  # e.g. https://voebb.example.org - builds the callback URL
+    web_session_secret: SecretStr = SecretStr("")  # >= 32 chars: openssl rand -hex 32
+    web_session_hours: int = 7 * 24
 
     # --- storage ------------------------------------------------------------
     data_dir: Path = Path("./data")
@@ -160,7 +172,30 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _build_accounts(self) -> Settings:
         self._account_configs = self._parse_accounts()
+        if self.web_enabled:
+            missing = [
+                name
+                for name, ok in (
+                    (
+                        "VOEBB_WEB_PUBLIC_URL",
+                        self.web_public_url.startswith(("https://", "http://")),
+                    ),
+                    (
+                        "VOEBB_WEB_SESSION_SECRET (>= 32 chars)",
+                        len(self.web_session_secret.get_secret_value()) >= 32,
+                    ),
+                )
+                if not ok
+            ]
+            if missing:
+                raise ConfigError(
+                    "web app (VOEBB_OIDC_ISSUER/CLIENT_ID set) also needs: " + ", ".join(missing)
+                )
         return self
+
+    @property
+    def web_enabled(self) -> bool:
+        return bool(self.oidc_issuer and self.oidc_client_id)
 
     def _parse_accounts(self) -> dict[str, AccountConfig]:
         if not self.accounts:
@@ -181,12 +216,12 @@ class Settings(BaseSettings):
         for name in self.accounts:
             name = name.casefold()
             if not ACCOUNT_NAME.match(name) or name in RESERVED_NAMES:
-                raise AccountConfigError(
+                raise ConfigError(
                     f"VOEBB_ACCOUNTS: invalid account name {name!r} "
                     "(use a-z, 0-9, _ or -; 'all' is reserved)"
                 )
             if name in configs:
-                raise AccountConfigError(f"VOEBB_ACCOUNTS: {name!r} is listed twice")
+                raise ConfigError(f"VOEBB_ACCOUNTS: {name!r} is listed twice")
             prefix = f"VOEBB_ACCOUNT_{name.upper().replace('-', '_')}_"
 
             def get(key: str, prefix: str = prefix) -> str | None:
@@ -195,7 +230,7 @@ class Settings(BaseSettings):
 
             card, password = get("CARD"), get("PASSWORD")
             if not card or not password:
-                raise AccountConfigError(f"account {name!r}: set {prefix}CARD and {prefix}PASSWORD")
+                raise ConfigError(f"account {name!r}: set {prefix}CARD and {prefix}PASSWORD")
             branches = get("PREFERRED_BRANCHES")
             allow_order, allow_renew = get("ALLOW_ORDER"), get("ALLOW_RENEW")
             configs[name] = AccountConfig(

@@ -17,8 +17,10 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from books import BookLookup, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
 from voebb import Credentials, Throttle, VoebbClient
@@ -32,6 +34,7 @@ from .notify import Notifier
 from .poller import Poller
 from .service import VoebbService
 from .store import Store
+from .web import install_web
 
 log = logging.getLogger(__name__)
 
@@ -108,6 +111,7 @@ def create_app(
     *,
     service: VoebbService | None = None,
     discovery: DiscoveryService | None = None,
+    oauth: Any = None,
 ) -> FastAPI:
     settings = settings or Settings()
     token = settings.api_token.get_secret_value()
@@ -130,10 +134,11 @@ def create_app(
         async with mcp_app.lifespan(app):
             poller.start()
             log.info(
-                "voebb-gateway up: budget %d/day, accounts %s, public hosts %s",
+                "voebb-gateway up: budget %d/day, accounts %s, public hosts %s, web %s",
                 settings.daily_budget,
                 ", ".join(settings.account_configs) or "NONE (no card configured)",
                 settings.public_hosts or "-",
+                settings.web_public_url + "/web/" if settings.web_enabled else "off",
             )
             try:
                 yield
@@ -150,6 +155,12 @@ def create_app(
     app.state.discovery = discovery
     app.state.poller = poller
 
+    @app.get("/", include_in_schema=False)
+    async def root() -> Response:
+        if settings.web_enabled:
+            return RedirectResponse("/web/", 303)
+        return JSONResponse({"error": "not_found"}, 404)
+
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict:
         stats = service.throttle.stats()
@@ -157,6 +168,8 @@ def create_app(
 
     app.include_router(router)
     install_error_handlers(app)
+    if settings.web_enabled:
+        install_web(app, settings, oauth)  # /web: OIDC login + pages (docs/WEB.md)
     app.mount("/", mcp_app)  # serves /mcp; mounted last so API routes win
     app.add_middleware(BearerAuthMiddleware, token=token)
     return app

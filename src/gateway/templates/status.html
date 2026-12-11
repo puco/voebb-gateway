@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Status{% endblock %}
+{% block content %}
+<section class="card">
+  <h2 style="margin-top:0">Gateway</h2>
+  <p>Requests to voebb.de today: <b>{{ status.requests_today }}</b> of {{ status.daily_budget }}
+    ({{ status.remaining }} left; background limit {{ status.background_limit }})</p>
+  {% if status.circuit_open %}<p class="warn">Live lookups are paused after errors.</p>{% endif %}
+  <p class="muted">Cache age per card (minutes): {% for n, age in status.accounts.items() %}{{ n }} {{ age if age is not none else '–' }}{{ ', ' if not loop.last }}{% endfor %}
+    · notifications {{ 'on' if status.notifications else 'off' }}</p>
+</section>
+<section class="card">
+  <h2 style="margin-top:0">Recent events</h2>
+  <div class="table-wrap"><table>
+    <tr><th>When</th><th>Kind</th><th>Details</th></tr>
+    {% for e in status.recent_events %}
+    <tr><td class="muted" style="white-space:nowrap">{{ e.ts|when }}</td><td>{{ e.kind }}</td>
+      <td class="muted">{{ e.account or '' }} {{ e.error or e.item_id or '' }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">None yet.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

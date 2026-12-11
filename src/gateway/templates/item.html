@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2 style="margin-top:0">{{ item.title }}</h2>
+  <p class="muted">{{ item.author }}{% if item.year %} · {{ item.year }}{% endif %}{% if item.media_type %} · {{ item.media_type }}{% endif %}{% if item.isbn %} · ISBN {{ item.isbn }}{% endif %}
+    {% if item.url %}· <a href="{{ item.url }}" target="_blank" rel="noopener">open in VÖBB</a>{% endif %}</p>
+  <p class="muted">{{ as_of }}</p>
+  <div class="table-wrap"><table>
+    <tr><th>Branch</th><th>Location / shelf mark</th><th>Status</th><th>Loan / order</th></tr>
+    {% for c in item.copies %}
+    <tr>
+      <td>{{ c.branch }}</td>
+      <td class="muted">{{ c.location }}{% if c.shelf_mark %}<br>{{ c.shelf_mark }}{% endif %}</td>
+      <td class="{{ 'ok' if c.available else 'muted' }}">{{ c.status }}</td>
+      <td class="muted">{{ c.order_info }}</td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="muted">No physical copies listed.</td></tr>{% endfor %}
+  </table></div>
+</section>
+<section class="card">
+  <form class="row" method="get">
+    <h2>Getting it</h2>
+    <label class="muted">for
+      <select name="account" onchange="this.form.submit()">
+        {% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == account }}>{{ d }}</option>{% endfor %}
+      </select></label>
+    <noscript><button>Show</button></noscript>
+  </form>
+  <p class="muted">Preferred branches: {{ branches|join(', ') or 'none set' }}</p>
+  <ol>
+    {% for o in options %}
+    <li><b>{{ o.kind.replace('_', ' ') }}</b> @ {{ o.pickup_branch or 'home' }} –
+      {{ 'free' if o.fee == 0 else '%.2f €'|format(o.fee) }}, {{ o.expected }}
+      {% if o.note %}<br><span class="muted">{{ o.note }}</span>{% endif %}</li>
+    {% else %}<li class="muted">No lendable copy known.</li>{% endfor %}
+  </ol>
+  <p class="muted">VÖBB charges order fees even if the item is never collected. Ordering from here comes later.</p>
+  <form class="row" method="post" action="/web/wishlist">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ item.item_id }}">
+    <input type="hidden" name="title" value="{{ item.title }}"><input type="hidden" name="author" value="{{ item.author }}">
+    <input type="hidden" name="account" value="{{ account }}">
+    <button>Alert me when available (wishlist)</button>
+  </form>
+</section>
+{% endblock %}

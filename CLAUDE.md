@@ -31,6 +31,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/gateway/discovery.py` | Discovery: metadata cache, VÖBB matching, followed authors | books, service |
 | `src/gateway/mcp_server.py` | MCP tools (thin) | service |
 | `src/gateway/api.py` | REST for HA (thin) | service |
+| `src/gateway/web.py`, `templates/` | Household web app, OIDC login (docs/WEB.md) | service |
 | `src/gateway/poller.py` | Background polling (marked BACKGROUND) | service |
 | `tests/fixtures/adis/` | Real, anonymised VÖBB pages | |
 

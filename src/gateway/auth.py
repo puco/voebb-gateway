@@ -1,4 +1,8 @@
-"""Bearer-token auth for everything except /healthz.
+"""Bearer-token auth for everything except /healthz and the web app.
+
+The web app (/web/..., docs/WEB.md) authenticates people with OIDC (Pocket ID) and a
+session cookie instead - its router checks that on every page. Bare "/" only redirects
+there. Without OIDC configured the web router is not mounted, so /web/... is a 404.
 
 Pure ASGI middleware so it covers the mounted MCP app and the REST API alike.
 
@@ -15,7 +19,12 @@ import json
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-OPEN_PATHS = frozenset({"/healthz"})
+OPEN_PATHS = frozenset({"/healthz", "/"})
+SESSION_PREFIX = "/web"  # session-authenticated in gateway.web, not here
+
+
+def is_open(path: str) -> bool:
+    return path in OPEN_PATHS or path == SESSION_PREFIX or path.startswith(SESSION_PREFIX + "/")
 
 
 class BearerAuthMiddleware:
@@ -28,7 +37,7 @@ class BearerAuthMiddleware:
         self._expected = f"Bearer {token}".encode()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] in OPEN_PATHS:
+        if scope["type"] != "http" or is_open(scope["path"]):
             await self.app(scope, receive, send)
             return
         supplied = dict(scope.get("headers") or []).get(b"authorization", b"")
