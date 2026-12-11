@@ -143,6 +143,7 @@
  "Renew selected": "Auswahl verlängern",
  "Renewed": "Verlängert",
  "Renewing is switched off for this card (VOEBB_ALLOW_RENEW).": "Verlängern ist für diesen Ausweis ausgeschaltet (VOEBB_ALLOW_RENEW).",
+ "Requests per day": "Anfragen pro Tag",
  "Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})": "Anfragen an voebb.de heute: {used} von {budget} ({left} übrig; Hintergrund-Limit {background})",
  "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Vormerkungen und Bestellungen, die in der Bibliothek bereitliegen (Bereitstellungen). Ausweis oder Abholcode mitbringen.",
  "Reservations: {n}": "Vormerkungen: {n}",
@@ -219,6 +220,7 @@
  "all volumes": "alle Bände",
  "any language": "alle Sprachen",
  "back from {date}": "zurück ab {date}",
+ "background (poller)": "Hintergrund (Abfragen)",
  "blu ray": "Blu-ray",
  "blu ray 4k": "Blu-ray 4K",
  "book": "Buch",
@@ -240,11 +242,13 @@
  "e book": "E-Book",
  "for": "für",
  "free": "kostenlos",
+ "full width = daily budget": "volle Breite = Tageslimit",
  "held for you after VÖBB prepares it": "für dich zurückgelegt, sobald der VÖBB es bereitstellt",
  "hold": "Zurücklegen lassen",
  "home": "nach Hause",
  "home delivery": "Lieferung nach Hause",
  "hours unknown": "Öffnungszeiten unbekannt",
+ "interactive": "interaktiv",
  "invalid form token - reload the page and try again": "Ungültiges Formular-Token – Seite neu laden und erneut versuchen",
  "item ready": [
   "Titel bereit",
@@ -322,6 +326,7 @@
   "vor {n} Stunde",
   "vor {n} Stunden"
  ],
+ "{n} interactive, {m} background": "{n} interaktiv, {m} im Hintergrund",
  "{n} item to return needs the service desk:": [
   "{n} Medium zur Rückgabe braucht den Service:",
   "{n} Medien zur Rückgabe brauchen den Service:"

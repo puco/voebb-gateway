@@ -42,6 +42,11 @@ fresh login + loans 9. Every aDIS form step is a POST plus a redirect.
 | Interactive: 10 searches (3) + 10 item lookups (2) | ~50 |
 | **Total** | **~150** |
 
+**Watching the real numbers:** the throttle keeps the last 30 days (total and background share)
+in its state file. `/web/status` draws them as bars (interactive vs. background, full width =
+daily budget); `/api/v1/status` and the MCP `gateway_status` tool return `requests_today`,
+`background_today` and `requests_by_day`; `/healthz` has today's count for an uptime monitor.
+
 ## Other services (discovery)
 
 DNB, Open Library and Google Books are separate APIs with their own published limits. Each has

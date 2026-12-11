@@ -530,7 +530,12 @@ class VoebbService:
             ages[name] = int(entry.age_seconds // 60) if entry else None
         return {
             "requests_today": stats.used,
+            "background_today": stats.background_used,
             "daily_budget": stats.budget,
+            # past days, newest first: watch this for a week before tuning TTLs / polls
+            "requests_by_day": [
+                {"day": d, "requests": u, "background": b} for d, u, b in reversed(stats.history)
+            ],
             "remaining": stats.remaining,
             "background_limit": stats.background_limit,
             "circuit_open": stats.circuit_open,

@@ -1,9 +1,28 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Status") }}{% endblock %}
 {% block content %}
+<style>
+  table.traffic { width:100%; border-collapse:collapse; font-size:.85rem; }
+  table.traffic th { text-align:left; font-weight:500; text-transform:none; letter-spacing:0; font-size:.85rem; color:inherit; white-space:nowrap; padding:.1rem .6rem .1rem 0; width:6.5rem; }
+  table.traffic td { padding:.1rem 0; border:0; }
+  td.bars { width:100%; } td.bars span, span.key { display:inline-block; height:.7rem; vertical-align:middle; }
+  span.fg { background:var(--accent, #2f5bd3); } span.bg { background:var(--muted); opacity:.55; }
+  span.key { width:.7rem; }
+  table.traffic td.num { padding-left:.6rem; text-align:right; }
+</style>
 <section class="card">
   <h2 style="margin-top:0">Gateway</h2>
   <p>{{ _("Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})", used=gateway.requests_today, budget=gateway.daily_budget, left=gateway.remaining, background=gateway.background_limit) }}</p>
+  {% set days = [{'day': _('Today'), 'requests': gateway.requests_today, 'background': gateway.background_today}] + gateway.requests_by_day[:13] %}
+  <p style="margin-bottom:.3rem"><b>{{ _("Requests per day") }}</b></p>
+  <table class="traffic">
+    {% for d in days %}{% set fg = d.requests - d.background %}
+    <tr><th>{{ d.day }}</th>
+      <td class="bars" title="{{ _('{n} interactive, {m} background', n=fg, m=d.background) }}"><span class="fg" style="width:{{ (100 * fg / gateway.daily_budget)|round(1) }}%"></span><span class="bg" style="width:{{ (100 * d.background / gateway.daily_budget)|round(1) }}%"></span></td>
+      <td class="num">{{ d.requests }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted small"><span class="key fg"></span> {{ _("interactive") }} · <span class="key bg"></span> {{ _("background (poller)") }} · {{ _("full width = daily budget") }}</p>
   {% if gateway.circuit_open %}<p class="warn">{{ _("Live lookups are paused after errors.") }}</p>{% endif %}
   <p class="muted">{{ _("Cache age per card (minutes):") }} {% for n, age in gateway.accounts.items() %}{{ n }} {{ age if age is not none else '–' }}{{ ', ' if not loop.last }}{% endfor %}
     · {{ _('notifications on') if gateway.notifications else _('notifications off') }}</p>

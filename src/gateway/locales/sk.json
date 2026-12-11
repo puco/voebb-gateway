@@ -145,6 +145,7 @@
  "Renew selected": "Predĺžiť vybrané",
  "Renewed": "Predĺžené",
  "Renewing is switched off for this card (VOEBB_ALLOW_RENEW).": "Predlžovanie je pre tento preukaz vypnuté (VOEBB_ALLOW_RENEW).",
+ "Requests per day": "Požiadavky za deň",
  "Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})": "Dopyty na voebb.de dnes: {used} z {budget} (zostáva {left}; limit na pozadí {background})",
  "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Rezervácie a objednávky, ktoré čakajú v knižnici („Bereitstellungen“). Vezmi preukaz alebo kód na vyzdvihnutie.",
  "Reservations: {n}": "Rezervácie: {n}",
@@ -221,6 +222,7 @@
  "all volumes": "všetky diely",
  "any language": "všetky jazyky",
  "back from {date}": "späť od {date}",
+ "background (poller)": "na pozadí (poller)",
  "blu ray": "Blu-ray",
  "blu ray 4k": "Blu-ray 4K",
  "book": "kniha",
@@ -242,11 +244,13 @@
  "e book": "e-kniha",
  "for": "pre",
  "free": "zadarmo",
+ "full width = daily budget": "plná šírka = denný limit",
  "held for you after VÖBB prepares it": "odložené pre teba, keď ho VÖBB pripraví",
  "hold": "Odložiť",
  "home": "domov",
  "home delivery": "Doručenie domov",
  "hours unknown": "otváracie hodiny neznáme",
+ "interactive": "interaktívne",
  "invalid form token - reload the page and try again": "Neplatný token formulára – obnov stránku a skús to znova",
  "item ready": [
   "titul pripravený",
@@ -330,6 +334,7 @@
   "pred {n} hodinami",
   "pred {n} hodinami"
  ],
+ "{n} interactive, {m} background": "{n} interaktívne, {m} na pozadí",
  "{n} item to return needs the service desk:": [
   "{n} vec na vrátenie potrebuje služby:",
   "{n} veci na vrátenie potrebujú služby:",

@@ -145,3 +145,19 @@ async def test_state_survives_restart(tmp_path):
     t.charge(2)  # e.g. two followed redirects
     again = make(clock, tmp_path)
     assert again.stats().used == 5
+
+
+async def test_history_keeps_past_days_with_background_share(tmp_path):
+    clock = FakeClock()
+    t = make(clock, tmp_path, daily_budget=20, min_interval=0)
+    async with t.slot():
+        t.charge(1)  # a followed redirect
+    async with t.slot(background=True):
+        t.charge(1)
+    assert (t.stats().used, t.stats().background_used) == (4, 2)
+    clock.advance(24 * 3600)
+    async with t.slot():
+        pass
+    stats = make(clock, tmp_path, daily_budget=20).stats()  # survives a restart
+    assert stats.history == (("2026-12-11", 4, 2),)
+    assert (stats.used, stats.background_used) == (1, 0)

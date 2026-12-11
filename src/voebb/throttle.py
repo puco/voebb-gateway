@@ -28,7 +28,7 @@ import random
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -47,6 +47,11 @@ class ThrottleState:
     consecutive_failures: int = 0
     trips: int = 0  # how often the breaker opened in a row (drives backoff)
     open_until: str | None = None  # ISO datetime, Berlin tz
+    background_used: int = 0  # part of ``used`` sent by background work
+    history: list = field(default_factory=list)  # [[day, used, background_used], ...] past days
+
+
+HISTORY_DAYS = 30
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,8 @@ class ThrottleStats:
     open_until: datetime | None
     consecutive_failures: int
     last_request_at: datetime | None
+    background_used: int = 0
+    history: tuple[tuple[str, int, int], ...] = ()  # past days, oldest first
 
 
 class Throttle:
@@ -100,6 +107,7 @@ class Throttle:
         self._lock = asyncio.Lock()
         self._last_end: float | None = None
         self._last_request_at: datetime | None = None
+        self._slot_background = False
         self._state = self._load()
 
     # ------------------------------------------------------------------ state
@@ -126,8 +134,14 @@ class Throttle:
     def _roll_day(self) -> None:
         today = self._today()
         if self._state.day != today:
+            if self._state.day and self._state.used:
+                self._state.history.append(
+                    [self._state.day, self._state.used, self._state.background_used]
+                )
+                del self._state.history[:-HISTORY_DAYS]
             self._state.day = today
             self._state.used = 0
+            self._state.background_used = 0
             self._save()
 
     @property
@@ -153,6 +167,8 @@ class Throttle:
             open_until=open_until,
             consecutive_failures=self._state.consecutive_failures,
             last_request_at=self._last_request_at,
+            background_used=self._state.background_used,
+            history=tuple((d, int(u), int(b)) for d, u, b in self._state.history),
         )
 
     # ----------------------------------------------------------------- checks
@@ -198,17 +214,23 @@ class Throttle:
                 if wait > 0:
                     await self._sleep(wait)
             self._state.used += 1
+            if background:
+                self._state.background_used += 1
+            self._slot_background = background
             self._last_request_at = self._now()
             self._save()
             try:
                 yield
             finally:
                 self._last_end = self._monotonic()
+                self._slot_background = False
 
     def charge(self, extra: int) -> None:
         """Count additional hits made inside the current slot (followed redirects)."""
         if extra > 0:
             self._state.used += extra
+            if self._slot_background:
+                self._state.background_used += extra
             self._save()
 
     # --------------------------------------------------------------- outcomes
