@@ -55,9 +55,18 @@ async def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("flow", choices=["search", "item", "account"])
+    parser.add_argument("flow", choices=["search", "item", "account", "browse"])
     parser.add_argument("arg", nargs="?", default="")
     parser.add_argument("--out", type=Path, default=Path("trace"))
+    parser.add_argument(
+        "--scope", default="", help="search: branch/scope from the start page's dropdown"
+    )
+    parser.add_argument(
+        "--click",
+        action="append",
+        default=[],
+        help="browse: link text or button label to click, in order (repeatable)",
+    )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -69,8 +78,24 @@ async def main() -> int:
         if args.flow == "search":
             await session.start()
             dump(session, args.out, "01-start")
-            await session.submit({"$Autosuggest": args.arg or "Kafka", "$Button": "Suchen"})
+            controls = {"$Autosuggest": args.arg or "Kafka", "$Button": "Suchen"}
+            if args.scope:
+                controls["$Select"] = args.scope
+            await session.submit(controls)
             dump(session, args.out, "02-results")
+        elif args.flow == "browse":  # e.g. browse --click Neuerwerbungen
+            await session.start()
+            dump(session, args.out, "01-start")
+            for step, label in enumerate(args.click, start=2):
+                page = session.page
+                assert page is not None
+                if button := page.find_submit(label):
+                    await session.submit({attr(button, "name"): label})
+                elif link := page.find_link(label):
+                    await session.click(link)
+                else:
+                    raise SystemExit(f"no link or button {label!r} on this page")
+                dump(session, args.out, f"{step:02d}-{label[:20].replace(' ', '_')}")
         elif args.flow == "item":
             if not args.arg:
                 raise SystemExit("item needs an id, e.g. AK03318824 (see search results)")
