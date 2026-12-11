@@ -40,6 +40,7 @@ fresh login + loans 9. Every aDIS form step is a POST plus a redirect.
 | Account poll 2×/day (fresh login + loans = 9) | ~18 |
 | Wishlist: 20 items × ~2 checks/day (opening hours only, ≥ 6 h apart) × 2 | ~80 |
 | Interactive: 10 searches (3) + 10 item lookups (2) | ~50 |
+| Branch directory, weekly (3) | < 1 |
 | **Total** | **~150** |
 
 **Watching the real numbers:** the throttle keeps the last 30 days (total and background share)

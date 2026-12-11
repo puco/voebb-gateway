@@ -48,6 +48,7 @@ from . import hours
 from .config import Settings, is_lan_ip
 from .covers import CoverService
 from .covers import _sniff as sniff_image
+from .directory import week_on
 from .discovery import DiscoveryService
 from .games import GamesService, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
@@ -61,6 +62,7 @@ log = logging.getLogger(__name__)
 
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
+TEMPLATES.env.filters["ddmm"] = lambda d: d.strftime("%d.%m.") if d else ""
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
 TEMPLATES.env.globals.update(
     _=_,
@@ -413,6 +415,40 @@ def _hours_status(state: hours.Status | None, weekday: int) -> str:
     return _("Closed")
 
 
+def _weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:
+    """Opening and service-desk weeks in force on ``now``'s date (announced special hours
+    from VÖBB's directory win over the regular week)."""
+    opening, staffed = week_on(place, now.date())
+    return hours.parse(opening), hours.parse(staffed)
+
+
+FEATURE_ICONS = {  # VÖBB directory filter names -> compact marks (full name as tooltip)
+    "24-Stunden-Rückgabe": "↩24h",
+    "Barrierefreier Zugang": "♿",
+    "Barrierefreies WC": "🚻",
+    "Eigenes Café": "☕",
+    "EC-Kartenzahlung": "💳",
+    "WLAN": "📶",
+}
+
+
+def _upcoming(place: dict, now: datetime) -> list[dict]:
+    """Announced special hours that start later (VÖBB's directory), with their weeks."""
+    today = now.date().isoformat()
+    out = []
+    for block in place.get("special") or []:
+        if block.get("starts", "") > today:
+            out.append(
+                {
+                    "starts": date.fromisoformat(block["starts"]),
+                    "regular": "regulär" in block.get("heading", ""),
+                    "week": hours.parse(block.get("hours", "")),
+                    "staffed": hours.parse(block.get("staffed", "")),
+                }
+            )
+    return out
+
+
 def _service_text(state: hours.Status, weekday: int) -> str:
     """'Service until 18:00' / 'No service now - next Mon 13:00'."""
     if state.open_now and state.until:
@@ -673,9 +709,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             key=lambda r: -order.get(_loan_key(r[1]), 0),
         )
         place = places.branch(branch) or {}
-        week = hours.parse(place.get("hours", ""))
         now = datetime.now(hours.BERLIN)
-        staffed = hours.parse(place.get("staffed", ""))
+        week, staffed = _weeks(place, now)
         service_state = hours.status(staffed, now) if staffed else None
         service_loans = [loan for _p, loan in here if needs_service(loan.media_type)] + [
             loan for _p, loan in other if _loan_key(loan) in bag and needs_service(loan.media_type)
@@ -754,7 +789,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         branches = []
         for branch, items in groups.items():
             place = places.branch(branch) or {}
-            week = hours.parse(place.get("hours", ""))
+            week, _staffed = _weeks(place, datetime.now(hours.BERLIN))
             branches.append(
                 {
                     "name": branch,
@@ -1260,8 +1295,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         now = datetime.now(hours.BERLIN)
         rows = []
         for name, place, d in _places(request).all_by_distance():
-            week = hours.parse(place.get("hours", ""))
-            staffed = hours.parse(place.get("staffed", ""))
+            week, staffed = _weeks(place, now)
             state = hours.status(week, now) if week else None
             staff_state = hours.status(staffed, now) if staffed else None
             rows.append(
@@ -1279,6 +1313,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                         state and state.open_now and staff_state and not staff_state.open_now
                     ),
                     "today": hours.span_text(week.today(now)) if week else "",
+                    "upcoming": _upcoming(place, now),
                 }
             )
         if open:
@@ -1316,6 +1351,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             weekday=now.weekday(),
             days=hours.DAYS,
             map_data=map_data,
+            directory=any(r["place"].get("hours_source") == "voebb.de" for r in rows),
+            features=FEATURE_ICONS,
         )
 
     @router.get("/who")

@@ -167,3 +167,33 @@ class OrderPreview:
     fee: float | None = None
     pickup_options: tuple[str, ...] = ()  # entries of the Ausgabeort dropdown
     placed: bool = False  # True only after the final confirmation was submitted
+
+
+@dataclass(frozen=True, slots=True)
+class HoursBlock:
+    """One week of opening hours on the branch directory. The first block is the regular
+    week; later ones are announced changes ('ab 24.12.2026 gelten Sonderöffnungszeiten',
+    'ab dem 28.12.2026 gelten wieder die regulären Öffnungszeiten')."""
+
+    heading: str = ""  # "" for the regular week
+    starts: date | None = None
+    ends: date | None = None
+    days: tuple[str, ...] = ()  # 7 raw texts, Monday first; "" = day not listed
+
+
+@dataclass(frozen=True, slots=True)
+class BranchInfo:
+    """One branch from 'Kontakt und Standorte' (all VÖBB branches on one page)."""
+
+    name: str  # as the directory writes it, e.g. "Amerika-Gedenkbibliothek (AGB)"
+    district: str = ""  # "Pankow", "Zentral- und Landesbibliothek, ZLB"
+    address: tuple[str, ...] = ()  # lines: house name, street, postcode + city
+    phone: str = ""
+    email: str = ""
+    notice: str = ""  # "Hinweis", e.g. a one-off closure
+    hours: tuple[HoursBlock, ...] = ()
+    external_return: str = ""  # "Außenrückgabe", e.g. "Keine" or a description
+    features: tuple[str, ...] = ()  # "WLAN", "24-Stunden-Rückgabe", "Barrierefreier Zugang" …
+    urls: tuple[str, ...] = ()
+    lat: float | None = None
+    lon: float | None = None

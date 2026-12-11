@@ -153,6 +153,7 @@ class Settings(BaseSettings):
     ttl_account: int = 12 * 3600
     ttl_search: int = 3600
     ttl_item: int = 30 * 60
+    ttl_branch_directory: int = 7 * 24 * 3600  # hours, notices, special hours (~3 requests)
     stale_grace: int = 7 * 24 * 3600  # serve stale data this long when live is unavailable
 
     # --- poller ---------------------------------------------------------------

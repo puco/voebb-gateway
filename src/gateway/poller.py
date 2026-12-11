@@ -14,6 +14,8 @@
   (docs/GAMES.md).
 * canary: daily, one known search + one known item page (~5 requests) so a VÖBB layout
   change raises an alert before anyone needs the gateway.
+* branch directory: VÖBB's 'Kontakt und Standorte' (hours, service hours, special hours,
+  notices), re-read weekly (~3 requests).
 * housekeeping: log out idle sessions, purge very old cache rows.
 
 Loops never die: every iteration catches and logs errors.
@@ -33,6 +35,7 @@ from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
 from .games import GamesService
+from .places import Places
 from .service import VoebbService
 
 log = logging.getLogger(__name__)
@@ -75,12 +78,14 @@ class Poller:
         discovery: DiscoveryService | None = None,
         covers: CoverService | None = None,
         games: GamesService | None = None,
+        places: Places | None = None,
     ) -> None:
         self.service = service
         self.settings = settings
         self.discovery = discovery
         self.covers = covers
         self.games = games
+        self.places = places
         self._tasks: list[asyncio.Task] = []
         self._due_alerted: set[str] = set()
 
@@ -89,6 +94,8 @@ class Poller:
             log.info("poller disabled")
             return
         loops = [self._wishlist_loop(), self._housekeeping_loop()]
+        if self.places is not None:
+            loops.append(self._directory_loop())
         if self.settings.has_credentials:
             loops.append(self._account_loop())
         if self.discovery and self.settings.new_releases_enabled:
@@ -211,6 +218,26 @@ class Poller:
                 log.info("canary: %s", "ok" if result["ok"] else result.get("error"))
             except Exception:
                 log.exception("canary crashed")
+
+    async def _directory_loop(self) -> None:
+        """VÖBB's branch directory (hours, service hours, notices): re-read when older than
+        ``ttl_branch_directory`` (a week), during active hours; ~3 background requests."""
+        BACKGROUND.set(True)
+        while True:
+            try:
+                if in_active_window(datetime.now(BERLIN), self.settings):
+                    fetched = await self.service.branch_directory()
+                    if fetched.source == "live" and self.places is not None:
+                        checked = datetime.now(BERLIN).date().isoformat()
+                        n = self.places.apply_directory(fetched.data, checked)
+                        log.info("branch directory read: %d branches matched", n)
+            except TrafficLimited as err:
+                log.info("branch directory skipped: %s", err)
+            except VoebbError as err:
+                log.warning("branch directory failed: %s", err)
+            except Exception:
+                log.exception("branch directory crashed")
+            await asyncio.sleep(6 * 3600)
 
     async def _housekeeping_loop(self) -> None:
         ticks = 0

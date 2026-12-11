@@ -96,17 +96,30 @@ The trip page lists the same wishes under "Pick up here too" for the branch you 
 ## Service desk hours
 
 Many branches are open longer than they are staffed (Open Library), and some have no service
-at all on some days (ZLB: no service on Sundays; Wasserturm: none on Saturdays). Without
+at all on some days (KiJuBi: no service on Sundays; Wasserturm: none on Saturdays). Without
 service only the machines work: no board/console games, Tonies, laptops or other special items
 (borrowing *and* returning), no new or renewed library cards, no fees paid
-(`places.needs_service` matches the media types). OSM has no service hours for VÖBB, so they
-live in `src/gateway/data/branch_hours.json` (`staffed`, with source URL and date) - so far
-Wasserturm, Heinrich-Böll, Janusz-Korczak, Wolfdietrich-Schnurre (berlin.de) and AGB, KiJuBi,
-BStB (zlb.de). Everywhere one schedule is shown: the opening hours, with the service desk in
-brackets only on days where it differs ("08:00–22:00 (service 13:00–18:00)", "(no service desk)";
-`hours.service_differs`, macro `_hours.html`). The trip page adds a warning only while the library
-is open without service, plus the loans that need the desk and expired cards; the Libraries page
-marks "self-service now".
+(`places.needs_service` matches the media types).
+
+**Source: VÖBB's own branch directory** ("Kontakt und Standorte", `VoebbClient.branch_directory`,
+~3 requests, cached a week, re-read by the poller): every branch with address, phone, e-mail,
+a notice ("Hinweis", e.g. a one-off closure), opening hours per weekday with the service
+situation in brackets, announced special hours ("ab 24.12.2026 gelten Sonderöffnungszeiten",
+"ab dem 28.12. wieder die regulären"), the outside return box and features (WLAN, café,
+step-free access, 24-hour return). `gateway/directory.py` reads the bracket notes
+("Servicezeit 11.00 - 19.00 Uhr", "9 -11 Uhr ohne Service", "ab 14 Uhr ohne Service",
+"servicefrei", "kein Bibliotheksservice") into service spans and lays everything over the
+bundled data (`Places.apply_directory`); unknown notes keep the desk as staffed. Special hours
+apply on their dates (`directory.week_on`), so Christmas closures show up on the day. The
+bundled OSM hours and `data/branch_hours.json` remain the fallback until the first read
+(and for tests). The app applies the last read copy at startup without a request.
+
+Shown as one schedule everywhere: the opening hours, with the service desk in brackets only on
+days where it differs ("08:00–22:00 (service 13:00–18:00)", "(no service desk)";
+`hours.service_differs`, macro `_hours.html`). The trip page shows the branch's notice, warns
+while the library is open without service and lists loans that need the desk and expired cards;
+the Libraries page (full width, one line per branch) marks "self-service now", upcoming special
+hours and the notice, with the week, special weeks, return box and phone in the details.
 
 ## Trip to a library
 

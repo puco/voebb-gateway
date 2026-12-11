@@ -239,3 +239,25 @@ class TestGames:
         assert here and here[0].available
         assert "4 Wochen" in here[0].order_info
         assert any("nicht bestellbar" in c.order_info for c in item.copies)
+
+
+def test_branch_directory():
+    from datetime import date
+
+    from voebb.parsers import parse_branch_directory
+
+    branches = {b.name: b for b in parse_branch_directory(soup("branch_directory.html"))}
+    assert len(branches) > 80
+    tower = branches["Bibliothek am Wasserturm"]
+    assert tower.district == "Pankow"
+    assert tower.address[-1] == "10405 Berlin"
+    assert tower.lat and 52 < tower.lat < 53 and 13 < tower.lon < 14
+    assert "WLAN" in tower.features and tower.external_return == "Keine"
+    regular = tower.hours[0]
+    assert regular.heading == "" and regular.days[0].startswith("08:00 - 22:00 Uhr")
+    assert "Servicezeit 13.00 - 18.00" in regular.days[0] and regular.days[6] == "(geschlossen)"
+    neruda = branches["Bezirkszentralbibliothek Pablo Neruda"]
+    special, back = neruda.hours[1:3]
+    assert special.starts == date(2026, 12, 21) and special.days[3] == "(geschlossen)"
+    assert back.starts == date(2026, 12, 28) and "regulären" in back.heading
+    assert "24-Stunden-Rückgabe" in neruda.features

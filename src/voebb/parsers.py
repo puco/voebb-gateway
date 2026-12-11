@@ -18,7 +18,16 @@ from datetime import date
 from bs4 import BeautifulSoup, Tag
 
 from .errors import ParseError
-from .models import AccountSummary, Copy, Format, ItemDetail, Loan, SearchResult
+from .models import (
+    AccountSummary,
+    BranchInfo,
+    Copy,
+    Format,
+    HoursBlock,
+    ItemDetail,
+    Loan,
+    SearchResult,
+)
 from .session import attr
 
 _DATE_RE = re.compile(r"(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?P<y>\d{4})")
@@ -446,3 +455,115 @@ def parse_item_detail(soup: BeautifulSoup, item_id: str, url: str = "") -> ItemD
         copies=tuple(_copies(soup)),
         url=url,
     )
+
+
+# ------------------------------------------------------------------ branch directory
+
+WEEKDAYS_DE = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+_FROM_RE = re.compile(r"\bab(?: dem)? (\d{1,2}\.\d{1,2}\.\d{4})")
+_RANGE_RE = re.compile(
+    r"\bvom (\d{1,2}\.\d{1,2}\.\d{4}) bis (?:zum )?(\d{1,2}\.\d{1,2}\.\d{4})", re.I
+)
+_GEO_RE = re.compile(
+    r'"name"\s*:\s*"(?P<name>[^"]+)"[^{}]*?\}\s*,\s*"geometry"\s*:\s*\{[^{}]*?'
+    r'"coordinates"\s*:\s*\[\s*(?P<a>-?\d+\.\d+)\s*,\s*(?P<b>-?\d+\.\d+)\s*\]'
+)
+
+
+def _de_date(text: str) -> date | None:
+    match = _DATE_RE.search(text)
+    if not match:
+        return None
+    try:
+        return date(int(match["y"]), int(match["m"]), int(match["d"]))
+    except ValueError:
+        return None
+
+
+def _hours_blocks(dd: Tag) -> tuple[HoursBlock, ...]:
+    """'<b>Montag</b> 10:00 - 19:00 Uhr (…)<br>…<h3>Achtung: … ab 24.12.2026 …</h3><b>…'"""
+    blocks: list[HoursBlock] = []
+    heading, days, current = "", [""] * 7, None
+
+    def close() -> None:
+        if any(days) or heading:
+            starts = ends = None
+            if found := _RANGE_RE.search(heading):
+                starts, ends = _de_date(found[1]), _de_date(found[2])
+            elif found := _FROM_RE.search(heading):
+                starts = _de_date(found[1])
+            blocks.append(HoursBlock(heading, starts, ends, tuple(d.strip() for d in days)))
+
+    for node in dd.children:
+        if isinstance(node, Tag) and node.name == "h3":
+            close()
+            heading, days, current = _text(node).rstrip(":").strip(), [""] * 7, None
+        elif isinstance(node, Tag) and node.name == "b" and _text(node) in WEEKDAYS_DE:
+            current = WEEKDAYS_DE.index(_text(node))
+        elif isinstance(node, Tag) and node.name == "br":
+            current = None
+        elif current is not None:
+            text = node.get_text(" ") if isinstance(node, Tag) else str(node)
+            days[current] = " ".join(f"{days[current]} {text}".split())
+    close()
+    return tuple(blocks)
+
+
+def parse_branch_directory(soup: BeautifulSoup) -> list[BranchInfo]:
+    """'Kontakt und Standorte': one accordion per branch with a <dl> of fields; the map's
+    GeoJSON (in a script) gives coordinates by name. Header-driven: unknown fields are
+    ignored, a page without entries raises."""
+    coords: dict[str, tuple[float, float]] = {}
+    for script in soup.find_all("script"):
+        for match in _GEO_RE.finditer(script.string or ""):
+            a, b = float(match["a"]), float(match["b"])
+            coords[match["name"].strip()] = (a, b) if a > b else (b, a)  # Berlin: lat > lon
+    branches: list[BranchInfo] = []
+    for box in soup.select("div.accordion"):
+        title = box.select_one(".accordion-title")
+        panel = box.select_one("dl")
+        if not isinstance(title, Tag) or not isinstance(panel, Tag):
+            continue
+        name = _text(title)
+        fields: dict[str, Tag] = {}
+        for dt in panel.find_all("dt"):
+            dd = dt.find_next_sibling("dd")
+            if isinstance(dd, Tag):
+                fields[_text(dt)] = dd
+
+        def value(label: str, fields: dict[str, Tag] = fields) -> str:
+            dd = fields.get(label)
+            return " ".join(dd.get_text(" ").split()) if dd else ""
+
+        address = ()
+        if (dd := fields.get("Adresse")) is not None:
+            address = tuple(line.strip() for line in dd.get_text("\n").split("\n") if line.strip())
+        hours = _hours_blocks(fields["Öffnungszeiten"]) if "Öffnungszeiten" in fields else ()
+        features = tuple(
+            dict.fromkeys(attr(img, "alt") for img in box.select("img.toggler-filter-icon"))
+        )
+        urls = tuple(
+            dict.fromkeys(
+                attr(a, "href") for a in (fields.get("Weitere URLs") or Tag(name="x")).find_all("a")
+            )
+        )
+        lat_lon = coords.get(name)
+        branches.append(
+            BranchInfo(
+                name=name,
+                district=value("Bezirk"),
+                address=address,
+                phone=value("Telefon"),
+                email=value("E-Mail"),
+                notice=value("Hinweis"),
+                hours=hours,
+                external_return=value("Außenrückgabe"),
+                features=tuple(f for f in features if f),
+                urls=tuple(u for u in urls if u),
+                lat=lat_lon[0] if lat_lon else None,
+                lon=lat_lon[1] if lat_lon else None,
+            )
+        )
+    if not branches:
+        raise ParseError("branch directory: no entries found")
+    return branches

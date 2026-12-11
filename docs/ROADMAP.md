@@ -62,7 +62,8 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ Series page + `series_overview` MCP tool, wishlist by ISBN/title
 - ✅ Mobile: bottom tab bar + More sheet, Loans filters in a sheet
 - ✅ Service desk hours: one schedule per branch, staffed hours only where they differ
-- ⬜ Service desk hours for more branches; public holidays
+- ✅ Hours, service hours, special hours and notices for every branch from VÖBB's directory
+  (weekly, ~3 requests); public holidays only where VÖBB announces special hours
 
 ## M3 – Home Assistant ⏸ (postponed: HA on the homelab is a later project)
 

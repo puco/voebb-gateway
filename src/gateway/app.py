@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -25,6 +26,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from books import BookLookup, CoverFetcher, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
 from voebb import Credentials, Throttle, VoebbClient
+from voebb.throttle import BERLIN
 
 from .api import install_error_handlers, router
 from .auth import BearerAuthMiddleware
@@ -149,7 +151,7 @@ def create_app(
     covers = covers or build_covers(settings, service, discovery)
     places = places or Places(settings, service.store)
     games = GamesService(service)
-    poller = Poller(service, settings, discovery, covers, games)
+    poller = Poller(service, settings, discovery, covers, games, places)
 
     mcp = build_mcp(service, discovery, games)
     hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]
@@ -171,6 +173,10 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await service.store.open()
         await places.locate_home()
+        if cached := await service.cached_branch_directory():  # no request: last read copy
+            entries, fetched_at = cached
+            day = datetime.fromtimestamp(fetched_at, BERLIN).date().isoformat()
+            places.apply_directory(entries, day)
         async with mcp_app.lifespan(app):
             poller.start()
             log.info(

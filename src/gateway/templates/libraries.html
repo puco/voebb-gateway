@@ -9,9 +9,14 @@
   {%- else -%}<span class="closed-pill">{{ _("Closed") }}</span>
   {%- endif -%}
 {%- endmacro %}
+{% from "_hours.html" import day_hours %}
+{% macro week_table(week, staffed) -%}
+  <table class="week">
+    {% for spans in week.days %}<tr class="{{ 'today' if loop.index0 == weekday }}"><th>{{ day_names[loop.index0] }}</th><td>{{ day_hours(week, staffed, loop.index0) }}</td></tr>{% endfor %}
+  </table>
+{%- endmacro %}
 {% block content %}
 {% from "_icons.html" import icon %}
-{% from "_hours.html" import day_hours %}
 <section class="card">
   <div class="row lib-tools">
     <h2>{{ _("VÖBB libraries") }}</h2>
@@ -23,7 +28,7 @@
   </div>
   <p class="muted">{% if home %}{{ _("Straight-line distance from home.") }}{% else %}{{ _("Set VOEBB_HOME_ADDRESS or VOEBB_HOME_COORDS to see distances.") }}{% endif %}
     {% if preferred %}★ = {{ _("your libraries") }} ({{ person }}).{% endif %}
-    {{ _("Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.") }}</p>
+    {{ _("Opening hours, service desk hours and notices from voebb.de, re-read weekly.") if directory else _("Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.") }}</p>
 
   {% if view == 'map' %}
   <div id="map" class="map" role="img" aria-label="{{ _('Map of the VÖBB libraries') }}"></div>
@@ -39,16 +44,22 @@
       <td data-label="{{ _('Today') }}">
         {% if r.week %}
         <details class="week"><summary>{{ state_text(r) }} · {% if r.week.days[weekday] %}{{ day_hours(r.week, r.staffed, weekday) }}{% else %}{{ _("closed today") }}{% endif %}</summary>
-          <table class="week">
-            {% for spans in r.week.days %}<tr class="{{ 'today' if loop.index0 == weekday }}"><th>{{ day_names[loop.index0] }}</th><td>{{ day_hours(r.week, r.staffed, loop.index0) }}</td></tr>{% endfor %}
-          </table>
+          {{ week_table(r.week, r.staffed) }}
+          {% for u in r.upcoming %}
+          <p class="small"><b>{{ _("From {date}: regular hours again", date=u.starts|ddmm) if u.regular else _("From {date}: special hours", date=u.starts|ddmm) }}</b></p>
+          {% if not u.regular and u.week %}{{ week_table(u.week, u.staffed) }}{% endif %}
+          {% endfor %}
           {% if r.week.closed_on_holidays %}<p class="muted small">{{ _("Closed on public holidays.") }}</p>{% endif %}
-          {% if r.place.hours_checked %}<p class="muted small">{{ _("Checked on OpenStreetMap: {date}", date=r.place.hours_checked) }}</p>{% endif %}
+          {% if r.place.return_box %}<p class="muted small">↩ {{ _("No outside return box") if r.place.return_box == "Keine" else r.place.return_box }}</p>{% endif %}
+          {% if r.place.phone %}<p class="muted small">☎ <a href="tel:{{ r.place.phone|replace(' ', '')|replace('/', '') }}">{{ r.place.phone }}</a></p>{% endif %}
+          {% if r.place.hours_checked %}<p class="muted small">{{ _("Checked on voebb.de: {date}", date=r.place.hours_checked) if r.place.hours_source == 'voebb.de' else _("Checked on OpenStreetMap: {date}", date=r.place.hours_checked) }}</p>{% endif %}
         </details>
         {% else %}{{ state_text(r) }}{% if r.place.hours %} <span class="muted small">{{ r.place.hours }}</span>{% endif %}{% endif %}
-        {% if r.self_service %}<br><span class="warn small">{{ _("self-service now - get in with your library card") }}</span>{% endif %}
+        {% if r.self_service %}<div class="warn small">{{ _("self-service now - get in with your library card") }}</div>{% endif %}
+        {% for u in r.upcoming if not u.regular %}{% if loop.first %}<div class="warn small">📅 {{ _("Special hours from {date}", date=u.starts|ddmm) }}</div>{% endif %}{% endfor %}
+        {% if r.place.notice %}<div class="notice-text small" title="{{ r.place.notice }}">ⓘ {{ r.place.notice|truncate(140) }}</div>{% endif %}
       </td>
-      <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ r.place.lat }}&mlon={{ r.place.lon }}#map=17/{{ r.place.lat }}/{{ r.place.lon }}" target="_blank" rel="noopener">{{ r.place.address or _("map") }}</a></td>
+      <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ r.place.lat }}&mlon={{ r.place.lon }}#map=17/{{ r.place.lat }}/{{ r.place.lon }}" target="_blank" rel="noopener">{{ r.place.address or _("map") }}</a>{% if r.place.features %} <span class="small">{% for f in r.place.features %}<span class="feat" title="{{ f }}">{{ features.get(f, '') }}</span>{% endfor %}</span>{% endif %}</td>
       <td class="num" data-label="{{ _('Distance') }}">{{ r.km|km }} <a class="small" href="/web/trip?{{ {'branch': r.name}|urlencode }}">🎒 {{ _("Trip") }}</a></td>
     </tr>
     {% endfor %}

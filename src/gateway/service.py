@@ -26,6 +26,7 @@ from pydantic import TypeAdapter
 from voebb import (
     Account,
     AuthError,
+    BranchInfo,
     Format,
     ItemDetail,
     NetworkError,
@@ -54,6 +55,7 @@ ACCOUNT = TypeAdapter(Account)
 ITEM = TypeAdapter(ItemDetail)
 RESULTS = TypeAdapter(list[SearchResult])
 RESERVATIONS = TypeAdapter(list[Reservation])
+DIRECTORY = TypeAdapter(list[BranchInfo])
 
 
 @dataclass
@@ -224,6 +226,24 @@ class VoebbService:
             )
         await self.store.cache_put("canary", result, 30 * 24 * 3600)
         return result
+
+    # ======================================================== branch directory
+
+    async def branch_directory(self, *, refresh: bool = False) -> Fetched[list[BranchInfo]]:
+        """VÖBB's 'Kontakt und Standorte' (all branches: hours, service hours, special
+        hours, notices). Cached a week; ~3 requests on a miss."""
+        return await self._cached(
+            "branch_directory",
+            self.settings.ttl_branch_directory,
+            self.client.branch_directory,
+            DIRECTORY,
+            refresh=refresh,
+        )
+
+    async def cached_branch_directory(self) -> tuple[list[BranchInfo], float] | None:
+        """The last directory read, however old (no request), with its fetch time."""
+        entry = await self.store.cache_get("branch_directory")
+        return (DIRECTORY.validate_python(entry.value), entry.fetched_at) if entry else None
 
     # =============================================================== catalogue
 

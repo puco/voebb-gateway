@@ -184,6 +184,30 @@ class Places:
         log.info("home located for distances")  # not logging the address or coordinates
         return self.home
 
+    def apply_directory(self, entries: list, checked: str) -> int:
+        """Lay VÖBB's branch directory (``voebb.BranchInfo`` list) over the bundled data:
+        hours, service hours, special hours, notices, contacts, features. Matched by
+        '<district>: <name>' or by the name part; returns how many branches matched."""
+        from .directory import overlay
+
+        matched = 0
+        for info in entries:
+            place = self.branch(f"{info.district}: {info.name}") or self._by_short.get(
+                _key(info.name)
+            )
+            if place is None:
+                continue
+            extra = overlay(info, checked)
+            if "PH off" in place.get("hours", "") and extra.get("hours"):
+                extra["hours"] += "; PH off"  # the directory does not say; OSM did
+            if not place.get("address") and len(info.address) >= 2:
+                extra["address"] = info.address[-2]  # street line, above postcode + city
+            if place.get("lat") is None and info.lat is not None:
+                extra.update(lat=info.lat, lon=info.lon)
+            place.update(extra)
+            matched += 1
+        return matched
+
     def branch(self, name: str) -> dict | None:
         folded = _key(name)
         return self._by_key.get(folded) or self._by_short.get(_key(name.partition(": ")[2]))

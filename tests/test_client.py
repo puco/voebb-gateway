@@ -202,3 +202,13 @@ async def test_cover_image(throttle):
     assert await client.cover_image("0000000000000") is None
     assert throttle.stats().consecutive_failures == 0
     assert throttle.stats().used == 2
+
+
+@respx.mock
+async def test_branch_directory_clicks_kontakt(throttle):
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    posts = respx.post(APP_URL).mock(return_value=page("branch_directory.html"))
+    branches = await client.branch_directory()
+    assert len(branches) > 80 and posts.call_count == 1
+    assert throttle.stats().used == 2  # start + click (redirect not mocked)

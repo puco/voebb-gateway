@@ -16,6 +16,7 @@ Opening a session costs 1, every form step 2 (POST + its redirect); measured wit
     search                    3 (m)  (start + submit; 2 on a reused session; +2 with format filter;
                                      +2 (m) per further result page, 22 hits a page)
     search_scopes             0-1    (the start page's scope dropdown; 0 on a reused session)
+    branch_directory          3 (m)  (start + "Kontakt" link + redirect; 2 on a reused session)
     get_item                  2 (m)  (permalink + redirect)
     account, fresh login      9 (m)  (start, *SBK, login POST, *SZA - each with redirects)
     account, reused session   4      (*SBK, *SZA)
@@ -44,6 +45,7 @@ from .errors import (
 )
 from .models import (
     Account,
+    BranchInfo,
     Format,
     ItemDetail,
     Loan,
@@ -56,6 +58,7 @@ from .parsers import (
     format_checkbox_ids,
     next_page_control,
     parse_account_summary,
+    parse_branch_directory,
     parse_hit_count,
     parse_item_detail,
     parse_loans,
@@ -181,6 +184,22 @@ class VoebbClient:
             page = await self._ensure_search_box()
             self._public_used = time.monotonic()
             return parse_scope_options(page.soup)
+
+    async def branch_directory(self) -> list[BranchInfo]:
+        """'Kontakt und Standorte': every branch with address, contacts, notices, opening
+        hours incl. announced special hours and service-desk notes, features and map
+        coordinates. 2-3 requests (start page if needed, then the menu link + redirect)."""
+        async with self._public_lock:
+            self.throttle.check(3)
+            page = await self._ensure_search_box()
+            link = page.find_link("Kontakt")
+            if link is None:
+                raise AdisError("no 'Kontakt' link on the start page")
+            page = await self._public_session.click(link)
+            self._public_used = time.monotonic()
+            if "Standorte" not in (page.screen_name or ""):
+                raise AdisError(f"expected 'Kontakt und Standorte', got {page.screen_name!r}")
+            return parse_branch_directory(page.soup)
 
     async def cover_image(self, code: str) -> tuple[bytes, str] | None:
         """The catalogue's cover image for an EAN/ISBN-13 (``/vlb/cover/<code>/s``), 1 request.

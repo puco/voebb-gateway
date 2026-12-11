@@ -43,6 +43,7 @@
     {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if week and week.days[weekday] %} · {{ _("Today") }} {{ day_hours(week, staffed, weekday) }}{% endif %} · {% endif %}
     {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
   </p>
+  {% if place.notice %}<p class="notice small">ⓘ {{ place.notice }}</p>{% endif %}
   {% if service and not service_now and open_state.startswith(_('Open')) %}
   <p class="service-line"><b class="warn">🧑‍💼 {{ service }}</b></p>
   <p class="notice small">ⓘ {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
