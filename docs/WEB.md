@@ -2,8 +2,9 @@
 
 `https://<your-host>/web/` (English / Deutsch / Slovenčina, works on phones) - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, **Discover** (book search in
-DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), wishlists,
-gateway status.
+DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), **Series**,
+wishlists, **Trip** (packing the bag for one library), **In the library**, **Libraries** (hours
+and map), cards, gateway status.
 Server-rendered (Jinja2, no JavaScript build), served by the same container as `/mcp` and
 `/api`. Code: `src/gateway/web.py`, templates in `src/gateway/templates/`.
 
@@ -106,6 +107,8 @@ loans need the desk and expired cards; the Libraries page marks "self-service no
 
 ## Trip to a library
 
+![Trip page (demo data): service-desk notice, still to find with shelf marks, the bag](screenshots/desktop-trip.png)
+
 `/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to. "Still to find"
 shows every household loan borrowed there as cover cards with the **shelf mark** as a spine label,
 sorted by shelf mark (natural order: 1.2 < 1.10 < Mus …), title, author, due date or card. Tap a
@@ -180,8 +183,9 @@ placeholders that differ between languages).
 
 ## Phones
 
-Tables turn into cards below 640 px (cover left, details stacked), the menu scrolls sideways,
-buttons and inputs get finger-sized. Checked with headless Chrome at 390 px width.
+Tables turn into cards below 640 px (cover left, details stacked), the header menu becomes a
+bottom tab bar (see [Mobile](#mobile)), buttons and inputs get finger-sized. Checked with
+headless Chrome at 390 px width.
 
 ## No login on the home network (`VOEBB_WEB_NO_LOGIN`)
 
@@ -228,3 +232,13 @@ a `<details>` element, so it works without JS; a small script closes it on an ou
 The bar sits above the content (`--tabbar-h`, safe-area inset), below dialogs; the trip page's
 bag bar and undo toast stack above it. Tables turn into stacked rows, toolbars wrap into
 full-width controls, and no page scrolls sideways at 390 px (checked with Playwright).
+
+## Demo and screenshots
+
+`uv run python scripts/demo.py` serves the web app on http://localhost:8097/web/ with an
+invented household (Anna, Ben, Lea), invented books and shelf marks, generated covers and no
+login. VÖBB, DNB / Open Library and the cover services are replaced by in-memory fakes, so no
+request leaves the machine (only the Libraries map loads OpenStreetMap tiles in the browser).
+Use it for UI work without spending the VÖBB budget. With the demo running,
+`uv run --no-project --with playwright --with pillow python scripts/screenshots.py` rewrites
+`docs/screenshots/`. Never screenshot a gateway with real cards for the repository.
