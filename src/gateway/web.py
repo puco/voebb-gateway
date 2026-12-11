@@ -33,6 +33,7 @@ from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
@@ -44,6 +45,7 @@ from .discovery import DiscoveryService
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
+from .places import Places
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -51,7 +53,26 @@ log = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
-TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES, split=split_available)
+TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES)
+
+
+def km_text(km: float | None) -> str:
+    """'850 m' / '3.4 km' / '12 km', decimal comma in German and Slovak."""
+    if km is None:
+        return ""
+    text = f"{km * 1000:.0f} m" if km < 1 else f"{km:.1f} km" if km < 10 else f"{km:.0f} km"
+    return text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text
+
+
+@pass_context
+def _with_km(context: Any, branch: str) -> str:
+    km = context.get("km")
+    distance = km(branch) if km else None
+    return f"{branch} ({km_text(distance)})" if distance is not None else branch
+
+
+TEMPLATES.env.filters["km"] = km_text
+TEMPLATES.env.filters["with_km"] = _with_km
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
 BOOK_ITEM_CHECKS = 2  # book page: item pages opened to see which branches have it
@@ -74,6 +95,15 @@ def _service(request: Request) -> VoebbService:
 
 def _discovery(request: Request) -> DiscoveryService:
     return request.app.state.discovery
+
+
+def _places(request: Request) -> Places:
+    places = getattr(request.app.state, "places", None)
+    if places is None:  # apps built without one (tests): no home, no distances
+        places = request.app.state.places = Places(
+            _service(request).settings, _service(request).store, branches={}
+        )
+    return places
 
 
 def _covers(request: Request) -> CoverService | None:
@@ -197,6 +227,10 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
             "today": date.today(),
             "lang": lang,
             "who": _who(request, service),
+            "km": _places(request).km,
+            "split": lambda branches, preferred: split_available(
+                branches, preferred, _places(request).km
+            ),
             "here": request.url.path + (f"?{request.url.query}" if request.url.query else ""),
             **context,
         },
@@ -231,7 +265,9 @@ def _who(request: Request, service: VoebbService) -> str:
     )
 
 
-async def _cached_splits(service: VoebbService, results: list[Any], who: str) -> dict[str, Any]:
+async def _cached_splits(
+    service: VoebbService, results: list[Any], who: str, km: Any = None
+) -> dict[str, Any]:
     """item_id -> BranchSplit for results whose item page is cached (no VÖBB request)."""
     preferred = service.settings.branches_for(who)
     splits = {}
@@ -241,7 +277,7 @@ async def _cached_splits(service: VoebbService, results: list[Any], who: str) ->
             and result.available
             and (item := await service.peek_item(result.item_id))
         ):
-            splits[result.item_id] = split_available(item.available_branches, preferred)
+            splits[result.item_id] = split_available(item.available_branches, preferred, km)
     return splits
 
 
@@ -486,7 +522,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             formats=[f.name.lower() for f in Format],
             results=results,
             as_of=as_of,
-            splits_by_item=await _cached_splits(service, results or [], _who(request, service)),
+            splits_by_item=await _cached_splits(
+                service, results or [], _who(request, service), _places(request).km
+            ),
         )
 
     @router.get("/item/{item_id}", response_class=HTMLResponse)
@@ -509,7 +547,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             options=options,
             branches=service.settings.branches_for(name),
             here_split=split_available(
-                fetched.data.available_branches, service.settings.branches_for(name)
+                fetched.data.available_branches,
+                service.settings.branches_for(name),
+                _places(request).km,
             ),
             mine_branches={
                 c.branch
@@ -595,7 +635,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             except (TrafficLimited, VoebbError) as err:
                 log.info("book page: item %s not opened: %s", match.item_id, err)
                 break
-            where[match.item_id] = split_available(item.available_branches, preferred)
+            where[match.item_id] = split_available(
+                item.available_branches, preferred, _places(request).km
+            )
         return render(request, "book.html", book=found.book, voebb=found.voebb, where_by_item=where)
 
     @router.post("/authors", dependencies=[CSRF])
@@ -708,6 +750,24 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "ok",
         )
         return RedirectResponse(_safe_next(next), 303)
+
+    @router.get("/libraries", response_class=HTMLResponse)
+    async def libraries(request: Request, user: User, service: Service) -> Response:
+        """All VÖBB branches by distance from home (bundled data, no requests)."""
+        who = _who(request, service)
+        preferred = service.settings.branches_for(who)
+        rows = [
+            (name, place, d, is_preferred(name, preferred))
+            for name, place, d in _places(request).all_by_distance()
+        ]
+        return render(
+            request,
+            "libraries.html",
+            rows=rows,
+            home=_places(request).home,
+            preferred=preferred,
+            person=service.display_name(who),
+        )
 
     @router.get("/who")
     @friendly

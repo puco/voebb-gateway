@@ -32,6 +32,7 @@ from .covers import CoverService
 from .discovery import DiscoveryService
 from .mcp_server import build_mcp
 from .notify import Notifier
+from .places import Places
 from .poller import Poller
 from .service import VoebbService
 from .store import Store
@@ -136,12 +137,14 @@ def create_app(
     discovery: DiscoveryService | None = None,
     oauth: Any = None,
     covers: CoverService | None = None,
+    places: Places | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     token = settings.api_token.get_secret_value()
     service = service or build_service(settings)
     discovery = discovery or DiscoveryService(settings, service, build_lookup(settings))
     covers = covers or build_covers(settings, service, discovery)
+    places = places or Places(settings, service.store)
     poller = Poller(service, settings, discovery, covers)
 
     mcp = build_mcp(service, discovery)
@@ -156,6 +159,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await service.store.open()
+        await places.locate_home()
         async with mcp_app.lifespan(app):
             poller.start()
             log.info(
@@ -181,6 +185,7 @@ def create_app(
     app.state.discovery = discovery
     app.state.poller = poller
     app.state.covers = covers
+    app.state.places = places
 
     @app.get("/", include_in_schema=False)
     async def root() -> Response:

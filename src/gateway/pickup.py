@@ -8,6 +8,7 @@ because they can change; the order confirmation page is the source of truth.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
@@ -67,13 +68,22 @@ class BranchSplit:
         return bool(self.mine or self.other)
 
 
-def split_available(branches: list[str] | tuple[str, ...], preferred: list[str]) -> BranchSplit:
+def split_available(
+    branches: list[str] | tuple[str, ...],
+    preferred: list[str],
+    distance: Callable[[str], float | None] | None = None,
+) -> BranchSplit:
+    """Preferred branches in preference order; the others nearest first (if ``distance``
+    knows them), then by name."""
     ordered = sorted(
         set(branches),
         key=lambda b: (_pref_index(b, preferred) is None, _pref_index(b, preferred) or 0, b),
     )
     mine = tuple(b for b in ordered if is_preferred(b, preferred))
-    other = tuple(b for b in ordered if not is_preferred(b, preferred))
+    other = [b for b in ordered if not is_preferred(b, preferred)]
+    if distance:
+        other.sort(key=lambda b: (distance(b) is None, distance(b) or 0.0))  # stable: names
+    other = tuple(other)
     return BranchSplit(mine, other, bool(preferred))
 
 

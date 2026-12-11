@@ -17,7 +17,7 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 | Shutdown | SIGTERM → graceful stop in < 1 s. |
 | Restarts | safe at any time (cache, wishlist and budget state are on `/data`). |
 | Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secret, web session secret. |
-| Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `portal.dnb.de` (covers), `openlibrary.org`, `covers.openlibrary.org`, optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
+| Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `portal.dnb.de` (covers), `openlibrary.org`, `covers.openlibrary.org`, `nominatim.openstreetmap.org` (once, only with `VOEBB_HOME_ADDRESS`), optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
 | Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. |
 | Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token is the gate there. `/web` has its own OIDC login. |
 | Clock / TZ | none needed; schedules use Europe/Berlin internally. |
@@ -115,3 +115,10 @@ request header `Authorization: Bearer <VOEBB_API_TOKEN>`. Quick test from a shel
 
 Works the same on any small VM. Downsides: a datacenter IP (VÖBB may treat it differently -
 unverified), credentials leave your network, one more machine to patch.
+
+### Distances to the branches
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `VOEBB_HOME_ADDRESS` | - | Home address; geocoded once via OpenStreetMap Nominatim, cached for a year |
+| `VOEBB_HOME_COORDS` | - | `lat,lon` instead - no lookup at all, wins over the address |

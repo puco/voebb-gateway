@@ -62,6 +62,16 @@ Item page and wishlist use data they already have. The book page opens the item 
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
 
+## Distances
+
+With `VOEBB_HOME_ADDRESS` (or `VOEBB_HOME_COORDS`) set, branch names carry their straight-line
+distance from home - in the "on the shelf at" lines, the item page's copies table, and
+`/web/libraries` (all branches, nearest first, ★ = the person's preferred ones; linked from the
+item page). Other branches are listed nearest first. Branch locations are bundled in
+`src/gateway/data/branches.json`, made from OpenStreetMap by `scripts/branch_coords.py`
+(bookmobiles, school libraries and Adlershof - not in OSM yet - have no distance). The address
+is sent to Nominatim once at startup and the result cached; coordinates avoid even that.
+
 ## Wishlist from Discover
 
 "♡ Wishlist" on a Discover result or book page adds the book for the chosen person without

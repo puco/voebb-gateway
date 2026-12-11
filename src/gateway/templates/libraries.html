@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Libraries") }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2 style="margin-top:0">{{ _("VÖBB libraries") }}</h2>
+  <p class="muted">{% if home %}{{ _("Straight-line distance from home.") }}{% else %}{{ _("Set VOEBB_HOME_ADDRESS or VOEBB_HOME_COORDS to see distances.") }}{% endif %}
+    {% if preferred %}★ = {{ _("your libraries") }} ({{ person }}){% endif %}</p>
+  <div class="table-wrap"><table class="cards">
+    <tr><th>{{ _("Branch") }}</th><th>{{ _("Address") }}</th><th>{{ _("Distance") }}</th></tr>
+    {% for name, place, d, mine in rows %}
+    <tr>
+      <td class="main">{% if mine %}<span class="ok">★</span> {% endif %}{{ name }}</td>
+      <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address or _("map") }}</a></td>
+      <td data-label="{{ _('Distance') }}">{{ d|km }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted">{{ _("Bookmobiles and libraries without a public address are not listed.") }} {{ _("Locations: © OpenStreetMap contributors.") }}</p>
+</section>
+{% endblock %}

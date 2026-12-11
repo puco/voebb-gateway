@@ -193,7 +193,10 @@ class Settings(BaseSettings):
     # --- covers for loans (docs/COVERS.md) -------------------------------------------
     covers_enabled: bool = True
     covers_voebb_daily_requests: int = 20  # exact-edition matching; 0 = metadata covers only
-    covers_recheck_days: int = 30  # retry an unmatched loan's exact lookup after this
+    covers_recheck_days: int = 30
+    # --- distances to the branches (docs/WEB.md) -----------------------------------
+    home_address: str = ""  # geocoded once via OpenStreetMap Nominatim
+    home_coords: str = ""  # "52.52,13.40" - wins over home_address, no lookup  # retry an unmatched loan's exact lookup after this
 
     _account_configs: dict[str, AccountConfig] = PrivateAttr(default_factory=dict)
 

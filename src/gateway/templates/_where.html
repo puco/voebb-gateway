@@ -4,11 +4,11 @@
 {%- if not s.any -%}
   <span class="muted">{{ _("Not on the shelf anywhere right now.") }}</span>
 {%- elif not s.known -%}
-  <span class="ok">{{ _("On the shelf at: {branches}", branches=s.other|join(', ')) }}</span>
+  <span class="ok">{{ _("On the shelf at: {branches}", branches=s.other|map('with_km')|join(', ')) }}</span>
 {%- elif s.mine -%}
-  <span class="ok">★ {{ _("On the shelf at your libraries: {branches}", branches=s.mine|join(', ')) }}</span>
-  {%- if s.other and not short %}<br><span class="muted">{{ _("Also at: {branches}", branches=s.other|join(', ')) }}</span>{% endif %}
+  <span class="ok">★ {{ _("On the shelf at your libraries: {branches}", branches=s.mine|map('with_km')|join(', ')) }}</span>
+  {%- if s.other and not short %}<br><span class="muted">{{ _("Also at: {branches}", branches=s.other|map('with_km')|join(', ')) }}</span>{% endif %}
 {%- else -%}
-  <span class="warn">{{ _("Only at other VÖBB libraries: {branches}", branches=s.other|join(', ')) }}</span>
+  <span class="warn">{{ _("Only at other VÖBB libraries: {branches}", branches=s.other|map('with_km')|join(', ')) }}</span>
 {%- endif -%}
 {%- endmacro %}

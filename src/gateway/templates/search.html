@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_where.html" import where %}
+{% from "_where.html" import where with context %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block content %}
 <form class="card row" method="get" action="/web/search">

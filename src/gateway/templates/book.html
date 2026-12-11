@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_where.html" import where %}
+{% from "_where.html" import where with context %}
 {% block title %}{{ book.title }}{% endblock %}
 {% block content %}
 {% if people|length > 1 %}<form class="card row who" method="get" action="/web/who">

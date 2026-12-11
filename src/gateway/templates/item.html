@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_where.html" import where %}
+{% from "_where.html" import where with context %}
 {% block title %}{{ item.title }}{% endblock %}
 {% block content %}
 <section class="card">
@@ -12,7 +12,7 @@
     <tr><th>{{ _("Branch") }}</th><th>{{ _("Location / shelf mark") }}</th><th>{{ _("Status") }}</th><th>{{ _("Loan / order") }}</th></tr>
     {% for c in item.copies %}
     <tr>
-      <td class="main">{% if c.branch in mine_branches %}<span class="ok" title="{{ _('one of your libraries') }}">★</span> {% endif %}{{ c.branch }}</td>
+      <td class="main">{% if c.branch in mine_branches %}<span class="ok" title="{{ _('one of your libraries') }}">★</span> {% endif %}{{ c.branch }}{% if km(c.branch) is not none %} <span class="muted">· {{ km(c.branch)|km }}</span>{% endif %}</td>
       <td class="muted">{{ c.location }}{% if c.shelf_mark %}<br>{{ c.shelf_mark }}{% endif %}</td>
       <td class="{{ 'ok' if c.available else 'muted' }}">{{ c.status }}</td>
       <td class="muted">{{ c.order_info }}</td>
@@ -29,7 +29,7 @@
       </select></label>
     <noscript><button>{{ _("Show") }}</button></noscript>
   </form>
-  <p class="muted">{{ _("Preferred branches: {branches}", branches=branches|join(', ') or _('none set')) }}</p>
+  <p class="muted">{{ _("Preferred branches: {branches}", branches=branches|join(', ') or _('none set')) }} · <a href="/web/libraries">{{ _("All libraries by distance") }}</a></p>
   <ol>
     {% for o in options %}
     <li><b>{{ _(o.kind.replace('_', ' ')) }}</b> @ {{ o.pickup_branch or _('home') }} –
