@@ -1,0 +1,47 @@
+# Traffic policy
+
+**Goal: the gateway should never look different from one person using the website now and
+then.** robots.txt disallows the session paths we need, VÖBB is public infrastructure, and if
+anything gets blocked it is your library card / IP. These rules are enforced in code
+(`voebb/throttle.py`, `gateway/service.py`) - not just documented.
+
+## Enforced limits
+
+| Rule | Default | Setting |
+|---|---|---|
+| Concurrency | 1 request at a time, globally | – |
+| Gap between requests | 2.5 s + 0–1 s jitter | `VOEBB_MIN_INTERVAL_SECONDS`, `VOEBB_JITTER_SECONDS` |
+| Daily budget (Berlin midnight reset) | 300 HTTP hits incl. redirects | `VOEBB_DAILY_BUDGET` |
+| Background share (poller, wishlist) | 70 % of budget | `VOEBB_BACKGROUND_SHARE` |
+| Circuit breaker | 3 consecutive failures → pause 5 min, doubling up to 6 h; `Retry-After` honoured | – |
+| Auto-retry | only idempotent navigation, max 2, never login/renew/reserve | – |
+| 403 / other 4xx | never retried, counts as failure | – |
+| Refresh guard | `refresh=true` within 2 min of a live fetch serves cache | `MIN_REFRESH_SECONDS` |
+| Budget/breaker state | persisted, survives restarts | `data/throttle.json` |
+
+When limited, the gateway serves **stale cache with a warning** (up to 7 days) instead of failing.
+
+## Cache TTLs
+
+| Data | TTL | Why |
+|---|---|---|
+| Account (loans, counters) | 12 h, expired after a renew | changes mostly when *you* act |
+| Search results | 1 h | catalogue changes slowly |
+| Item availability | 30 min | changes on check-in |
+
+## Expected daily footprint (estimate - measure via `/api/v1/status`)
+
+| Source | Requests/day |
+|---|---|
+| Account poll 2×/day (fresh login ≈ 6) | ~12 |
+| Wishlist: 20 items × ~2 checks/day (opening hours only, ≥ 6 h apart) × 1 | ~40 |
+| Interactive: 10 searches (2) + 10 item lookups (1) | ~30 |
+| **Total** | **~80–100** |
+
+## Be a good citizen
+
+- Set `VOEBB_CONTACT` so the User-Agent carries a way to reach you.
+- Live tests (`pytest -m live`) by hand only; CI never touches voebb.de.
+- Consider writing to VÖBB once about what you're doing, and ask whether an official API exists
+  or is planned. If they object, stop.
+- Prefer other sources for metadata (DNB, Open Library) over extra VÖBB detail pages.

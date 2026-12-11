@@ -1,0 +1,113 @@
+"""ASGI app: FastAPI (REST + /healthz) with the FastMCP app mounted at /mcp.
+
+Wiring (all objects are created eagerly, IO happens in the lifespan):
+
+    Settings -> Throttle -> VoebbClient ─┐
+                Store, Notifier ─────────┴> VoebbService -> REST router
+                                                         -> MCP tools
+                                                         -> Poller
+
+Gotcha: FastMCP's session manager lives in the *MCP app's* lifespan, and a
+mounted sub-app's lifespan never runs on its own - so our lifespan enters it
+explicitly. Forgetting this gives "Task group is not initialized" on connect.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from voebb import Credentials, Throttle, VoebbClient
+
+from .api import install_error_handlers, router
+from .auth import BearerAuthMiddleware
+from .config import Settings
+from .mcp_server import build_mcp
+from .notify import Notifier
+from .poller import Poller
+from .service import VoebbService
+from .store import Store
+
+log = logging.getLogger(__name__)
+
+
+def build_service(settings: Settings, *, client: VoebbClient | None = None) -> VoebbService:
+    throttle = Throttle(
+        min_interval=settings.min_interval_seconds,
+        jitter=settings.jitter_seconds,
+        daily_budget=settings.daily_budget,
+        background_share=settings.background_share,
+        state_file=settings.throttle_state_path,
+    )
+    if client is None:
+        credentials = (
+            Credentials(settings.card_number, settings.password.get_secret_value())
+            if settings.has_credentials
+            else None
+        )
+        client = VoebbClient(
+            throttle,
+            credentials,
+            user_agent=settings.user_agent,
+            session_reuse_seconds=settings.session_reuse_seconds,
+        )
+    return VoebbService(
+        settings=settings,
+        client=client,
+        throttle=client.throttle,
+        store=Store(settings.db_path),
+        notifier=Notifier(ha_webhook_url=settings.ha_webhook_url, ntfy_url=settings.ntfy_url),
+    )
+
+
+def create_app(settings: Settings | None = None, *, service: VoebbService | None = None) -> FastAPI:
+    settings = settings or Settings()
+    token = settings.api_token.get_secret_value()
+    service = service or build_service(settings)
+    poller = Poller(service, settings)
+
+    mcp = build_mcp(service)
+    mcp_app = mcp.http_app(
+        path="/mcp",
+        stateless_http=True,  # survives restarts/proxies; our tools need no server->client push
+        # "auto" only guards loopback-bound servers; we bind 0.0.0.0 behind a tunnel -> force it.
+        host_origin_protection=True,
+        allowed_hosts=["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts],
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await service.store.open()
+        async with mcp_app.lifespan(app):
+            poller.start()
+            log.info(
+                "voebb-gateway up: budget %d/day, credentials %s, public hosts %s",
+                settings.daily_budget,
+                "configured" if settings.has_credentials else "MISSING",
+                settings.public_hosts or "-",
+            )
+            try:
+                yield
+            finally:
+                await poller.stop()
+        await service.client.aclose()
+        await service.notifier.aclose()
+        await service.store.close()
+
+    app = FastAPI(title="voebb-gateway", version="0.1.0", lifespan=lifespan)
+    app.state.service = service
+    app.state.poller = poller
+
+    @app.get("/healthz", include_in_schema=False)
+    async def healthz() -> dict:
+        stats = service.throttle.stats()
+        return {"ok": True, "circuit_open": stats.circuit_open, "requests_today": stats.used}
+
+    app.include_router(router)
+    install_error_handlers(app)
+    app.mount("/", mcp_app)  # serves /mcp; mounted last so API routes win
+    app.add_middleware(BearerAuthMiddleware, token=token)
+    return app

@@ -1,0 +1,48 @@
+# Home Assistant
+
+Three levels; start with 1.
+
+## 1. RESTful sensors + rest_command (no custom code)
+
+`deploy/homeassistant/voebb.yaml` is a ready-made package:
+
+- `sensor.vobb_loans` (count, all loans as attributes), `sensor.vobb_next_due` (date),
+  `sensor.vobb_days_until_due`, `sensor.vobb_ready_for_pickup`
+- `sensor.vobb_wishlist_available`, `sensor.vobb_gateway_requests_today`,
+  `binary_sensor.vobb_gateway_paused`
+- `rest_command.voebb_renew_due` (`days`, `dry_run`)
+- automations: forward gateway webhooks to your phone; auto-renew 2 days before due
+
+Setup: see the header of the YAML file. Entity ids are generated from the names - check them
+in HA (the "Ö" becomes "o") and fix the automation's `entity_id`.
+
+Sensors read the gateway cache, so HA's `scan_interval` costs voebb.de nothing.
+
+### Gateway → HA alerts
+
+Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts
+`{"kind", "title", "message", ...}` with kinds:
+
+| kind | when | extra fields |
+|---|---|---|
+| `wishlist_available` | a watched title became available (in your branches) | `item_id`, `branches`, `url` |
+| `due_soon` | after an account poll, loans due within `VOEBB_DUE_SOON_DAYS` | `loans[]` |
+| `parse_error` | VÖBB page could not be parsed (site changed?) | – |
+| `auth_error` | login rejected | – |
+
+## 2. Assist / voice via the MCP Client integration
+
+HA's *Model Context Protocol Client* integration lets HA's conversation agent use our tools
+("Which library books are due this week?"). URL: `http://voebb-gateway:8080/mcp`.
+
+**Open question (ROADMAP M3):** verify whether HA's MCP client can send a static
+`Authorization` header. If it only supports OAuth, either add OAuth to the gateway (M5) or run
+a second, LAN-only listener without auth bound to the HA network - never expose that one
+through the tunnel.
+
+## 3. Native integration / add-on (later)
+
+- `src/voebb` has no gateway dependencies, so a custom integration could talk to the gateway
+  REST API (preferred: one throttle, one budget) and expose proper entities, a calendar and
+  services. Do **not** run a second scraper inside HA next to the gateway.
+- HA OS users: package the image as an add-on (`config.yaml` + the existing Dockerfile).

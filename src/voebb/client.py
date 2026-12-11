@@ -1,0 +1,345 @@
+"""High-level async client for the VÖBB catalogue and one library account.
+
+Two independent aDIS sessions share one Throttle:
+
+* a *public* session for catalogue search / item pages (no login), and
+* an *account* session that logs in lazily and is reused while it is fresh,
+  so a burst of account calls costs one login, not one per call.
+
+Each session has its own lock: aDIS is a state machine, two flows must never
+interleave on the same session.
+
+Request cost of the main flows (budget planning, see docs/TRAFFIC_POLICY.md):
+
+    search                    2  (start + submit; +1 with format filter)
+    get_item                  1
+    account, fresh login      ~5 (start, *SBK, login POST + redirects, *SZA)
+    account, reused session   2  (*SBK, *SZA)
+    renew                     account + 1
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
+import httpx
+from bs4 import Tag
+
+from .errors import AdisError, AuthError, SessionExpired, UnknownItem
+from .models import Account, Format, ItemDetail, Loan, RenewResult, SearchResult
+from .parsers import (
+    format_checkbox_ids,
+    parse_account_summary,
+    parse_item_detail,
+    parse_loans,
+    parse_search_results,
+)
+from .session import SCREEN_ACCOUNT, SCREEN_LOANS, AdisSession, Page, attr, item_url
+from .throttle import Throttle
+
+log = logging.getLogger(__name__)
+
+RENEW_BUTTON = "Markierte Medien verlängern"
+CHECK_BUTTON = "Markierte Medien verlängerbar?"
+
+DEFAULT_USER_AGENT = (
+    "voebb-gateway/0.1 (personal use; +https://github.com/YOUR_GH_USER/voebb-gateway)"
+)
+
+
+@dataclass(frozen=True)
+class Credentials:
+    card_number: str
+    password: str = field(repr=False)
+
+
+class VoebbClient:
+    def __init__(
+        self,
+        throttle: Throttle,
+        credentials: Credentials | None = None,
+        *,
+        user_agent: str = DEFAULT_USER_AGENT,
+        timeout: float = 30.0,
+        session_reuse_seconds: float = 300.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.throttle = throttle
+        self.credentials = credentials
+        self._session_kwargs = {
+            "user_agent": user_agent,
+            "timeout": timeout,
+            "transport": transport,
+        }
+        self.session_reuse_seconds = session_reuse_seconds
+
+        self._public: AdisSession | None = None
+        self._public_used = 0.0
+        self._public_lock = asyncio.Lock()
+
+        self._account: AdisSession | None = None
+        self._account_used = 0.0
+        self._logged_in = False
+        self._account_lock = asyncio.Lock()
+
+    async def __aenter__(self) -> VoebbClient:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.aclose()
+
+    async def aclose(self) -> None:
+        async with self._account_lock:
+            await self._drop_account(logout=True)
+        async with self._public_lock:
+            if self._public:
+                await self._public.aclose()
+                self._public = None
+
+    def _new_session(self) -> AdisSession:
+        return AdisSession(self.throttle, **self._session_kwargs)
+
+    def _fresh(self, last_used: float) -> bool:
+        return time.monotonic() - last_used < self.session_reuse_seconds
+
+    # ================================================================ catalogue
+
+    async def search(
+        self, query: str, formats: Iterable[Format] | None = None, limit: int = 20
+    ) -> list[SearchResult]:
+        """Catalogue search (first result page only - aDIS renders no pagination
+        without JS). No login required."""
+        wanted = list(formats or [])
+        async with self._public_lock:
+            self.throttle.check(2 + bool(wanted))
+            for attempt in (1, 2):
+                page = await self._ensure_search_box()
+                page = await self._public_session.submit(
+                    {"$Autosuggest": query, "$Button": "Suchen"}
+                )
+                results = parse_search_results(page.soup)
+                if not results and page.is_start_page and attempt == 1:
+                    await self._reset_public()  # expired session bounced us home
+                    continue
+                break
+            if wanted and results:
+                results = await self._filter_formats(page, wanted)
+            self._public_used = time.monotonic()
+            return results[:limit]
+
+    async def get_item(self, item_id: str) -> ItemDetail:
+        """Title detail page with per-branch copies (1 request)."""
+        async with self._public_lock:
+            if self._public is None:
+                self._public = self._new_session()
+            url = item_url(item_id)
+            page = await self._public.get(url)
+            self._public_used = time.monotonic()
+            return parse_item_detail(page.soup, item_id, url)
+
+    @property
+    def _public_session(self) -> AdisSession:
+        if self._public is None:
+            raise AdisError("public session not started")
+        return self._public
+
+    async def _ensure_search_box(self) -> Page:
+        reusable = (
+            self._public is not None
+            and self._public.page is not None
+            and self._public.form is not None
+            and "$Autosuggest" in self._public.form.fields
+            and self._fresh(self._public_used)
+        )
+        if reusable and self._public and self._public.page:
+            return self._public.page
+        await self._reset_public()
+        page = await self._public_session.start()
+        if (
+            self._public_session.form is None
+            or "$Autosuggest" not in self._public_session.form.fields
+        ):
+            raise AdisError(f"no search box on the start page ({page.url})")
+        return page
+
+    async def _reset_public(self) -> None:
+        if self._public:
+            await self._public.aclose()
+        self._public = self._new_session()
+
+    async def _filter_formats(self, page: Page, formats: list[Format]) -> list[SearchResult]:
+        boxes = format_checkbox_ids(page.soup, formats)
+        if not boxes:
+            return []
+        button = page.soup.find("input", attrs={"value": "Filtern"})
+        if not isinstance(button, Tag):
+            raise AdisError("result list has a filter tree but no 'Filtern' button")
+        page = await self._public_session.submit(
+            {"$CbTree_text": boxes, attr(button, "name"): "Filtern"}
+        )
+        return parse_search_results(page.soup)
+
+    # ================================================================== account
+
+    async def account(self) -> Account:
+        """Account summary + current loans. Retries once on an expired session."""
+        async with self._account_lock:
+            try:
+                return await self._read_account()
+            except SessionExpired:
+                log.info("account session expired, logging in again")
+                await self._drop_account(logout=False)
+                return await self._read_account()
+
+    async def renew(
+        self, barcodes: list[str] | None = None, *, check_only: bool = False
+    ) -> list[RenewResult]:
+        """Renew loans by barcode (all when None). ``check_only`` asks VÖBB
+        whether they *could* be renewed, without renewing.
+
+        The renew POST is never auto-retried (not idempotent).
+        """
+        async with self._account_lock:
+            try:
+                _, loans_page = await self._open_loans()
+            except SessionExpired:
+                await self._drop_account(logout=False)
+                _, loans_page = await self._open_loans()
+            if loans_page is None:
+                if barcodes:
+                    raise UnknownItem(", ".join(barcodes))
+                return []
+            before = {loan.barcode: loan for loan in parse_loans(loans_page.soup)}
+            wanted = list(before) if barcodes is None else barcodes
+            if unknown := [b for b in wanted if b not in before]:
+                raise UnknownItem(", ".join(unknown))
+            if not wanted:
+                return []
+
+            label = CHECK_BUTTON if check_only else RENEW_BUTTON
+            button = loans_page.find_submit(label)
+            if button is None:
+                raise AdisError(f"'{label}' button not found on the loans page")
+            self.throttle.check(1)
+            # What a click submits, see mjsInitButtonForElement() in aDISMain.js
+            controls = [
+                *(("$RTable_checkbox[]", before[b].checkbox) for b in wanted),
+                (attr(button, "name"), "pressed"),
+                ("source", "$B"),
+                ("focus", attr(button, "data-fld")),
+            ]
+            page = await self._account_session.submit(controls, idempotent=False)
+            self._account_used = time.monotonic()
+
+        after = {loan.barcode: loan for loan in parse_loans(page.soup)}
+        results = []
+        for barcode in wanted:
+            old, new = before[barcode], after.get(barcode, before[barcode])
+            if check_only:
+                success = not new.renewal_blocked
+            else:  # a successful renewal moves the due date
+                success = bool(old.due_date and new.due_date and new.due_date > old.due_date)
+            results.append(
+                RenewResult(
+                    barcode=barcode,
+                    title=new.title,
+                    due_date=new.due_date,
+                    success=success,
+                    message=new.note,
+                    checked_only=check_only,
+                )
+            )
+        return results
+
+    async def logout_if_idle(self, max_idle: float | None = None) -> bool:
+        """Politely end an idle account session (call from a periodic task)."""
+        max_idle = self.session_reuse_seconds if max_idle is None else max_idle
+        async with self._account_lock:
+            if self._account and time.monotonic() - self._account_used >= max_idle:
+                await self._drop_account(logout=True)
+                return True
+        return False
+
+    # -- internals (call with _account_lock held) --------------------------
+
+    @property
+    def _account_session(self) -> AdisSession:
+        if self._account is None:
+            raise AdisError("account session not started")
+        return self._account
+
+    async def _read_account(self) -> Account:
+        overview, loans_page = await self._open_loans()
+        summary = parse_account_summary(overview.soup)
+        loans: list[Loan] = parse_loans(loans_page.soup) if loans_page else []
+        return Account(summary=summary, loans=tuple(loans))
+
+    async def _open_loans(self) -> tuple[Page, Page | None]:
+        """Log in if needed, then return (overview page, loans page or None)."""
+        overview = await self._login_or_reuse()
+        if not overview.screen_name.startswith("Mein Konto"):
+            overview = await self._account_session.navigate(SCREEN_ACCOUNT)
+            self._assert_alive(overview)
+        if overview.soup.find(string=lambda s: s and "Keine Ausleihen" in s):
+            return overview, None
+        loans = await self._account_session.navigate(SCREEN_LOANS)
+        self._assert_alive(loans)
+        if not loans.screen_name.endswith("Ausleihen"):
+            raise AdisError(f"expected the loans page, got {loans.screen_name or loans.title!r}")
+        self._account_used = time.monotonic()
+        return overview, loans
+
+    async def _login_or_reuse(self) -> Page:
+        if self._account and self._logged_in and self._fresh(self._account_used):
+            page = await self._account.navigate(SCREEN_ACCOUNT)
+            self._assert_alive(page)
+            return page
+        # A stale session has most likely expired server-side: don't spend a request on logout.
+        await self._drop_account(logout=False)
+        if self.credentials is None:
+            raise AuthError("no VÖBB credentials configured")
+        self.throttle.check(5)  # don't start a login we can't finish
+        self._account = self._new_session()
+        await self._account.start()
+        page = await self._account.navigate(SCREEN_ACCOUNT)
+        if not page.has_login_form:
+            if page.is_start_page:
+                raise SessionExpired("bounced to the start page instead of the login form")
+            raise AdisError(f"expected the login form after 'Mein Konto', got {page.url}")
+        page = await self._account.submit(
+            {
+                "L#AUSW": self.credentials.card_number,
+                "LPASSW": self.credentials.password,
+                "LLOGIN": "Anmelden",
+            },
+            idempotent=False,  # never replay a login: failed logins can lock the card
+        )
+        if page.has_login_form:
+            raise AuthError(page.error_message or "login rejected - check card number / password")
+        if not (page.is_logged_in or page.screen_name.startswith("Mein Konto")):
+            raise AdisError(f"unexpected page after login: {page.screen_name or page.url}")
+        self._logged_in = True
+        self._account_used = time.monotonic()
+        return page
+
+    def _assert_alive(self, page: Page) -> None:
+        if (page.is_start_page and not page.is_logged_in) or page.has_login_form:
+            self._logged_in = False
+            raise SessionExpired("aDIS session expired")
+
+    async def _drop_account(self, *, logout: bool) -> None:
+        if self._account is None:
+            return
+        if logout and self._logged_in and self._account.page:
+            link = self._account.page.find_link("Sitzung beenden")
+            with contextlib.suppress(Exception):  # best effort, never mask the real error
+                if link is not None:
+                    await self._account.click(link)
+        await self._account.aclose()
+        self._account = None
+        self._logged_in = False

@@ -1,0 +1,17 @@
+voebb-gateway
+Copyright (c) 2026 the voebb-gateway authors. Licensed under the MIT License (see LICENSE).
+
+This project builds on knowledge and material from:
+
+* voebb-sync - https://github.com/s-messing/voebb-sync
+  MIT License. aDIS protocol notes (Form0 / _sid / identity / requestCount, screen codes,
+  OIDC login fields), search and loans parsing approach, Format names, and the fixtures
+  tests/fixtures/adis/search.html, loans_empty.html, loans_blank_row.html.
+
+* home-assistant-voebb - https://github.com/mrueg/home-assistant-voebb
+  Apache License 2.0. Click emulation (htmlOnLink / mjsOnScriptButtonClicked), account
+  overview parsing, the renew / "verlängerbar?" flow, and the anonymised page fixtures in
+  tests/fixtures/adis/ (start, login, logged_in, account_*, loans, renew_check).
+  Those fixture files remain under the Apache License 2.0; a copy is in LICENSES/Apache-2.0.txt.
+
+voebb-gateway is not affiliated with VÖBB, the Berlin public libraries, or a|S|tec.

@@ -1,0 +1,243 @@
+"""Traffic guard: the one place every request to voebb.de goes through.
+
+Invariants (see docs/TRAFFIC_POLICY.md - these are the project's hard rules):
+
+1. Concurrency 1. A single asyncio.Lock is held for the whole HTTP exchange.
+2. Minimum gap between the end of one request and the start of the next,
+   plus random jitter, so we never look like a burst.
+3. Daily budget (resets at local midnight, Europe/Berlin). Background work
+   (poller, wishlist sweeps) may only use ``background_share`` of it, so a
+   human asking something interactively always has headroom.
+4. Circuit breaker: N consecutive failures (5xx, 429, timeouts) pause all
+   live traffic with exponential cooldown. A Retry-After header opens it
+   immediately for at least that long.
+5. State survives restarts (optional JSON state file) - a crash-looping
+   container must not reset its budget and hammer the site.
+
+Nothing in this module talks HTTP; AdisSession calls ``slot()`` and reports
+``success()`` / ``failure()``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import random
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .errors import BudgetExhausted, CircuitOpen
+
+log = logging.getLogger(__name__)
+
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+@dataclass
+class ThrottleState:
+    day: str = ""  # ISO date the counter belongs to (Berlin time)
+    used: int = 0
+    consecutive_failures: int = 0
+    trips: int = 0  # how often the breaker opened in a row (drives backoff)
+    open_until: str | None = None  # ISO datetime, Berlin tz
+
+
+@dataclass(frozen=True)
+class ThrottleStats:
+    day: str
+    used: int
+    budget: int
+    remaining: int
+    background_limit: int
+    circuit_open: bool
+    open_until: datetime | None
+    consecutive_failures: int
+    last_request_at: datetime | None
+
+
+class Throttle:
+    def __init__(
+        self,
+        *,
+        min_interval: float = 2.5,
+        jitter: float = 1.0,
+        daily_budget: int = 300,
+        background_share: float = 0.7,
+        failure_threshold: int = 3,
+        cooldown: float = 300.0,
+        max_cooldown: float = 6 * 3600.0,
+        state_file: Path | None = None,
+        tz: ZoneInfo = BERLIN,
+        # injectable for tests
+        monotonic: Callable[[], float] = time.monotonic,
+        now: Callable[[], datetime] | None = None,
+        sleep: Callable[[float], object] = asyncio.sleep,
+        rng: Callable[[], float] = random.random,
+    ) -> None:
+        if daily_budget < 1:
+            raise ValueError("daily_budget must be >= 1")
+        self.min_interval = min_interval
+        self.jitter = jitter
+        self.daily_budget = daily_budget
+        self.background_share = background_share
+        self.failure_threshold = failure_threshold
+        self.cooldown = cooldown
+        self.max_cooldown = max_cooldown
+        self.state_file = state_file
+        self.tz = tz
+        self._monotonic = monotonic
+        self._now = now or (lambda: datetime.now(tz))
+        self._sleep = sleep
+        self._rng = rng
+
+        self._lock = asyncio.Lock()
+        self._last_end: float | None = None
+        self._last_request_at: datetime | None = None
+        self._state = self._load()
+
+    # ------------------------------------------------------------------ state
+
+    def _load(self) -> ThrottleState:
+        if self.state_file and self.state_file.exists():
+            try:
+                return ThrottleState(**json.loads(self.state_file.read_text()))
+            except (ValueError, TypeError) as err:
+                log.warning("ignoring unreadable throttle state %s: %s", self.state_file, err)
+        return ThrottleState()
+
+    def _save(self) -> None:
+        if not self.state_file:
+            return
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.state_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(asdict(self._state)))
+        os.replace(tmp, self.state_file)
+
+    def _today(self) -> str:
+        return self._now().astimezone(self.tz).date().isoformat()
+
+    def _roll_day(self) -> None:
+        today = self._today()
+        if self._state.day != today:
+            self._state.day = today
+            self._state.used = 0
+            self._save()
+
+    @property
+    def background_limit(self) -> int:
+        return max(1, int(self.daily_budget * self.background_share))
+
+    def _open_until(self) -> datetime | None:
+        if not self._state.open_until:
+            return None
+        until = datetime.fromisoformat(self._state.open_until)
+        return until if until > self._now() else None
+
+    def stats(self) -> ThrottleStats:
+        self._roll_day()
+        open_until = self._open_until()
+        return ThrottleStats(
+            day=self._state.day,
+            used=self._state.used,
+            budget=self.daily_budget,
+            remaining=max(0, self.daily_budget - self._state.used),
+            background_limit=self.background_limit,
+            circuit_open=open_until is not None,
+            open_until=open_until,
+            consecutive_failures=self._state.consecutive_failures,
+            last_request_at=self._last_request_at,
+        )
+
+    # ----------------------------------------------------------------- checks
+
+    def _next_midnight(self) -> datetime:
+        now = self._now().astimezone(self.tz)
+        return datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), self.tz)
+
+    def check(self, needed: int = 1, *, background: bool = False) -> None:
+        """Raise if ``needed`` requests could not be sent right now.
+
+        Call this before starting a multi-step flow (login + navigate + renew),
+        so we never abandon a flow halfway because the budget ran out mid-way.
+        """
+        self._roll_day()
+        if (until := self._open_until()) is not None:
+            raise CircuitOpen(
+                f"live requests to voebb.de paused after repeated errors until {until:%H:%M}",
+                retry_at=until,
+            )
+        limit = self.background_limit if background else self.daily_budget
+        if self._state.used + needed > limit:
+            kind = "background budget" if background else "daily budget"
+            raise BudgetExhausted(
+                f"{kind} of {limit} requests to voebb.de used up ({self._state.used} sent today)",
+                retry_at=self._next_midnight(),
+            )
+
+    # ------------------------------------------------------------------- slot
+
+    @asynccontextmanager
+    async def slot(self, *, background: bool = False) -> AsyncIterator[None]:
+        """Hold the global request slot for one HTTP exchange.
+
+        Budget is consumed when the request starts (a request that fails still
+        hit the server).
+        """
+        async with self._lock:
+            self.check(1, background=background)
+            if self._last_end is not None:
+                gap = self.min_interval + self._rng() * self.jitter
+                wait = self._last_end + gap - self._monotonic()
+                if wait > 0:
+                    await self._sleep(wait)
+            self._state.used += 1
+            self._last_request_at = self._now()
+            self._save()
+            try:
+                yield
+            finally:
+                self._last_end = self._monotonic()
+
+    def charge(self, extra: int) -> None:
+        """Count additional hits made inside the current slot (followed redirects)."""
+        if extra > 0:
+            self._state.used += extra
+            self._save()
+
+    # --------------------------------------------------------------- outcomes
+
+    def success(self) -> None:
+        if self._state.consecutive_failures or self._state.trips:
+            self._state.consecutive_failures = 0
+            self._state.trips = 0
+            self._save()
+
+    def failure(self, *, retry_after: float | None = None) -> None:
+        """Record a transient failure (timeout, 5xx, 429)."""
+        self._state.consecutive_failures += 1
+        until: datetime | None = None
+        if self._state.consecutive_failures >= self.failure_threshold:
+            self._state.trips += 1
+            self._state.consecutive_failures = 0
+            backoff = min(self.cooldown * 2 ** (self._state.trips - 1), self.max_cooldown)
+            until = self._now() + timedelta(seconds=backoff)
+            log.warning("circuit open for %.0fs after repeated failures", backoff)
+        if retry_after:
+            honoured = self._now() + timedelta(seconds=retry_after)
+            until = max(until, honoured) if until else honoured
+        if until:
+            current = self._open_until()
+            if current is None or until > current:
+                self._state.open_until = until.isoformat()
+        self._save()
+
+
+def today_berlin() -> date:
+    return datetime.now(BERLIN).date()

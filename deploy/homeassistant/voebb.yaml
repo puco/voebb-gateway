@@ -1,0 +1,124 @@
+# Home Assistant package for voebb-gateway.
+#
+# 1. configuration.yaml:   homeassistant:
+#                            packages: !include_dir_named packages
+# 2. Copy this file to /config/packages/voebb.yaml
+# 3. secrets.yaml:         voebb_auth_header: "Bearer <VOEBB_API_TOKEN>"
+# 4. Adjust the base URL (http://voebb-gateway:8080 when HA shares the docker network,
+#    otherwise http://<homelab-ip>:8080) and the notify service below.
+#
+# All sensors read the gateway's cache - polling them costs voebb.de nothing.
+# Only renew calls (and ?refresh=true) cause live requests.
+
+rest:
+  - resource: http://voebb-gateway:8080/api/v1/account
+    headers:
+      Authorization: !secret voebb_auth_header
+    scan_interval: 900
+    timeout: 30
+    sensor:
+      - name: "VÖBB loans"
+        unique_id: voebb_loans
+        icon: mdi:bookshelf
+        unit_of_measurement: "items"
+        state_class: measurement
+        value_template: "{{ value_json.loans_count }}"
+        json_attributes:
+          - loans
+          - summary
+          - fetched_at
+          - source
+          - warning
+      - name: "VÖBB next due"
+        unique_id: voebb_next_due
+        device_class: date
+        value_template: "{{ value_json.next_due }}"
+      - name: "VÖBB days until due"
+        unique_id: voebb_days_until_due
+        icon: mdi:calendar-clock
+        unit_of_measurement: "d"
+        value_template: "{{ value_json.days_until_next_due }}"
+      - name: "VÖBB ready for pickup"
+        unique_id: voebb_ready_for_pickup
+        icon: mdi:package-variant
+        value_template: "{{ value_json.summary.ready_for_pickup }}"
+
+  - resource: http://voebb-gateway:8080/api/v1/wishlist
+    headers:
+      Authorization: !secret voebb_auth_header
+    scan_interval: 900
+    sensor:
+      - name: "VÖBB wishlist available"
+        unique_id: voebb_wishlist_available
+        icon: mdi:book-heart
+        value_template: "{{ value_json.available_count }}"
+        json_attributes:
+          - entries
+
+  - resource: http://voebb-gateway:8080/api/v1/status
+    headers:
+      Authorization: !secret voebb_auth_header
+    scan_interval: 300
+    sensor:
+      - name: "VÖBB gateway requests today"
+        unique_id: voebb_requests_today
+        icon: mdi:counter
+        unit_of_measurement: "requests"
+        value_template: "{{ value_json.requests_today }}"
+        json_attributes:
+          - daily_budget
+          - remaining
+          - paused_until
+    binary_sensor:
+      - name: "VÖBB gateway paused"
+        unique_id: voebb_gateway_paused
+        device_class: problem
+        value_template: "{{ value_json.circuit_open }}"
+
+rest_command:
+  voebb_renew_due:
+    url: http://voebb-gateway:8080/api/v1/renew
+    method: post
+    headers:
+      Authorization: !secret voebb_auth_header
+    content_type: application/json
+    timeout: 60
+    payload: >
+      {"due_within_days": {{ days | default(3) | int }},
+       "dry_run": {{ 'true' if dry_run | default(true) else 'false' }}}
+
+automation:
+  # Push alerts sent by the gateway (wishlist item available, due soon, needs attention)
+  - id: voebb_gateway_webhook
+    alias: "VÖBB – gateway notifications"
+    triggers:
+      - trigger: webhook
+        webhook_id: voebb-gateway
+        allowed_methods: [POST]
+        local_only: true
+    actions:
+      - action: notify.notify # TODO: e.g. notify.mobile_app_your_phone
+        data:
+          title: "{{ trigger.json.title }}"
+          message: "{{ trigger.json.message }}"
+
+  # Auto-renew everything due within 2 days (skips rows VÖBB marks as not renewable)
+  - id: voebb_auto_renew
+    alias: "VÖBB – auto-renew 2 days before due"
+    triggers:
+      - trigger: time
+        at: "09:05:00"
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.vobb_days_until_due # check the generated entity id in HA
+        below: 3
+    actions:
+      - action: rest_command.voebb_renew_due
+        data:
+          days: 2
+          dry_run: false
+        response_variable: renew
+      - action: notify.notify
+        data:
+          title: "VÖBB renewal"
+          message: "Renewed {{ renew.content.renewed }} item(s)."

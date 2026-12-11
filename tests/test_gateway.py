@@ -1,0 +1,257 @@
+"""Gateway: caching semantics, REST + auth, and the MCP endpoint over HTTP."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gateway.app import build_service, create_app
+from gateway.config import Settings
+from voebb import Account, BudgetExhausted, Copy, ItemDetail, Throttle
+from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
+
+from .conftest import soup
+
+TOKEN = "t" * 40
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+class FakeClient:
+    """Stands in for VoebbClient; counts 'live' calls."""
+
+    def __init__(self, throttle: Throttle) -> None:
+        self.throttle = throttle
+        self.calls: dict[str, int] = {}
+        self.fail_with: Exception | None = None
+
+    def _hit(self, name: str) -> None:
+        if self.fail_with:
+            raise self.fail_with
+        self.calls[name] = self.calls.get(name, 0) + 1
+
+    async def account(self) -> Account:
+        self._hit("account")
+        return Account(
+            summary=parse_account_summary(soup("account_with_loans.html")),
+            loans=tuple(parse_loans(soup("loans.html"))),
+        )
+
+    async def search(self, query, formats=None, limit=20):
+        self._hit("search")
+        return parse_search_results(soup("search.html"))[:limit]
+
+    async def get_item(self, item_id: str) -> ItemDetail:
+        self._hit("item")
+        return ItemDetail(
+            item_id=item_id,
+            title="Die Verwandlung",
+            copies=(
+                Copy(branch="Pankow: Janusz-Korczak-Bibliothek", available=True),
+                Copy(
+                    branch="Mitte: Philipp-Schaeffer-Bibliothek",
+                    available=False,
+                    due_date=date.today() + timedelta(days=9),
+                ),
+            ),
+        )
+
+    async def renew(self, barcodes=None, *, check_only=False):
+        self._hit("renew")
+        return []
+
+    async def logout_if_idle(self, max_idle=None) -> bool:
+        return False
+
+    async def aclose(self) -> None:
+        pass
+
+
+@pytest.fixture
+def settings(tmp_path) -> Settings:
+    return Settings(
+        _env_file=None,
+        api_token=TOKEN,
+        card_number="123",
+        password="pw",
+        data_dir=tmp_path,
+        poller_enabled=False,
+    )
+
+
+@pytest.fixture
+def fake(settings) -> FakeClient:
+    return FakeClient(Throttle(daily_budget=50, state_file=settings.throttle_state_path))
+
+
+@pytest.fixture
+def service(settings, fake):
+    return build_service(settings, client=fake)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def http(settings, service):
+    with TestClient(create_app(settings, service=service)) as client:
+        yield client
+
+
+# ------------------------------------------------------------------- service
+
+
+async def test_cache_hit_avoids_live_request(service, fake):
+    await service.store.open()
+    try:
+        first = await service.account()
+        second = await service.account()
+        assert first.source == "live" and second.source == "cache"
+        assert fake.calls["account"] == 1
+    finally:
+        await service.store.close()
+
+
+async def test_forced_refresh_right_after_fetch_is_ignored(service, fake):
+    await service.store.open()
+    try:
+        await service.account()
+        again = await service.account(refresh=True)
+        assert again.source == "cache"
+        assert fake.calls["account"] == 1
+    finally:
+        await service.store.close()
+
+
+async def test_stale_cache_served_when_budget_exhausted(service, fake):
+    await service.store.open()
+    try:
+        await service.account()
+        await service.store.cache_expire("account")
+        fake.fail_with = BudgetExhausted("daily budget used up")
+        result = await service.account()
+        assert result.source == "stale"
+        assert "budget" in (result.warning or "")
+    finally:
+        await service.store.close()
+
+
+async def test_wishlist_becomes_available_is_detected(service, fake):
+    await service.store.open()
+    try:
+        entry = await service.wishlist_add("AK1", title="Die Verwandlung", branches=["Pankow"])
+        after = await service.wishlist_check(entry)
+        assert after and after.available is True
+        assert after.available_branches == ["Pankow: Janusz-Korczak-Bibliothek"]
+        events = await service.store.recent_events()
+        assert events[0]["kind"] == "wishlist_available"
+    finally:
+        await service.store.close()
+
+
+# ---------------------------------------------------------------------- REST
+
+
+def test_healthz_is_open(http):
+    assert http.get("/healthz").json()["ok"] is True
+
+
+@pytest.mark.parametrize("path", ["/api/v1/status", "/api/v1/account", "/mcp", "/docs"])
+def test_everything_else_needs_the_token(http, path):
+    assert http.get(path).status_code == 401
+    assert http.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
+def test_account_endpoint_shape_for_home_assistant(http):
+    body = http.get("/api/v1/account", headers=AUTH).json()
+    assert body["loans_count"] == 5
+    assert body["next_due"] == "2026-10-14"
+    assert body["summary"]["pickup_code"] == "12 Mu"
+    assert "checkbox" not in body["loans"][0]
+
+
+def test_search_rejects_unknown_format(http):
+    r = http.get("/api/v1/search", params={"q": "kafka", "formats": "laserdisc"}, headers=AUTH)
+    assert r.status_code == 422
+
+
+def test_budget_exhausted_maps_to_503(http, fake):
+    fake.fail_with = BudgetExhausted("daily budget used up")
+    r = http.get("/api/v1/search", params={"q": "kafka"}, headers=AUTH)
+    assert r.status_code == 503
+    assert r.json()["error"] == "traffic_limited"
+
+
+def test_wishlist_roundtrip(http):
+    assert (
+        http.post(
+            "/api/v1/wishlist", json={"item_id": "AK1", "title": "X"}, headers=AUTH
+        ).status_code
+        == 201
+    )
+    assert http.get("/api/v1/wishlist", headers=AUTH).json()["count"] == 1
+    assert http.delete("/api/v1/wishlist/AK1", headers=AUTH).status_code == 200
+
+
+# ----------------------------------------------------------------------- MCP
+
+
+def _rpc(http: TestClient, method: str, params: dict | None = None, id_: int = 1) -> dict:
+    r = http.post(
+        "/mcp",
+        headers={
+            **AUTH,
+            "Accept": "application/json, text/event-stream",
+            "Content-Type": "application/json",
+        },
+        content=json.dumps({"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}}),
+    )
+    assert r.status_code == 200, r.text
+    if r.headers.get("content-type", "").startswith("text/event-stream"):
+        data = [line[5:].strip() for line in r.text.splitlines() if line.startswith("data:")]
+        return json.loads(data[-1])
+    return r.json()
+
+
+def test_mcp_initialize_list_and_call(http):
+    init = _rpc(
+        http,
+        "initialize",
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "pytest", "version": "0"},
+        },
+    )
+    assert init["result"]["serverInfo"]["name"] == "voebb"
+    assert "voebb.de" in init["result"]["instructions"]
+
+    tools = {t["name"]: t for t in _rpc(http, "tools/list", id_=2)["result"]["tools"]}
+    assert {
+        "search_catalog",
+        "get_item",
+        "get_account",
+        "renew_loans",
+        "wishlist_add",
+        "gateway_status",
+    } <= set(tools)
+    assert tools["renew_loans"]["annotations"]["destructiveHint"] is True
+    assert tools["get_account"]["annotations"]["readOnlyHint"] is True
+
+    result = _rpc(http, "tools/call", {"name": "get_account", "arguments": {}}, id_=3)["result"]
+    assert result.get("isError") is not True
+    payload = result["structuredContent"]
+    assert len(payload["loans"]) == 5
+    assert "as of" in payload["as_of"]
+
+
+def test_mcp_rejects_foreign_host_header(http):
+    r = http.post(
+        "/mcp",
+        headers={
+            **AUTH,
+            "Host": "evil.example.com",
+            "Accept": "application/json, text/event-stream",
+        },
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    )
+    assert r.status_code == 421

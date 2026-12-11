@@ -1,0 +1,100 @@
+"""Walk the live site and dump each page + its form controls.
+
+A discovery aid for writing parsers and refreshing fixtures - not part of the
+package. Every request goes through the same Throttle as production, and the
+script prints how many requests it used.
+
+    uv run python scripts/trace.py search "Kafka Verwandlung" --out /tmp/trace
+    uv run python scripts/trace.py item AK03318824 --out /tmp/trace
+    VOEBB_CARD_NUMBER=... VOEBB_PASSWORD=... uv run python scripts/trace.py account --out /tmp/trace
+
+Account pages contain personal data. Anonymise them (see
+tests/fixtures/adis/README.md) before copying anything into the repo.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+from voebb import Throttle
+from voebb.session import SCREEN_ACCOUNT, SCREEN_LOANS, AdisSession, attr, item_url
+
+
+def dump(session: AdisSession, out: Path, step: str) -> None:
+    page = session.page
+    if page is None:
+        raise SystemExit(f"{step}: no page loaded")
+    (out / f"{step}.html").write_text(page.html, encoding="utf-8")
+    print(f"\n===== {step} =====")
+    print("url    :", page.url)
+    print("screen :", page.screen_name or "?", "| title:", page.title)
+    print("logged :", page.is_logged_in, "| login form:", page.has_login_form)
+    if session.form:
+        print("action :", session.form.action)
+        hidden = {k: v[:40] for k, v in session.form.fields.items()}
+        print("fields :", hidden)
+    for el in page.soup.select("form input"):
+        if attr(el, "type", "text").lower() not in ("hidden",):
+            print(
+                f"  input type={el.get('type')} name={el.get('name')!r} value={str(el.get('value'))[:40]!r}"
+            )
+    for link in page.soup.select("a[fld], a[data-fld]"):
+        print(
+            f"  link fld={link.get('fld') or link.get('data-fld')!r} text={link.get_text(strip=True)[:50]!r}"
+        )
+    for table in page.soup.find_all("table"):
+        heads = [th.get_text(" ", strip=True) for th in table.find_all("th")][:10]
+        print(f"  table id={table.get('id')!r} class={table.get('class')} headers={heads}")
+
+
+async def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("flow", choices=["search", "item", "account"])
+    parser.add_argument("arg", nargs="?", default="")
+    parser.add_argument("--out", type=Path, default=Path("trace"))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    throttle = Throttle(min_interval=3, jitter=1, daily_budget=40)
+    session = AdisSession(throttle, user_agent="voebb-gateway-trace/0.1 (personal use)")
+    try:
+        if args.flow == "search":
+            await session.start()
+            dump(session, args.out, "01-start")
+            await session.submit({"$Autosuggest": args.arg or "Kafka", "$Button": "Suchen"})
+            dump(session, args.out, "02-results")
+        elif args.flow == "item":
+            if not args.arg:
+                raise SystemExit("item needs an id, e.g. AK03318824 (see search results)")
+            await session.get(item_url(args.arg))
+            dump(session, args.out, "01-item")
+        else:
+            card, password = os.environ.get("VOEBB_CARD_NUMBER"), os.environ.get("VOEBB_PASSWORD")
+            if not card or not password:
+                raise SystemExit("set VOEBB_CARD_NUMBER and VOEBB_PASSWORD")
+            await session.start()
+            dump(session, args.out, "01-start")
+            await session.navigate(SCREEN_ACCOUNT)
+            dump(session, args.out, "02-login-form")
+            await session.submit(
+                {"L#AUSW": card, "LPASSW": password, "LLOGIN": "Anmelden"}, idempotent=False
+            )
+            dump(session, args.out, "03-after-login")
+            await session.navigate(SCREEN_LOANS)
+            dump(session, args.out, "04-loans")
+            # Explore further screens here, e.g. reservations ('Vormerkungen') or fees
+            # ('Gebührenkonto'): find their link with page.find_link(...) and session.click(link).
+    finally:
+        await session.aclose()
+        print(f"\nrequests sent: {throttle.stats().used}  ->  pages saved to {args.out}/")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

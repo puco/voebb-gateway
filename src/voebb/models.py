@@ -1,0 +1,140 @@
+"""Plain data returned by the library.
+
+Dataclasses (not pydantic) on purpose: src/voebb must stay dependency-light so
+it can later be reused inside a Home Assistant integration. Pydantic serializes
+dataclasses fine, so the gateway can return these directly.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from enum import Enum
+
+
+class Format(Enum):
+    """Media formats as named in the 'Medienart' dropdown / filter tree.
+
+    Values taken from voebb-sync (MIT, s-messing) - see NOTICE. Only the common
+    ones are listed; add more from the site's advanced search dropdown as needed.
+    """
+
+    BOOK = "Buch"
+    E_BOOK = "E-Book"
+    E_AUDIO = "E-Audio"
+    CD = "CD"
+    MP3 = "MP3"
+    DVD = "DVD-Video"
+    BLU_RAY = "Blu-ray Disc"
+    BLU_RAY_4K = "Ultra HD Blu-ray"
+    CONSOLE_GAME = "Konsolenspiel"
+    TABLETOP_GAME = "Konventionelles Spiel"
+    SHEET_MUSIC = "Noten"
+    MUSICAL_INSTRUMENT = "Musikinstrument"
+    DEVICE = "Gerät"
+    JOURNAL_ISSUE = "Zeitschriftenheft"
+    VINYL_RECORD = "Schallplatte"
+    MEDIA_COMBINATION = "Medienkombination"
+
+
+@dataclass(frozen=True, slots=True)
+class SearchResult:
+    """One hit on a catalogue result list ('Trefferliste')."""
+
+    position: int
+    title: str
+    item_id: str = ""  # e.g. "AK03318824" - stable catalogue id, usable with get_item()
+    author: str = ""
+    year: str = ""
+    media_type: str = ""
+    availability: str = ""  # raw label, e.g. "Verfügbar" / "Entliehen"
+    available: bool | None = None  # None = unknown
+    cover_url: str = ""
+    url: str = ""  # permalink to the item page
+
+
+@dataclass(frozen=True, slots=True)
+class Copy:
+    """One physical copy of a title at a branch."""
+
+    branch: str
+    shelf_mark: str = ""
+    status: str = ""  # raw text, e.g. "verfügbar", "entliehen bis 12.01.2027"
+    available: bool | None = None
+    due_date: date | None = None
+    location: str = ""  # e.g. "Erwachsenenbibliothek, 2. OG"
+
+
+@dataclass(frozen=True, slots=True)
+class ItemDetail:
+    """A title's detail page ('Vollanzeige') with its copies."""
+
+    item_id: str
+    title: str
+    author: str = ""
+    year: str = ""
+    media_type: str = ""
+    isbn: str = ""
+    copies: tuple[Copy, ...] = ()
+    url: str = ""
+
+    @property
+    def available_branches(self) -> list[str]:
+        return sorted({c.branch for c in self.copies if c.available})
+
+
+@dataclass(frozen=True, slots=True)
+class Loan:
+    """One currently borrowed item (a row of 'Meine Ausleihen')."""
+
+    title: str
+    due_date: date | None
+    library: str = ""
+    author: str = ""
+    media_type: str = ""
+    shelf_mark: str = ""
+    barcode: str = ""
+    renewals: int = 0
+    # True when VÖBB says renewal is not possible (yet). False does NOT mean
+    # renewable - only renew(check_only=True) asks the server.
+    renewal_blocked: bool = False
+    note: str = ""
+    # value of the row's $RTable_checkbox[] input; needed to renew this row
+    checkbox: str = field(default="", repr=False, compare=False)
+
+    @property
+    def days_left(self) -> int | None:
+        return None if self.due_date is None else (self.due_date - date.today()).days
+
+
+@dataclass(frozen=True, slots=True)
+class AccountSummary:
+    """Counters from 'Mein Konto - Übersicht'. None = could not be read."""
+
+    loans: int | None = None
+    reservations: int | None = None
+    ready_for_pickup: int | None = None
+    orders: int | None = None
+    pickup_code: str | None = None
+    card_valid_until: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Account:
+    summary: AccountSummary
+    loans: tuple[Loan, ...] = ()
+
+    @property
+    def next_due(self) -> date | None:
+        dates = [loan.due_date for loan in self.loans if loan.due_date]
+        return min(dates) if dates else None
+
+
+@dataclass(frozen=True, slots=True)
+class RenewResult:
+    barcode: str
+    title: str
+    due_date: date | None
+    success: bool  # renewed (or: renewable, when check_only)
+    message: str = ""  # VÖBB's note for this row
+    checked_only: bool = False
