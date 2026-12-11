@@ -70,7 +70,9 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 - ⬜ Capture real DNB / Open Library / Google Books responses → replace hand-made fixtures
 - ⬜ DNB: verify CQL index names via `operation=explain` and `jhr` behaviour
-- ⬜ VÖBB: does an ISBN in the search box return that edition? → ISBN-first `find_in_voebb`
+- ✅ VÖBB: an ISBN in the search box (ISBN-13 or hyphenated ISBN-10) returns exactly the records
+  of that edition (checked live 2026-12-11, 3 requests)
+- ⬜ ISBN-first `find_in_voebb`: search the scanned ISBN, fall back to title + author for other editions
 - ⬜ VÖBB "Neuerwerbungen" as a "new in the library" feed?
 - ⬜ HA: barcode scan (companion app) → `/api/v1/lookup?isbn=` → notification
 - ⬜ Series tracking ("volume 4 is at Wasserturm") from DNB 490/800 fields

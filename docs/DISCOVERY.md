@@ -73,6 +73,7 @@ availability as "not checked" instead of failing.
 - Capture real responses and replace the hand-made fixtures in `tests/fixtures/books/`
   (`dnb_search.xml`, `openlibrary_search.json`, `googlebooks_search.json`).
 - DNB: confirm index names via `?version=1.1&operation=explain`, and how `jhr` behaves.
-- VÖBB: does searching for an ISBN in `$Autosuggest` return that edition? If yes,
-  `find_in_voebb(isbn=…)` could search by ISBN first (exact) and fall back to title.
+- VÖBB: searching for an ISBN in `$Autosuggest` returns exactly that edition's records (verified
+  2026-12-11 with 9783580633257 and 3-580-63325-2). Next: `find_in_voebb(isbn=…)` searches by
+  ISBN first (exact) and falls back to title + author for other editions.
 - VÖBB "Neuerwerbungen" page as a free "new in the library" feed?
