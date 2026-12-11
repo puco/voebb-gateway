@@ -2,6 +2,10 @@
 
 Flat, predictable payloads: HA templates read e.g. ``value_json.next_due`` and
 ``value_json.loans_count``. OpenAPI docs at /docs (behind the same token).
+
+Per-person routes live under ``/api/v1/accounts/{account}/...``; the un-prefixed routes
+(``/api/v1/account`` etc.) are aliases for the default account and also accept
+``?account=name``.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from voebb import (
 )
 
 from .discovery import Discovered, DiscoveryService
-from .service import ActionNotAllowed, Fetched, VoebbService
+from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
 router = APIRouter(prefix="/api/v1")
 
@@ -84,13 +88,45 @@ async def status(service: Service) -> dict:
 # -------------------------------------------------------------------- account
 
 
+@router.get("/accounts")
+async def accounts(service: Service) -> dict:
+    """Configured people and what the cache knows about them (no live request)."""
+    return {"accounts": to_jsonable_python(await service.accounts_info())}
+
+
+@router.get("/family/due")
+async def family_due(
+    service: Service, days: Annotated[int, Query(ge=0, le=60)] = 7, refresh: bool = False
+) -> dict:
+    """All loans due within ``days`` across every card, soonest first."""
+    loans: list[dict[str, Any]] = []
+    errors: dict[str, str] = {}
+    for name, fetched in (await service.all_accounts(refresh=refresh)).items():
+        if isinstance(fetched, VoebbError):
+            errors[name] = f"{type(fetched).__name__}: {fetched}"
+            continue
+        for loan in fetched.data.loans:
+            if loan.due_date and (loan.due_date - date.today()).days <= days:
+                loans.append(
+                    {
+                        "account": name,
+                        "display_name": service.display_name(name),
+                        **_loan_json(loan),
+                    }
+                )
+    loans.sort(key=lambda loan: loan["due_date"])
+    return {"days": days, "count": len(loans), "loans": loans, "errors": errors}
+
+
 @router.get("/account")
-async def account(service: Service, refresh: bool = False) -> dict:
-    fetched = await service.account(refresh=refresh)
+@router.get("/accounts/{account}/account")
+async def account(service: Service, account: str = "", refresh: bool = False) -> dict:
+    fetched = await service.account(account, refresh=refresh)
     acc = fetched.data
     next_due = acc.next_due
     return {
         **_meta(fetched),
+        "account": service.resolve(account),
         "loans_count": len(acc.loans),
         "next_due": next_due.isoformat() if next_due else None,
         "days_until_next_due": (next_due - date.today()).days if next_due else None,
@@ -109,10 +145,11 @@ class RenewRequest(BaseModel):
 
 
 @router.post("/renew")
-async def renew(body: RenewRequest, service: Service) -> dict:
+@router.post("/accounts/{account}/renew")
+async def renew(body: RenewRequest, service: Service, account: str = "") -> dict:
     barcodes = body.barcodes
     if barcodes is None and body.due_within_days is not None:
-        acc = (await service.account()).data
+        acc = (await service.account(account)).data
         barcodes = [
             loan.barcode
             for loan in acc.loans
@@ -122,8 +159,9 @@ async def renew(body: RenewRequest, service: Service) -> dict:
         ]
         if not barcodes:
             return {"dry_run": body.dry_run, "results": [], "note": "nothing due in that window"}
-    results = await service.renew(barcodes, dry_run=body.dry_run)
+    results = await service.renew(barcodes, account, dry_run=body.dry_run)
     return {
+        "account": service.resolve(account),
         "dry_run": body.dry_run,
         "renewed": sum(r.success for r in results) if not body.dry_run else 0,
         "results": to_jsonable_python(results),
@@ -173,8 +211,9 @@ class WishlistAdd(BaseModel):
 
 
 @router.get("/wishlist")
-async def wishlist(service: Service) -> dict:
-    entries = await service.wishlist()
+@router.get("/accounts/{account}/wishlist")
+async def wishlist(service: Service, account: str = "") -> dict:
+    entries = await service.wishlist(account)
     return {
         "count": len(entries),
         "available_count": sum(bool(e.available) for e in entries),
@@ -183,13 +222,16 @@ async def wishlist(service: Service) -> dict:
 
 
 @router.post("/wishlist", status_code=201)
-async def wishlist_add(body: WishlistAdd, service: Service) -> dict:
-    return to_jsonable_python(await service.wishlist_add(**body.model_dump()))
+@router.post("/accounts/{account}/wishlist", status_code=201)
+async def wishlist_add(body: WishlistAdd, service: Service, account: str = "") -> dict:
+    data = body.model_dump()
+    return to_jsonable_python(await service.wishlist_add(data.pop("item_id"), account, **data))
 
 
 @router.delete("/wishlist/{item_id}")
-async def wishlist_remove(item_id: str, service: Service) -> dict:
-    if not await service.wishlist_remove(item_id):
+@router.delete("/accounts/{account}/wishlist/{item_id}")
+async def wishlist_remove(item_id: str, service: Service, account: str = "") -> dict:
+    if not await service.wishlist_remove(item_id, account):
         raise HTTPException(404, "not on the wishlist")
     return {"removed": item_id}
 
@@ -198,8 +240,11 @@ async def wishlist_remove(item_id: str, service: Service) -> dict:
 
 
 @router.get("/items/{item_id}/pickup")
-async def pickup_plan(item_id: str, service: Service, refresh: bool = False) -> dict:
-    fetched, options = await service.pickup_plan(item_id, refresh=refresh)
+@router.get("/accounts/{account}/items/{item_id}/pickup")
+async def pickup_plan(
+    item_id: str, service: Service, account: str = "", refresh: bool = False
+) -> dict:
+    fetched, options = await service.pickup_plan(item_id, account, refresh=refresh)
     return {**_meta(fetched), "title": fetched.data.title, "options": to_jsonable_python(options)}
 
 
@@ -210,15 +255,17 @@ class OrderRequest(BaseModel):
 
 
 @router.post("/orders")
-async def order(body: OrderRequest, service: Service) -> dict:
+@router.post("/accounts/{account}/orders")
+async def order(body: OrderRequest, service: Service, account: str = "") -> dict:
     return to_jsonable_python(
-        await service.order_item(body.item_id, body.pickup_branch, dry_run=body.dry_run)
+        await service.order_item(body.item_id, body.pickup_branch, account, dry_run=body.dry_run)
     )
 
 
 @router.get("/reservations")
-async def reservations(service: Service, refresh: bool = False) -> dict:
-    fetched = await service.reservations(refresh=refresh)
+@router.get("/accounts/{account}/reservations")
+async def reservations(service: Service, account: str = "", refresh: bool = False) -> dict:
+    fetched = await service.reservations(account, refresh=refresh)
     return {
         **_meta(fetched),
         "count": len(fetched.data),
@@ -227,8 +274,11 @@ async def reservations(service: Service, refresh: bool = False) -> dict:
 
 
 @router.get("/history")
-async def history(service: Service, limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict:
-    return {"history": await service.reading_history(limit)}
+@router.get("/accounts/{account}/history")
+async def history(
+    service: Service, account: str = "", limit: Annotated[int, Query(ge=1, le=500)] = 100
+) -> dict:
+    return {"history": await service.reading_history(limit, account)}
 
 
 # ------------------------------------------------------------------ discovery
@@ -277,19 +327,22 @@ class AuthorBody(BaseModel):
 
 
 @router.get("/authors")
-async def authors(discovery: Discovery) -> dict:
-    return {"authors": await discovery.followed()}
+@router.get("/accounts/{account}/authors")
+async def authors(discovery: Discovery, account: str = "") -> dict:
+    return {"authors": await discovery.followed(account)}
 
 
 @router.post("/authors", status_code=201)
-async def follow(body: AuthorBody, discovery: Discovery) -> dict:
-    await discovery.follow(body.name)
+@router.post("/accounts/{account}/authors", status_code=201)
+async def follow(body: AuthorBody, discovery: Discovery, account: str = "") -> dict:
+    await discovery.follow(body.name, account)
     return {"following": body.name}
 
 
 @router.delete("/authors/{name}")
-async def unfollow(name: str, discovery: Discovery) -> dict:
-    if not await discovery.unfollow(name):
+@router.delete("/accounts/{account}/authors/{name}")
+async def unfollow(name: str, discovery: Discovery, account: str = "") -> dict:
+    if not await discovery.unfollow(name, account):
         raise HTTPException(404, "not followed")
     return {"removed": name}
 
@@ -318,6 +371,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     # most specific first
     simple(UnknownItem, 404, "unknown_item")
+    simple(UnknownAccount, 404, "unknown_account")
     simple(NotSupportedYet, 501, "not_implemented_yet")
     simple(ProviderError, 503, "metadata_unavailable")
     simple(ValueError, 422, "invalid_input")

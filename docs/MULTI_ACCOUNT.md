@@ -1,7 +1,18 @@
 # Multiple named accounts (family cards) – design
 
-Status: **designed, not implemented** – next milestone (ROADMAP M2.5). Do this before the
-database holds real data: it adds an `account` column to several tables.
+Status: **implemented** (2026-12-11, ROADMAP M2.5). Tests: `tests/test_accounts.py`.
+
+As built, differing from the sketch below:
+- Per-card overrides are optional and inherit the global setting *at use time*
+  (`Settings.branches_for/allow_order_for/allow_renew_for`). No YAML file support.
+- Bad account config raises `AccountConfigError` (not a pydantic `ValidationError`, which would
+  echo the input - passwords included - into logs).
+- Without any card, local features still work under the account name `default`.
+- `wishlist_list(account="all")` exists too; the daily order cap counts the whole household.
+- A fresh login + loans page costs **9** requests (measured), not ~6: 3 cards × 2 polls ≈ 54/day.
+- Rows are tagged with the account *name*. Switching later from the single-card setup
+  (`default`) to `VOEBB_ACCOUNTS=martin,…` leaves old rows under `default` - pick the names
+  before the database holds real data (or rename with one `UPDATE … SET account = 'martin'`).
 
 ## Goals
 
@@ -17,7 +28,7 @@ database holds real data: it adds an `account` column to several tables.
 VOEBB_ACCOUNTS=martin,anna,kids          # names: [a-z0-9_-]; first = default
 VOEBB_ACCOUNT_MARTIN_CARD=...
 VOEBB_ACCOUNT_MARTIN_PASSWORD=...
-VOEBB_ACCOUNT_MARTIN_PREFERRED_BRANCHES=Janusz-Korczak,Wasserturm
+VOEBB_ACCOUNT_MARTIN_PREFERRED_BRANCHES="ZLB: Amerika-Gedenkbibliothek,Pankow: Bibliothek am Wasserturm"
 VOEBB_ACCOUNT_ANNA_CARD=...
 VOEBB_ACCOUNT_ANNA_PASSWORD=...
 VOEBB_ACCOUNT_KIDS_CARD=...

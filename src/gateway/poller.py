@@ -2,6 +2,7 @@
 
 * account: refreshed at fixed local times (default 07:40 and 18:20), then the
   session is logged out politely; due-soon alerts are sent from that data.
+  With several cards the logins are staggered (STAGGER apart), never back to back.
 * wishlist: ONE item per tick (default every 20 min), only during branch
   opening hours, oldest check first, each item at most every N hours. This
   spreads requests evenly instead of bursting through the list.
@@ -16,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from voebb import BACKGROUND, TrafficLimited, VoebbError
 from voebb.throttle import BERLIN
@@ -27,15 +28,28 @@ from .service import VoebbService
 
 log = logging.getLogger(__name__)
 
+STAGGER = timedelta(minutes=15)  # between two cards' logins at the same poll time
 
-def next_run(now: datetime, times: list) -> datetime:
-    """Next occurrence of any of ``times`` (local Berlin time) after ``now``."""
+
+def account_schedule(settings: Settings) -> list[tuple[time, str]]:
+    """(local time, account) pairs: each poll time, shifted by STAGGER per further card."""
+    schedule = []
+    for t in settings.account_poll_times:
+        base = datetime.combine(date(2000, 1, 3), t)
+        for i, name in enumerate(settings.account_configs):
+            schedule.append(((base + i * STAGGER).time(), name))
+    return sorted(schedule)
+
+
+def next_account_poll(now: datetime, schedule: list[tuple[time, str]]) -> tuple[datetime, str]:
+    """The next (when, account) of ``schedule`` after ``now``."""
     now = now.astimezone(BERLIN)
-    candidates = []
-    for day_offset in (0, 1):
-        day = now.date() + timedelta(days=day_offset)
-        candidates += [datetime.combine(day, t, BERLIN) for t in times]
-    return min(c for c in candidates if c > now)
+    candidates = [
+        (datetime.combine(now.date() + timedelta(days=d), t, BERLIN), name)
+        for d in (0, 1)
+        for t, name in schedule
+    ]
+    return min(c for c in candidates if c[0] > now)
 
 
 def in_active_window(now: datetime, settings: Settings) -> bool:
@@ -76,23 +90,25 @@ class Poller:
 
     async def _account_loop(self) -> None:
         BACKGROUND.set(True)
+        schedule = account_schedule(self.settings)
         while True:
-            wake = next_run(datetime.now(BERLIN), self.settings.account_poll_times)
-            log.info("next account poll at %s", wake.isoformat(timespec="minutes"))
+            wake, name = next_account_poll(datetime.now(BERLIN), schedule)
+            log.info("next account poll (%s) at %s", name, wake.isoformat(timespec="minutes"))
             await asyncio.sleep((wake - datetime.now(BERLIN)).total_seconds())
-            await self.poll_account()
+            await self.poll_account(name)
 
-    async def poll_account(self) -> None:
+    async def poll_account(self, account: str = "") -> None:
+        name = self.service.resolve(account)
         try:
-            fetched = await self.service.account(refresh=True)
-            await self._due_soon_alerts(fetched.data.loans)
+            fetched = await self.service.account(name, refresh=True)
+            await self._due_soon_alerts(name, fetched.data.loans)
         except TrafficLimited as err:
-            log.info("account poll skipped: %s", err)
+            log.info("account poll (%s) skipped: %s", name, err)
         except VoebbError as err:
-            log.warning("account poll failed: %s", err)
+            log.warning("account poll (%s) failed: %s", name, err)
         finally:
             with contextlib.suppress(Exception):
-                await self.service.client.logout_if_idle(0)
+                await self.service.client_for(name).logout_if_idle(0)
 
     async def _wishlist_loop(self) -> None:
         BACKGROUND.set(True)
@@ -137,7 +153,8 @@ class Poller:
             await asyncio.sleep(300)
             ticks += 1
             try:
-                await self.service.client.logout_if_idle()
+                for client in self.service.all_clients():
+                    await client.logout_if_idle()
                 if ticks % 12 == 0:
                     await self.service.store.cache_purge(self.settings.stale_grace)
             except Exception:
@@ -145,7 +162,7 @@ class Poller:
 
     # ----------------------------------------------------------------- alerts
 
-    async def _due_soon_alerts(self, loans) -> None:
+    async def _due_soon_alerts(self, account: str, loans) -> None:
         if not self.service.notifier.enabled:
             return
         today = date.today()
@@ -157,12 +174,12 @@ class Poller:
         fresh = [
             loan
             for loan in soon
-            if f"{loan.barcode}:{loan.due_date}:{today}" not in self._due_alerted
+            if f"{account}:{loan.barcode}:{loan.due_date}:{today}" not in self._due_alerted
         ]
         if not fresh:
             return
         for loan in fresh:
-            self._due_alerted.add(f"{loan.barcode}:{loan.due_date}:{today}")
+            self._due_alerted.add(f"{account}:{loan.barcode}:{loan.due_date}:{today}")
         lines = [
             f"• {loan.title} – due {loan.due_date:%d.%m.}"
             + (" (not renewable)" if loan.renewal_blocked else "")
@@ -170,8 +187,9 @@ class Poller:
         ]
         await self.service.notifier.send(
             "due_soon",
-            f"{len(fresh)} VÖBB loan(s) due soon",
+            f"{len(fresh)} VÖBB loan(s) due soon{self.service.title_suffix(account)}",
             "\n".join(lines),
+            **self.service.who(account),
             loans=[
                 {"barcode": loan.barcode, "title": loan.title, "due": loan.due_date}
                 for loan in fresh

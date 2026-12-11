@@ -135,7 +135,7 @@ async def test_stale_cache_served_when_budget_exhausted(service, fake):
     await service.store.open()
     try:
         await service.account()
-        await service.store.cache_expire("account")
+        await service.store.cache_expire("account:default")
         fake.fail_with = BudgetExhausted("daily budget used up")
         result = await service.account()
         assert result.source == "stale"

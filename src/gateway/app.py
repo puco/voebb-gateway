@@ -2,8 +2,8 @@
 
 Wiring (all objects are created eagerly, IO happens in the lifespan):
 
-    Settings -> Throttle -> VoebbClient ─┐
-                Store, Notifier ─────────┴> VoebbService ─┬> REST router
+    Settings -> Throttle -> VoebbClient per card ─┐   (one Throttle for all cards)
+                Store, Notifier ──────────────────┴> VoebbService ─┬> REST router
     BookLookup (DNB, Open Library, Google) ─> DiscoveryService ┼> MCP tools
                                                               └> Poller
 
@@ -36,32 +36,51 @@ from .store import Store
 log = logging.getLogger(__name__)
 
 
-def build_service(settings: Settings, *, client: VoebbClient | None = None) -> VoebbService:
-    throttle = Throttle(
-        min_interval=settings.min_interval_seconds,
-        jitter=settings.jitter_seconds,
-        daily_budget=settings.daily_budget,
-        background_share=settings.background_share,
-        state_file=settings.throttle_state_path,
-    )
+def build_service(
+    settings: Settings,
+    *,
+    client: VoebbClient | None = None,
+    clients: dict[str, VoebbClient] | None = None,
+) -> VoebbService:
+    """One VoebbClient per configured card, all sharing ONE Throttle (one budget for the
+    household). The default card's client also serves the catalogue.
+
+    Tests inject ``client`` (used for every card) and/or ``clients`` (per name).
+    """
+    if clients is None:
+        if client is not None:
+            clients = dict.fromkeys(settings.account_configs, client)
+        else:
+            throttle = Throttle(
+                min_interval=settings.min_interval_seconds,
+                jitter=settings.jitter_seconds,
+                daily_budget=settings.daily_budget,
+                background_share=settings.background_share,
+                state_file=settings.throttle_state_path,
+            )
+
+            def new_client(credentials: Credentials | None) -> VoebbClient:
+                return VoebbClient(
+                    throttle,
+                    credentials,
+                    user_agent=settings.user_agent,
+                    session_reuse_seconds=settings.session_reuse_seconds,
+                )
+
+            clients = {
+                name: new_client(Credentials(cfg.card_number, cfg.password.get_secret_value()))
+                for name, cfg in settings.account_configs.items()
+            }
+            client = clients.get(settings.default_account) or new_client(None)
     if client is None:
-        credentials = (
-            Credentials(settings.card_number, settings.password.get_secret_value())
-            if settings.has_credentials
-            else None
-        )
-        client = VoebbClient(
-            throttle,
-            credentials,
-            user_agent=settings.user_agent,
-            session_reuse_seconds=settings.session_reuse_seconds,
-        )
+        client = clients[settings.default_account]
     return VoebbService(
         settings=settings,
         client=client,
         throttle=client.throttle,
-        store=Store(settings.db_path),
+        store=Store(settings.db_path, default_account=settings.default_account),
         notifier=Notifier(ha_webhook_url=settings.ha_webhook_url, ntfy_url=settings.ntfy_url),
+        clients=clients,
     )
 
 
@@ -111,16 +130,17 @@ def create_app(
         async with mcp_app.lifespan(app):
             poller.start()
             log.info(
-                "voebb-gateway up: budget %d/day, credentials %s, public hosts %s",
+                "voebb-gateway up: budget %d/day, accounts %s, public hosts %s",
                 settings.daily_budget,
-                "configured" if settings.has_credentials else "MISSING",
+                ", ".join(settings.account_configs) or "NONE (no card configured)",
                 settings.public_hosts or "-",
             )
             try:
                 yield
             finally:
                 await poller.stop()
-        await service.client.aclose()
+        for client in service.all_clients():
+            await client.aclose()
         await discovery.aclose()
         await service.notifier.aclose()
         await service.store.close()

@@ -1,7 +1,7 @@
 # CLAUDE.md – working on voebb-gateway
 
-Self-hosted gateway that gives Claude (MCP) and Home Assistant (REST) access to one
-VÖBB library account and the public catalogue. VÖBB has no API: we drive the aDIS/BMS
+Self-hosted gateway that gives Claude (MCP) and Home Assistant (REST) access to one or
+more VÖBB library cards (a household) and the public catalogue. VÖBB has no API: we drive the aDIS/BMS
 web app over plain HTTP (no browser). Read `docs/ARCHITECTURE.md` once, then this file
 is the day-to-day reference.
 
@@ -63,6 +63,9 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 - MCP tools: return `as_of`, accept `refresh`, set `ToolAnnotations`; writes default to dry-run.
   Checklist in `docs/MCP_TOOLS.md`.
 - Tests: `respx` for HTTP, fixtures for HTML, `FakeClient` (tests/test_gateway.py) for the service.
+- Accounts (docs/MULTI_ACCOUNT.md): per-person service methods take `account=""` (= default
+  card) and call `service.resolve()`; per-person cache keys are `<kind>:<account>`; per-person
+  tables key on `account`. Catalogue data (search, items) is shared. All cards share one Throttle.
 
 ## How to add support for a new VÖBB screen (e.g. reservations)
 
@@ -78,9 +81,8 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 
 See `docs/ROADMAP.md`. Order of work:
 
-1. **M2.5: multiple named accounts** – design in `docs/MULTI_ACCOUNT.md`; do it before the
-   SQLite schema holds real data.
-2. M2 deploy, M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),
+1. **M2 deploy** – Dockerfile never built yet; compose, tunnel, connector (ROADMAP M2).
+2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),
    M7 Switch games list (docs/GAMES.md).
 
 Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.order`,

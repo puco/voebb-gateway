@@ -9,7 +9,8 @@ Design rules for tools (keep them when adding new ones):
   to do next (use cached data, ask the user to check the password, ...).
 """
 
-from __future__ import annotations
+# No `from __future__ import annotations`: the tools' `account` types are built per
+# server in build_mcp(), and FastMCP must resolve them from the enclosing scope.
 
 import functools
 from collections.abc import Awaitable, Callable
@@ -38,8 +39,8 @@ from .discovery import Discovered, DiscoveryService
 from .service import ActionNotAllowed, VoebbService
 
 INSTRUCTIONS = """\
-Gateway to one person's VÖBB account (Verbund der Öffentlichen Bibliotheken Berlins,
-the Berlin public libraries) and the public VÖBB catalogue.
+Gateway to VÖBB library cards (Verbund der Öffentlichen Bibliotheken Berlins, the Berlin
+public libraries) and the public VÖBB catalogue.
 
 How to use it well:
 - Answers come from a cache; every result has `as_of` saying how old it is. Mention
@@ -62,6 +63,11 @@ How to use it well:
 - renew_loans changes the real library account. Always call it with dry_run=true first,
   show the user which items can be renewed, and only call dry_run=false after the user
   confirms.
+- Several people may share this gateway, one card each (list_accounts). Account tools take
+  `account` (empty = the default card). When the user says "my"/"mine", use the default
+  account unless the conversation established who is speaking; ask when unclear before
+  renewing or ordering. account="all" gives family views (get_account, renew_loans,
+  wishlist_list).
 """
 
 FormatName = Literal[tuple(f.name.lower() for f in Format)]  # type: ignore[valid-type]
@@ -139,6 +145,28 @@ def _discovered(d: Discovered) -> dict:
 
 def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) -> FastMCP:
     mcp = FastMCP("voebb", instructions=INSTRUCTIONS, version="0.1.0")
+    names = service.account_names
+    default = service.settings.default_account
+    # Generated from the settings so the model sees the valid values as an enum.
+    Account = Annotated[
+        Literal[("", *names)],  # type: ignore[valid-type]
+        Field(description=f"Whose card: {', '.join(names)}. Empty = {default}."),
+    ]
+    AccountOrAll = Annotated[
+        Literal[("", *names, "all")],  # type: ignore[valid-type]
+        Field(
+            description=f"Whose card: {', '.join(names)}, or 'all' for everyone. Empty = {default}."
+        ),
+    ]
+
+    def _account_view(fetched) -> dict:
+        account = fetched.data
+        return {
+            "as_of": fetched.describe(),
+            "summary": _dump(account.summary),
+            "next_due": _dump(account.next_due),
+            "loans": [_loan(loan) for loan in account.loans],
+        }
 
     # ---------------------------------------------------------------- catalogue
 
@@ -176,20 +204,32 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
 
     # ------------------------------------------------------------------ account
 
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    async def list_accounts() -> dict:
+        """The library cards (people) this gateway knows, with display names and what the
+        cache knows about each (loan count, next due date, card validity). No live request."""
+        return {"accounts": _dump(await service.accounts_info())}
+
     @mcp.tool(annotations=READ)
     @_friendly
-    async def get_account(refresh: bool = False) -> dict:
-        """The user's library account: current loans (title, due date, branch, barcode,
-        renewals, whether renewal is blocked), reservations, items ready for pickup,
-        pickup code and card expiry. Loans are sorted by due date."""
-        fetched = await service.account(refresh=refresh)
-        account = fetched.data
-        return {
-            "as_of": fetched.describe(),
-            "summary": _dump(account.summary),
-            "next_due": _dump(account.next_due),
-            "loans": [_loan(loan) for loan in account.loans],
-        }
+    async def get_account(account: AccountOrAll = "", refresh: bool = False) -> dict:
+        """A library account: current loans (title, due date, branch, barcode, renewals,
+        whether renewal is blocked), reservations, items ready for pickup, pickup code and
+        card expiry. Loans are sorted by due date. account="all" returns every person's
+        account, grouped by name."""
+        if account == "all":
+            out: dict[str, Any] = {}
+            for name, fetched in (await service.all_accounts(refresh=refresh)).items():
+                if isinstance(fetched, VoebbError):
+                    out[name] = {"error": f"{type(fetched).__name__}: {fetched}"}
+                else:
+                    out[name] = {
+                        "display_name": service.display_name(name),
+                        **_account_view(fetched),
+                    }
+            return {"accounts": out}
+        fetched = await service.account(account, refresh=refresh)
+        return {"account": service.resolve(account), **_account_view(fetched)}
 
     @mcp.tool(
         annotations=ToolAnnotations(
@@ -202,26 +242,39 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
             list[str] | None,
             Field(description="Barcodes from get_account. Omit to renew ALL loans."),
         ] = None,
+        account: AccountOrAll = "",
         dry_run: Annotated[
             bool,
             Field(description="true = only ask VÖBB whether renewal is possible (default)"),
         ] = True,
     ) -> dict:
-        """Renew borrowed items. With dry_run=true (default) VÖBB is only asked whether
-        they can be renewed - nothing changes. Only use dry_run=false after the user
+        """Renew borrowed items on one card (or account="all": every card, all loans -
+        barcodes must then be omitted). With dry_run=true (default) VÖBB is only asked
+        whether they can be renewed - nothing changes. Only use dry_run=false after the user
         explicitly confirmed. Renewals can fail when an item is reserved by someone else
         or the renewal limit is reached; the per-item message says why."""
-        results = await service.renew(barcodes, dry_run=dry_run)
-        return {"dry_run": dry_run, "results": _dump(results)}
+        if account == "all":
+            if barcodes:
+                raise ValueError("with account='all' omit barcodes (barcodes belong to one card)")
+            grouped: dict[str, Any] = {}
+            for name in service.settings.account_configs:
+                try:
+                    grouped[name] = _dump(await service.renew(None, name, dry_run=dry_run))
+                except VoebbError as err:
+                    grouped[name] = {"error": f"{type(err).__name__}: {err}"}
+            return {"dry_run": dry_run, "accounts": grouped}
+        results = await service.renew(barcodes, account, dry_run=dry_run)
+        return {"dry_run": dry_run, "account": service.resolve(account), "results": _dump(results)}
 
     # ----------------------------------------------------------------- wishlist
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
-    async def wishlist_list() -> dict:
-        """Titles the user wants to be alerted about when they become available, with the
-        last known availability per entry. Checked in the background; no live request."""
-        return {"wishlist": _dump(await service.wishlist())}
+    async def wishlist_list(account: AccountOrAll = "") -> dict:
+        """Titles a person wants to be alerted about when they become available, with the
+        last known availability per entry (account="all": everyone's, each entry names its
+        account). Checked in the background; no live request."""
+        return {"wishlist": _dump(await service.wishlist(account))}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
@@ -236,19 +289,20 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
                 description="Only alert for these branches (substring match, e.g. 'Pankow'). Omit = any."
             ),
         ] = None,
+        account: Account = "",
     ) -> dict:
-        """Watch a title; the gateway checks it in the background during opening hours
-        and notifies the user (Home Assistant / push) when a copy becomes available."""
+        """Watch a title for a person; the gateway checks it in the background during
+        opening hours and notifies them (Home Assistant / push) when a copy is available."""
         entry = await service.wishlist_add(
-            item_id, title=title, author=author, note=note, branches=branches
+            item_id, account, title=title, author=author, note=note, branches=branches
         )
         return {"added": _dump(entry)}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def wishlist_remove(item_id: str) -> dict:
+    async def wishlist_remove(item_id: str, account: Account = "") -> dict:
         """Stop watching a title."""
-        return {"removed": await service.wishlist_remove(item_id)}
+        return {"removed": await service.wishlist_remove(item_id, account)}
 
     # ---------------------------------------------------------- pickup & orders
 
@@ -258,16 +312,17 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
         item_id: Annotated[
             str, Field(description="Catalogue id from search_catalog / find_in_voebb")
         ],
+        account: Account = "",
         refresh: bool = False,
     ) -> dict:
-        """Best ways to get a title given the user's preferred branches: walk in (free),
+        """Best ways to get a title given the person's preferred branches: walk in (free),
         have it held, order it to a preferred branch, reserve it, or home delivery -
         each with VÖBB's fee and timing. Best option first."""
-        fetched, options = await service.pickup_plan(item_id, refresh=refresh)
+        fetched, options = await service.pickup_plan(item_id, account, refresh=refresh)
         return {
             "as_of": fetched.describe(),
             "title": fetched.data.title,
-            "preferred_branches": service.settings.preferred_branches,
+            "preferred_branches": service.settings.branches_for(service.resolve(account)),
             "options": [{**_dump(o), "summary": o.summary} for o in options],
             "fees_note": "VÖBB charges these fees even if the item is never collected.",
         }
@@ -286,6 +341,7 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
                 description="Branch to collect at (substring ok). Empty = first preferred branch."
             ),
         ] = "",
+        account: Account = "",
         dry_run: Annotated[
             bool, Field(description="true = only preview the order and fee (default)")
         ] = True,
@@ -293,26 +349,28 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
         """Order or reserve a title for pickup at a branch. COSTS MONEY (usually 1-2 €, charged
         even if never collected). Call with dry_run=true first, show the fee and pickup branch,
         and use dry_run=false only after the user explicitly agreed to that fee."""
-        return _dump(await service.order_item(item_id, pickup_branch, dry_run=dry_run))
+        return _dump(await service.order_item(item_id, pickup_branch, account, dry_run=dry_run))
 
     @mcp.tool(annotations=READ)
     @_friendly
-    async def list_reservations(refresh: bool = False) -> dict:
-        """Open reservations/orders of the account and whether they are ready for pickup."""
-        fetched = await service.reservations(refresh=refresh)
+    async def list_reservations(account: Account = "", refresh: bool = False) -> dict:
+        """Open reservations/orders of a card and whether they are ready for pickup."""
+        fetched = await service.reservations(account, refresh=refresh)
         return {"as_of": fetched.describe(), "reservations": _dump(fetched.data)}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
-    async def reading_history(limit: Annotated[int, Field(ge=1, le=300)] = 50) -> dict:
-        """Everything the gateway has seen the user borrow (recorded since the gateway runs),
-        newest first. Use it to ground recommendations in the user's taste."""
-        return {"history": await service.reading_history(limit)}
+    async def reading_history(
+        limit: Annotated[int, Field(ge=1, le=300)] = 50, account: Account = ""
+    ) -> dict:
+        """Everything the gateway has seen a person borrow (recorded since the gateway runs),
+        newest first. Use it to ground recommendations in their taste."""
+        return {"history": await service.reading_history(limit, account)}
 
     # ---------------------------------------------------------------- discovery
 
     if discovery is not None:
-        _register_discovery(mcp, discovery)
+        _register_discovery(mcp, discovery, Account)
 
     # ------------------------------------------------------------------- status
 
@@ -325,7 +383,7 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
     return mcp
 
 
-def _register_discovery(mcp: FastMCP, discovery: DiscoveryService) -> None:
+def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any) -> None:
     @mcp.tool(annotations=READ)
     @_friendly
     async def book_info(isbn: str = "", title: str = "", author: str = "") -> dict:
@@ -387,19 +445,19 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService) -> None:
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def follow_author(name: str) -> dict:
+    async def follow_author(name: str, account: Account = "") -> dict:
         """Get a weekly alert when a new book by this author appears (and whether VÖBB has it)."""
-        await discovery.follow(name)
-        return {"following": [a["name"] for a in await discovery.followed()]}
+        await discovery.follow(name, account)
+        return {"following": [a["name"] for a in await discovery.followed(account)]}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def unfollow_author(name: str) -> dict:
+    async def unfollow_author(name: str, account: Account = "") -> dict:
         """Stop new-release alerts for an author."""
-        return {"removed": await discovery.unfollow(name)}
+        return {"removed": await discovery.unfollow(name, account)}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
-    async def list_followed_authors() -> dict:
+    async def list_followed_authors(account: Account = "") -> dict:
         """Authors with new-release alerts and when they were last checked."""
-        return {"authors": await discovery.followed()}
+        return {"authors": await discovery.followed(account)}

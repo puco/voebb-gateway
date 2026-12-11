@@ -75,15 +75,63 @@ class ActionNotAllowed(Exception):
     """A write action is disabled in the gateway settings."""
 
 
+class UnknownAccount(ValueError):
+    """An account name that is not configured (VOEBB_ACCOUNTS)."""
+
+
 @dataclass
 class VoebbService:
+    """``client`` serves the catalogue (no login needed); ``clients`` holds one client per
+    configured card. All of them share ``throttle``: one budget for the whole household."""
+
     settings: Settings
     client: VoebbClient
     throttle: Throttle
     store: Store
     notifier: Notifier
+    clients: dict[str, VoebbClient] = field(default_factory=dict)
     _flights: dict[str, asyncio.Lock] = field(default_factory=dict)
     _alerted: set[str] = field(default_factory=set)
+
+    # ================================================================ accounts
+
+    @property
+    def account_names(self) -> list[str]:
+        return self.settings.account_names
+
+    def resolve(self, account: str = "") -> str:
+        """'' -> the default account; otherwise the name, validated."""
+        name = (account or "").strip().casefold() or self.settings.default_account
+        if name not in self.account_names:
+            raise UnknownAccount(
+                f"unknown account {account!r}; configured: {', '.join(self.account_names)}"
+            )
+        return name
+
+    def display_name(self, account: str) -> str:
+        cfg = self.settings.account_configs.get(account)
+        return cfg.display_name if cfg else account
+
+    def client_for(self, account: str) -> VoebbClient:
+        """The logged-in client of a configured card (AuthError when there is none)."""
+        name = self.resolve(account)
+        client = self.clients.get(name)
+        if client is None:
+            raise AuthError(
+                "no VÖBB card configured (VOEBB_CARD_NUMBER/PASSWORD or VOEBB_ACCOUNTS)"
+            )
+        return client
+
+    def all_clients(self) -> list[VoebbClient]:
+        """Every distinct client (the catalogue client may also be an account's)."""
+        seen: dict[int, VoebbClient] = {id(self.client): self.client}
+        for client in self.clients.values():
+            seen.setdefault(id(client), client)
+        return list(seen.values())
+
+    def who(self, account: str) -> dict[str, str]:
+        """Notification/event fields naming the person."""
+        return {"account": account, "display_name": self.display_name(account)}
 
     # ================================================================ plumbing
 
@@ -178,15 +226,14 @@ class VoebbService:
 
     # ================================================================= account
 
-    async def account(self, *, refresh: bool = False) -> Fetched[Account]:
-        if not self.settings.has_credentials:
-            raise AuthError(
-                "no VÖBB card number / password configured (VOEBB_CARD_NUMBER/PASSWORD)"
-            )
+    async def account(self, account: str = "", *, refresh: bool = False) -> Fetched[Account]:
+        name = self.resolve(account)
+        client = self.client_for(name)
 
         async def fetch() -> Account:
-            account = await self.client.account()
+            data = await client.account()
             await self.store.history_record(
+                name,
                 [
                     {
                         "barcode": loan.barcode,
@@ -195,24 +242,41 @@ class VoebbService:
                         "media_type": loan.media_type,
                         "library": loan.library,
                     }
-                    for loan in account.loans
-                ]
+                    for loan in data.loans
+                ],
             )
-            return account
+            return data
 
         return await self._cached(
-            "account", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh
+            f"account:{name}", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh
         )
 
-    async def renew(self, barcodes: list[str] | None, *, dry_run: bool = True) -> list[RenewResult]:
+    async def all_accounts(
+        self, *, refresh: bool = False
+    ) -> dict[str, Fetched[Account] | VoebbError]:
+        """Every configured card, one after the other (never in parallel: each may log in).
+        A failing card does not hide the others - its entry is the error."""
+        out: dict[str, Fetched[Account] | VoebbError] = {}
+        for name in self.settings.account_configs:
+            try:
+                out[name] = await self.account(name, refresh=refresh)
+            except VoebbError as err:
+                out[name] = err
+        return out
+
+    async def renew(
+        self, barcodes: list[str] | None, account: str = "", *, dry_run: bool = True
+    ) -> list[RenewResult]:
         """dry_run=True only asks VÖBB whether renewal is possible."""
-        if not dry_run and not self.settings.allow_renew:
-            raise ActionNotAllowed("renewing is disabled (VOEBB_ALLOW_RENEW=false)")
-        results = await self.client.renew(barcodes, check_only=dry_run)
+        name = self.resolve(account)
+        if not dry_run and not self.settings.allow_renew_for(name):
+            raise ActionNotAllowed(f"renewing is disabled for {name!r} (VOEBB_ALLOW_RENEW=false)")
+        results = await self.client_for(name).renew(barcodes, check_only=dry_run)
         if not dry_run:
-            await self.store.cache_expire("account")  # next read is live
+            await self.store.cache_expire(f"account:{name}")  # next read is live
             await self.store.event(
                 "renewed",
+                account=name,
                 results=[
                     {"barcode": r.barcode, "success": r.success, "due": r.due_date} for r in results
                 ],
@@ -227,37 +291,46 @@ class VoebbService:
         return Fees(s.fee_holding, s.fee_transport, s.fee_return_transport, s.fee_home_delivery)
 
     async def pickup_plan(
-        self, item_id: str, *, refresh: bool = False
+        self, item_id: str, account: str = "", *, refresh: bool = False
     ) -> tuple[Fetched[ItemDetail], list[PickupOption]]:
+        name = self.resolve(account)
         fetched = await self.item(item_id, refresh=refresh)
         options = plan_pickup(
             fetched.data,
-            self.settings.preferred_branches,
+            self.settings.branches_for(name),
             self.fees,
             allow_home_delivery=self.settings.allow_home_delivery,
         )
         return fetched, options
 
-    async def reservations(self, *, refresh: bool = False) -> Fetched[list[Reservation]]:
+    async def reservations(
+        self, account: str = "", *, refresh: bool = False
+    ) -> Fetched[list[Reservation]]:
+        name = self.resolve(account)
         return await self._cached(
-            "reservations",
+            f"reservations:{name}",
             self.settings.ttl_account,
-            self.client.reservations,
+            self.client_for(name).reservations,
             RESERVATIONS,
             refresh=refresh,
         )
 
     async def order_item(
-        self, item_id: str, pickup_branch: str = "", *, dry_run: bool = True
+        self, item_id: str, pickup_branch: str = "", account: str = "", *, dry_run: bool = True
     ) -> dict[str, Any]:
-        """Order/reserve a title. dry_run=True never submits the final confirmation.
+        """Order/reserve a title on one person's card. dry_run=True never submits the final
+        confirmation.
 
-        Guards (enforced here, not just in prompts): opt-in setting, per-order fee cap,
-        daily order cap, duplicate check against current loans.
+        Guards (enforced here, not just in prompts): opt-in setting (per account), per-order
+        fee cap, daily order cap (for the whole household), duplicate check against the
+        person's current loans.
         """
         s = self.settings
-        _, options = await self.pickup_plan(item_id)
-        pickup_branch = pickup_branch or (s.preferred_branches[0] if s.preferred_branches else "")
+        name = self.resolve(account)
+        client = self.client_for(name)
+        branches = s.branches_for(name)
+        _, options = await self.pickup_plan(item_id, name)
+        pickup_branch = pickup_branch or (branches[0] if branches else "")
         orderable = [o for o in options if o.needs_order]
         option = next(
             (
@@ -276,11 +349,16 @@ class VoebbService:
                 f"this option costs {option.fee:.2f} €, above the limit of {s.max_order_fee:.2f} € "
                 "(VOEBB_MAX_ORDER_FEE)"
             )
-        result: dict[str, Any] = {"dry_run": dry_run, "option": option, "expected_fee": option.fee}
+        result: dict[str, Any] = {
+            "dry_run": dry_run,
+            "account": name,
+            "option": option,
+            "expected_fee": option.fee,
+        }
         try:
-            account = (await self.account()).data
+            current = (await self.account(name)).data
             title = (await self.item(item_id)).data.title.casefold()
-            if any(loan.title.casefold() == title for loan in account.loans):
+            if any(loan.title.casefold() == title for loan in current.loans):
                 raise ActionNotAllowed("you already have this title on loan")
         except (AuthError, ActionNotAllowed):
             raise
@@ -288,7 +366,7 @@ class VoebbService:
             result["warning"] = f"could not check current loans: {err}"
         if dry_run:
             try:
-                preview: OrderPreview = await self.client.order(
+                preview: OrderPreview = await client.order(
                     item_id, option.pickup_branch, confirm=False
                 )
                 result["preview"] = preview
@@ -298,37 +376,42 @@ class VoebbService:
                     f"VÖBB confirmation page not available: {err}. Fee is our estimate."
                 )
             return result
-        if not s.allow_order:
-            raise ActionNotAllowed("ordering is disabled (VOEBB_ALLOW_ORDER=false)")
+        if not s.allow_order_for(name):
+            raise ActionNotAllowed(f"ordering is disabled for {name!r} (VOEBB_ALLOW_ORDER=false)")
         since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         if await self.store.count_events("ordered", since) >= s.max_orders_per_day:
             raise ActionNotAllowed(f"daily order limit of {s.max_orders_per_day} reached")
-        placed = await self.client.order(item_id, option.pickup_branch, confirm=True)
-        await self.store.cache_expire("reservations")
+        placed = await client.order(item_id, option.pickup_branch, confirm=True)
+        await self.store.cache_expire(f"reservations:{name}")
         await self.store.event(
-            "ordered", item_id=item_id, pickup=option.pickup_branch, fee=option.fee
+            "ordered", account=name, item_id=item_id, pickup=option.pickup_branch, fee=option.fee
         )
         await self.notifier.send(
             "ordered",
-            "VÖBB order placed",
+            f"VÖBB order placed ({self.display_name(name)})",
             f"{placed.title} -> {placed.pickup_branch or 'home'}",
             item_id=item_id,
             fee=placed.fee or option.fee,
+            **self.who(name),
         )
         result["preview"] = placed
         return result
 
-    async def reading_history(self, limit: int = 100) -> list[dict[str, Any]]:
-        return await self.store.history(limit)
+    async def reading_history(self, limit: int = 100, account: str = "") -> list[dict[str, Any]]:
+        return await self.store.history(self.resolve(account), limit)
 
     # ================================================================ wishlist
 
-    async def wishlist(self) -> list[WishlistEntry]:
-        return await self.store.wishlist_all()
+    async def wishlist(self, account: str = "") -> list[WishlistEntry]:
+        """One person's wishlist; ``account="all"`` = everyone's."""
+        if account.strip().casefold() == "all":
+            return await self.store.wishlist_all(None)
+        return await self.store.wishlist_all(self.resolve(account))
 
     async def wishlist_add(
         self,
         item_id: str,
+        account: str = "",
         *,
         title: str = "",
         author: str = "",
@@ -336,11 +419,16 @@ class VoebbService:
         branches: list[str] | None = None,
     ) -> WishlistEntry:
         return await self.store.wishlist_add(
-            item_id.strip(), title=title, author=author, note=note, branches=branches
+            self.resolve(account),
+            item_id.strip(),
+            title=title,
+            author=author,
+            note=note,
+            branches=branches,
         )
 
-    async def wishlist_remove(self, item_id: str) -> bool:
-        return await self.store.wishlist_remove(item_id.strip())
+    async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
+        return await self.store.wishlist_remove(self.resolve(account), item_id.strip())
 
     async def wishlist_check(self, entry: WishlistEntry) -> WishlistEntry | None:
         """Check one wishlist item live (or from a fresh cache) and alert on
@@ -349,7 +437,7 @@ class VoebbService:
             fetched = await self.item(entry.item_id)
         except VoebbError as err:
             _, after = await self.store.wishlist_record_check(
-                entry.item_id, available=None, branches=[], error=str(err)
+                entry.account, entry.item_id, available=None, branches=[], error=str(err)
             )
             return after
         detail = fetched.data
@@ -358,26 +446,63 @@ class VoebbService:
             wanted = {b.casefold() for b in entry.branches}
             branches = [b for b in branches if any(w in b.casefold() for w in wanted)]
         before, after = await self.store.wishlist_record_check(
-            entry.item_id, available=bool(branches), branches=branches
+            entry.account, entry.item_id, available=bool(branches), branches=branches
         )
         if before and after and after.available and not before.available:
             title = detail.title or entry.title or entry.item_id
-            await self.store.event("wishlist_available", item_id=entry.item_id, branches=branches)
+            await self.store.event(
+                "wishlist_available",
+                account=entry.account,
+                item_id=entry.item_id,
+                branches=branches,
+            )
             await self.notifier.send(
                 "wishlist_available",
-                "📚 Available at VÖBB",
+                f"📚 Available at VÖBB{self.title_suffix(entry.account)}",
                 f"{title} is on the shelf at: {', '.join(branches)}",
                 item_id=entry.item_id,
                 branches=branches,
                 url=detail.url,
+                **self.who(entry.account),
             )
         return after
 
+    def title_suffix(self, account: str) -> str:
+        """' for Anna' in notification titles - only when several people share the gateway."""
+        if len(self.settings.account_configs) > 1:
+            return f" for {self.display_name(account)}"
+        return ""
+
     # ================================================================== status
+
+    async def accounts_info(self) -> list[dict[str, Any]]:
+        """Configured people with what the cache knows - no live request."""
+        out = []
+        for name in self.account_names:
+            cfg = self.settings.account_configs.get(name)
+            entry = await self.store.cache_get(f"account:{name}")
+            info: dict[str, Any] = {
+                "name": name,
+                "display_name": self.display_name(name),
+                "default": name == self.settings.default_account,
+                "card_configured": cfg is not None,
+                "preferred_branches": self.settings.branches_for(name),
+                "cache_age_minutes": int(entry.age_seconds // 60) if entry else None,
+            }
+            if entry:
+                data = ACCOUNT.validate_python(entry.value)
+                info["loans"] = len(data.loans)
+                info["next_due"] = data.next_due
+                info["card_valid_until"] = data.summary.card_valid_until
+            out.append(info)
+        return out
 
     async def status(self) -> dict[str, Any]:
         stats = self.throttle.stats()
-        account = await self.store.cache_get("account")
+        ages = {}
+        for name in self.settings.account_configs:
+            entry = await self.store.cache_get(f"account:{name}")
+            ages[name] = int(entry.age_seconds // 60) if entry else None
         return {
             "requests_today": stats.used,
             "daily_budget": stats.budget,
@@ -386,7 +511,8 @@ class VoebbService:
             "circuit_open": stats.circuit_open,
             "paused_until": stats.open_until,
             "last_request_at": stats.last_request_at,
-            "account_cache_age_minutes": int(account.age_seconds // 60) if account else None,
+            "account_cache_age_minutes": ages.get(self.settings.default_account),
+            "accounts": ages,
             "credentials_configured": self.settings.has_credentials,
             "notifications": self.notifier.enabled,
             "recent_events": await self.store.recent_events(10),

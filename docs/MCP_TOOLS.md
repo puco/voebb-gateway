@@ -5,11 +5,16 @@ Endpoint: `https://<your-host>/mcp` (Streamable HTTP, stateless), header
 model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCTIONS` in
 `src/gateway/mcp_server.py`.
 
+Several cards: every account-scoped tool takes `account` (an enum of the configured names,
+empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also accept
+`account="all"` (results grouped by person). Catalogue tools are shared.
+
 | Tool | Annotations | Live cost | Notes |
 |---|---|---|---|
+| `list_accounts()` | read-only, local | 0 | names, display names, cached loan count / next due |
 | `search_catalog(query, formats?, limit=10, refresh=false)` | read-only | 2–5 on cache miss | formats: `book`, `e_book`, `e_audio`, `cd`, `dvd`, `blu_ray`, `console_game`, … |
 | `get_item(item_id, refresh=false)` | read-only | 2 on miss | per-branch copies |
-| `get_account(refresh=false)` | read-only | 4–9 on miss | loans with `days_left`, `renewal_blocked`, summary |
+| `get_account(account?, refresh=false)` | read-only | 4–9 on miss (per card) | loans with `days_left`, `renewal_blocked`, summary |
 | `renew_loans(barcodes?, dry_run=true)` | destructive | 6–11 | dry run = "verlängerbar?" check |
 | `wishlist_list()` | read-only, local | 0 | last known availability |
 | `wishlist_add(item_id, title?, author?, note?, branches?)` | local write | 0 | checked by the poller |

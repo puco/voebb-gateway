@@ -15,17 +15,31 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
-SCHEMA = """
+# Shared tables, unchanged since v1.
+SHARED = """
 CREATE TABLE IF NOT EXISTS cache (
     key         TEXT PRIMARY KEY,
     value       TEXT NOT NULL,
     fetched_at  REAL NOT NULL,
     expires_at  REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS events (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts       REAL NOT NULL,
+    kind     TEXT NOT NULL,
+    payload  TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+"""
+
+# Per-person tables (v3: keyed by account, docs/MULTI_ACCOUNT.md).
+ACCOUNT_TABLES = {
+    "wishlist": """
 CREATE TABLE IF NOT EXISTS wishlist (
-    item_id             TEXT PRIMARY KEY,
+    account             TEXT NOT NULL,
+    item_id             TEXT NOT NULL,
     title               TEXT NOT NULL DEFAULT '',
     author              TEXT NOT NULL DEFAULT '',
     note                TEXT NOT NULL DEFAULT '',
@@ -35,30 +49,49 @@ CREATE TABLE IF NOT EXISTS wishlist (
     available           INTEGER,                     -- NULL = never checked / unknown
     available_branches  TEXT NOT NULL DEFAULT '[]',
     available_since     REAL,
-    last_error          TEXT
-);
-CREATE TABLE IF NOT EXISTS events (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    ts       REAL NOT NULL,
-    kind     TEXT NOT NULL,
-    payload  TEXT NOT NULL DEFAULT '{}'
-);
-CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
+    last_error          TEXT,
+    PRIMARY KEY (account, item_id)
+)""",
+    "loan_history": """
 CREATE TABLE IF NOT EXISTS loan_history (
-    key           TEXT PRIMARY KEY,              -- barcode, or title|author when missing
+    account       TEXT NOT NULL,
+    key           TEXT NOT NULL,                 -- barcode, or title|author when missing
     title         TEXT NOT NULL,
     author        TEXT NOT NULL DEFAULT '',
     media_type    TEXT NOT NULL DEFAULT '',
     library       TEXT NOT NULL DEFAULT '',
     first_seen    REAL NOT NULL,
     last_seen     REAL NOT NULL,
-    returned_at   REAL                           -- inferred: absent from a later poll
-);
+    returned_at   REAL,                          -- inferred: absent from a later poll
+    PRIMARY KEY (account, key)
+)""",
+    "followed_authors": """
 CREATE TABLE IF NOT EXISTS followed_authors (
-    name             TEXT PRIMARY KEY,
+    account          TEXT NOT NULL,
+    name             TEXT NOT NULL,
     added_at         REAL NOT NULL,
     last_checked_at  REAL,
-    known            TEXT NOT NULL DEFAULT '[]'  -- match keys of titles already reported
+    known            TEXT NOT NULL DEFAULT '[]', -- match keys of titles already reported
+    PRIMARY KEY (account, name)
+)""",
+}
+
+# v2 shapes of the per-person tables, to bring v1/v2 files up to date before migrating.
+V2_TABLES = """
+CREATE TABLE IF NOT EXISTS wishlist (
+    item_id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', author TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '', branches TEXT NOT NULL DEFAULT '[]', added_at REAL NOT NULL,
+    last_checked_at REAL, available INTEGER, available_branches TEXT NOT NULL DEFAULT '[]',
+    available_since REAL, last_error TEXT
+);
+CREATE TABLE IF NOT EXISTS loan_history (
+    key TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL DEFAULT '',
+    media_type TEXT NOT NULL DEFAULT '', library TEXT NOT NULL DEFAULT '',
+    first_seen REAL NOT NULL, last_seen REAL NOT NULL, returned_at REAL
+);
+CREATE TABLE IF NOT EXISTS followed_authors (
+    name TEXT PRIMARY KEY, added_at REAL NOT NULL, last_checked_at REAL,
+    known TEXT NOT NULL DEFAULT '[]'
 );
 """
 
@@ -81,6 +114,7 @@ class CacheEntry:
 @dataclass
 class WishlistEntry:
     item_id: str
+    account: str = "default"
     title: str = ""
     author: str = ""
     note: str = ""
@@ -94,8 +128,10 @@ class WishlistEntry:
 
 
 class Store:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, default_account: str = "default") -> None:
         self.path = path
+        # rows from a pre-v3 (single-card) file are assigned to this account
+        self.default_account = default_account
         self._db: aiosqlite.Connection | None = None
 
     async def open(self) -> None:
@@ -103,9 +139,53 @@ class Store:
         self._db = await aiosqlite.connect(self.path)
         self._db.row_factory = aiosqlite.Row
         await self._db.execute("PRAGMA journal_mode=WAL")
-        await self._db.executescript(SCHEMA)
-        await self._db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
-        await self._db.commit()
+        await self._migrate()
+
+    async def _migrate(self) -> None:
+        db = self.db
+        async with db.execute("PRAGMA user_version") as cur:
+            row = await cur.fetchone()
+        version = int(row[0]) if row else 0
+        if version > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"{self.path} has schema v{version}, this gateway knows v{SCHEMA_VERSION}"
+            )
+        async with db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wishlist'"
+        ) as cur:
+            has_tables = await cur.fetchone() is not None
+        await db.executescript(SHARED)
+        if has_tables and version < 3:
+            await db.executescript(V2_TABLES)  # v1 files lack some tables
+            await self._migrate_v2_to_v3()
+        for ddl in ACCOUNT_TABLES.values():
+            await db.execute(ddl)
+        await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+        await db.commit()
+
+    async def _migrate_v2_to_v3(self) -> None:
+        """Add the account column (part of each primary key): rebuild the three per-person
+        tables in one transaction, existing rows go to ``default_account``."""
+        db = self.db
+        await db.commit()
+        await db.execute("BEGIN")
+        try:
+            for table, ddl in ACCOUNT_TABLES.items():
+                async with db.execute(f"PRAGMA table_info({table})") as cur:
+                    columns = [r["name"] for r in await cur.fetchall()]
+                await db.execute(f"ALTER TABLE {table} RENAME TO {table}_v2")
+                await db.execute(ddl)
+                cols = ", ".join(columns)
+                await db.execute(
+                    f"INSERT INTO {table} (account, {cols}) SELECT ?, {cols} FROM {table}_v2",
+                    (self.default_account,),
+                )
+                await db.execute(f"DROP TABLE {table}_v2")
+            await db.execute("PRAGMA user_version=3")
+            await db.commit()
+        except BaseException:
+            await db.rollback()
+            raise
 
     async def close(self) -> None:
         if self._db:
@@ -154,6 +234,7 @@ class Store:
     def _wish(row: aiosqlite.Row) -> WishlistEntry:
         return WishlistEntry(
             item_id=row["item_id"],
+            account=row["account"],
             title=row["title"],
             author=row["author"],
             note=row["note"],
@@ -166,17 +247,24 @@ class Store:
             last_error=row["last_error"],
         )
 
-    async def wishlist_all(self) -> list[WishlistEntry]:
-        async with self.db.execute("SELECT * FROM wishlist ORDER BY added_at") as cur:
+    async def wishlist_all(self, account: str | None) -> list[WishlistEntry]:
+        """One person's wishlist; ``account=None`` = everyone's."""
+        sql, args = "SELECT * FROM wishlist", ()
+        if account is not None:
+            sql, args = sql + " WHERE account = ?", (account,)
+        async with self.db.execute(sql + " ORDER BY added_at", args) as cur:
             return [self._wish(r) for r in await cur.fetchall()]
 
-    async def wishlist_get(self, item_id: str) -> WishlistEntry | None:
-        async with self.db.execute("SELECT * FROM wishlist WHERE item_id = ?", (item_id,)) as cur:
+    async def wishlist_get(self, account: str, item_id: str) -> WishlistEntry | None:
+        async with self.db.execute(
+            "SELECT * FROM wishlist WHERE account = ? AND item_id = ?", (account, item_id)
+        ) as cur:
             row = await cur.fetchone()
         return self._wish(row) if row else None
 
     async def wishlist_add(
         self,
+        account: str,
         item_id: str,
         *,
         title: str = "",
@@ -185,26 +273,29 @@ class Store:
         branches: list[str] | None = None,
     ) -> WishlistEntry:
         await self.db.execute(
-            """INSERT INTO wishlist (item_id, title, author, note, branches, added_at)
-               VALUES (?, ?, ?, ?, ?, ?)
-               ON CONFLICT(item_id) DO UPDATE SET
+            """INSERT INTO wishlist (account, item_id, title, author, note, branches, added_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(account, item_id) DO UPDATE SET
                  title = COALESCE(NULLIF(excluded.title, ''), title),
                  author = COALESCE(NULLIF(excluded.author, ''), author),
                  note = excluded.note, branches = excluded.branches""",
-            (item_id, title, author, note, json.dumps(branches or []), time.time()),
+            (account, item_id, title, author, note, json.dumps(branches or []), time.time()),
         )
         await self.db.commit()
-        entry = await self.wishlist_get(item_id)
+        entry = await self.wishlist_get(account, item_id)
         assert entry is not None
         return entry
 
-    async def wishlist_remove(self, item_id: str) -> bool:
-        cur = await self.db.execute("DELETE FROM wishlist WHERE item_id = ?", (item_id,))
+    async def wishlist_remove(self, account: str, item_id: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM wishlist WHERE account = ? AND item_id = ?", (account, item_id)
+        )
         await self.db.commit()
         return cur.rowcount > 0
 
     async def wishlist_next_due(self, min_age_seconds: float) -> WishlistEntry | None:
-        """The entry checked longest ago (never-checked first), if old enough."""
+        """The entry checked longest ago (never-checked first), if old enough - across
+        all accounts, so the background checks rotate fairly between people."""
         async with self.db.execute(
             """SELECT * FROM wishlist
                WHERE last_checked_at IS NULL OR last_checked_at < ?
@@ -216,6 +307,7 @@ class Store:
 
     async def wishlist_record_check(
         self,
+        account: str,
         item_id: str,
         *,
         available: bool | None,
@@ -223,7 +315,7 @@ class Store:
         error: str | None = None,
     ) -> tuple[WishlistEntry | None, WishlistEntry | None]:
         """Store a check result; returns (before, after) for change detection."""
-        before = await self.wishlist_get(item_id)
+        before = await self.wishlist_get(account, item_id)
         if before is None:
             return None, None
         now = time.time()
@@ -234,22 +326,23 @@ class Store:
             since = None
         await self.db.execute(
             """UPDATE wishlist SET last_checked_at = ?, available = ?, available_branches = ?,
-                   available_since = ?, last_error = ? WHERE item_id = ?""",
+                   available_since = ?, last_error = ? WHERE account = ? AND item_id = ?""",
             (
                 now,
                 None if available is None else int(available),
                 json.dumps(branches),
                 since,
                 error,
+                account,
                 item_id,
             ),
         )
         await self.db.commit()
-        return before, await self.wishlist_get(item_id)
+        return before, await self.wishlist_get(account, item_id)
 
     # ------------------------------------------------------------ loan history
 
-    async def history_record(self, loans: list[dict[str, str]]) -> None:
+    async def history_record(self, account: str, loans: list[dict[str, str]]) -> None:
         """Upsert the currently borrowed items; mark vanished ones as returned."""
         now = time.time()
         keys = []
@@ -257,10 +350,13 @@ class Store:
             key = loan.get("barcode") or f"{loan['title']}|{loan.get('author', '')}"
             keys.append(key)
             await self.db.execute(
-                """INSERT INTO loan_history (key, title, author, media_type, library, first_seen, last_seen)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(key) DO UPDATE SET last_seen = excluded.last_seen, returned_at = NULL""",
+                """INSERT INTO loan_history
+                     (account, key, title, author, media_type, library, first_seen, last_seen)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(account, key) DO UPDATE SET
+                     last_seen = excluded.last_seen, returned_at = NULL""",
                 (
+                    account,
                     key,
                     loan["title"],
                     loan.get("author", ""),
@@ -272,40 +368,49 @@ class Store:
             )
         marks = ",".join("?" * len(keys)) or "''"
         await self.db.execute(
-            f"UPDATE loan_history SET returned_at = ? WHERE returned_at IS NULL AND key NOT IN ({marks})",
-            (now, *keys),
+            "UPDATE loan_history SET returned_at = ? "
+            f"WHERE account = ? AND returned_at IS NULL AND key NOT IN ({marks})",
+            (now, account, *keys),
         )
         await self.db.commit()
 
-    async def history(self, limit: int = 200) -> list[dict[str, Any]]:
+    async def history(self, account: str, limit: int = 200) -> list[dict[str, Any]]:
         async with self.db.execute(
-            "SELECT * FROM loan_history ORDER BY first_seen DESC LIMIT ?", (limit,)
+            "SELECT * FROM loan_history WHERE account = ? ORDER BY first_seen DESC LIMIT ?",
+            (account, limit),
         ) as cur:
             return [dict(row) for row in await cur.fetchall()]
 
     # -------------------------------------------------------- followed authors
 
-    async def authors(self) -> list[dict[str, Any]]:
-        async with self.db.execute("SELECT * FROM followed_authors ORDER BY name") as cur:
+    async def authors(self, account: str | None) -> list[dict[str, Any]]:
+        """One person's followed authors; ``account=None`` = everyone's."""
+        sql, args = "SELECT * FROM followed_authors", ()
+        if account is not None:
+            sql, args = sql + " WHERE account = ?", (account,)
+        async with self.db.execute(sql + " ORDER BY account, name", args) as cur:
             rows = await cur.fetchall()
         return [{**dict(r), "known": json.loads(r["known"])} for r in rows]
 
-    async def author_follow(self, name: str) -> None:
+    async def author_follow(self, account: str, name: str) -> None:
         await self.db.execute(
-            "INSERT OR IGNORE INTO followed_authors (name, added_at) VALUES (?, ?)",
-            (name, time.time()),
+            "INSERT OR IGNORE INTO followed_authors (account, name, added_at) VALUES (?, ?, ?)",
+            (account, name, time.time()),
         )
         await self.db.commit()
 
-    async def author_unfollow(self, name: str) -> bool:
-        cur = await self.db.execute("DELETE FROM followed_authors WHERE name = ?", (name,))
+    async def author_unfollow(self, account: str, name: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM followed_authors WHERE account = ? AND name = ?", (account, name)
+        )
         await self.db.commit()
         return cur.rowcount > 0
 
-    async def author_checked(self, name: str, known: list[str]) -> None:
+    async def author_checked(self, account: str, name: str, known: list[str]) -> None:
         await self.db.execute(
-            "UPDATE followed_authors SET last_checked_at = ?, known = ? WHERE name = ?",
-            (time.time(), json.dumps(known), name),
+            "UPDATE followed_authors SET last_checked_at = ?, known = ? "
+            "WHERE account = ? AND name = ?",
+            (time.time(), json.dumps(known), account, name),
         )
         await self.db.commit()
 

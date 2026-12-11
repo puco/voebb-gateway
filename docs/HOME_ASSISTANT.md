@@ -18,10 +18,19 @@ in HA (the "Ö" becomes "o") and fix the automation's `entity_id`.
 
 Sensors read the gateway cache, so HA's `scan_interval` costs voebb.de nothing.
 
+**Several cards** (docs/MULTI_ACCOUNT.md): the package's routes (`/api/v1/account`, …) serve
+the default card. For each further person copy the `rest:` block and point it at
+`/api/v1/accounts/<name>/account` (and `/accounts/<name>/wishlist`, `/accounts/<name>/renew`),
+renaming the sensors, e.g. `sensor.vobb_anna_loans`. `GET /api/v1/family/due?days=7` lists
+everyone's loans due soon (each with `account` and `display_name`) for one family card.
+`GET /api/v1/accounts` lists the configured names.
+
 ### Gateway → HA alerts
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts
-`{"kind", "title", "message", ...}` with kinds:
+`{"kind", "title", "message", ...}` with kinds below. Per-person alerts (`wishlist_available`,
+`due_soon`, `new_releases`, `ordered`) also carry `account` and `display_name`, so an automation
+can notify that person's phone; with several cards the title names the person.
 
 | kind | when | extra fields |
 |---|---|---|

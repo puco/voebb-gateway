@@ -1,16 +1,24 @@
 """Settings, from environment variables (prefix VOEBB_) or a .env file.
 
-See .env.example for the full annotated list.
+See .env.example for the full annotated list. Several library cards ("accounts",
+docs/MULTI_ACCOUNT.md) are configured with ``VOEBB_ACCOUNTS=martin,anna`` plus
+``VOEBB_ACCOUNT_<NAME>_CARD`` / ``_PASSWORD`` and optional per-person overrides.
+Without ``VOEBB_ACCOUNTS``, ``VOEBB_CARD_NUMBER`` / ``VOEBB_PASSWORD`` define one
+account named ``default``.
 """
 
 from __future__ import annotations
 
+import os
+import re
+from dataclasses import dataclass
 from datetime import time
 from functools import cached_property
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from dotenv import dotenv_values
+from pydantic import Field, PrivateAttr, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -20,12 +28,49 @@ def _split(value: object) -> object:
     return value
 
 
+ACCOUNT_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+RESERVED_NAMES = frozenset({"all"})
+DEFAULT_ACCOUNT = "default"
+
+
+class AccountConfigError(Exception):
+    """Bad VOEBB_ACCOUNTS setup. Deliberately not a ValueError: pydantic would wrap it
+    in a ValidationError that echoes the whole input - passwords included."""
+
+
+@dataclass(frozen=True, slots=True)
+class AccountConfig:
+    """One library card. ``None`` overrides inherit the global setting at use time."""
+
+    name: str
+    card_number: str
+    password: SecretStr
+    display_name: str
+    preferred_branches: tuple[str, ...] | None = None
+    allow_order: bool | None = None
+    allow_renew: bool | None = None
+
+
+def _bool(raw: str, key: str) -> bool:
+    low = raw.strip().casefold()
+    if low in {"1", "true", "yes", "on"}:
+        return True
+    if low in {"0", "false", "no", "off"}:
+        return False
+    raise AccountConfigError(f"{key}: expected true/false, got {raw!r}")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VOEBB_", env_file=".env", extra="ignore")
 
-    # --- VÖBB account -------------------------------------------------------
-    card_number: str = ""  # library card number ("Ausweisnummer")
+    # --- VÖBB account(s) ----------------------------------------------------
+    card_number: str = ""  # library card number ("Ausweisnummer") - single-card setup
     password: SecretStr = SecretStr("")
+    # Several cards: names ([a-z0-9_-], first = default); details in VOEBB_ACCOUNT_<NAME>_*
+    accounts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    # Source of the VOEBB_ACCOUNT_<NAME>_* variables; None = process env + .env file.
+    # Tests pass a dict here.
+    account_env: dict[str, str] | None = Field(default=None, exclude=True)
 
     # --- gateway access -----------------------------------------------------
     api_token: SecretStr = SecretStr("")  # bearer token for /mcp and /api - REQUIRED
@@ -98,7 +143,11 @@ class Settings(BaseSettings):
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)
 
-    @field_validator("public_hosts", "active_weekdays", "preferred_branches", mode="before")
+    _account_configs: dict[str, AccountConfig] = PrivateAttr(default_factory=dict)
+
+    @field_validator(
+        "public_hosts", "active_weekdays", "preferred_branches", "accounts", mode="before"
+    )
     @classmethod
     def _split_list(cls, value: object) -> object:
         return _split(value)
@@ -108,6 +157,86 @@ class Settings(BaseSettings):
     def _parse_times(cls, value: object) -> object:
         return _split(value)
 
+    @model_validator(mode="after")
+    def _build_accounts(self) -> Settings:
+        self._account_configs = self._parse_accounts()
+        return self
+
+    def _parse_accounts(self) -> dict[str, AccountConfig]:
+        if not self.accounts:
+            if self.card_number and self.password.get_secret_value():
+                return {
+                    DEFAULT_ACCOUNT: AccountConfig(
+                        DEFAULT_ACCOUNT, self.card_number, self.password, "Default"
+                    )
+                }
+            return {}
+        env = self.account_env
+        if env is None:
+            env_file = self.model_config.get("env_file")
+            from_file = dotenv_values(env_file) if env_file and Path(env_file).exists() else {}
+            env = {**{k: v for k, v in from_file.items() if v is not None}, **os.environ}
+        env = {k.upper(): v for k, v in env.items()}
+        configs: dict[str, AccountConfig] = {}
+        for name in self.accounts:
+            name = name.casefold()
+            if not ACCOUNT_NAME.match(name) or name in RESERVED_NAMES:
+                raise AccountConfigError(
+                    f"VOEBB_ACCOUNTS: invalid account name {name!r} "
+                    "(use a-z, 0-9, _ or -; 'all' is reserved)"
+                )
+            if name in configs:
+                raise AccountConfigError(f"VOEBB_ACCOUNTS: {name!r} is listed twice")
+            prefix = f"VOEBB_ACCOUNT_{name.upper().replace('-', '_')}_"
+
+            def get(key: str, prefix: str = prefix) -> str | None:
+                value = env.get(prefix + key)
+                return value.strip() if value is not None and value.strip() else None
+
+            card, password = get("CARD"), get("PASSWORD")
+            if not card or not password:
+                raise AccountConfigError(f"account {name!r}: set {prefix}CARD and {prefix}PASSWORD")
+            branches = get("PREFERRED_BRANCHES")
+            allow_order, allow_renew = get("ALLOW_ORDER"), get("ALLOW_RENEW")
+            configs[name] = AccountConfig(
+                name=name,
+                card_number=card,
+                password=SecretStr(password),
+                display_name=get("DISPLAY_NAME") or name.capitalize(),
+                preferred_branches=tuple(_split(branches)) if branches else None,  # type: ignore[arg-type]
+                allow_order=_bool(allow_order, prefix + "ALLOW_ORDER") if allow_order else None,
+                allow_renew=_bool(allow_renew, prefix + "ALLOW_RENEW") if allow_renew else None,
+            )
+        return configs
+
+    @property
+    def account_configs(self) -> dict[str, AccountConfig]:
+        """Configured cards by name, in VOEBB_ACCOUNTS order (default first)."""
+        return self._account_configs
+
+    @property
+    def default_account(self) -> str:
+        return next(iter(self._account_configs), DEFAULT_ACCOUNT)
+
+    @property
+    def account_names(self) -> list[str]:
+        """Configured names; ``['default']`` when no card is configured (local data only)."""
+        return list(self._account_configs) or [DEFAULT_ACCOUNT]
+
+    def branches_for(self, account: str) -> list[str]:
+        cfg = self._account_configs.get(account)
+        if cfg and cfg.preferred_branches is not None:
+            return list(cfg.preferred_branches)
+        return self.preferred_branches
+
+    def allow_order_for(self, account: str) -> bool:
+        cfg = self._account_configs.get(account)
+        return self.allow_order if cfg is None or cfg.allow_order is None else cfg.allow_order
+
+    def allow_renew_for(self, account: str) -> bool:
+        cfg = self._account_configs.get(account)
+        return self.allow_renew if cfg is None or cfg.allow_renew is None else cfg.allow_renew
+
     @cached_property
     def user_agent(self) -> str:
         contact = f"; {self.contact}" if self.contact else ""
@@ -115,7 +244,7 @@ class Settings(BaseSettings):
 
     @property
     def has_credentials(self) -> bool:
-        return bool(self.card_number and self.password.get_secret_value())
+        return bool(self._account_configs)
 
     @property
     def db_path(self) -> Path:

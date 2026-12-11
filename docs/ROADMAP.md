@@ -35,16 +35,17 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 - ⬜ Add as Claude custom connector; try the three example conversations in `MCP_TOOLS.md`
 - ⬜ Watch `requests_today` for a week; tune TTLs / poll times
 
-## M2.5 – Multiple named accounts (family cards) ⬜
+## M2.5 – Multiple named accounts (family cards) ✅ (2026-12-11)
 
-Design ready in docs/MULTI_ACCOUNT.md. Do it **before** the database holds real data.
+docs/MULTI_ACCOUNT.md ("As built").
 
-- ⬜ `Settings.accounts` (env `VOEBB_ACCOUNTS` + per-account vars, back-compat single card)
-- ⬜ one VoebbClient per account, one shared Throttle; account-scoped cache keys
-- ⬜ store schema v3: `account` column on wishlist / loan_history / followed_authors + migration
-- ⬜ `account` parameter on account-scoped MCP tools + `list_accounts`, `account="all"` views
-- ⬜ REST `/api/v1/accounts/{name}/…`, `/api/v1/family/due`; HA package per person
-- ⬜ staggered account polls; per-person notifications
+- ✅ `Settings.accounts` (env `VOEBB_ACCOUNTS` + per-account vars, back-compat single card)
+- ✅ one VoebbClient per account, one shared Throttle; account-scoped cache keys
+- ✅ store schema v3: `account` column on wishlist / loan_history / followed_authors + migration
+- ✅ `account` parameter on account-scoped MCP tools + `list_accounts`, `account="all"` views
+- ✅ REST `/api/v1/accounts/{name}/…`, `/api/v1/family/due`; HA per person documented
+- ✅ staggered account polls; per-person notifications
+- ⬜ add the family's cards to `.env` and check each login once
 
 ## M3 – Home Assistant ⬜
 

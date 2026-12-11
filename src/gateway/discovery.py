@@ -199,14 +199,14 @@ class DiscoveryService:
 
     # ---------------------------------------------------------- followed authors
 
-    async def follow(self, name: str) -> None:
-        await self.store.author_follow(" ".join(name.split()))
+    async def follow(self, name: str, account: str = "") -> None:
+        await self.store.author_follow(self.voebb.resolve(account), " ".join(name.split()))
 
-    async def unfollow(self, name: str) -> bool:
-        return await self.store.author_unfollow(" ".join(name.split()))
+    async def unfollow(self, name: str, account: str = "") -> bool:
+        return await self.store.author_unfollow(self.voebb.resolve(account), " ".join(name.split()))
 
-    async def followed(self) -> list[dict[str, Any]]:
-        return await self.store.authors()
+    async def followed(self, account: str = "") -> list[dict[str, Any]]:
+        return await self.store.authors(self.voebb.resolve(account))
 
     async def recent_titles(self, author: str, *, years_back: int = 1) -> list[BookInfo]:
         year_from = datetime.now().year - years_back
@@ -219,10 +219,12 @@ class DiscoveryService:
         ]
 
     async def check_new_releases(self, *, notify: bool = True) -> list[Discovered]:
-        """For each followed author: report titles not seen before (capped VÖBB checks)."""
+        """For each followed author (of every person): report titles not seen before.
+        VÖBB checks are capped for the whole run; one notification per person."""
         found: list[Discovered] = []
+        by_account: dict[str, list[Discovered]] = {}
         budget = self.settings.discovery_voebb_checks
-        for author in await self.store.authors():
+        for author in await self.store.authors(None):
             try:
                 titles = await self.recent_titles(author["name"])
             except Exception:
@@ -232,7 +234,7 @@ class DiscoveryService:
             new = [b for b in titles if b.match_key not in known]
             first_run = author["last_checked_at"] is None
             await self.store.author_checked(
-                author["name"], sorted(known | {b.match_key for b in titles})
+                author["account"], author["name"], sorted(known | {b.match_key for b in titles})
             )
             if first_run or not new:
                 continue
@@ -243,27 +245,35 @@ class DiscoveryService:
                 else:
                     availability = VoebbAvailability(False, note="not checked (budget cap)")
                 found.append(Discovered(book, availability))
-        if notify and found:
-            lines = []
-            for d in found:
-                state = (
-                    "in VÖBB, available"
-                    if d.voebb.available_now
-                    else "in VÖBB"
-                    if d.voebb.in_catalogue
-                    else "not in VÖBB yet"
-                    if d.voebb.checked
-                    else "VÖBB not checked"
-                )
-                lines.append(f"• {d.book.display} – {state}")
-            await self.store.event("new_releases", titles=[d.book.display for d in found])
-            await self.voebb.notifier.send(
-                "new_releases",
-                f"{len(found)} new book(s) by authors you follow",
-                "\n".join(lines),
-                books=[
-                    {"title": d.book.title, "isbn": d.book.isbn, "in_voebb": d.voebb.in_catalogue}
-                    for d in found
-                ],
-            )
+                by_account.setdefault(author["account"], []).append(found[-1])
+        for account, items in by_account.items():
+            if notify:
+                await self._notify_new_releases(account, items)
         return found
+
+    async def _notify_new_releases(self, account: str, found: list[Discovered]) -> None:
+        lines = []
+        for d in found:
+            state = (
+                "in VÖBB, available"
+                if d.voebb.available_now
+                else "in VÖBB"
+                if d.voebb.in_catalogue
+                else "not in VÖBB yet"
+                if d.voebb.checked
+                else "VÖBB not checked"
+            )
+            lines.append(f"• {d.book.display} – {state}")
+        await self.store.event(
+            "new_releases", account=account, titles=[d.book.display for d in found]
+        )
+        await self.voebb.notifier.send(
+            "new_releases",
+            f"{len(found)} new book(s) by authors you follow{self.voebb.title_suffix(account)}",
+            "\n".join(lines),
+            **self.voebb.who(account),
+            books=[
+                {"title": d.book.title, "isbn": d.book.isbn, "in_voebb": d.voebb.in_catalogue}
+                for d in found
+            ],
+        )
