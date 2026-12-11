@@ -84,14 +84,14 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 ## M6 – Discovery, live verification ⬜ (docs/DISCOVERY.md) – in progress
 
-- ⬜ Capture real DNB / Open Library / Google Books responses → replace hand-made fixtures
-- ⬜ DNB: verify CQL index names via `operation=explain` and `jhr` behaviour
+- ✅ Real DNB / Open Library responses as fixtures (Google Books needs a key: still hand-made)
+- ✅ DNB CQL index names verified via `operation=explain`
 - ✅ VÖBB: an ISBN in the search box (ISBN-13 or hyphenated ISBN-10) returns exactly the records
   of that edition (checked live 2026-12-11, 3 requests)
-- ⬜ ISBN-first `find_in_voebb`: search the scanned ISBN, fall back to title + author for other editions
+- ✅ `find_in_voebb`: title search, plus an ISBN search when the scanned edition is not among the hits
 - ✅ Series overview: volumes from metadata, status per volume (2026-12-11)
-- ⬜ Series volumes from DNB series fields (490/800/830) instead of title search only
-- ⬜ "New in the library" feed – find out what VÖBB offers (Neuerwerbungen search / list)
+- ✅ Series volumes from DNB series links (800/830 `$w` → `partof`) fill gaps of the title search
+- ⬜ "New in the library" feed – traced, options in docs/DISCOVERY.md; pick one
 - ⏸ HA barcode scan (postponed with M3)
 
 ## M7 – Console games (Nintendo Switch) ⬜ – in progress (docs/GAMES.md)

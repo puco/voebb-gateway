@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -24,7 +25,7 @@ from voebb import SearchResult, TrafficLimited, VoebbError
 
 from .config import Settings
 from .pickup import is_preferred
-from .series import NOT_PRINT, Volume, group_volumes, loan_matches
+from .series import NOT_PRINT, Volume, group_volumes, in_series, loan_matches
 from .service import Fetched, VoebbService
 from .store import WishlistEntry
 
@@ -142,21 +143,34 @@ class DiscoveryService:
 
     # ---------------------------------------------------------------- VÖBB side
 
-    async def availability(self, book: BookInfo, *, refresh: bool = False) -> VoebbAvailability:
-        """One VÖBB title search for the whole work; editions matched locally."""
+    async def availability(
+        self, book: BookInfo, *, refresh: bool = False, edition: str = ""
+    ) -> VoebbAvailability:
+        """One VÖBB title search for the whole work; editions matched locally.
+
+        ``edition``: an ISBN the user holds (scanned). If the title search does not show
+        that exact edition (page 1 only, or VÖBB titles it differently), one ISBN search
+        follows - VÖBB returns exactly that edition's records for it (~3 more requests)."""
         author = surname(book.authors[0]) if book.authors else ""
         query = f"{book.title} {author}".strip()
         try:
             fetched: Fetched[list[SearchResult]] = await self.voebb.search(
                 query, limit=20, refresh=refresh
             )
+            matches = match_results(book, fetched.data)
+            if edition and query != edition and not any(m.isbn == edition for m in matches):
+                exact = await self.voebb.search(edition, limit=20, refresh=refresh)
+                known = {m.item_id for m in matches}
+                matches = [
+                    r for r in exact.data if r.item_id not in known and (r.isbn in ("", edition))
+                ] + matches
         except TrafficLimited as err:
             return VoebbAvailability(checked=False, note=f"VÖBB not checked: {err}")
         except VoebbError as err:
             return VoebbAvailability(checked=False, note=f"VÖBB lookup failed: {err}")
         return VoebbAvailability(
             checked=True,
-            matches=match_results(book, fetched.data),
+            matches=matches,
             as_of=fetched.describe(),
             note=fetched.warning or "",
         )
@@ -179,7 +193,8 @@ class DiscoveryService:
             )
         if book is None:
             return None
-        return Discovered(book, await self.availability(book, refresh=refresh))
+        edition = normalize(isbn) or ""
+        return Discovered(book, await self.availability(book, refresh=refresh, edition=edition))
 
     async def discover(
         self,
@@ -263,6 +278,24 @@ class DiscoveryService:
 
     # ------------------------------------------------------------------- series
 
+    async def _dnb_series_volumes(self, books: list[BookInfo], series: str) -> list[BookInfo]:
+        """Volumes DNB links to the series record(s) the found books point to (MARC 800/830
+        $w -> ``partof``). Fills numbering gaps a title search leaves; cached like searches."""
+        counts = Counter(
+            record_id for book in books if in_series(book, series) for record_id in book.series_ids
+        )
+        ids = [record_id for record_id, _n in counts.most_common(3)]
+        if not ids:
+            return []
+        key = "meta:series:" + ",".join(sorted(ids))
+        if (entry := await self.store.cache_get(key)) and entry.fresh:
+            return BOOKS.validate_python(entry.value)
+        found = await self.lookup.series_volumes(ids)
+        await self.store.cache_put(
+            key, found, self.settings.ttl_metadata if found else NEGATIVE_TTL
+        )
+        return found
+
     async def series_overview(
         self,
         *,
@@ -312,6 +345,8 @@ class DiscoveryService:
                     **criteria, author=author, language=language, limit=50
                 ):
                     books.setdefault(book.isbn or book.match_key, book)
+            for book in await self._dnb_series_volumes(list(books.values()), series):
+                books.setdefault(book.isbn or f"{book.match_key}|{book.series_number}", book)
             found = group_volumes(list(books.values()), series)
         # on loan in the household right now - free, from the cached account pages
         for holder, fetched in (await self.voebb.all_accounts()).items():

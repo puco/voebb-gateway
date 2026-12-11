@@ -19,6 +19,7 @@ class BookInfo:
     language: str = ""  # ISO 639-2, e.g. "ger"
     series: str = ""
     series_number: str = ""
+    series_ids: tuple[str, ...] = ()  # DNB ids of the series record(s) (MARC 800/830 $w)
     subjects: tuple[str, ...] = ()
     description: str = ""
     page_count: int | None = None
@@ -66,6 +67,7 @@ def merge(primary: BookInfo, other: BookInfo) -> BookInfo:
         **filled,
         isbns=tuple(dict.fromkeys(primary.isbns + other.isbns)),
         subjects=tuple(dict.fromkeys(primary.subjects + other.subjects))[:15],
+        series_ids=tuple(dict.fromkeys(primary.series_ids + other.series_ids)),
         sources=tuple(dict.fromkeys(primary.sources + other.sources)),
     )
 

@@ -34,7 +34,7 @@ work, capped per call, and cached.
 
 | Provider | Used for | Notes |
 |---|---|---|
-| DNB SRU (`services.dnb.de/sru/dnb`) | first choice; German titles, subjects (GND), series, related ISBNs (020/776/787) | free, CC0 data; CQL indexes `num tit per sw woe jhr` – **verify with `operation=explain`** |
+| DNB SRU (`services.dnb.de/sru/dnb`) | first choice; German titles, subjects (GND), series, related ISBNs (020/776/787) | free, CC0 data; CQL indexes `num tit per sw woe jhr spr partof` (checked against `operation=explain`, 2026-12-11) |
 | Open Library (`openlibrary.org/search.json`) | editions (all ISBNs of a work), covers, English titles, descriptions (`/works/<id>.json`) | identify via User-Agent + contact (`VOEBB_CONTACT`); cache; no bulk loops |
 | Google Books | description fallback only | needs `VOEBB_GOOGLE_BOOKS_API_KEY`; default quota ~1000/day |
 
@@ -46,7 +46,11 @@ Search results from different providers are merged into one work by
 
 - **book_info(isbn | title, author)** – metadata only.
 - **find_in_voebb(isbn | title, author)** – the bookshop barcode-scan use case: all editions,
-  one VÖBB search, matches with availability → `plan_pickup`.
+  one VÖBB title search, matches with availability → `plan_pickup`. If the scanned edition is
+  not among the title-search hits (only page 1 is readable, or VÖBB titles it differently), one
+  ISBN search follows (VÖBB returns exactly that edition for an ISBN) - ~3 extra requests only
+  in that case. Title first, not ISBN first: the title search is needed anyway to see the
+  other editions, and usually already contains the scanned one.
 - **discover_books(query | author | subject | similar_to_isbn)** – metadata search, VÖBB
   availability for the top `VOEBB_DISCOVERY_VOEBB_CHECKS` results, the rest "not checked".
   `similar_to_isbn` = same main subject (simple on purpose; Claude does the taste part).
@@ -62,7 +66,11 @@ Search results from different providers are merged into one work by
 state for one person. Volumes come from the caller (MCP: the assistant's own knowledge, e.g.
 from a photo - the reliable path) or from DNB / Open Library by series name (best effort:
 publisher paperback lines like "Arena-Taschenbuch", spin-offs (magazines, cookbooks, graphic
-novels) and audio editions are filtered; numbering can have gaps). Loans of every household
+novels) and audio editions are filtered). DNB records that link to a series record (MARC
+800/830 `$w (DE-101)<id>`) add that record's volumes via `partof=<id>` (free, cached 30 days),
+which fills most numbering gaps; DNB often splits one series over several records (e.g. per
+edition), so the 3 most-linked records are read. Children's series without such links (e.g.
+Woodwalkers) still rely on the title search. Loans of every household
 card are matched first (free); then up to `VOEBB_SERIES_VOEBB_CHECKS` (12) volumes get one
 catalogue search + the best printed match's item page (~5 requests, cached). Budget or breaker
 errors stop the remaining checks. Web: `/web/series` (from Discover, or "all volumes" on a
@@ -81,15 +89,32 @@ which watches only the selected person's favourite branches.
 When the VÖBB budget is used up, discovery still answers from metadata and marks
 availability as "not checked" instead of failing.
 
-## To verify live (ROADMAP M6)
+## Verified live (ROADMAP M6, 2026-12-11)
 
-- Capture real responses and replace the hand-made fixtures in `tests/fixtures/books/`
-  (`dnb_search.xml`, `openlibrary_search.json`, `googlebooks_search.json`).
-- DNB: confirm index names via `?version=1.1&operation=explain`, and how `jhr` behaves.
-- VÖBB: searching for an ISBN in `$Autosuggest` returns exactly that edition's records (verified
-  2026-12-11 with 9783580633257 and 3-580-63325-2). Next: `find_in_voebb(isbn=…)` searches by
-  ISBN first (exact) and falls back to title + author for other editions.
-- VÖBB "Neuerwerbungen" page as a free "new in the library" feed?
+- Real responses are kept next to the hand-made fixtures: `dnb_live_search.xml` (Unterleuten),
+  `dnb_live_partof.xml` (series volumes), `openlibrary_live_search.json`; tests parse them.
+  The hand-made ones stay for edge cases (synthetic ISBNs, invalid values). Google Books
+  answers 429 without an API key, so its fixture is still hand-made.
+- DNB: all indexes we use exist (`explain`); titles carry C1 sort marks (`\x98Die\x9c …`),
+  which the parser strips.
+- VÖBB: an ISBN in `$Autosuggest` returns exactly that edition's records (9783580633257 and
+  3-580-63325-2) - used as the safety net above.
+
+## New in the library (open)
+
+What VÖBB offers (traced 2026-12-11):
+
+- **"Neuerwerbungen" page** (main menu): a slider of ~20 recent titles per category (Lesen /
+  Hören / Schauen) for the *whole* VÖBB - cover (ISBN in the cover URL), media type, title,
+  author, availability icon; no branch filter, no paging, no permalinks. ~3 requests.
+- **Erweiterte Suche**: scope (one branch), Medienart, genre, audience (incl. FSK/USK), language
+  and "Jahr von/bis" - but it refuses to search without a search term, so "everything new at
+  Wasserturm" is not one query.
+
+Options: (a) poll the Neuerwerbungen slider weekly and keep the titles that are in the
+household's interests (followed authors, series, subjects) - cheap but VÖBB-wide; (b) a few
+saved extended searches per favourite branch (e.g. subject "Kinderbuch" + Jahr von = this year,
+or Medienart Konsolenspiel) diffed week to week - branch-specific, ~5 requests each.
 
 ## In the web app
 

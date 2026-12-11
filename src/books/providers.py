@@ -96,8 +96,9 @@ def _cql_quote(value: str) -> str:
 class DnbSru(_HttpProvider):
     """Deutsche Nationalbibliothek SRU 1.1, CQL, MARC21-xml. Free, CC0 metadata.
 
-    CQL indexes used (verify with the SRU 'explain' operation when going live):
-    num = ISBN, tit = title, per = person, sw = subject heading, woe = all words, jhr = year.
+    CQL indexes used (checked against ``operation=explain`` on 2026-12-11): num = ISBN,
+    tit = title, per = person, sw = subject heading, woe = all words, jhr = year,
+    spr = language code, partof = records that are part of a given record (series volumes).
     """
 
     name = "dnb"
@@ -128,6 +129,12 @@ class DnbSru(_HttpProvider):
             clauses.append(f"spr={_cql_quote(language)}")  # DNB language index (MARC 041)
         return await self._query(" and ".join(clauses), limit=limit)
 
+    async def part_of(self, record_id: str, *, limit: int = 100) -> list[BookInfo]:
+        """The volumes DNB links to a series record (``partof=<id>``, id from 800/830 $w)."""
+        if not record_id.isalnum():
+            return []
+        return await self._query(f"partof={record_id}", limit=limit)
+
     async def _query(self, cql: str, *, limit: int) -> list[BookInfo]:
         response = await self._get(
             self.URL,
@@ -136,7 +143,7 @@ class DnbSru(_HttpProvider):
                 "operation": "searchRetrieve",
                 "query": cql,
                 "recordSchema": "MARC21-xml",
-                "maximumRecords": str(min(limit, 50)),
+                "maximumRecords": str(min(limit, 100)),
             },
         )
         return parse_dnb_marcxml(response.content)
@@ -156,6 +163,11 @@ def _first(record: etree._Element, tag: str, *codes: str) -> str:
         if values:
             return " ".join(values)
     return ""
+
+
+def _clean_sort_marks(text: str) -> str:
+    """DNB wraps non-sorting articles in C1 control characters: '\x98Die\x9c Schule'."""
+    return text.replace("\x98", "").replace("\x9c", "")
 
 
 def _clean_name(name: str) -> str:
@@ -192,9 +204,20 @@ def parse_dnb_marcxml(content: bytes) -> list[BookInfo]:
             r"\d{4}", control.get("008", "")[7:11]
         )
         pages = re.search(r"(\d+)\s*(Seiten|S\.)", _first(record, "300", "a"))
-        title = _first(record, "245", "a").rstrip(" /:;")
+        title = _clean_sort_marks(_first(record, "245", "a")).rstrip(" /:;")
         if not title:
             continue
+        # series: 490 = statement as printed; 800/830 = linked series entry (+ its DNB id)
+        series, series_number, series_ids = _first(record, "490", "a"), "", []
+        series_number = _first(record, "490", "v")
+        for tag in ("800", "830"):
+            for field in record.findall(f"m:datafield[@tag='{tag}']", NS):
+                name = " ".join(_subfields(field, "t" if tag == "800" else "a"))
+                series = series or name
+                series_number = series_number or " ".join(_subfields(field, "v"))
+                for link in _subfields(field, "w"):
+                    if link.startswith("(DE-101)"):
+                        series_ids.append(link.removeprefix("(DE-101)"))
         subjects = []
         for tag in ("689", "650", "655"):
             for field in record.findall(f"m:datafield[@tag='{tag}']", NS):
@@ -212,8 +235,9 @@ def parse_dnb_marcxml(content: bytes) -> list[BookInfo]:
                 or _first(record, "260", "b")
                 or _first(record, "710", "a"),
                 language=_first(record, "041", "a")[:3],
-                series=_first(record, "490", "a"),
-                series_number=_first(record, "490", "v"),
+                series=_clean_sort_marks(series),
+                series_number=series_number,
+                series_ids=tuple(dict.fromkeys(series_ids)),
                 subjects=tuple(subjects[:15]),
                 description=_first(record, "520", "a"),
                 page_count=int(pages.group(1)) if pages else None,

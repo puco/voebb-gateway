@@ -10,7 +10,7 @@ import logging
 
 from . import isbn as isbnlib
 from .models import BookInfo, merge
-from .providers import GoogleBooks, OpenLibrary, Provider, ProviderError
+from .providers import DnbSru, GoogleBooks, OpenLibrary, Provider, ProviderError
 from .ratelimit import RateLimited
 
 log = logging.getLogger(__name__)
@@ -95,6 +95,17 @@ class BookLookup:
         if not merged and asked and failed == asked:
             raise ProviderError("all metadata providers failed")
         return list(merged.values())[:limit]
+
+    async def series_volumes(self, series_ids: list[str], *, limit: int = 100) -> list[BookInfo]:
+        """Volumes DNB links to the given series records (free; empty without DNB)."""
+        dnb = next((p for p in self.providers if isinstance(p, DnbSru)), None)
+        books: list[BookInfo] = []
+        for record_id in series_ids if dnb else []:
+            try:
+                books += await dnb.part_of(record_id, limit=limit)
+            except (ProviderError, RateLimited) as err:
+                log.info("dnb series volumes failed: %s", err)
+        return books
 
     async def _ol_description(self, book: BookInfo) -> BookInfo:
         ol = next((p for p in self.providers if isinstance(p, OpenLibrary)), None)

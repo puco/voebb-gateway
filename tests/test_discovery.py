@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -29,6 +30,7 @@ THIS_YEAR = datetime.now().year
 class FakeLookup:
     def __init__(self) -> None:
         self.books = [KAFKA]
+        self.part_of: list[BookInfo] = []
         self.calls = 0
 
     async def by_isbn(self, isbn: str, *, with_description: bool = True):
@@ -40,6 +42,10 @@ class FakeLookup:
         if kw.get("author"):
             return [b for b in self.books if any(kw["author"].split()[-1] in a for a in b.authors)]
         return list(self.books)
+
+    async def series_volumes(self, series_ids, *, limit=100):
+        self.calls += 1
+        return [b for b in self.part_of if set(b.series_ids) & set(series_ids)]
 
     async def aclose(self) -> None:
         pass
@@ -188,3 +194,34 @@ def test_loan_matching_needs_the_volume_not_just_the_series():
     assert not loan_matches(v5, "Waldläufer. - 2. Die Spur")
     bare = Volume(None, BookInfo(title="Waldläufer - feindliche Spuren"))
     assert not loan_matches(bare, "Waldläufer. - 2. Die Spur")
+
+
+async def test_series_overview_fills_gaps_from_the_dnb_series_record(discovery):
+    linked = ("1000000001",)
+    discovery.lookup.books = [
+        BookInfo(title="Erster Fund", series="Waldläufer", series_number="1", series_ids=linked)
+    ]
+    discovery.lookup.part_of = [
+        BookInfo(title="Zweiter Fund", series="Waldläufer", series_number="2", series_ids=linked),
+        BookInfo(
+            title="Dritter Fund", series="Waldläufer", series_number="Band 3", series_ids=linked
+        ),
+        BookInfo(title="Fremd", series="Andere Reihe", series_number="4", series_ids=("9",)),
+    ]
+    overview = await discovery.series_overview(series="Waldläufer", max_checks=0)
+    assert [(v.number, v.book.title) for v in overview.volumes] == [
+        (1, "Erster Fund"),
+        (2, "Zweiter Fund"),
+        (3, "Dritter Fund"),
+    ]
+    calls = discovery.lookup.calls
+    await discovery.series_overview(series="Waldläufer", max_checks=0)
+    assert discovery.lookup.calls == calls  # searches and series volumes are cached
+
+
+async def test_scanned_edition_missing_from_title_search_gets_an_isbn_search(discovery):
+    other = BookInfo(title="Die Verwandlung", authors=("Franz Kafka",), isbn="9783000000010")
+    discovery.lookup.books = [replace(other, isbns=("9783000000010",))]
+    found = await discovery.find_in_voebb(isbn="9783000000010")
+    assert found.voebb.checked and found.voebb.matches  # other editions still listed
+    assert discovery.fake_client.calls["search"] == 2  # title search + ISBN search

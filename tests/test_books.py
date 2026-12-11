@@ -207,3 +207,30 @@ async def test_language_filter_is_sent_to_each_provider():
     await _lookup().search(author="Juli Zeh")
     assert "spr=" not in dnb.calls.last.request.url.params["query"]
     assert "language" not in ol.calls.last.request.url.params
+
+
+# --- real responses captured 2026-12-11 (public bibliographic data, DNB = CC0) ---------
+
+
+def test_dnb_live_search_parses():
+    books = parse_dnb_marcxml((FIX / "dnb_live_search.xml").read_bytes())
+    assert books and all(b.title and b.sources == ("dnb",) for b in books)
+    assert any(b.title.startswith("Unterleuten") and "Zeh" in " ".join(b.authors) for b in books)
+    assert any(b.isbn.startswith("978") for b in books)
+    assert all("\x98" not in b.title for b in books)
+
+
+def test_dnb_live_series_volumes_from_partof():
+    books = parse_dnb_marcxml((FIX / "dnb_live_partof.xml").read_bytes())
+    numbered = {b.series_number: b for b in books if b.series_number}
+    assert {"10", "14", "16"} <= set(numbered)
+    assert numbered["14"].title == "Ach du Schreck!"
+    assert numbered["14"].series == "Die Schule der magischen Tiere"
+    assert "1140553771" in numbered["14"].series_ids
+    assert all("\x98" not in b.title and "\x9c" not in b.series for b in books)
+
+
+def test_openlibrary_live_search_parses():
+    books = parse_openlibrary_search(json.loads((FIX / "openlibrary_live_search.json").read_text()))
+    assert [b.title for b in books] == ["Unterleuten", "Unterleuten"]
+    assert books[0].isbn == "9783630874876" and books[0].openlibrary_work == "OL20051146W"
