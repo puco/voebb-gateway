@@ -38,7 +38,7 @@
       <tr>
         <td class="due {{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}">
           {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
-          {% if d is not none %}<span class="muted">({{ _("{n} d", n=d) }})</span>{% endif %}
+          {% if d is not none %}<span class="{{ 'bad' if d < 0 else 'warn' if d == 0 else 'muted' }}">({{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else _("{n} d", n=d) }})</span>{% endif %}
         </td>
         <td class="cover">{% set isbn = covers.get(loan.barcode) %}
           {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>

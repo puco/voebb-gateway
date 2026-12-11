@@ -42,7 +42,7 @@ from voebb import (
 from .config import Settings
 from .notify import Notifier
 from .pickup import Fees, PickupOption, plan_pickup
-from .store import Store, WishlistEntry
+from .store import Store, WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
 
@@ -427,12 +427,24 @@ class VoebbService:
             branches=branches,
         )
 
+    async def wishlist_add_book(
+        self, account: str = "", *, isbn: str = "", title: str = "", author: str = ""
+    ) -> WishlistEntry:
+        """Wish for a book known only from metadata (Discover). The VÖBB record is looked
+        up later by DiscoveryService.resolve_wishlist (one catalogue search)."""
+        if not (isbn or title):
+            raise ValueError("Give an ISBN or a title.")
+        key = pending_key(isbn=isbn, title=title, author=author)
+        return await self.store.wishlist_add(self.resolve(account), key, title=title, author=author)
+
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
         return await self.store.wishlist_remove(self.resolve(account), item_id.strip())
 
     async def wishlist_check(self, entry: WishlistEntry) -> WishlistEntry | None:
         """Check one wishlist item live (or from a fresh cache) and alert on
         'became available'. Called by the poller, one item per tick."""
+        if entry.pending:  # no VÖBB record yet - DiscoveryService.resolve_wishlist finds it
+            return entry
         try:
             fetched = await self.item(entry.item_id)
         except VoebbError as err:

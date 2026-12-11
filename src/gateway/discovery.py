@@ -24,6 +24,7 @@ from voebb import SearchResult, TrafficLimited, VoebbError
 
 from .config import Settings
 from .service import Fetched, VoebbService
+from .store import WishlistEntry
 
 log = logging.getLogger(__name__)
 
@@ -196,6 +197,49 @@ class DiscoveryService:
                     Discovered(book, VoebbAvailability(False, note="not checked (budget cap)"))
                 )
         return out
+
+    # ---------------------------------------------------------------- wishlist
+
+    async def resolve_wishlist(self, entry: WishlistEntry) -> WishlistEntry | None:
+        """Find the VÖBB record for a wish added from metadata (one catalogue search),
+        replace the pending entry with it and check its availability (one item page)."""
+        if not entry.pending:
+            return await self.voebb.wishlist_check(entry)
+        found = await self.find_in_voebb(
+            isbn=entry.pending_isbn, title=entry.title, author=entry.author
+        )
+        store = self.store
+        if found is None or not found.voebb.checked:
+            note = found.voebb.note if found else "VÖBB not checked"
+            _, after = await store.wishlist_record_check(
+                entry.account, entry.item_id, available=None, branches=[], error=note
+            )
+            return after
+        if not found.voebb.matches:
+            _, after = await store.wishlist_record_check(
+                entry.account,
+                entry.item_id,
+                available=None,
+                branches=[],
+                error="not in the VÖBB catalogue yet",
+            )
+            return after
+        best = next((m for m in found.voebb.matches if m.item_id), None)
+        if best is None:
+            return entry
+        real = await store.wishlist_add(
+            entry.account,
+            best.item_id,
+            title=entry.title or best.title,
+            author=entry.author or best.author,
+            note=entry.note,
+            branches=entry.branches,
+        )
+        await store.wishlist_remove(entry.account, entry.item_id)
+        await store.event(
+            "wishlist_found", account=entry.account, item_id=best.item_id, title=real.title
+        )
+        return await self.voebb.wishlist_check(real)
 
     # ---------------------------------------------------------- followed authors
 

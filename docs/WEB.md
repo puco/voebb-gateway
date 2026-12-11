@@ -48,6 +48,15 @@ itself (discovery, token exchange) - not only the browser.
   `VOEBB_ALLOW_RENEW` (per card) is respected; ordering is not offered yet (ROADMAP M4).
 - Logging out clears the gateway session; the Pocket ID session stays (single sign-on).
 
+## Wishlist from Discover
+
+"♡ Wishlist" on a Discover result or book page adds the book for the chosen person without
+asking VÖBB first. The entry starts as a placeholder (`find:<isbn>`, or title + author);
+a background task looks it up right away (one catalogue search, background budget), replaces it
+with the VÖBB record and checks availability (one item page). If VÖBB does not have the book
+yet, the entry says so and the poller's wishlist rotation tries again later - so it also works
+as "tell me when the library gets it".
+
 ## Traffic
 
 Discover searches cost no VÖBB requests (metadata providers, cached 30 days). Opening a book

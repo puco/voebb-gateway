@@ -452,3 +452,68 @@ def test_search_results_show_covers(web):
 def test_favicon_is_public(web):
     r = web.get("/favicon.ico")
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+
+
+def test_overdue_loans_read_as_days_overdue(web):
+    login(web)
+    page = web.get("/web/").text
+    assert "days overdue" in page  # fixture loans are long overdue
+    assert not re.search(r"\(-\d+ d\)", page)  # no negative day counts
+    page = web.get("/web/", headers={"Accept-Language": "sk"}).text
+    assert "dní po termíne" in page
+
+
+def test_status_page_renders(web):
+    login(web)
+    r = web.get("/web/status")
+    assert r.status_code == 200 and "of 50" in r.text  # budget from the throttle
+
+
+def test_wishlist_from_discover_finds_the_voebb_record(web):
+    login(web)
+    token = csrf(web, "/web/discover")
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert 'action="/web/wishlist/book"' in page
+    r = web.post(
+        "/web/wishlist/book",
+        data={
+            "csrf": token,
+            "account": "anna",
+            "isbn": KAFKA.isbn,
+            "title": "Die Verwandlung",
+            "author": "Franz Kafka",
+            "next": "/web/discover?author=Kafka",
+        },
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/web/discover?author=Kafka"
+    # the background lookup swaps the placeholder for the VÖBB record and checks it
+    for _ in range(40):
+        page = web.get("/web/wishlist").text
+        if "/web/item/AK03318824?account=anna" in page:
+            break
+        time.sleep(0.05)
+    assert "/web/item/AK03318824?account=anna" in page
+    assert "looking it up" not in page
+    assert web.fakes["martin"].calls.get("search") == 1  # one catalogue search
+    assert web.fakes["martin"].calls.get("item") == 1  # one availability check
+
+
+def test_wishlist_from_discover_not_in_catalogue(web):
+    login(web)
+    token = csrf(web, "/web/discover")
+    for fake in web.fakes.values():
+        fake.search = _no_results  # type: ignore[method-assign]
+    web.post(
+        "/web/wishlist/book",
+        data={"csrf": token, "account": "anna", "title": "Ganz neues Buch", "author": "X Y"},
+    )
+    for _ in range(40):
+        page = web.get("/web/wishlist").text
+        if "not in the VÖBB catalogue yet" in page:
+            break
+        time.sleep(0.05)
+    assert "Ganz neues Buch" in page and "not in the VÖBB catalogue yet" in page
+
+
+async def _no_results(query, formats=None, limit=20):
+    return []

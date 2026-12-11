@@ -27,7 +27,7 @@ DYNAMIC = {
     "only worth it if you can't go today", "after transport between libraries (days)",
     "return it at the owning branch to avoid the return-transport fee",
     "not one of your preferred branches", "by post/courier (days)",
-    "not checked (budget cap)", "VÖBB not checked: {reason}", "VÖBB lookup failed: {reason}",
+    "not checked (budget cap)", "not in the VÖBB catalogue yet", "VÖBB not checked: {reason}", "VÖBB lookup failed: {reason}",
 }  # fmt: skip
 
 

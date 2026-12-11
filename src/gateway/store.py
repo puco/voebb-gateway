@@ -126,6 +126,26 @@ class WishlistEntry:
     available_since: float | None = None
     last_error: str | None = None
 
+    @property
+    def pending(self) -> bool:
+        """Added from book metadata; the VÖBB record is still to be found (docs/WEB.md)."""
+        return self.item_id.startswith(PENDING_PREFIX)
+
+    @property
+    def pending_isbn(self) -> str:
+        rest = self.item_id.removeprefix(PENDING_PREFIX)
+        return rest if self.pending and rest.isdigit() and len(rest) == 13 else ""
+
+
+PENDING_PREFIX = "find:"
+
+
+def pending_key(isbn: str = "", title: str = "", author: str = "") -> str:
+    """Wishlist key for a book whose VÖBB record is not known yet."""
+    if isbn:
+        return PENDING_PREFIX + isbn
+    return PENDING_PREFIX + " ".join(f"{title}|{author}".casefold().split())[:200]
+
 
 class Store:
     def __init__(self, path: Path, *, default_account: str = "default") -> None:

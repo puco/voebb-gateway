@@ -1,4 +1,6 @@
 {
+ "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ je v zozname želaní ({person}) – hľadá sa vo VÖBB.",
+ "Alert me when VÖBB has it on the shelf": "Upozorniť, keď to bude vo VÖBB na polici",
  "Alert me when available (wishlist)": "Upozorniť, keď bude dostupné (zoznam želaní)",
  "At VÖBB": "Vo VÖBB",
  "Author": "Autor",
@@ -109,6 +111,7 @@
  "console game": "konzolová hra",
  "data as of {when} ({source}, {age} min old)": "stav k {when} ({source}, staré {age} min)",
  "device": "zariadenie",
+ "due today": "vrátiť dnes",
  "dvd": "DVD",
  "e audio": "e-audio",
  "e book": "e-kniha",
@@ -121,6 +124,7 @@
  "invalid form token - reload the page and try again": "Neplatný token formulára – obnov stránku a skús to znova",
  "journal issue": "číslo časopisu",
  "live": "živé",
+ "looking it up in VÖBB…": "hľadá sa vo VÖBB…",
  "media combination": "kombinácia médií",
  "mp3": "MP3",
  "musical instrument": "hudobný nástroj",
@@ -128,6 +132,7 @@
  "none set": "žiadne nastavené",
  "not checked (budget cap)": "neoverené (limit dopytov)",
  "not checked yet": "zatiaľ neoverené",
+ "not in the VÖBB catalogue yet": "zatiaľ nie je v katalógu VÖBB",
  "not on the shelf": "nie je na polici",
  "not one of your preferred branches": "nie je to tvoja obľúbená knižnica",
  "not renewable": "nedá sa predĺžiť",
@@ -159,6 +164,11 @@
   "{n} kníh"
  ],
  "{n} d": "{n} d",
+ "{n} day overdue": [
+  "{n} deň po termíne",
+  "{n} dni po termíne",
+  "{n} dní po termíne"
+ ],
  "{n} loan": [
   "{n} výpožička",
   "{n} výpožičky",

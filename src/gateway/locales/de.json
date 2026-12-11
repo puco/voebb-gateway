@@ -1,4 +1,6 @@
 {
+ "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ ist auf der Merkliste von {person} – wird im VÖBB gesucht.",
+ "Alert me when VÖBB has it on the shelf": "Benachrichtigen, sobald es im VÖBB im Regal steht",
  "Alert me when available (wishlist)": "Benachrichtigen, wenn verfügbar (Merkliste)",
  "At VÖBB": "Im VÖBB",
  "Author": "Autor/in",
@@ -109,6 +111,7 @@
  "console game": "Konsolenspiel",
  "data as of {when} ({source}, {age} min old)": "Stand {when} ({source}, {age} Min. alt)",
  "device": "Gerät",
+ "due today": "heute fällig",
  "dvd": "DVD",
  "e audio": "E-Audio",
  "e book": "E-Book",
@@ -121,6 +124,7 @@
  "invalid form token - reload the page and try again": "Ungültiges Formular-Token – Seite neu laden und erneut versuchen",
  "journal issue": "Zeitschriftenheft",
  "live": "live",
+ "looking it up in VÖBB…": "wird im VÖBB gesucht…",
  "media combination": "Medienkombination",
  "mp3": "MP3",
  "musical instrument": "Musikinstrument",
@@ -128,6 +132,7 @@
  "none set": "keine festgelegt",
  "not checked (budget cap)": "nicht geprüft (Anfragelimit)",
  "not checked yet": "noch nicht geprüft",
+ "not in the VÖBB catalogue yet": "noch nicht im VÖBB-Katalog",
  "not on the shelf": "nicht im Regal",
  "not one of your preferred branches": "keine deiner bevorzugten Bibliotheken",
  "not renewable": "nicht verlängerbar",
@@ -158,6 +163,10 @@
   "{n} Bücher"
  ],
  "{n} d": "{n} T",
+ "{n} day overdue": [
+  "{n} Tag überfällig",
+  "{n} Tage überfällig"
+ ],
  "{n} loan": [
   "{n} Ausleihe",
   "{n} Ausleihen"

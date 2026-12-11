@@ -9,12 +9,14 @@
     <tr><th>{{ _("Title") }}</th><th>{{ _("Status") }}</th><th></th></tr>
     {% for e in entries %}
     <tr>
-      <td class="main"><a href="/web/item/{{ e.item_id }}?account={{ name }}">{{ e.title or e.item_id }}</a>
+      <td class="main">{% if e.pending %}<a href="/web/book?{{ {'isbn': e.pending_isbn, 'title': e.title, 'author': e.author}|urlencode }}">{{ e.title or e.pending_isbn }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
+        {% else %}<a href="/web/item/{{ e.item_id }}?account={{ name }}">{{ e.title or e.item_id }}</a>{% endif %}
         {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}</td>
-      <td>{% if e.available %}<span class="ok">{{ _("available: {branches}", branches=e.available_branches|join(', ')) }}</span>
+      <td>{% if e.pending %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
+          {% elif e.available %}<span class="ok">{{ _("available: {branches}", branches=e.available_branches|join(', ')) }}</span>
           {% elif e.available is none %}<span class="muted">{{ _("not checked yet") }}</span>
           {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
-          {% if e.last_error %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}</td>
+          {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}</td>
       <td class="action"><form class="inline" method="post" action="/web/wishlist/remove">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
         <input type="hidden" name="account" value="{{ name }}"><button>{{ _("Remove") }}</button></form></td>

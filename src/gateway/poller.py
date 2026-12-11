@@ -144,7 +144,9 @@ class Poller:
                 entry = await self.service.store.wishlist_next_due(
                     self.settings.wishlist_recheck_hours * 3600
                 )
-                if entry:
+                if entry and entry.pending and self.discovery:
+                    await self.discovery.resolve_wishlist(entry)  # find its VÖBB record
+                elif entry:
                     await self.service.wishlist_check(entry)
             except TrafficLimited as err:
                 log.info("wishlist check skipped: %s", err)

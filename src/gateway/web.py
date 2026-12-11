@@ -16,6 +16,7 @@ Security model (docs/WEB.md):
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import hmac
 import logging
@@ -35,7 +36,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
-from voebb import Format, TrafficLimited, VoebbError
+from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
 
 from .config import Settings, is_lan_ip
 from .covers import CoverService
@@ -192,6 +193,25 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
         },
         status_code=status,
     )
+
+
+_TASKS: set[asyncio.Task] = set()  # keep references so background tasks are not collected
+
+
+def _start(coro: Awaitable[Any]) -> None:
+    task = asyncio.ensure_future(coro)
+    _TASKS.add(task)
+    task.add_done_callback(_TASKS.discard)
+
+
+async def _resolve_soon(discovery: DiscoveryService, entry: Any) -> None:
+    BACKGROUND.set(True)  # counts against the background share like the poller
+    try:
+        await discovery.resolve_wishlist(entry)
+    except TrafficLimited as err:
+        log.info("wishlist lookup postponed: %s", err)
+    except Exception:
+        log.exception("wishlist lookup failed")
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -602,6 +622,36 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         return RedirectResponse(f"/web/item/{quote(item_id)}?account={quote(name)}", 303)
 
+    @router.post("/wishlist/book", dependencies=[CSRF])
+    @friendly
+    async def wishlist_add_book(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        isbn: Annotated[str, Form()] = "",
+        title: Annotated[str, Form()] = "",
+        author: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/wishlist",
+    ) -> Response:
+        """Wish for a book straight from Discover: its VÖBB record is looked up in the
+        background right away (one catalogue search, background budget)."""
+        name = service.resolve(account)
+        entry = await service.wishlist_add_book(
+            name, isbn=isbn.strip()[:20], title=title[:300], author=author[:200]
+        )
+        _start(_resolve_soon(_discovery(request), entry))
+        flash(
+            request,
+            _(
+                "'{title}' is on {person}'s wishlist - looking it up in VÖBB.",
+                title=title or isbn,
+                person=service.display_name(name),
+            ),
+            "ok",
+        )
+        return RedirectResponse(_safe_next(next), 303)
+
     @router.post("/wishlist/remove", dependencies=[CSRF])
     @friendly
     async def wishlist_remove(
@@ -617,7 +667,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/status", response_class=HTMLResponse)
     @friendly
     async def status(request: Request, user: User, service: Service) -> Response:
-        return render(request, "status.html", status=await service.status())
+        return render(request, "status.html", gateway=await service.status())
 
     return router
 
