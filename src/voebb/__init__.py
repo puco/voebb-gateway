@@ -16,6 +16,7 @@ from .errors import (
     SessionExpired,
     TrafficLimited,
     UnknownItem,
+    UnknownScope,
     VoebbError,
 )
 from .models import (
@@ -58,6 +59,7 @@ __all__ = [
     "ThrottleStats",
     "TrafficLimited",
     "UnknownItem",
+    "UnknownScope",
     "VoebbClient",
     "VoebbError",
 ]

@@ -153,6 +153,18 @@ item page). Other branches are listed nearest first. Branch locations are bundle
 (bookmobiles, school libraries and Adlershof - not in OSM yet - have no distance). The address
 is sent to Nominatim once at startup and the result cached; coordinates avoid even that.
 
+## Games
+
+`/web/games` (menu "Games", on phones under "More"): the console games of your preferred
+libraries from the games index (docs/GAMES.md) – by default only what is **on the shelf**
+now, "All" adds the lent ones; a library picker when several are indexed. Each card shows the
+platform, every indexed library with "on the shelf"/"lent", and ♡ Wishlist (the normal
+wishlist of the person chosen in the picker; ♥ Watching when it is already on it). The page
+costs no VÖBB request; the list is rebuilt weekly in the background, "Rescan" next to a
+library refreshes it now (at most once a day). Without covers (docs/GAMES.md) a card shows a
+console tile. The title opens the item page (2 requests) with copies everywhere and the
+pickup plan – most games can be ordered to another branch.
+
 ## Wishlist from Discover
 
 "♡ Wishlist" on a Discover result or book page adds the book for the chosen person without

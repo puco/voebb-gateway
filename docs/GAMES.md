@@ -1,7 +1,8 @@
 # Console games (Nintendo Switch) – design
 
-Status: **designed, not implemented** – ROADMAP M7. Goal: "which Switch games can I borrow
-right now at my branches?" as a list, plus alerts when a wanted game comes back.
+Status: **built** (2026-12-11) – ROADMAP M7, see "As built" at the end. Goal: "which Switch
+games can I borrow right now at my branches?" as a list, plus alerts when a wanted game comes
+back. The design below is kept for context; where it differs, "As built" wins.
 
 ## What VÖBB gives us
 
@@ -51,10 +52,85 @@ at my branches" (count + list attribute) for a dashboard card.
 Game metadata from book APIs is poor. Claude's own knowledge (genre, age rating, co-op) is enough
 for recommendations; optionally add an open game database later (out of scope for now).
 
-## Open questions (trace first)
+## Open questions (answered in "As built" below)
 
 - Exact platform wording in titles; is there a platform facet besides Medienart?
 - How the branch scope is submitted in the search form (dropdown field name/value).
 - Are games loanable only at the owning branch (no transport/orders)? Check the item page
   and the order flow (M4) – affects whether `plan_pickup` should offer `order_to_branch`.
 - Loan period / renewal rules for games (often shorter).
+
+## As built (2026-12-11)
+
+### What tracing showed (24 requests on 2026-12-11, then ~10 for live checks)
+
+- **Query:** the simple search with a branch scope, then the result list's Medienart facet
+  `Konsolenspiel` (the existing `formats=` filter). `$Select` = the branch's exact dropdown
+  value (e.g. `Pankow: Bibliothek am Wasserturm`). The extended search ("Erweiterte Suche")
+  costs the same and refuses to search without a term, so it brings nothing here.
+- **Scope works:** "Treffer: 132 in Pankow: Bibliothek am Wasserturm"; the result list's
+  availability label refers to that branch (the same title is "Verfügbar" in Karow and
+  "Zurzeit nicht verfügbar" at Wasserturm). So one scan gives on-shelf/lent per branch,
+  without item pages.
+- **Pagination without JS exists:** 22 hits a page; the toolbar's image button
+  "nächster" (`$Toolbar_3`, submitted as `$Toolbar_3.x/.y`) loads the next page (POST +
+  redirect = 2 requests). "zum Ende" (`$Toolbar_4`) behaved like "nächster". On the last page
+  the button gets `disabled` (detected, but not captured live: the test patches a fixture).
+  Sorting buttons exist (`Relevanz`, `Titel`, `Jahr ab-/aufwärts`), not needed.
+- **Platform wording:** the title ends in `[Nintendo Switch]` or `[Nintendo Switch 2]`
+  ("Pikmin 4 : [Nintendo Switch]", "Kukoos : lost pets ; [Nintendo Switch]"). "Nintendo
+  Switch" as a query also finds Switch 2 titles, consoles/Joy-Cons (Medienart `Gerät`, removed
+  by the facet) and collection records ("Konsolenspiele für Nintendo Switch [2]", no bracket
+  → skipped). There is no platform facet; genre (`Genre`), USK and "Systemvoraussetzungen"
+  are on the item page.
+- **Sizes:** Wasserturm 132 console games for "Nintendo Switch", Karow 176 → 6–8 pages,
+  i.e. 15–19 requests per branch scan with `VOEBB_GAME_MAX_PAGES=10` (220 titles).
+- **Item page of a game** (`item_game.html`): copies at ~30 branches; Bestellmöglichkeit
+  "4 Wochen / Max. 10 Ausleihen - Bestellwunsch möglich" (on the shelf) or "… - Vormerkung
+  möglich" (lent), a few "nicht bestellbar". So games are **lent for 4 weeks** and most
+  **can be ordered to another branch** – `plan_pickup` needs no game special case. Return
+  only at the service desk (places.SERVICE_ONLY).
+- **Covers:** result rows link `https://www.voebb.de/vlb/cover/<EAN>/s`. DNB's MVB cover
+  service and Open Library have nothing for game EANs (404). Direct requests to the VÖBB cover
+  URL got 403 (`/m`, without referer) and 404 JSON (`/s`, with referer) – so game covers are
+  **off by default** (`VOEBB_GAME_COVERS_DAILY_REQUESTS=0`); the page shows a console tile.
+  The fetch path (through the throttle, once per title, daily cap) is there to experiment.
+
+### Code
+
+| Where | What |
+|---|---|
+| `voebb.client.VoebbClient.search(…, scope=, max_pages=)` | branch scope (checked against the dropdown → `UnknownScope`), follows "nächster"; an unscoped search on a reused session resets the scope to "Überall suchen" |
+| `VoebbClient.search_scopes()` | the dropdown values (0–1 requests) |
+| `voebb.parsers` | `parse_hit_count`, `parse_scope_options`, `next_page_control`, `split_platform` (`switch`, `switch2`, `ps4`, `ps5`, `xbox_*`, …), `SearchResult.ean` |
+| `gateway.games.GamesService` | branch matching, scans, `list_games`, `refresh`, covers |
+| `gateway.store` (schema v4) | `games` (item_id × branch: title, platform, year, ean, available, label, first/last seen), `game_scans` (per branch: last attempt, last success, hits, complete, error) |
+| poller `_games_loop` | every `VOEBB_GAME_SCAN_INTERVAL_MINUTES` (90) in opening hours: scan **one** due branch (last success older than `VOEBB_GAME_REFRESH_DAYS`=7; a failed one waits a day), background budget |
+| MCP `list_games`, `refresh_games`; REST `GET /api/v1/games`, `POST /api/v1/games/refresh`; web `/web/games` | see MCP_TOOLS.md, WEB.md |
+
+**Which branches:** `VOEBB_GAME_BRANCHES` or, by default, every card's preferred branches,
+matched to the dropdown (same name with umlauts folded → same short name, e.g. KiJuBi → part
+of a name, e.g. "Wasserturm"; a district like "Pankow" means all its branches → most shared
+words), at most `VOEBB_GAME_MAX_BRANCHES` (4). Check the matches on `/web/games` ("Libraries in
+the index"); set `VOEBB_GAME_BRANCHES` when a preferred branch is spelled too differently.
+
+**Platforms:** the index stores every platform it sees; lists show `VOEBB_GAME_PLATFORMS`
+(default `switch`; a Switch 2 owner sets `switch,switch2`). `platform=all` shows everything.
+
+**Removal:** a complete scan (fewer hits than `max_pages × 22`) deletes the branch's titles it
+did not see again; a truncated scan only adds/updates.
+
+**Costs:** per branch and seed query `5 + 2 × (pages − 1)` requests, budget-checked for the
+worst case before starting (`10` pages → 23). 2 branches weekly ≈ 35 requests/week.
+`list_games` and the web page cost nothing; `refresh_games` at most once a day per branch.
+
+**Wishlist:** the ♡ on `/web/games` is the normal wishlist (`POST /web/wishlist`, branches =
+the person's preferred branches), so "tell me when Mario Kart is back" alerts as usual.
+
+### Still open
+
+- Live end-of-list page (disabled "nächster") not captured; detection is tested on a patched
+  fixture, and the loop also stops at the hit count or when a page brings nothing new.
+- Game covers (see above).
+- Whether "Nintendo Switch" misses Switch games catalogued without the platform in the title
+  (none seen); add more `VOEBB_GAME_SEED_QUERIES` if so.

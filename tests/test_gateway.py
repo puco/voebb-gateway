@@ -250,6 +250,8 @@ def test_mcp_initialize_list_and_call(http):
         "renew_loans",
         "wishlist_add",
         "gateway_status",
+        "list_games",
+        "refresh_games",
     } <= set(tools)
     assert tools["renew_loans"]["annotations"]["destructiveHint"] is True
     assert tools["get_account"]["annotations"]["readOnlyHint"] is True

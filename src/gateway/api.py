@@ -31,6 +31,7 @@ from voebb import (
 )
 
 from .discovery import Discovered, DiscoveryService
+from .games import GamesService
 from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
 router = APIRouter(prefix="/api/v1")
@@ -197,6 +198,39 @@ async def item(item_id: str, service: Service, refresh: bool = False) -> dict:
         "item": to_jsonable_python(fetched.data),
         "available_branches": fetched.data.available_branches,
     }
+
+
+# ---------------------------------------------------------------------- games
+
+
+def get_games(request: Request) -> GamesService:
+    return request.app.state.games
+
+
+Games = Annotated[GamesService, Depends(get_games)]
+
+
+@router.get("/games")
+async def games(
+    games: Games,
+    platform: Annotated[str, Query(description="switch, switch2, …; empty = configured")] = "",
+    available: bool = True,
+    branch: str = "",
+) -> dict:
+    """Games index of the household's branches (docs/GAMES.md). No VÖBB request -
+    HA sensor: state = count, attribute games = titles."""
+    index = await games.list_games(platform, available_only=available, branch=branch)
+    return {"count": len(index["games"]), **index}
+
+
+class GamesRefresh(BaseModel):
+    branch: str = ""
+
+
+@router.post("/games/refresh")
+async def games_refresh(body: GamesRefresh, games: Games) -> dict:
+    """Rescan one branch live (at most once a day per branch)."""
+    return await games.refresh(body.branch)
 
 
 # ------------------------------------------------------------------- wishlist

@@ -42,6 +42,10 @@ class UnknownItem(VoebbError):
     """A barcode passed to renew() is not among the account's current loans."""
 
 
+class UnknownScope(VoebbError):
+    """A search scope (branch) that is not in the start page's dropdown."""
+
+
 class TrafficLimited(VoebbError):
     """Base for refusals by our own traffic guard (no request was sent)."""
 

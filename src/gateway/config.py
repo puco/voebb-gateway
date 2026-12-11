@@ -213,6 +213,27 @@ class Settings(BaseSettings):
     covers_enabled: bool = True
     covers_voebb_daily_requests: int = 20  # exact-edition matching; 0 = metadata covers only
     covers_recheck_days: int = 30
+    # --- console games index (docs/GAMES.md) ------------------------------------------
+    games_enabled: bool = True  # weekly background scan of the game branches
+    # Platforms kept in the index: switch, switch2, ps4, ps5, xbox_one, xbox_series, ...
+    # A Switch / Switch OLED / Lite only plays "switch"; a Switch 2 plays both.
+    game_platforms: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["switch"])
+    # Free-text queries per branch (with Medienart = Konsolenspiel); "Nintendo Switch" also
+    # finds the Switch 2 titles. Each query costs 5 requests + 2 per further result page.
+    game_seed_queries: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["Nintendo Switch"]
+    )
+    # Branches to index: VÖBB branch names or parts of them; empty = every card's
+    # preferred branches (matched against VÖBB's search-scope list)
+    game_branches: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    game_max_branches: int = 4
+    game_max_pages: int = 10  # 22 titles a page
+    game_refresh_days: float = 7.0  # background rescan of a branch after this
+    game_scan_interval_minutes: int = 90  # at most one branch scan per interval
+    # Cover images from voebb.de (/vlb/cover/<ean>, once per title). Off: on 2026-12-11 direct
+    # requests got 404/403 even for covers the result list shows (docs/GAMES.md).
+    game_covers_daily_requests: int = 0
+
     # --- distances to the branches (docs/WEB.md) -----------------------------------
     home_address: str = ""  # geocoded once via OpenStreetMap Nominatim
     home_coords: str = ""  # "52.52,13.40" - wins over home_address, no lookup  # retry an unmatched loan's exact lookup after this
@@ -220,7 +241,14 @@ class Settings(BaseSettings):
     _account_configs: dict[str, AccountConfig] = PrivateAttr(default_factory=dict)
 
     @field_validator(
-        "public_hosts", "active_weekdays", "preferred_branches", "accounts", mode="before"
+        "public_hosts",
+        "active_weekdays",
+        "preferred_branches",
+        "accounts",
+        "game_platforms",
+        "game_seed_queries",
+        "game_branches",
+        mode="before",
     )
     @classmethod
     def _split_list(cls, value: object) -> object:

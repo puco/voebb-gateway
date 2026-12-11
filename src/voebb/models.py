@@ -52,6 +52,7 @@ class SearchResult:
     cover_url: str = ""
     url: str = ""  # permalink to the item page
     isbn: str = ""  # ISBN-13, taken from the cover URL (/vlb/cover/<isbn>/s) - free, no request
+    ean: str = ""  # EAN-13 from the cover URL for non-books (games, DVDs); "" when none
 
 
 @dataclass(frozen=True, slots=True)

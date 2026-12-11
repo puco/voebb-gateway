@@ -47,7 +47,9 @@ from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
 from . import hours
 from .config import Settings, is_lan_ip
 from .covers import CoverService
+from .covers import _sniff as sniff_image
 from .discovery import DiscoveryService
+from .games import GamesService, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
@@ -179,6 +181,13 @@ def _places(request: Request) -> Places:
             _service(request).settings, _service(request).store, branches={}
         )
     return places
+
+
+def _games(request: Request) -> GamesService:
+    games = getattr(request.app.state, "games", None)
+    if games is None:  # apps built without create_app's wiring (tests)
+        games = request.app.state.games = GamesService(_service(request))
+    return games
 
 
 def _covers(request: Request) -> CoverService | None:
@@ -1170,6 +1179,72 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "ok",
         )
         return RedirectResponse(_safe_next(next), 303)
+
+    # ------------------------------------------------- games (docs/GAMES.md)
+
+    @router.get("/games", response_class=HTMLResponse)
+    @friendly
+    async def games_page(
+        request: Request,
+        user: User,
+        service: Service,
+        branch: str = "",
+        platform: str = "",
+        all: str = "",
+    ) -> Response:
+        games = _games(request)
+        show_all = bool(all)
+        index = await games.list_games(platform, available_only=not show_all, branch=branch)
+        if branch:  # the branch list in the header always shows every indexed library
+            index["branches"] = (await games.list_games(platform))["branches"]
+        for b in index["branches"]:
+            b["ago"] = _ago(b["scanned_ts"]) if b.get("scanned_ts") else ""
+        who = _who(request, service)
+        wished = {e.item_id for e in await service.wishlist(who)}
+        configured = list(service.settings.game_platforms)
+        platforms = [(c, platform_label(c)) for c in configured]
+        shown = [platform] if platform else configured
+        return render(
+            request,
+            "games.html",
+            index=index,
+            branch=branch,
+            platform=platform,
+            platforms=platforms,
+            platform_names=", ".join(platform_label(c) for c in shown),
+            show_all=show_all,
+            wished=wished,
+            covers={g["ean"] for g in index["games"] if g["ean"] and games.has_cover(g["ean"])},
+        )
+
+    @router.get("/game-cover/{ean}")
+    async def game_cover(request: Request, user: User, ean: str) -> Response:
+        data = _games(request).cover(ean)
+        if data is None:
+            return Response(PLACEHOLDER, media_type="image/svg+xml", headers=NO_COVER_CACHE)
+        return Response(data, media_type=sniff_image(data), headers=COVER_CACHE)
+
+    @router.post("/games/refresh", dependencies=[CSRF])
+    @friendly
+    async def games_refresh(
+        request: Request, user: User, branch: Annotated[str, Form()] = ""
+    ) -> Response:
+        try:
+            result = await _games(request).refresh(branch)
+        except (ActionNotAllowed, TrafficLimited) as err:
+            flash(request, _("Not rescanned: {reason}", reason=err), "warn")
+        else:
+            flash(
+                request,
+                ngettext(
+                    "{branch}: {n} game found.",
+                    "{branch}: {n} games found.",
+                    result["games"],
+                    branch=short_name(result["branch"]),
+                ),
+                "ok",
+            )
+        return RedirectResponse(f"/web/games?{urlencode({'branch': branch})}", 303)
 
     @router.get("/libraries", response_class=HTMLResponse)
     async def libraries(

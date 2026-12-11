@@ -9,6 +9,9 @@
 * covers: after each account poll, ISBNs for new loans via metadata (free), then a few
   exact-edition matches via VÖBB (``covers_voebb_daily_requests``), images prefetched.
 * new releases: weekly, titles by followed authors (DNB/Open Library), VÖBB checks capped.
+* games: one branch scan per tick (every ``game_scan_interval_minutes``, in opening hours)
+  when its last scan is older than ``game_refresh_days``, then a few game covers
+  (docs/GAMES.md).
 * canary: daily, one known search + one known item page (~5 requests) so a VÖBB layout
   change raises an alert before anyone needs the gateway.
 * housekeeping: log out idle sessions, purge very old cache rows.
@@ -29,6 +32,7 @@ from voebb.throttle import BERLIN
 from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
+from .games import GamesService
 from .service import VoebbService
 
 log = logging.getLogger(__name__)
@@ -70,11 +74,13 @@ class Poller:
         settings: Settings,
         discovery: DiscoveryService | None = None,
         covers: CoverService | None = None,
+        games: GamesService | None = None,
     ) -> None:
         self.service = service
         self.settings = settings
         self.discovery = discovery
         self.covers = covers
+        self.games = games
         self._tasks: list[asyncio.Task] = []
         self._due_alerted: set[str] = set()
 
@@ -89,6 +95,8 @@ class Poller:
             loops.append(self._new_releases_loop())
         if self.settings.canary_enabled:
             loops.append(self._canary_loop())
+        if self.games and self.settings.games_enabled:
+            loops.append(self._games_loop())
         self._tasks = [asyncio.create_task(loop) for loop in loops]
 
     async def stop(self) -> None:
@@ -175,6 +183,20 @@ class Poller:
                     log.info("new-release check: %d new title(s)", len(found))
             except Exception:
                 log.exception("new-release check crashed")
+
+    async def _games_loop(self) -> None:
+        """Weekly games index: at most one branch per tick, so the scans of several
+        branches spread over the day instead of bursting."""
+        BACKGROUND.set(True)
+        interval = self.settings.game_scan_interval_minutes * 60
+        await asyncio.sleep(min(interval, 600))  # let the app settle after a restart
+        while True:
+            if in_active_window(datetime.now(BERLIN), self.settings) and self.games:
+                try:
+                    await self.games.background_tick()
+                except Exception:
+                    log.exception("games scan crashed")
+            await asyncio.sleep(interval)
 
     async def _canary_loop(self) -> None:
         BACKGROUND.set(True)

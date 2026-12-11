@@ -8,7 +8,7 @@ import httpx
 import pytest
 import respx
 
-from voebb import AuthError, Credentials, NetworkError, VoebbClient
+from voebb import AuthError, Credentials, Format, NetworkError, UnknownScope, VoebbClient
 from voebb.session import START_URL
 
 from .conftest import APP_URL, BASE, html
@@ -145,3 +145,60 @@ async def test_search_returns_parsed_hits(throttle):
 
 async def _instant(_: float) -> None:
     return None
+
+
+WASSERTURM = "Pankow: Bibliothek am Wasserturm"
+
+
+@respx.mock
+async def test_scoped_game_search_follows_next_page(throttle):
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    posts = respx.post(APP_URL).mock(
+        side_effect=[
+            page("games_switch.html"),  # search
+            page("games_switch.html"),  # Medienart filter
+            page("games_switch_p2.html"),  # 'nächster'
+        ]
+    )
+    results = await client.search(
+        "Nintendo Switch", [Format.CONSOLE_GAME], limit=100, scope=WASSERTURM, max_pages=2
+    )
+    assert [r.position for r in results] == list(range(1, 45))
+    search, filtering, nxt = (dict(form_of(c.request)) for c in posts.calls)
+    assert search["$Select"] == WASSERTURM
+    assert search["$Autosuggest"] == "Nintendo Switch"
+    assert "$CbTree_text" in filtering
+    assert nxt["$Toolbar_3.x"] and nxt["$Toolbar_3.y"]
+    assert throttle.stats().used == 4  # start + 3 POSTs (redirects not mocked)
+
+    # the result page keeps the scope selected: an unscoped search resets it to "all"
+    posts.side_effect = [page("search.html")]
+    await client.search("Kafka")
+    assert dict(form_of(posts.calls.last.request))["$Select"] == "Überall suchen"
+
+
+@respx.mock
+async def test_unknown_scope_is_refused_before_searching(throttle):
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    posts = respx.post(APP_URL).mock(return_value=page("games_switch.html"))
+    with pytest.raises(UnknownScope):
+        await client.search("Nintendo Switch", scope="Atlantis: Bibliothek")
+    assert not posts.called
+    assert WASSERTURM in await client.search_scopes()  # reuses the open start page
+    assert throttle.stats().used == 1
+
+
+@respx.mock
+async def test_cover_image(throttle):
+    client = VoebbClient(throttle)
+    jpeg = b"\xff\xd8\xff" + b"0" * 2000
+    respx.get(f"{BASE}/vlb/cover/5056635612175/s").mock(
+        return_value=httpx.Response(200, content=jpeg, headers={"content-type": "image/jpeg"})
+    )
+    respx.get(f"{BASE}/vlb/cover/0000000000000/s").mock(return_value=httpx.Response(404))
+    assert await client.cover_image("5056635612175") == (jpeg, "image/jpeg")
+    assert await client.cover_image("0000000000000") is None
+    assert throttle.stats().consecutive_failures == 0
+    assert throttle.stats().used == 2

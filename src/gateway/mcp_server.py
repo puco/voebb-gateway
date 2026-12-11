@@ -15,6 +15,7 @@ Design rules for tools (keep them when adding new ones):
 import functools
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
@@ -36,6 +37,7 @@ from voebb import (
 )
 
 from .discovery import Discovered, DiscoveryService
+from .games import GamesService
 from .service import ActionNotAllowed, VoebbService
 
 INSTRUCTIONS = """\
@@ -65,6 +67,8 @@ How to use it well:
   branch, reserve, home delivery) with VÖBB fees. Fees are charged even if the book is
   never collected - always show the fee and get an explicit yes before
   order_item(dry_run=false).
+- Console games ("which Switch games can we borrow?"): list_games answers from the games
+  index of the household's branches (0 requests). refresh_games only on explicit request.
 - renew_loans changes the real library account. Always call it with dry_run=true first,
   show the user which items can be renewed, and only call dry_run=false after the user
   confirms.
@@ -148,7 +152,11 @@ def _discovered(d: Discovered) -> dict:
     }
 
 
-def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) -> FastMCP:
+def build_mcp(
+    service: VoebbService,
+    discovery: DiscoveryService | None = None,
+    games: GamesService | None = None,
+) -> FastMCP:
     mcp = FastMCP("voebb", instructions=INSTRUCTIONS, version="0.1.0")
     names = service.account_names
     default = service.settings.default_account
@@ -391,6 +399,10 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
     if discovery is not None:
         _register_discovery(mcp, discovery, Account)
 
+    # -------------------------------------------------------------------- games
+
+    _register_games(mcp, games or GamesService(service))
+
     # ------------------------------------------------------------------- status
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
@@ -400,6 +412,75 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
         return _dump(await service.status())
 
     return mcp
+
+
+def _games_as_of(index: dict) -> str:
+    if not index["as_of"]:
+        return "games index is empty - no branch scanned yet (refresh_games starts one)"
+    when = datetime.fromisoformat(index["as_of"])
+    minutes = int((datetime.now(UTC) - when).total_seconds() // 60)
+    local = when.astimezone().strftime("%Y-%m-%d %H:%M")
+    return f"games index as of {local} (oldest branch scan, {minutes // 60} h old)"
+
+
+def _register_games(mcp: FastMCP, games: GamesService) -> None:
+    Platform = Annotated[
+        str,
+        Field(
+            description="switch (Switch 1 / OLED / Lite), switch2, ps5, ps4, …; "
+            "'' = the household's configured platforms, 'all' = any"
+        ),
+    ]
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    @_friendly
+    async def list_games(
+        platform: Platform = "",
+        available_only: bool = True,
+        branch: Annotated[
+            str, Field(description="Only this branch (name or part of it); '' = all indexed")
+        ] = "",
+        limit: Annotated[int, Field(ge=1, le=200)] = 60,
+    ) -> dict:
+        """Console games (Nintendo Switch by default) at the household's preferred
+        branches, from the gateway's games index: title, platform, and per branch whether
+        it is on the shelf. No live request - the index is rescanned weekly in the
+        background; say how old it is (as_of). Games are lent for 4 weeks at the service
+        desk; most can be ordered to another branch (plan_pickup)."""
+        index = await games.list_games(platform, available_only=available_only, branch=branch)
+        items = [
+            {
+                "item_id": g["item_id"],
+                "title": g["title"],
+                "platform": g["platform"],
+                "year": g["year"],
+                "available_at": [b["short"] for b in g["branches"] if b["available"]],
+                "lent_at": [b["short"] for b in g["branches"] if b["available"] is False],
+            }
+            for g in index["games"]
+        ]
+        return {
+            "as_of": _games_as_of(index),
+            "count": len(items),
+            "games": items[:limit],
+            "truncated": len(items) > limit,
+            "branches": index["branches"],
+        }
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, openWorldHint=True, idempotentHint=True
+        )
+    )
+    @_friendly
+    async def refresh_games(
+        branch: Annotated[
+            str, Field(description="Branch to rescan (name or part of it); '' = the stalest")
+        ] = "",
+    ) -> dict:
+        """Rescan one branch's games live (~5-25 VÖBB requests, at most once a day per
+        branch). Only when the user explicitly wants fresher data than list_games has."""
+        return await games.refresh(branch)
 
 
 def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any) -> None:

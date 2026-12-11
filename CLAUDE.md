@@ -34,6 +34,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/gateway/mcp_auth.py` | Optional OAuth for `/mcp`: FastMCP OIDC proxy → Pocket ID, group check (docs/DEPLOYMENT.md §6) | config |
 | `src/gateway/api.py` | REST for HA (thin) | service |
 | `src/gateway/web.py`, `templates/` | Household web app, OIDC login (docs/WEB.md) | service |
+| `src/gateway/games.py` | Games index: branch-scoped scans, `list_games` (docs/GAMES.md) | service |
 | `src/gateway/covers.py` | Loan covers: metadata ISBN + exact VÖBB match, image cache (docs/COVERS.md) | service, discovery |
 | `src/gateway/poller.py` | Background polling (marked BACKGROUND) | service |
 | `tests/fixtures/adis/` | Real, anonymised VÖBB pages | |
@@ -88,8 +89,8 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 See `docs/ROADMAP.md`. Order of work:
 
 1. **M2 deploy** – image published to ghcr on every push to main; homelab runbook in docs/DEPLOYMENT.md (ROADMAP M2).
-2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),
-   M7 Switch games list (docs/GAMES.md).
+2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md).
+   M7 games index is built (docs/GAMES.md "As built"); game covers still open.
 
 Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.order`,
 `VoebbClient.reservations`.

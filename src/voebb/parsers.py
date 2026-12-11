@@ -27,6 +27,7 @@ _RENEWALS_RE = re.compile(r"(?P<n>\d+)\s+Verlängerung")
 _RENEWAL_BLOCKED = ("nicht möglich", "nicht verlängerbar", "Heute verlängert")
 _FACET_COUNT = re.compile(r"\s*\(\d+\)$")
 _COVER_ISBN = re.compile(r"/cover/(97[89]\d{10})(?:/|$)")
+_COVER_EAN = re.compile(r"/cover/(\d{13})(?:/|$)")
 _FORMAT_FACET_LABELS = {Format.BOOK: "Buch (Print)", Format.DEVICE: "Gerät (Laptop u.a.)"}
 
 
@@ -196,6 +197,7 @@ def parse_search_results(soup: BeautifulSoup) -> list[SearchResult]:
         availability = attr(avail_icon, "alt") or attr(avail_icon, "title")
         cover_url = attr(cover, "data-src") or attr(cover, "src")
         isbn_match = _COVER_ISBN.search(cover_url)
+        ean_match = _COVER_EAN.search(cover_url)
         results.append(
             SearchResult(
                 position=int(number) if number.isdigit() else index,
@@ -210,9 +212,84 @@ def parse_search_results(soup: BeautifulSoup) -> list[SearchResult]:
                 cover_url=cover_url,
                 url=attr(link, "href") if isinstance(link, Tag) else "",
                 isbn=isbn_match.group(1) if isbn_match else "",
+                ean=ean_match.group(1) if ean_match and not isbn_match else "",
             )
         )
     return results
+
+
+_HITS = re.compile(r"Treffer:\s*(?P<n>\d+)")
+_NO_SCOPE = {"bitte auswählen"}
+NEXT_PAGE_TITLE = "nächster"
+
+
+def parse_hit_count(soup: BeautifulSoup) -> int | None:
+    """'Treffer: 132 in Pankow: …' above the result list; None when absent."""
+    if (node := soup.find(string=_HITS)) and (m := _HITS.search(str(node))):
+        return int(m["n"])
+    return None
+
+
+def parse_scope_options(soup: BeautifulSoup) -> list[str]:
+    """Values of the search box's scope dropdown ('Überall suchen', 'Bibliotheksbestand',
+    'Pankow: Bibliothek am Wasserturm', …), in page order."""
+    box = soup.find(attrs={"name": "$Autosuggest"})
+    select = box.find_next("select") if isinstance(box, Tag) else None
+    if not isinstance(select, Tag):
+        select = soup.find("select", attrs={"name": "$Select"})
+    if not isinstance(select, Tag):
+        return []
+    values = []
+    for option in select.find_all("option"):
+        value = attr(option, "value") or _text(option)
+        if value and value.casefold() not in _NO_SCOPE:
+            values.append(value)
+    return values
+
+
+def next_page_control(soup: BeautifulSoup) -> str | None:
+    """Name of the enabled 'nächster' toolbar image button of a result list, or None on
+    the last page. A browser submits it as ``<name>.x`` / ``<name>.y`` - no JS needed."""
+    for button in soup.select("input[type=image]"):
+        label = (attr(button, "title") or attr(button, "alt")).strip().casefold()
+        if label == NEXT_PAGE_TITLE:
+            if button.has_attr("disabled") or "toolbar_img_dis" in (button.get("class") or []):
+                return None
+            return attr(button, "name") or None
+    return None
+
+
+# Platform marker in console game titles: "Pikmin 4 : [Nintendo Switch]",
+# "Splatoon raiders : [Nintendo Switch 2]". Most specific first.
+PLATFORMS: tuple[tuple[str, str], ...] = (
+    ("nintendo switch 2", "switch2"),
+    ("nintendo switch", "switch"),
+    ("playstation 5", "ps5"),
+    ("playstation 4", "ps4"),
+    ("xbox series", "xbox_series"),
+    ("xbox one", "xbox_one"),
+    ("nintendo wii u", "wii_u"),
+    ("nintendo wii", "wii"),
+    ("nintendo 3ds", "3ds"),
+)
+_BRACKET = re.compile(r"\[(?P<label>[^\]]+)\]")
+
+
+def split_platform(title: str) -> tuple[str, str]:
+    """('Pikmin 4', 'switch') from 'Pikmin 4 : [Nintendo Switch]'.
+
+    The platform is the bracketed part naming a known console; ('<title>', '') when
+    there is none (e.g. collection records like 'Konsolenspiele für Nintendo Switch').
+    """
+    for match in _BRACKET.finditer(title):
+        label = " ".join(match["label"].casefold().split())
+        code = next((c for name, c in PLATFORMS if label.startswith(name)), "")
+        if code:
+            rest = title[: match.start()] + title[match.end() :]
+            rest = re.sub(r"\s*[:;]\s*$", "", rest.strip())
+            rest = re.sub(r"\s*[:;]\s*[:;]\s*", " : ", rest)
+            return " ".join(rest.split()), code
+    return title, ""
 
 
 def format_checkbox_ids(soup: BeautifulSoup, formats: Iterable[Format]) -> list[str]:
