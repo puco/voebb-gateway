@@ -32,6 +32,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/gateway/mcp_server.py` | MCP tools (thin) | service |
 | `src/gateway/api.py` | REST for HA (thin) | service |
 | `src/gateway/web.py`, `templates/` | Household web app, OIDC login (docs/WEB.md) | service |
+| `src/gateway/covers.py` | Loan covers: metadata ISBN + exact VÖBB match, image cache (docs/COVERS.md) | service, discovery |
 | `src/gateway/poller.py` | Background polling (marked BACKGROUND) | service |
 | `tests/fixtures/adis/` | Real, anonymised VÖBB pages | |
 

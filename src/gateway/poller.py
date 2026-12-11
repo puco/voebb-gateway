@@ -6,6 +6,8 @@
 * wishlist: ONE item per tick (default every 20 min), only during branch
   opening hours, oldest check first, each item at most every N hours. This
   spreads requests evenly instead of bursting through the list.
+* covers: after each account poll, ISBNs for new loans via metadata (free), then a few
+  exact-edition matches via VÖBB (``covers_voebb_daily_requests``), images prefetched.
 * new releases: weekly, titles by followed authors (DNB/Open Library), VÖBB checks capped.
 * housekeeping: log out idle sessions, purge very old cache rows.
 
@@ -23,6 +25,7 @@ from voebb import BACKGROUND, TrafficLimited, VoebbError
 from voebb.throttle import BERLIN
 
 from .config import Settings
+from .covers import CoverService
 from .discovery import DiscoveryService
 from .service import VoebbService
 
@@ -60,11 +63,16 @@ def in_active_window(now: datetime, settings: Settings) -> bool:
 
 class Poller:
     def __init__(
-        self, service: VoebbService, settings: Settings, discovery: DiscoveryService | None = None
+        self,
+        service: VoebbService,
+        settings: Settings,
+        discovery: DiscoveryService | None = None,
+        covers: CoverService | None = None,
     ) -> None:
         self.service = service
         self.settings = settings
         self.discovery = discovery
+        self.covers = covers
         self._tasks: list[asyncio.Task] = []
         self._due_alerted: set[str] = set()
 
@@ -109,6 +117,21 @@ class Poller:
         finally:
             with contextlib.suppress(Exception):
                 await self.service.client_for(name).logout_if_idle(0)
+        await self.update_covers(name)
+
+    async def update_covers(self, account: str) -> None:
+        """After a poll: covers via metadata (free), then exact editions (capped VÖBB)."""
+        if not (self.covers and self.settings.covers_enabled):
+            return
+        try:
+            loans = (await self.service.account(account)).data.loans  # cached, no request
+            await self.covers.resolve_metadata(loans)
+            pinned = await self.covers.resolve_exact(loans)
+            await self.covers.prefetch_images(loans)
+            if pinned:
+                log.info("covers (%s): %d loan(s) matched to their exact edition", account, pinned)
+        except Exception:
+            log.exception("cover update (%s) crashed", account)
 
     async def _wishlist_loop(self) -> None:
         BACKGROUND.set(True)

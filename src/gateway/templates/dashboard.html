@@ -32,7 +32,7 @@
     </p>
     {% if p.loans %}
     <div class="table-wrap"><table>
-      <tr><th>Due</th><th>Title</th><th>Branch</th><th class="num">Renewed</th></tr>
+      <tr><th>Due</th><th class="cover"></th><th>Title</th><th>Branch</th><th class="num">Renewed</th></tr>
       {% for loan in p.loans %}
       {% set d = loan.days_left %}
       <tr>
@@ -40,6 +40,9 @@
           {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
           {% if d is not none %}<span class="muted">({{ d }} d)</span>{% endif %}
         </td>
+        <td class="cover">{% set isbn = covers.get(loan.barcode) %}
+          {%- if isbn %}<a href="/web/cover/{{ isbn }}" target="_blank"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
+          {%- else %}<span class="nocover"></span>{% endif %}</td>
         <td>{{ loan.title }}{% if loan.author %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
           {% if loan.renewal_blocked %}<br><span class="warn">cannot be renewed</span>{% endif %}</td>
         <td class="muted">{{ loan.library }}</td>

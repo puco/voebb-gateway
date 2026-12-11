@@ -38,6 +38,7 @@ from books import ProviderError
 from voebb import Format, TrafficLimited, VoebbError
 
 from .config import Settings
+from .covers import CoverService
 from .service import ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
@@ -54,6 +55,19 @@ class LoginRequired(Exception):
 
 def _service(request: Request) -> VoebbService:
     return request.app.state.service
+
+
+def _covers(request: Request) -> CoverService | None:
+    return getattr(request.app.state, "covers", None)
+
+
+COVER_CACHE = {"Cache-Control": "private, max-age=2592000, immutable"}
+NO_COVER_CACHE = {"Cache-Control": "private, max-age=3600"}
+PLACEHOLDER = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 60">'
+    b'<rect width="40" height="60" rx="3" fill="#98a2b3" opacity=".25"/>'
+    b'<path d="M12 18h16M12 24h16M12 30h10" stroke="#98a2b3" stroke-width="2"/></svg>'
+)
 
 
 def current_user(request: Request) -> dict[str, Any]:
@@ -228,7 +242,21 @@ def build_router(settings: Settings, oauth: OAuth) -> APIRouter:
                     ),
                 )
             people.append(entry)
-        return render(request, "dashboard.html", people=people)
+        covers: dict[str, str] = {}
+        if service.settings.covers_enabled and (cover_service := _covers(request)):
+            loans = [loan for p in people for loan in p.get("loans", [])]
+            covers = await cover_service.isbns_for(loans)
+            if len(covers) < len([loan for loan in loans if loan.barcode]):
+                cover_service.kick(loans)  # metadata only, never VÖBB; shows on next load
+        return render(request, "dashboard.html", people=people, covers=covers)
+
+    @router.get("/cover/{isbn}")
+    async def cover(request: Request, user: User, isbn: str) -> Response:
+        found = await cover_service.image(isbn) if (cover_service := _covers(request)) else None
+        if found is None:
+            return Response(PLACEHOLDER, media_type="image/svg+xml", headers=NO_COVER_CACHE)
+        data, content_type = found
+        return Response(data, media_type=content_type, headers=COVER_CACHE)
 
     @router.post("/refresh", dependencies=[CSRF])
     @friendly

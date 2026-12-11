@@ -1,6 +1,6 @@
 # Web app (household dashboard)
 
-`https://<your-host>/web/` - loans of every card, renewals (check first, then confirm),
+`https://<your-host>/web/` - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, wishlists, gateway status.
 Server-rendered (Jinja2, no JavaScript build), served by the same container as `/mcp` and
 `/api`. Code: `src/gateway/web.py`, templates in `src/gateway/templates/`.

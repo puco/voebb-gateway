@@ -22,12 +22,13 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from books import BookLookup, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
+from books import BookLookup, CoverFetcher, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
 from voebb import Credentials, Throttle, VoebbClient
 
 from .api import install_error_handlers, router
 from .auth import BearerAuthMiddleware
 from .config import Settings
+from .covers import CoverService
 from .discovery import DiscoveryService
 from .mcp_server import build_mcp
 from .notify import Notifier
@@ -106,18 +107,32 @@ def build_lookup(settings: Settings) -> BookLookup:
     return BookLookup(providers)
 
 
+def build_covers(
+    settings: Settings, service: VoebbService, discovery: DiscoveryService
+) -> CoverService:
+    fetcher = CoverFetcher(
+        user_agent=settings.user_agent,
+        limiter=RateLimiter(
+            settings.metadata_min_interval_seconds, daily_cap=settings.metadata_daily_cap
+        ),
+    )
+    return CoverService(settings, service, discovery, fetcher)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     service: VoebbService | None = None,
     discovery: DiscoveryService | None = None,
     oauth: Any = None,
+    covers: CoverService | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     token = settings.api_token.get_secret_value()
     service = service or build_service(settings)
     discovery = discovery or DiscoveryService(settings, service, build_lookup(settings))
-    poller = Poller(service, settings, discovery)
+    covers = covers or build_covers(settings, service, discovery)
+    poller = Poller(service, settings, discovery, covers)
 
     mcp = build_mcp(service, discovery)
     mcp_app = mcp.http_app(
@@ -146,6 +161,7 @@ def create_app(
                 await poller.stop()
         for client in service.all_clients():
             await client.aclose()
+        await covers.aclose()
         await discovery.aclose()
         await service.notifier.aclose()
         await service.store.close()
@@ -154,6 +170,7 @@ def create_app(
     app.state.service = service
     app.state.discovery = discovery
     app.state.poller = poller
+    app.state.covers = covers
 
     @app.get("/", include_in_schema=False)
     async def root() -> Response:

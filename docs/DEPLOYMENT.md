@@ -11,13 +11,13 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 | Process | one ASGI server (uvicorn) as uid **10001**, non-root, `python -m gateway` |
 | Port | **8080/tcp** HTTP (change with `VOEBB_PORT`). No TLS inside - terminate TLS in the tunnel / reverse proxy. |
 | Health | `GET /healthz` → 200 `{"ok":true,...}`, no auth. Built-in Docker `HEALTHCHECK` every 60 s. |
-| State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`). Must be writable by uid 10001. Back it up. |
+| State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`, `covers/` image cache - a few MB). Must be writable by uid 10001. Back it up. |
 | Replicas | **exactly 1.** Never scale out or run blue/green side by side: the request budget towards voebb.de and the SQLite file are per instance - two instances double the traffic to the library and race on the database. |
 | Resources | ~115 MiB RAM idle, negligible CPU. 256 MiB limit is plenty. |
 | Shutdown | SIGTERM → graceful stop in < 1 s. |
 | Restarts | safe at any time (cache, wishlist and budget state are on `/data`). |
 | Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secret, web session secret. |
-| Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `openlibrary.org`, optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
+| Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `portal.dnb.de` (covers), `openlibrary.org`, `covers.openlibrary.org`, optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
 | Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. |
 | Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token is the gate there. `/web` has its own OIDC login. |
 | Clock / TZ | none needed; schedules use Europe/Berlin internally. |
@@ -74,6 +74,7 @@ startup and exits with a clear message (never echoing secrets) when something is
 | `VOEBB_HA_WEBHOOK_URL`, `VOEBB_NTFY_URL` | optional | notifications |
 | `VOEBB_POLLER_ENABLED` | default `true` | background account polls (07:40/18:20, staggered per card) and wishlist checks |
 | `VOEBB_DAILY_BUDGET` | default 300 | max requests/day to voebb.de for the whole household |
+| `VOEBB_COVERS_VOEBB_DAILY_REQUESTS` | default 20 | loan covers: VÖBB requests/day for exact-edition matching, see [COVERS.md](COVERS.md) |
 | `VOEBB_ALLOW_ORDER` | default `false` | orders cost money; keep off (ordering is not implemented yet) |
 
 ## 4. Public access

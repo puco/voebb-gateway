@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import re
+import time
 
 import pytest
 from fastapi.testclient import TestClient
 from starlette.responses import RedirectResponse
 
+from books import BookInfo, Cover
 from gateway.app import build_service, create_app
 from gateway.config import ConfigError, Settings
+from gateway.covers import CoverService
 from voebb import Throttle
 
 from .test_accounts import ENV
+from .test_covers import ISBN, JPEG, FakeDiscovery
 from .test_gateway import TOKEN, FakeClient
 
 SECRET = "s" * 40
@@ -35,6 +39,16 @@ class FakePocketId:
 
     async def userinfo(self, token):
         return {}
+
+
+class FakeFetcher:
+    """Cover source without network: only ISBN has a cover."""
+
+    async def fetch(self, isbn):
+        return Cover(JPEG, "image/jpeg", "test") if isbn == ISBN else None
+
+    async def aclose(self):
+        pass
 
 
 class FakeOAuth:
@@ -66,7 +80,11 @@ def web(tmp_path):
     fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
     oauth = FakeOAuth()
-    app = create_app(settings, service=service, oauth=oauth)
+    discovery = FakeDiscovery(
+        [BookInfo(title="Der lange Wintertag", authors=("Erika Beispiel",), isbn=ISBN)]
+    )
+    covers = CoverService(settings, service, discovery, FakeFetcher())  # type: ignore[arg-type]
+    app = create_app(settings, service=service, oauth=oauth, covers=covers)
     with TestClient(app, follow_redirects=False) as client:
         client.fakes = fakes  # type: ignore[attr-defined]
         client.oauth = oauth  # type: ignore[attr-defined]
@@ -209,3 +227,30 @@ def test_logout_ends_the_session(web):
     r = web.post("/web/logout", data={"csrf": csrf(web)})
     assert r.status_code == 200 and "Logged out" in r.text
     assert web.get("/web/").status_code == 303
+
+
+# ------------------------------------------------------------------ covers
+
+
+def test_cover_needs_login(web):
+    assert web.get(f"/web/cover/{ISBN}").status_code == 303
+
+
+def test_dashboard_shows_covers_once_resolved(web):
+    login(web)
+    page = web.get("/web/").text  # starts the metadata lookup in the background
+    for _ in range(40):
+        if f'src="/web/cover/{ISBN}"' in page:
+            break
+        time.sleep(0.05)
+        page = web.get("/web/").text
+    assert f'src="/web/cover/{ISBN}"' in page
+    assert 'class="nocover"' in page  # loans without a known edition keep a placeholder
+
+    r = web.get(f"/web/cover/{ISBN}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.content == JPEG and "private" in r.headers["cache-control"]
+    r = web.get("/web/cover/9783000000024")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert web.get("/web/cover/..%2F..%2Fetc%2Fpasswd").status_code in (200, 404)
+    assert b"root:" not in web.get("/web/cover/..%2F..%2Fetc%2Fpasswd").content

@@ -155,6 +155,11 @@ class Settings(BaseSettings):
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)
 
+    # --- covers for loans (docs/COVERS.md) -------------------------------------------
+    covers_enabled: bool = True
+    covers_voebb_daily_requests: int = 20  # exact-edition matching; 0 = metadata covers only
+    covers_recheck_days: int = 30  # retry an unmatched loan's exact lookup after this
+
     _account_configs: dict[str, AccountConfig] = PrivateAttr(default_factory=dict)
 
     @field_validator(

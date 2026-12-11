@@ -53,7 +53,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ `/web`: loans of every card, renew check + confirm, search, item + pickup plan, wishlists, status
 - ✅ OIDC (Authlib, PKCE), `groups` claim gate, signed session cookie, CSRF on every form
 - ⬜ Pocket ID client + `voebb` group; set `VOEBB_OIDC_*` / `VOEBB_WEB_*`; first real login
-- ⬜ Cover images for loans (see "Open questions": the loans page carries no ISBN)
+- ✅ Cover thumbnails for loans (docs/COVERS.md): metadata ISBN (free) + exact edition via VÖBB (≤ 20 req/day)
 
 ## M3 – Home Assistant ⬜
 
@@ -100,12 +100,6 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ⬜ Write to VÖBB about the project; ask about an official API
 
 ## Open questions
-
-- Covers for loans: the loans page has title, shelf mark, branch and barcode - no ISBN, no
-  link, no image. VÖBB search finds nothing by barcode (checked 2026-12-11) and the advanced
-  search has no barcode/shelf-mark field. Exact edition = title search + item pages matched by
-  branch + shelf mark (expensive, once per loan); cheap = DNB/Open Library by title + author
-  (no VÖBB cost, may show another edition's cover).
 
 - aDIS session idle timeout? (tune `VOEBB_SESSION_REUSE_SECONDS`)
 - Does VÖBB treat datacenter IPs or non-browser User-Agents differently?

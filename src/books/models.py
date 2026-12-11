@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field, replace
 
 
@@ -72,8 +73,13 @@ def merge(primary: BookInfo, other: BookInfo) -> BookInfo:
 _ARTICLES = re.compile(r"^(der|die|das|the|a|an|le|la|les|el|il)\s+", re.I)
 
 
+def nfc(text: str) -> str:
+    """DNB sends decomposed umlauts ('Ko\u0308rper'); compare composed text only."""
+    return unicodedata.normalize("NFC", text)
+
+
 def normalize_title(title: str) -> str:
-    title = title.replace("¬", "").casefold()
+    title = nfc(title).replace("¬", "").casefold()
     title = re.split(r"\s[:/;]\s|\s[-–]\s", title)[0]  # drop subtitle / responsibility
     title = _ARTICLES.sub("", title.strip())
     return re.sub(r"[^\w]+", " ", title).strip()
@@ -81,7 +87,7 @@ def normalize_title(title: str) -> str:
 
 def surname(name: str) -> str:
     """'Zeh, Juli' / 'Juli Zeh' -> 'zeh'."""
-    name = name.strip()
+    name = nfc(name).strip()
     if "," in name:
         return name.split(",", 1)[0].strip().casefold()
     return name.split()[-1].casefold() if name else ""
