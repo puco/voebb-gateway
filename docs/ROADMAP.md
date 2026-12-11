@@ -27,14 +27,14 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 - ✅ User-Agent stays honest: `voebb-gateway/0.1 (personal use; <VOEBB_CONTACT>)` - served
   without problems in the first live runs
 
-## M2 – Deploy ⬜
+## M2 – Deploy ✅ (2026-12-11)
 
-- ✅ Dockerfile builds and runs (2026-12-11): trixie, root-owned code, health check on
-  `VOEBB_PORT`; CI (`ci.yml`) tests 3.13–3.15, then builds, smoke-tests and pushes the image
-- ⬜ Push repo to GitHub; first CI run pushes `ghcr.io/puco/voebb-gateway`
-- ⬜ Compose on the homelab, tunnel, `VOEBB_PUBLIC_HOSTS`
-- ⬜ Add as Claude custom connector; try the three example conversations in `MCP_TOOLS.md`
-- ⬜ Watch `requests_today` for a week; tune TTLs / poll times
+- ✅ Dockerfile builds and runs: trixie, root-owned code, health check on `VOEBB_PORT`; CI
+  (`ci.yml`) tests 3.13–3.15, then builds, smoke-tests and pushes the image
+- ✅ Repo on GitHub; every push to main publishes `ghcr.io/puco/voebb-gateway:latest`
+- ✅ Running on the homelab behind Pocket ID (web login)
+- ⬜ Add as Claude custom connector (needs MCP auth, M5); try the example conversations in `MCP_TOOLS.md`
+- ⬜ Watch VÖBB traffic for a week: per-day request history on `/web/status`; tune TTLs / poll times
 
 ## M2.5 – Multiple named accounts (family cards) ✅ (2026-12-11)
 
@@ -52,12 +52,18 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 - ✅ `/web`: loans of every card, renew check + confirm, search, item + pickup plan, wishlists, status
 - ✅ OIDC (Authlib, PKCE), `groups` claim gate, signed session cookie, CSRF on every form
-- ⬜ Pocket ID client + `voebb` group; set `VOEBB_OIDC_*` / `VOEBB_WEB_*`; first real login
+- ✅ Pocket ID client + `voebb` group; first real login on the homelab
 - ✅ English / German / Slovak with switcher + Accept-Language; phone layout; `VOEBB_WEB_NO_LOGIN` for the LAN
 - ✅ Discover page: DNB / Open Library search, book page with "Check VÖBB", similar books, followed authors
 - ✅ Cover thumbnails for loans (docs/COVERS.md): metadata ISBN (free) + exact edition via VÖBB (≤ 20 req/day)
+- ✅ Trip to the library: still-to-find list, bag with undo, shelf marks, sorting, service desk notices
+- ✅ In the library: ready for pickup per card, wishes on a shelf by branch
+- ✅ Series page + `series_overview` MCP tool, wishlist by ISBN/title
+- ✅ Mobile: bottom tab bar + More sheet, Loans filters in a sheet
+- ⬜ Service desk hours: one schedule per branch, staffed hours only where they differ
+- ⬜ Service desk hours for more branches; public holidays
 
-## M3 – Home Assistant ⬜
+## M3 – Home Assistant ⏸ (postponed: HA on the homelab is a later project)
 
 - ⬜ Install `deploy/homeassistant/voebb.yaml`, fix entity ids, test webhook alerts
 - ⬜ Verify whether HA's MCP Client integration supports static header auth (see HOME_ASSISTANT.md)
@@ -75,18 +81,19 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ⬜ Wishlist alert "available at Mitte – order to your branch for 2 €?" (HA actionable notification)
 - ⬜ Check for an account "Merkliste" and optionally sync it into the wishlist
 
-## M6 – Discovery, live verification ⬜ (docs/DISCOVERY.md)
+## M6 – Discovery, live verification ⬜ (docs/DISCOVERY.md) – in progress
 
 - ⬜ Capture real DNB / Open Library / Google Books responses → replace hand-made fixtures
 - ⬜ DNB: verify CQL index names via `operation=explain` and `jhr` behaviour
 - ✅ VÖBB: an ISBN in the search box (ISBN-13 or hyphenated ISBN-10) returns exactly the records
   of that edition (checked live 2026-12-11, 3 requests)
 - ⬜ ISBN-first `find_in_voebb`: search the scanned ISBN, fall back to title + author for other editions
-- ⬜ VÖBB "Neuerwerbungen" as a "new in the library" feed?
-- ⬜ HA: barcode scan (companion app) → `/api/v1/lookup?isbn=` → notification
-- ⬜ Series tracking ("volume 4 is at Wasserturm") from DNB 490/800 fields
+- ✅ Series overview: volumes from metadata, status per volume (2026-12-11)
+- ⬜ Series volumes from DNB series fields (490/800/830) instead of title search only
+- ⬜ "New in the library" feed – find out what VÖBB offers (Neuerwerbungen search / list)
+- ⏸ HA barcode scan (postponed with M3)
 
-## M7 – Console games (Nintendo Switch) ⬜ (docs/GAMES.md)
+## M7 – Console games (Nintendo Switch) ⬜ – in progress (docs/GAMES.md)
 
 - ⬜ Trace `search "Nintendo Switch"` with the Konsolenspiel facet and a branch scope → fixtures
 - ⬜ Branch-scoped search in `VoebbClient.search(scope=…)`; platform parsing (Switch vs. Switch 2)
@@ -96,10 +103,10 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 ## M5 – Hardening & sharing ⬜
 
-- ⬜ OAuth (FastMCP auth provider) instead of static token
-- ⬜ HA add-on packaging / custom integration on top of the REST API
-- ⬜ Daily "canary" parse of a known catalogue page → `parse_error` alert before you notice
-- ⬜ Write to VÖBB about the project; ask about an official API
+- ⬜ MCP auth via OAuth (Pocket ID) instead of the static token, so Claude can connect – in progress
+- ⬜ Daily "canary" parse of a known catalogue page → `parse_error` alert before you notice – in progress
+- ⏸ HA add-on packaging / custom integration on top of the REST API (with M3)
+- ⏸ Write to VÖBB about the project; ask about an official API (once polished)
 
 ## Open questions
 
