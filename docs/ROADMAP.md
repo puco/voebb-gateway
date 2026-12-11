@@ -45,7 +45,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ `account` parameter on account-scoped MCP tools + `list_accounts`, `account="all"` views
 - ✅ REST `/api/v1/accounts/{name}/…`, `/api/v1/family/due`; HA per person documented
 - ✅ staggered account polls; per-person notifications
-- ⬜ add the family's cards to `.env` and check each login once
+- ✅ two family cards configured; each login checked live (9 requests + logout)
 
 ## M3 – Home Assistant ⬜
 
