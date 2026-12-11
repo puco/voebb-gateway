@@ -75,6 +75,17 @@ Item page and wishlist use data they already have. The book page opens the item 
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
 
+## Libraries page
+
+`/web/libraries`: every branch nearest-first, as a list or a map (Leaflet, bundled under
+`src/gateway/static/leaflet`, BSD-2; tiles are loaded by the browser from
+tile.openstreetmap.org). Today's state ("Open until 19:00" / "Closed, opens Tue 10:00", Berlin
+time), the week on click, and an "Open now" filter. Hours come from OpenStreetMap
+(`opening_hours`, refreshed by `scripts/branch_coords.py`); public holidays and short-notice
+closures are not in there. Service-desk hours (Open Library: enter with your card outside them)
+come from `opening_hours:staffed` or `src/gateway/data/branch_hours.json`; the page then shows
+a notice and "self-service now". OSM has no staffed hours for VÖBB branches yet.
+
 ## Branch names
 
 Branches show a short name (`KiJuBi`, `AGB`, `Wasserturm`, `Helene-Nathan`, …) with the full

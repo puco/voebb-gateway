@@ -1,0 +1,3 @@
+{
+ "_comment": "Overrides for data/branches.json, by full VÖBB branch name. 'staffed' = service desk hours (OSM opening_hours syntax) when they differ from the opening hours, e.g. Open Library branches you can enter with your card outside staffed hours. 'hours' replaces the OSM opening hours."
+}

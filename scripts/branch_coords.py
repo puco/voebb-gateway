@@ -1,4 +1,5 @@
-"""Regenerate src/gateway/data/branches.json: coordinates and addresses of the VÖBB branches.
+"""Regenerate src/gateway/data/branches.json: coordinates, addresses and opening hours
+of the VÖBB branches.
 
 One Overpass query to OpenStreetMap (all amenity=library in Berlin); no VÖBB requests.
 Branch names come from the search-scope select of tests/fixtures/adis/start.html plus the
@@ -128,6 +129,9 @@ def main() -> None:
             "lat": round(point["lat"], 5),
             "lon": round(point["lon"], 5),
             "address": f"{tags.get('addr:street', '')} {tags.get('addr:housenumber', '')}".strip(),
+            "hours": tags.get("opening_hours", ""),  # OSM syntax; when the doors are open
+            "staffed": tags.get("opening_hours:staffed", ""),  # service desk, if tagged
+            "hours_checked": tags.get("check_date:opening_hours", ""),
         }
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{len(out)} branches -> {OUT.relative_to(ROOT)}")

@@ -2,336 +2,537 @@
  "Charlottenburg-Wilmersdorf: Adolf-Reichwein-Bibliothek": {
   "lat": 52.47758,
   "lon": 13.28789,
-  "address": "Berkaer Straße 7"
+  "address": "Berkaer Straße 7",
+  "hours": "Mo 12:00-16:00; Tu 14:00-18:00; We 12:00-16:00; Th 14:00-18:00; Fr 14:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Charlottenburg-Wilmersdorf: Dietrich-Bonhoeffer-Bibliothek": {
   "lat": 52.48715,
   "lon": 13.32004,
-  "address": "Brandenburgische Straße 2"
+  "address": "Brandenburgische Straße 2",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Charlottenburg-Wilmersdorf: Eberhard-Alexander-Burgh-Bibliothek": {
   "lat": 52.47135,
   "lon": 13.31345,
-  "address": "Rüdesheimer Straße 14"
+  "address": "Rüdesheimer Straße 14",
+  "hours": "Mo off; Tu 14:00-18:00; We 14:00-18:00; Th 14:00-18:00; Fr 14:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Charlottenburg-Wilmersdorf: Heinrich-Schulz-Bibliothek mit Musikabteilung": {
   "lat": 52.51711,
   "lon": 13.30887,
-  "address": "Otto-Suhr-Allee 96"
+  "address": "Otto-Suhr-Allee 96",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-19:00; Su 12:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Charlottenburg-Wilmersdorf: Ingeborg-Bachmann-Bibliothek": {
   "lat": 52.51455,
   "lon": 13.294,
-  "address": "Nehringstraße 10"
+  "address": "Nehringstraße 10",
+  "hours": "Mo 14:00-18:00; Tu 12:00-18:00; We 14:00-18:00; Th 12:00-18:00; Fr 14:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Charlottenburg-Wilmersdorf: Johanna-Moosdorf-Bibliothek": {
   "lat": 52.51066,
   "lon": 13.25861,
-  "address": "Westendallee 45"
+  "address": "Westendallee 45",
+  "hours": "Mo off; Tu 14:00-18:00; We 14:00-18:00; Th 14:00-18:00; Fr 14:00-18:00; Sa off; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Charlottenburg-Wilmersdorf: Stadtteilbibliothek Halemweg": {
   "lat": 52.5375,
   "lon": 13.28719,
-  "address": "Halemweg 18"
+  "address": "Halemweg 18",
+  "hours": "Mo 12:00-16:00; Tu 12:00-16:00; We off; Th 14:00-18:00; Fr 14:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Friedrichshain-Kreuzberg: Bezirkszentralbibliothek Pablo Neruda": {
   "lat": 52.51455,
   "lon": 13.45705,
-  "address": "Frankfurter Allee 14a"
+  "address": "Frankfurter Allee 14a",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-19:00; Su 10:00-19:00",
+  "staffed": "",
+  "hours_checked": "2026-10-06"
  },
  "Friedrichshain-Kreuzberg: Familienbibliothek Else Ury": {
   "lat": 52.49255,
   "lon": 13.43621,
-  "address": "Glogauer Straße 13"
+  "address": "Glogauer Straße 13",
+  "hours": "Mo 13:00-18:00; Tu 10:00-15:00; We off; Th 13:00-18:00; Fr 12:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Friedrichshain-Kreuzberg: Mittelpunktbibliothek Wilhelm Liebknecht / Namik Kemal": {
   "lat": 52.49983,
   "lon": 13.4185,
-  "address": "Adalbertstraße 2"
+  "address": "Adalbertstraße 2",
+  "hours": "Mo 11:00-19:00; Tu 11:00-19:00; We 11:00-19:00; Th 11:00-19:00; Fr 11:00-19:00; Sa 11:00-19:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Friedrichshain-Kreuzberg: Stadtteilbibliothek Friedrich von Raumer": {
   "lat": 52.48519,
   "lon": 13.38276,
-  "address": "Dudenstraße 18-20"
+  "address": "Dudenstraße 18-20",
+  "hours": "Mo 13:00-19:00; Tu 13:00-19:00; We 11:00-17:00; Th 13:00-19:00; Fr 11:00-19:00; Sa 11:00-16:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Lichtenberg: Anna-Seghers-Bibliothek": {
   "lat": 52.56498,
   "lon": 13.50612,
-  "address": "Prerower Platz 2"
+  "address": "Prerower Platz 2",
+  "hours": "Mo 09:00-19:00; Tu 09:00-19:00; We 13:00-19:00; Th 09:00-18:00; Fr 09:00-18:00; Sa 09:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Lichtenberg: Anton-Saefkow-Bibliothek": {
   "lat": 52.53078,
   "lon": 13.47084,
-  "address": "Anton-Saefkow-Platz 14"
+  "address": "Anton-Saefkow-Platz 14",
+  "hours": "Mo 09:00-19:00; Tu 09:00-19:00; We 13:00-19:00; Th 09:00-18:00; Fr 09:00-18:00; Sa 09:00-19:00; Su 09:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Lichtenberg: Bodo-Uhse-Bibliothek": {
   "lat": 52.49786,
   "lon": 13.52092,
-  "address": "Erich-Kurz-Straße 9"
+  "address": "Erich-Kurz-Straße 9",
+  "hours": "Mo 09:00-19:00; Tu 09:00-19:00; We 13:00-19:00; Th 09:00-18:00; Fr 09:00-18:00; Sa 09:00-19:00; Su 09:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Lichtenberg: Egon-Erwin-Kisch-Bibliothek": {
   "lat": 52.51344,
   "lon": 13.48137,
-  "address": "Frankfurter Allee 149"
+  "address": "Frankfurter Allee 149",
+  "hours": "Mo 10:00-18:00; Tu 10:00-18:00; We 13:00-18:00; Th 10:00-18:00; Fr 10:00-18:00; Sa 09:00-19:00; Su 09:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Bezirkszentralbibliothek Mark Twain": {
   "lat": 52.54722,
   "lon": 13.5567,
-  "address": "Marzahner Promenade 54"
+  "address": "Marzahner Promenade 54",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 14:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Mittelpunktbibliothek Ehm Welk": {
   "lat": 52.5463,
   "lon": 13.5915,
-  "address": "Alte Hellersdorfer Straße 125"
+  "address": "Alte Hellersdorfer Straße 125",
+  "hours": "Mo 13:00-19:00; Tu 13:00-19:00; We 11:00-15:00; Th 13:00-19:00; Fr 11:00-15:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Musikbibliothek (in der Mark-Twain-Bibliothek)": {
   "lat": 52.54722,
   "lon": 13.5567,
-  "address": "Marzahner Promenade 54"
+  "address": "Marzahner Promenade 54",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 14:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Stadtteilbibliothek Erich Weinert": {
   "lat": 52.52816,
   "lon": 13.53871,
-  "address": "Helene-Weigel-Platz 4"
+  "address": "Helene-Weigel-Platz 4",
+  "hours": "Mo 11:00-18:00; Tu 11:00-18:00; We 09:00-13:00; Th 11:00-18:00; Fr 09:00-13:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Stadtteilbibliothek Heinrich von Kleist": {
   "lat": 52.56827,
   "lon": 13.57398,
-  "address": "Havemannstraße 17B"
+  "address": "Havemannstraße 17B",
+  "hours": "Mo 13:00-18:00; Tu 13:00-18:00; We 09:00-14:00; Th 13:00-19:00; Fr 09:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Stadtteilbibliothek Kaulsdorf - Nord": {
   "lat": 52.52936,
   "lon": 13.59289,
-  "address": "Neue Grottkauer Straße 5"
+  "address": "Neue Grottkauer Straße 5",
+  "hours": "Mo 12:00-19:00; Tu 12:00-19:00; We 09:00-13:00; Th 12:00-19:00; Fr 09:00-13:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Marzahn-Hellersdorf: Stadtteilbibliothek Mahlsdorf": {
   "lat": 52.50555,
   "lon": 13.61279,
-  "address": "Alt-Mahlsdorf 24-26"
+  "address": "Alt-Mahlsdorf 24-26",
+  "hours": "Mo 13:00-17:00; Tu 13:00-19:00; We 10:00-14:00; Th 13:00-19:00; Fr 10:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Bezirkszentralbibliothek Philipp Schaeffer": {
   "lat": 52.53161,
   "lon": 13.3987,
-  "address": "Brunnenstraße 181"
+  "address": "Brunnenstraße 181",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 10:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Bibliothek Tiergarten Süd": {
   "lat": 52.50376,
   "lon": 13.36343,
-  "address": "Lützowstraße 27"
+  "address": "Lützowstraße 27",
+  "hours": "Mo 12:30-18:00; Tu 12:30-18:00; We 12:30-18:00; Th 12:30-18:00; Fr 12:30-18:00; Sa off; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Bibliothek am Luisenbad": {
   "lat": 52.55363,
   "lon": 13.37948,
-  "address": "Badstraße 39"
+  "address": "Badstraße 39",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 10:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-19:30; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Bruno-Loesche-Bibliothek": {
   "lat": 52.53124,
   "lon": 13.34751,
-  "address": "Perleberger Straße 33"
+  "address": "Perleberger Straße 33",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 10:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-19:30; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Hansabibliothek": {
   "lat": 52.51709,
   "lon": 13.34275,
-  "address": "Altonaer Straße 15"
+  "address": "Altonaer Straße 15",
+  "hours": "Mo 13:00-19:30; Tu 12:00-18:00; We 12:00-18:00; Th 12:00-18:00; Fr 13:00-19:30; Sa 10:00-14:00; Su 10:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Kurt-Tucholsky-Bibliothek (Mitte)": {
   "lat": 52.53158,
   "lon": 13.3262,
-  "address": "Rostocker Straße 32b"
+  "address": "Rostocker Straße 32b",
+  "hours": "Mo 13:00-18:00; Tu 10:00-15:00; We 13:00-18:00; Th 13:00-18:00; Fr 13:00-18:00; Sa 11:00-13:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Mitte: Schiller-Bibliothek": {
   "lat": 52.5465,
   "lon": 13.35734,
-  "address": "Müllerstraße 149"
+  "address": "Müllerstraße 149",
+  "hours": "Mo 10:00-19:30; Tu 10:00-19:30; We 10:00-19:30; Th 10:00-19:30; Fr 10:00-19:30; Sa 10:00-19:30; Su 12:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Neukoelln: Gertrud-Haß-Bibliothek": {
   "lat": 52.41894,
   "lon": 13.49432,
-  "address": "Alt-Rudow 45"
+  "address": "Alt-Rudow 45",
+  "hours": "Mo 11:00-18:00; Tu 11:00-18:00; We 11:00-18:00; Th 11:00-18:00; Fr 11:00-15:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Neukoelln: Gertrud-Junge-Bibliothek": {
   "lat": 52.42567,
   "lon": 13.46207,
-  "address": "Bat-Yam-Platz 1"
+  "address": "Bat-Yam-Platz 1",
+  "hours": "Mo 11:00-15:00; Tu 13:00-19:00; We 13:00-19:00; Th 13:00-19:00; Fr 11:00-15:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Neukoelln: Helene-Nathan-Bibliothek": {
   "lat": 52.48196,
   "lon": 13.43277,
-  "address": "Karl-Marx-Straße 66"
+  "address": "Karl-Marx-Straße 66",
+  "hours": "Mo, We, Fr 11:00-18:00; Tu, Th 11:00-20:00; Sa 10:00-13:00",
+  "staffed": "",
+  "hours_checked": "2026-09-25"
  },
  "Neukoelln: Margarete-Kubicka-Bibliothek": {
   "lat": 52.43669,
   "lon": 13.44602,
-  "address": "Gutschmidtstraße 33"
+  "address": "Gutschmidtstraße 33",
+  "hours": "Mo 13:00-18:00; Tu 13:00-18:00; We 11:00-16:00; Th 13:00-18:00; Fr 11:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Bettina-von-Arnim-Bibliothek": {
   "lat": 52.54926,
   "lon": 13.41409,
-  "address": "Schönhauser Allee 75"
+  "address": "Schönhauser Allee 75",
+  "hours": "Mo 13:00-19:00; Tu 13:00-19:00; We 13:00-19:00; Th 10:00-17:00; Fr 13:00-19:00; Sa off; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Bibliothek Buch": {
   "lat": 52.63564,
   "lon": 13.49388,
-  "address": "Wiltbergstraße 19-23"
+  "address": "Wiltbergstraße 19-23",
+  "hours": "Mo 13:00-19:00; Tu 10:00-16:00; We 13:00-17:00; Th 13:00-19:00; Fr 13:00-19:00; Sa 10:00-15:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Bibliothek Karow": {
   "lat": 52.61655,
   "lon": 13.4917,
-  "address": "Achillesstraße 77"
+  "address": "Achillesstraße 77",
+  "hours": "Mo 11:00-17:00; Tu 11:00-17:00; We off; Th 13:00-19:00; Fr 13:00-19:00; Sa 10:00-15:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Bibliothek am Wasserturm": {
   "lat": 52.53316,
   "lon": 13.4195,
-  "address": "Prenzlauer Allee 227/228"
+  "address": "Prenzlauer Allee 227/228",
+  "hours": "Mo 08:00-22:00; Tu 08:00-22:00; We 08:00-22:00; Th 08:00-22:00; Fr 08:00-22:00; Sa 08:00-22:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Heinrich-Böll-Bibliothek": {
   "lat": 52.54182,
   "lon": 13.44085,
-  "address": "Greifswalder Straße 87"
+  "address": "Greifswalder Straße 87",
+  "hours": "Mo 09:00-19:00; Tu 09:00-19:00; We 13:00-19:00; Th 09:00-19:00; Fr 09:00-19:00; Sa 10:00-19:00; Su 10:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Janusz-Korczak-Bibliothek": {
   "lat": 52.56845,
   "lon": 13.41236,
-  "address": "Berliner Straße 120/121"
+  "address": "Berliner Straße 120/121",
+  "hours": "Mo 09:00-19:00; Tu 09:00-19:00; We 13:00-19:00; Th 09:00-19:00; Fr 09:00-19:00; Sa 10:00-19:00; Su 10:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Kurt-Tucholsky-Bibliothek (Pankow)": {
   "lat": 52.53288,
   "lon": 13.43217,
-  "address": "Esmarchstraße 18"
+  "address": "Esmarchstraße 18",
+  "hours": "Mo 13:00-18:00; Tu 10:00-15:00; We 13:00-18:00; Th 13:00-18:00; Fr 13:00-18:00; Sa 11:00-13:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Pankow: Wolfdietrich-Schnurre-Bibliothek": {
   "lat": 52.54774,
   "lon": 13.45284,
-  "address": "Bizetstraße 41"
+  "address": "Bizetstraße 41",
+  "hours": "Mo 10:00-19:00; Tu 10:00-17:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-17:00; Sa 10:00-16:00; Su 10:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Reinickendorf: Bibliothek Frohnau": {
   "lat": 52.63544,
   "lon": 13.29514,
-  "address": "Fuchssteinerweg 17"
+  "address": "Fuchssteinerweg 17",
+  "hours": "Mo 13:00-19:00; Tu 13:00-17:00; We off; Th 13:00-19:00; Fr 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Reinickendorf: Bibliothek Märkisches Viertel": {
   "lat": 52.59767,
   "lon": 13.35232,
-  "address": "Wilhelmsruher Damm 142c"
+  "address": "Wilhelmsruher Damm 142c",
+  "hours": "Mo 13:00-19:00; Tu 11:00-19:00; We 11:00-17:00; Th 13:00-19:00; Fr 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Reinickendorf: Bibliothek Reinickendorf - West": {
   "lat": 52.57141,
   "lon": 13.31555,
-  "address": "Auguste-Viktoria-Allee 29-31"
+  "address": "Auguste-Viktoria-Allee 29-31",
+  "hours": "Mo 11:00-17:00; Tu 13:00-17:00; We off; Th 13:00-19:00; Fr 13:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Reinickendorf: Bibliothek am Schäfersee  Stadtteilbibliothek Reinickendorf-Ost": {
   "lat": 52.56109,
   "lon": 13.36516,
-  "address": "Markstrasse 36"
+  "address": "Markstrasse 36",
+  "hours": "Mo 12:00-18:00; Tu 12:00-15:30; We 12:00-18:00; Th 12:00-18:00; Fr 12:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-10-28"
  },
  "Reinickendorf: Humboldt-Bibliothek": {
   "lat": 52.59194,
   "lon": 13.2806,
-  "address": "Karolinenstraße 19"
+  "address": "Karolinenstraße 19",
+  "hours": "Mo 11:00-19:00; Tu 11:00-19:00; We 11:00-19:00; Th 11:00-19:00; Fr 11:00-19:00; Sa 11:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Spandau: Hauptbibliothek Spandau": {
   "lat": 52.53613,
   "lon": 13.20139,
-  "address": "Carl-Schurz-Strasse 13"
+  "address": "Carl-Schurz-Strasse 13",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-18:00; Su 10:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Spandau: Stadtteilbibliothek Falkenhagener Feld": {
   "lat": 52.54992,
   "lon": 13.1781,
-  "address": "Westerwaldstraße 9"
+  "address": "Westerwaldstraße 9",
+  "hours": "Mo 13:00-19:00; Tu 12:00-17:00; We 12:00-17:00; Th 13:00-19:00; Fr 12:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Spandau: Stadtteilbibliothek Haselhorst": {
   "lat": 52.54293,
   "lon": 13.23907,
-  "address": "Gartenfelder Straße 104"
+  "address": "Gartenfelder Straße 104",
+  "hours": "Mo 13:00-19:00; Tu 13:00-17:00; We 13:00-17:00; Th 13:00-19:00; Fr 13:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Spandau: Stadtteilbibliothek Heerstrasse": {
   "lat": 52.5224,
   "lon": 13.16541,
-  "address": "Obstallee 22F"
+  "address": "Obstallee 22F",
+  "hours": "Mo 12:00-19:00; Tu 12:00-17:00; We 12:00-17:00; Th 12:00-19:00; Fr 12:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Spandau: Stadtteilbibliothek Kladow": {
   "lat": 52.45326,
   "lon": 13.14299,
-  "address": "Sakrower Landstraße 2"
+  "address": "Sakrower Landstraße 2",
+  "hours": "Mo 13:00-19:00; Tu 13:00-17:00; We 13:00-17:00; Th 13:00-19:00; Fr 09:00-15:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Steglitz-Zehlendorf: Gottfried-Benn-Bibliothek": {
   "lat": 52.43209,
   "lon": 13.25549,
-  "address": "Nentershäuser Platz 1"
+  "address": "Nentershäuser Platz 1",
+  "hours": "Mo 11:00-19:00; Tu 11:00-19:00; We 11:00-19:00; Th 11:00-19:00; Fr 11:00-19:00; Sa 10:00-14:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Steglitz-Zehlendorf: Ingeborg-Drewitz-Bibliothek": {
   "lat": 52.45778,
   "lon": 13.31963,
-  "address": "Grunewaldstraße 3"
+  "address": "Grunewaldstraße 3",
+  "hours": "Mo 11:00-19:00; Tu 11:00-19:00; We 11:00-19:00; Th 11:00-19:00; Fr 11:00-19:00; Sa 11:00-16:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Steglitz-Zehlendorf: Stadtteilbibliothek Lankwitz": {
   "lat": 52.43607,
   "lon": 13.35063,
-  "address": "Bruchwitzstraße 37"
+  "address": "Bruchwitzstraße 37",
+  "hours": "Mo 12:00-18:00; Tu off; We 11:00-16:00; Th 12:00-18:00; Fr 12:00-18:00; Sa off; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Tempelhof-Schoeneberg: Bibliothek Lichtenrade": {
   "lat": 52.38792,
   "lon": 13.39738,
-  "address": "Steinstraße 41"
+  "address": "Steinstraße 41",
+  "hours": "Mo 11:00-18:00; Tu 11:00-18:00; We 11:00-18:00; Th 11:00-18:00; Fr 11:00-18:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Tempelhof-Schoeneberg: Bibliothek Marienfelde": {
   "lat": 52.41681,
   "lon": 13.36673,
-  "address": "Marienfelder Allee 107"
+  "address": "Marienfelder Allee 107",
+  "hours": "Mo 10:00-15:00; Tu 12:00-18:00; We off; Th 12:00-18:00; Fr 10:00-15:00; Sa off; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Tempelhof-Schoeneberg: Bibliothek Schöneberg": {
   "lat": 52.48405,
   "lon": 13.35054,
-  "address": "Hauptstraße 40"
+  "address": "Hauptstraße 40",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 13:00-19:00; Fr 10:00-19:00; Sa 10:00-19:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Tempelhof-Schoeneberg: Bibliothek Tempelhof": {
   "lat": 52.46379,
   "lon": 13.38788,
-  "address": "Götzstraße 8/10/12"
+  "address": "Götzstraße 8/10/12",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 10:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-19:00; Su 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Tempelhof-Schoeneberg: Thomas-Dehler-Bibliothek": {
   "lat": 52.48819,
   "lon": 13.34576,
-  "address": "Martin-Luther-Straße 77"
+  "address": "Martin-Luther-Straße 77",
+  "hours": "Mo off; Tu 15:00-19:00; We 15:00-19:00; Th 15:00-19:00; Fr 15:00-19:00; Sa 12:00-14:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Treptow-Koepenick: Mittelpunktbibliothek Köpenick Alter Markt": {
   "lat": 52.44585,
   "lon": 13.57907,
-  "address": "Alter Markt 2"
+  "address": "Alter Markt 2",
+  "hours": "Mo 10:00-19:00; Tu 10:00-19:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-19:00; Su 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Treptow-Koepenick: Mittelpunktbibliothek Treptow Alte Feuerwache": {
   "lat": 52.45402,
   "lon": 13.5142,
-  "address": "Michael-Brückner-Straße 9"
+  "address": "Michael-Brückner-Straße 9",
+  "hours": "Mo off; Tu 10:00-19:00; We 13:00-19:00; Th 10:00-19:00; Fr 10:00-19:00; Sa 10:00-14:00; Su off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Treptow-Koepenick: Stadtteilbibliothek Alt-Treptow Manfred Bofinger": {
   "lat": 52.48879,
   "lon": 13.45076,
-  "address": "Karl-Kunger-Straße 30"
+  "address": "Karl-Kunger-Straße 30",
+  "hours": "Mo 13:00-19:00; Tu 11:00-17:00; We off; Th 13:00-19:00; Fr 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Treptow-Koepenick: Stadtteilbibliothek Altglienicke": {
   "lat": 52.40338,
   "lon": 13.52863,
-  "address": "Ortolfstraße 182-184"
+  "address": "Ortolfstraße 182-184",
+  "hours": "Mo 10:00-16:00; Tu 12:00-18:00; We off; Th 12:00-18:00; Fr 10:00-16:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "Treptow-Koepenick: Stadtteilbibliothek Friedrichshagen": {
   "lat": 52.4548,
   "lon": 13.6214,
-  "address": "Peter-Hille-Straße 1"
+  "address": "Peter-Hille-Straße 1",
+  "hours": "Mo 12:00-17:00; Tu 12:00-17:00; We 14:00-19:00; Th 14:00-19:00; Fr off; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "ZLB: Amerika-Gedenkbibliothek (AGB)": {
   "lat": 52.49659,
   "lon": 13.39251,
-  "address": "Eva-Mamlok-Platz 1"
+  "address": "Eva-Mamlok-Platz 1",
+  "hours": "Mo 10:00-21:00; Tu 10:00-21:00; We 10:00-21:00; Th 10:00-21:00; Fr 10:00-21:00; Sa 10:00-19:00; Su 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "ZLB: Berliner Stadtbibliothek (BStB)": {
   "lat": 52.51571,
   "lon": 13.40438,
-  "address": "Breite Straße 30-36"
+  "address": "Breite Straße 30-36",
+  "hours": "Mo 10:00-21:00; Tu 10:00-21:00; We 10:00-21:00; Th 10:00-21:00; Fr 10:00-21:00; Sa 10:00-19:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  },
  "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum": {
   "lat": 52.49652,
   "lon": 13.39316,
-  "address": ""
+  "address": "",
+  "hours": "Mo 13:00-19:00; Tu 13:00-19:00; We 13:00-19:00; Th 13:00-19:00; Fr 13:00-19:00; Sa 10:00-19:00; Su 11:00-17:00; PH off",
+  "staffed": "",
+  "hours_checked": "2026-09-23"
  }
 }

@@ -89,8 +89,14 @@ def short_name(name: str) -> str:
 
 
 def load_branches() -> dict[str, dict]:
-    raw = resources.files("gateway").joinpath("data/branches.json").read_text(encoding="utf-8")
-    return json.loads(raw)
+    """Bundled branch data, with data/branch_hours.json overrides (service hours) applied."""
+    data = resources.files("gateway").joinpath("data")
+    branches = json.loads(data.joinpath("branches.json").read_text(encoding="utf-8"))
+    overrides = json.loads(data.joinpath("branch_hours.json").read_text(encoding="utf-8"))
+    for name, extra in overrides.items():
+        if name in branches and isinstance(extra, dict):
+            branches[name] = {**branches[name], **extra}
+    return branches
 
 
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:

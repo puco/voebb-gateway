@@ -32,6 +32,7 @@ from authlib.integrations.base_client import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from markupsafe import Markup
@@ -41,6 +42,7 @@ from books import ProviderError
 from books.models import nfc
 from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
 
+from . import hours
 from .config import Settings, is_lan_ip
 from .covers import CoverService
 from .discovery import DiscoveryService
@@ -337,6 +339,24 @@ async def _people(service: VoebbService) -> list[dict[str, Any]]:
             )
         people.append(entry)
     return people
+
+
+def _day_names() -> list[str]:
+    return [_("Mon"), _("Tue"), _("Wed"), _("Thu"), _("Fri"), _("Sat"), _("Sun")]
+
+
+def _hours_status(state: hours.Status | None, weekday: int) -> str:
+    """'Open until 19:00' / 'Closed, opens Tue 10:00' (plain text, for the map)."""
+    if state is None:
+        return _("hours unknown")
+    if state.open_now and state.until:
+        return _("Open") + " " + _("until {time}", time=f"{state.until:%H:%M}")
+    if state.next_time is not None and state.next_day is not None:
+        when = f"{state.next_time:%H:%M}"
+        if state.next_day != weekday:
+            when = f"{_day_names()[state.next_day]} {when}"
+        return _("Closed") + ", " + _("opens {when}", when=when)
+    return _("Closed")
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -836,21 +856,76 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         return RedirectResponse(_safe_next(next), 303)
 
     @router.get("/libraries", response_class=HTMLResponse)
-    async def libraries(request: Request, user: User, service: Service) -> Response:
-        """All VÖBB branches by distance from home (bundled data, no requests)."""
+    async def libraries(
+        request: Request, user: User, service: Service, view: str = "", open: bool = False
+    ) -> Response:
+        """All VÖBB branches by distance from home, with opening hours (today and the week)
+        and a map. Bundled data - no requests."""
+        if view in ("list", "map"):
+            request.session["libraries_view"] = view
+        view = request.session.get("libraries_view", "list")
         who = _who(request, service)
         preferred = service.settings.branches_for(who)
-        rows = [
-            (name, place, d, is_preferred(name, preferred))
-            for name, place, d in _places(request).all_by_distance()
+        now = datetime.now(hours.BERLIN)
+        rows = []
+        for name, place, d in _places(request).all_by_distance():
+            week = hours.parse(place.get("hours", ""))
+            staffed = hours.parse(place.get("staffed", ""))
+            state = hours.status(week, now) if week else None
+            staff_state = hours.status(staffed, now) if staffed else None
+            rows.append(
+                {
+                    "name": name,
+                    "short": short_name(name),
+                    "place": place,
+                    "km": d,
+                    "fav": is_preferred(name, preferred),
+                    "week": week,
+                    "staffed": staffed,
+                    "state": state,
+                    # open, but nobody at the desk: self-service with the library card
+                    "self_service": bool(
+                        state and state.open_now and staff_state and not staff_state.open_now
+                    ),
+                    "today": hours.span_text(week.today(now)) if week else "",
+                }
+            )
+        if open:
+            rows = [r for r in rows if r["state"] and r["state"].open_now]
+        map_data = [
+            {
+                "lat": r["place"]["lat"],
+                "lon": r["place"]["lon"],
+                "name": r["name"],
+                "short": r["short"],
+                "fav": r["fav"],
+                "open": bool(r["state"] and r["state"].open_now),
+                "status": _hours_status(r["state"], now.weekday())
+                if r["week"]
+                else _("hours unknown"),
+                "today": r["today"],
+                "today_label": _("Today"),
+                "self_service": _("self-service now - get in with your library card")
+                if r["self_service"]
+                else "",
+                "distance": km_text(r["km"]),
+                "address": r["place"].get("address", ""),
+            }
+            for r in rows
         ]
         return render(
             request,
             "libraries.html",
             rows=rows,
+            view=view,
+            open_only=open,
             home=_places(request).home,
             preferred=preferred,
             person=service.display_name(who),
+            weekday=now.weekday(),
+            days=hours.DAYS,
+            span_text=hours.span_text,
+            map_data=map_data,
         )
 
     @router.get("/who")
@@ -888,6 +963,8 @@ def install_web(app: FastAPI, settings: Settings, oauth: OAuth | None = None) ->
         oauth = make_oauth(settings)
     app.state.oauth = oauth
     app.include_router(build_router(settings, oauth))
+    # bundled assets (Leaflet for the libraries map) - no CDN, nothing personal
+    app.mount("/web/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
     @app.exception_handler(LoginRequired)
     async def _login(request: Request, err: LoginRequired) -> Response:

@@ -1,20 +1,101 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Libraries") }}{% endblock %}
+{% block main_class %}{{ 'wide' if view == 'map' }}{% endblock %}
+{% set day_names = [_("Mon"), _("Tue"), _("Wed"), _("Thu"), _("Fri"), _("Sat"), _("Sun")] %}
+{% macro state_text(r) -%}
+  {%- if not r.week -%}<span class="muted">{{ _("hours unknown") }}</span>
+  {%- elif r.state.open_now -%}<span class="open-pill">{{ _("Open") }}</span> <span class="muted">{{ _("until {time}", time=r.state.until.strftime('%H:%M')) }}</span>
+  {%- elif r.state.next_time -%}<span class="closed-pill">{{ _("Closed") }}</span> <span class="muted">{{ _("opens {when}", when=(r.state.next_time.strftime('%H:%M') if r.state.next_day == weekday else day_names[r.state.next_day] ~ ' ' ~ r.state.next_time.strftime('%H:%M'))) }}</span>
+  {%- else -%}<span class="closed-pill">{{ _("Closed") }}</span>
+  {%- endif -%}
+{%- endmacro %}
 {% block content %}
+{% from "_icons.html" import icon %}
 <section class="card">
-  <h2 style="margin-top:0">{{ _("VÖBB libraries") }}</h2>
+  <div class="row lib-tools">
+    <h2>{{ _("VÖBB libraries") }}</h2>
+    <a class="button{{ ' on' if open_only }}" href="?{{ {'open': '0' if open_only else '1'}|urlencode }}">{{ _("Open now") }}{% if open_only %} ✕{% endif %}</a>
+    <nav class="views" aria-label="{{ _('View') }}">
+      <a class="{{ 'on' if view == 'list' }}" href="?{{ {'view': 'list', 'open': '1' if open_only else '0'}|urlencode }}">☰ {{ _("List") }}</a>
+      <a class="{{ 'on' if view == 'map' }}" href="?{{ {'view': 'map', 'open': '1' if open_only else '0'}|urlencode }}">{{ _("Map") }}</a>
+    </nav>
+  </div>
   <p class="muted">{% if home %}{{ _("Straight-line distance from home.") }}{% else %}{{ _("Set VOEBB_HOME_ADDRESS or VOEBB_HOME_COORDS to see distances.") }}{% endif %}
-    {% if preferred %}★ = {{ _("your libraries") }} ({{ person }}){% endif %}</p>
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Branch") }}</th><th>{{ _("Address") }}</th><th class="num">{{ _("Distance") }}</th></tr>
-    {% for name, place, d, mine in rows %}
+    {% if preferred %}★ = {{ _("your libraries") }} ({{ person }}).{% endif %}
+    {{ _("Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.") }}</p>
+
+  {% if view == 'map' %}
+  <div id="map" class="map" role="img" aria-label="{{ _('Map of the VÖBB libraries') }}"></div>
+  <p class="muted small">{{ _("Green = open now, grey = closed; bigger dots are your libraries.") }}</p>
+  {% elif not rows %}
+  <p class="empty">{{ _("No library is open right now.") }}</p>
+  {% else %}
+  <div class="table-wrap"><table class="cards libs">
+    <tr><th>{{ _("Branch") }}</th><th>{{ _("Today") }}</th><th>{{ _("Address") }}</th><th class="num">{{ _("Distance") }}</th></tr>
+    {% for r in rows %}
     <tr>
-      <td class="main">{{ name|branch }}<br><span class="muted small">{{ name }}</span></td>
-      <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address or _("map") }}</a></td>
-      <td class="num" data-label="{{ _('Distance') }}">{{ d|km }}</td>
+      <td class="main">{% if r.fav %}★ {% endif %}<b>{{ r.short }}</b><br><span class="muted small">{{ r.name }}</span></td>
+      <td data-label="{{ _('Today') }}">
+        {{ state_text(r) }}
+        {% if r.self_service %}<br><span class="warn small">{{ _("self-service now - get in with your library card") }}</span>{% endif %}
+        {% if r.week %}
+        <details class="week"><summary>{{ r.today or _("closed today") }}</summary>
+          <table class="week">
+            {% for spans in r.week.days %}<tr class="{{ 'today' if loop.index0 == weekday }}"><th>{{ day_names[loop.index0] }}</th><td>{{ span_text(spans) or _("closed") }}</td>
+              {% if r.staffed %}<td class="muted">{{ _("service desk") }}: {{ span_text(r.staffed.days[loop.index0]) or "–" }}</td>{% endif %}</tr>{% endfor %}
+          </table>
+          {% if r.week.closed_on_holidays %}<p class="muted small">{{ _("Closed on public holidays.") }}</p>{% endif %}
+          {% if r.place.hours_checked %}<p class="muted small">{{ _("Checked on OpenStreetMap: {date}", date=r.place.hours_checked) }}</p>{% endif %}
+        </details>
+        {% elif r.place.hours %}<br><span class="muted small">{{ r.place.hours }}</span>{% endif %}
+        {% if r.staffed %}<p class="notice small">ⓘ {{ _("Service desk hours differ from opening hours: outside them the library is open for self-service with your library card.") }}</p>{% endif %}
+      </td>
+      <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ r.place.lat }}&mlon={{ r.place.lon }}#map=17/{{ r.place.lat }}/{{ r.place.lon }}" target="_blank" rel="noopener">{{ r.place.address or _("map") }}</a></td>
+      <td class="num" data-label="{{ _('Distance') }}">{{ r.km|km }}</td>
     </tr>
     {% endfor %}
   </table></div>
-  <p class="muted">{{ _("Bookmobiles and libraries without a public address are not listed.") }} {{ _("Locations: © OpenStreetMap contributors.") }}</p>
+  {% endif %}
+  <p class="muted small">{{ _("Bookmobiles and libraries without a public address are not listed.") }} {{ _("Locations: © OpenStreetMap contributors.") }}</p>
 </section>
+
+{% if view == 'map' %}
+<link rel="stylesheet" href="/web/static/leaflet/leaflet.css">
+<script src="/web/static/leaflet/leaflet.js"></script>
+<script>
+(() => {
+  const libs = {{ map_data|tojson }};
+  const home = {{ home|list|tojson if home else 'null' }};
+  const map = L.map("map", { scrollWheelZoom: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+  const css = getComputedStyle(document.documentElement);
+  const color = (v) => css.getPropertyValue(v).trim();
+  const bounds = [];
+  for (const lib of libs) {
+    const marker = L.circleMarker([lib.lat, lib.lon], {
+      radius: lib.fav ? 10 : 7, weight: lib.fav ? 3 : 1.5,
+      color: lib.fav ? color("--fg") : "#fff",
+      fillColor: lib.open ? color("--ok") : "#98a2b3", fillOpacity: .9,
+    }).addTo(map);
+    const box = document.createElement("div");
+    const add = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; box.append(el); return el; };
+    add("b", (lib.fav ? "★ " : "") + lib.short);
+    add("div", lib.name, "muted small");
+    add("div", lib.status, lib.open ? "ok" : "muted");
+    if (lib.today) add("div", lib.today_label + ": " + lib.today, "small");
+    if (lib.self_service) add("div", lib.self_service, "warn small");
+    if (lib.distance) add("div", lib.distance + (lib.address ? " · " + lib.address : ""), "muted small");
+    marker.bindPopup(box).bindTooltip((lib.fav ? "★ " : "") + lib.short);
+    bounds.push([lib.lat, lib.lon]);
+  }
+  if (home) {
+    L.circleMarker(home, { radius: 6, color: color("--accent"), fillColor: color("--accent"), fillOpacity: 1 })
+      .addTo(map).bindTooltip({{ _("Home")|tojson }});
+  }
+  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30] }); else map.setView([52.52, 13.405], 11);
+})();
+</script>
+{% endif %}
 {% endblock %}
