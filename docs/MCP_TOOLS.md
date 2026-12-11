@@ -8,7 +8,7 @@ model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCT
 | Tool | Annotations | Live cost | Notes |
 |---|---|---|---|
 | `search_catalog(query, formats?, limit=10, refresh=false)` | read-only | 2–3 on cache miss | formats: `book`, `e_book`, `e_audio`, `cd`, `dvd`, `blu_ray`, `console_game`, … |
-| `get_item(item_id, refresh=false)` | read-only | 1 on miss | per-branch copies; **needs M1 parser** |
+| `get_item(item_id, refresh=false)` | read-only | 2 on miss | per-branch copies |
 | `get_account(refresh=false)` | read-only | 2–6 on miss | loans with `days_left`, `renewal_blocked`, summary |
 | `renew_loans(barcodes?, dry_run=true)` | destructive | 3–7 | dry run = "verlängerbar?" check |
 | `wishlist_list()` | read-only, local | 0 | last known availability |

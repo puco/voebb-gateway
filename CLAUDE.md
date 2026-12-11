@@ -78,8 +78,8 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 
 See `docs/ROADMAP.md`. Order of work:
 
-1. **M1: `parse_item_detail`** – raises `ParseError` until an item page fixture exists;
-   `get_item`, `plan_pickup`, `order_item` and wishlist checks depend on it.
+1. **M1: finish live verification** – search and item detail are verified against the live
+   site (Dec 2026); still to do: `trace.py account`, `pytest -m live`, User-Agent decision.
 2. **M2.5: multiple named accounts** – design in `docs/MULTI_ACCOUNT.md`; do it before the
    SQLite schema holds real data.
 3. M2 deploy, M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md),

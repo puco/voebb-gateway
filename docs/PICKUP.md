@@ -25,7 +25,8 @@ Settings: `VOEBB_FEE_HOLDING`, `VOEBB_FEE_TRANSPORT`, `VOEBB_FEE_RETURN_TRANSPOR
 | `VOEBB_ALLOW_HOME_DELIVERY=true` | `home_delivery` | 3,50 € |
 
 Timing hints use the earliest due date of the relevant copies.
-Depends on `parse_item_detail` (per-branch copies) → **ROADMAP M1**.
+Copies come from `parse_item_detail` (holdings table: branch, location, shelf mark,
+status, due date, `order_info` = 'Bestellmöglichkeit', e.g. "Vormerkung möglich").
 
 ## Orders (`order_item`, `POST /api/v1/orders`)
 

@@ -56,9 +56,7 @@ log = logging.getLogger(__name__)
 RENEW_BUTTON = "Markierte Medien verlängern"
 CHECK_BUTTON = "Markierte Medien verlängerbar?"
 
-DEFAULT_USER_AGENT = (
-    "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
-)
+DEFAULT_USER_AGENT = "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
 
 
 @dataclass(frozen=True)
@@ -142,7 +140,7 @@ class VoebbClient:
             return results[:limit]
 
     async def get_item(self, item_id: str) -> ItemDetail:
-        """Title detail page with per-branch copies (1 request)."""
+        """Title detail page with per-branch copies (2 requests: permalink + its redirect)."""
         async with self._public_lock:
             if self._public is None:
                 self._public = self._new_session()

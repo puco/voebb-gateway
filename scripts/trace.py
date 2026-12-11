@@ -62,7 +62,9 @@ async def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
 
     throttle = Throttle(min_interval=3, jitter=1, daily_budget=40)
-    session = AdisSession(throttle, user_agent="voebb-gateway-trace/0.1 (personal use)")
+    contact = os.environ.get("VOEBB_CONTACT", "")
+    user_agent = f"voebb-gateway-trace/0.1 (personal use{f'; {contact}' if contact else ''})"
+    session = AdisSession(throttle, user_agent=user_agent)
     try:
         if args.flow == "search":
             await session.start()

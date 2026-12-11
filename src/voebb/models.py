@@ -63,7 +63,8 @@ class Copy:
     status: str = ""  # raw text, e.g. "verfügbar", "entliehen bis 12.01.2027"
     available: bool | None = None
     due_date: date | None = None
-    location: str = ""  # e.g. "Erwachsenenbibliothek, 2. OG"
+    location: str = ""  # e.g. "Freihand", "Magazin (OG1)"
+    order_info: str = ""  # 'Bestellmöglichkeit', e.g. "4 Wochen - Vormerkung möglich"
 
 
 @dataclass(frozen=True, slots=True)

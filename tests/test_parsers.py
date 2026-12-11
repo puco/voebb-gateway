@@ -7,6 +7,7 @@ import pytest
 from voebb import ParseError
 from voebb.models import Format
 from voebb.parsers import (
+    _availability,
     format_checkbox_ids,
     parse_account_summary,
     parse_item_detail,
@@ -84,6 +85,18 @@ class TestSearch:
         labels = {r.availability: r.available for r in parse_search_results(soup("search.html"))}
         assert labels.get("siehe Vollanzeige") is None
 
+    @pytest.mark.parametrize(
+        ("label", "available"),
+        [
+            ("Verfügbar", True),
+            ("Zurzeit nicht verfügbar", False),  # live result list, Dec 2026
+            ("Ausgeliehen - Fällig am: 2.1.2027", False),  # holdings table
+            ("siehe Vollanzeige", None),
+        ],
+    )
+    def test_availability_labels(self, label, available):
+        assert _availability(label) is available
+
     def test_no_facets_means_no_filter(self):
         assert format_checkbox_ids(soup("search.html"), [Format.DVD]) == []
 
@@ -93,6 +106,7 @@ class TestPage:
         ("name", "screen", "logged_in", "login_form"),
         [
             ("start.html", "Willkommen beim VÖBB", False, False),
+            ("item.html", "Vollanzeige", False, False),  # anonymous, has "Sitzung beenden"
             ("login.html", "Anmeldung", False, True),
             ("logged_in.html", "Willkommen beim VÖBB", True, False),
             ("account_with_loans.html", "Mein Konto - Übersicht", True, False),
@@ -115,7 +129,42 @@ class TestPage:
         assert "$Autosuggest" in form.fields  # search box present on the start page
 
 
-def test_item_detail_not_implemented_yet():
-    """Remove this test once tests/fixtures/adis/item.html exists (ROADMAP M1)."""
-    with pytest.raises(ParseError, match="not implemented"):
-        parse_item_detail(soup("search.html"), "AK03318824")
+class TestItemDetail:
+    URL = "https://www.voebb.de/aDISWeb/app/prod00?sp=SAK03318824"
+
+    def test_bibliographic_fields(self):
+        item = parse_item_detail(soup("item.html"), "AK03318824", self.URL)
+        assert item.item_id == "AK03318824"
+        assert item.url == self.URL
+        assert item.title == "Franz Kafka, Die Verwandlung"
+        assert item.author == "Rahner, Thomas"  # role suffix "[Verfasser/in]" stripped
+        assert item.year == "2002"
+        assert item.media_type == "Band"
+        assert item.isbn == "9783580633257"  # ISBN-10 on the page, same as in search results
+
+    def test_copies_from_holdings_table(self):
+        item = parse_item_detail(soup("item.html"), "AK03318824")
+        lent, shelf = item.copies
+        assert lent.branch == "ZLB: Amerika-Gedenkbibliothek (AGB)"
+        assert lent.location == "Freihand"
+        assert lent.shelf_mark == "L 242 Kaf 894"
+        assert lent.order_info == "4 Wochen - Vormerkung möglich"
+        assert lent.status == "Ausgeliehen - Fällig am: 15.12.2026"
+        assert lent.available is False
+        assert lent.due_date == date(2026, 12, 15)
+        assert shelf.branch == "ZLB: Außenmagazin"
+        assert shelf.available is True
+        assert shelf.due_date is None
+        assert item.available_branches == ["ZLB: Außenmagazin"]
+
+    def test_verfasser_row_wins_over_illustrator(self):
+        item = parse_item_detail(soup("item_lent.html"), "AK34395705")
+        assert item.title == "Kafka"
+        assert item.author == "Kafka, Franz"  # 'Person' holds the illustrator
+        assert item.isbn == "9783737356831"  # first of ISBN-13 / ISBN-10 lines
+        assert [c.due_date for c in item.copies] == [date(2027, 1, 2)]
+        assert item.available_branches == []
+
+    def test_other_screen_raises(self):
+        with pytest.raises(ParseError, match="Titel"):
+            parse_item_detail(soup("search.html"), "AK03318824")

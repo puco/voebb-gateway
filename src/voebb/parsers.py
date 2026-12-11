@@ -18,7 +18,7 @@ from datetime import date
 from bs4 import BeautifulSoup, Tag
 
 from .errors import ParseError
-from .models import AccountSummary, Format, ItemDetail, Loan, SearchResult
+from .models import AccountSummary, Copy, Format, ItemDetail, Loan, SearchResult
 from .session import attr
 
 _DATE_RE = re.compile(r"(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?P<y>\d{4})")
@@ -171,7 +171,9 @@ def _availability(label: str) -> bool | None:
     low = label.casefold()
     if not low:
         return None
-    if low.startswith(("nicht", "entliehen", "vorgemerkt", "bestellt")):
+    if low.startswith(
+        ("nicht", "zurzeit nicht", "entliehen", "ausgeliehen", "vorgemerkt", "bestellt")
+    ):
         return False
     if low.startswith("verfügbar"):
         return True
@@ -240,20 +242,130 @@ def format_checkbox_ids(soup: BeautifulSoup, formats: Iterable[Format]) -> list[
 # --------------------------------------------------------------- item detail
 
 
-def parse_item_detail(soup: BeautifulSoup, item_id: str, url: str = "") -> ItemDetail:
-    """Parse a title's detail page incl. per-branch copies.
+_ROLE = re.compile(r"\s*\[[^\]]*\]$")  # "Rahner, Thomas [Verfasser/in]"
+_YEAR = re.compile(r"\b(1[5-9]\d{2}|20\d{2})\b")
+_HOLDING_HEADERS = ("Bibliothek", "Verfügbarkeit")
 
-    TODO(milestone 1): no fixture yet. Capture one with
-        uv run python scripts/trace.py item AK03318824 --out /tmp/trace
-    anonymise nothing (catalogue pages hold no personal data), save it as
-    tests/fixtures/adis/item.html, then implement:
-      * bibliographic block (title/author/year/ISBN) - probably a <dl>/<table>
-      * the holdings table ("Exemplare"): branch, shelf mark, status text,
-        due date when on loan, location; header-driven like parse_loans.
-    Until then this raises, so nothing downstream mistakes "unparsed" for
-    "not available anywhere".
+
+def _isbn13(raw: str) -> str:
+    """'3-580-63325-2' / '978-3-7373-5683-1' -> ISBN-13 digits, '' if not an ISBN."""
+    digits = re.sub(r"[^0-9X]", "", raw.upper())
+    if len(digits) == 13 and digits.isdigit() and digits.startswith(("978", "979")):
+        return digits
+    if len(digits) == 10 and digits[:9].isdigit():
+        core = "978" + digits[:9]
+        check = (10 - sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(core)) % 10) % 10
+        return core + str(check)
+    return ""
+
+
+def _detail_fields(soup: BeautifulSoup) -> dict[str, Tag]:
+    """The 'Vollanzeige' key/value rows (<th scope=row> label -> <td>), first wins."""
+    fields: dict[str, Tag] = {}
+    for th in soup.select("table.gi th[scope=row]"):
+        td = th.find_next_sibling("td")
+        if (label := _text(th)) and isinstance(td, Tag):
+            fields.setdefault(label, td)
+    return fields
+
+
+def _names(cell: Tag | None, role: str = "") -> list[str]:
+    """Names in a person cell (one link per entry, "[Role]" suffix stripped).
+
+    With ``role``, only entries whose suffix mentions it, e.g. "Verfasser".
     """
-    raise ParseError(
-        f"item detail parsing not implemented yet (item {item_id}); "
-        "capture a fixture with scripts/trace.py and implement parse_item_detail()"
+    if cell is None:
+        return []
+    links = cell.find_all("a")
+    raw = [_text(a) for a in links] if links else _cell_lines(cell)
+    return [n for r in raw if role in r and (n := _ROLE.sub("", r).strip())]
+
+
+def _copies(soup: BeautifulSoup) -> list[Copy]:
+    """The holdings table, header-driven. No table (e.g. e-media) -> []."""
+    table = next(
+        (
+            t
+            for t in soup.select("table")
+            if all(h in [_text(th) for th in t.select("thead th")] for h in _HOLDING_HEADERS)
+        ),
+        None,
+    )
+    if table is None:
+        return []
+    headers = [_text(th) for th in table.select("thead th")]
+
+    def col(cells: list[Tag], name: str) -> Tag | None:
+        return (
+            cells[headers.index(name)]
+            if name in headers and headers.index(name) < len(cells)
+            else None
+        )
+
+    copies: list[Copy] = []
+    for tr in table.select("tbody tr"):
+        cells = tr.find_all("td")
+        branch = _text(col(cells, "Bibliothek"))
+        if not branch:
+            continue
+        status_cell = col(cells, "Verfügbarkeit")
+        status = _text(status_cell)
+        marker = (
+            status_cell.find("span", class_=["available", "notavailable"]) if status_cell else None
+        )
+        if isinstance(marker, Tag):
+            available: bool | None = "available" in (marker.get("class") or [])
+        else:
+            available = _availability(status)
+        copies.append(
+            Copy(
+                branch=branch,
+                shelf_mark=_text(col(cells, "Signatur")),
+                status=status,
+                available=available,
+                due_date=None if available else parse_date(status),
+                location=_text(col(cells, "Standort")),
+                order_info=_text(col(cells, "Bestellmöglichkeit")),
+            )
+        )
+    return copies
+
+
+def parse_item_detail(soup: BeautifulSoup, item_id: str, url: str = "") -> ItemDetail:
+    """Parse a title's 'Vollanzeige': bibliographic rows plus the per-branch holdings.
+
+    Raises ParseError when the page has no title row - never returns an item
+    without copies for a page it could not read, so "unparsed" is not mistaken
+    for "not available anywhere".
+    """
+    fields = _detail_fields(soup)
+    title_cell = fields.get("Titel")
+    if title_cell is None:
+        raise ParseError(f"item {item_id}: no 'Titel' row on the detail page")
+    title, _, responsibility = _text(title_cell).partition(" / ")
+
+    # 'Verfasser' row if present; 'Person' may be an illustrator, so prefer its authors
+    authors = (
+        _names(fields.get("Verfasser"))
+        or _names(fields.get("Person"), role="Verfasser")
+        or _names(fields.get("Person"))
+    )
+
+    media_cell = fields.get("Medienart")
+    media_icon = media_cell.find("img") if media_cell else None
+    media_type = attr(media_icon, "alt") or _text(media_cell).strip("[] ")
+
+    year = _YEAR.findall(_text(fields.get("Veröffentlichung")))
+    isbn_cell = fields.get("ISBN")
+    isbns = [i for line in (_cell_lines(isbn_cell) if isbn_cell else []) if (i := _isbn13(line))]
+
+    return ItemDetail(
+        item_id=item_id,
+        title=title.strip(),
+        author="; ".join(authors) or responsibility.strip(),
+        year=year[-1] if year else "",
+        media_type=media_type,
+        isbn=isbns[0] if isbns else "",
+        copies=tuple(_copies(soup)),
+        url=url,
     )

@@ -18,10 +18,10 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 
 ## M1 – Make it work against the live site ⬜ (start here)
 
-- ⬜ `uv run python scripts/trace.py search "Kafka"` – confirm search still matches fixtures
-- ⬜ `scripts/trace.py item AK03318824` → save as `tests/fixtures/adis/item.html`
-- ⬜ Implement `parsers.parse_item_detail` (bibliographic data + holdings table, header-driven)
-  and replace `test_item_detail_not_implemented_yet` with real tests
+- ✅ `uv run python scripts/trace.py search "Kafka"` – live result list parses (2026-12-11)
+- ✅ `scripts/trace.py item AK03318824` (+ `AK34395705`) → `item.html`, `item_lent.html`
+- ✅ `parsers.parse_item_detail` (bibliographic rows + holdings table, header-driven); an item
+  page costs 2 requests (permalink + redirect)
 - ⬜ Run `scripts/trace.py account` with your card; compare with fixtures; anonymise and add any
   differences as new fixtures
 - ⬜ `pytest -m live` once; check `requests sent` matches the cost table in `client.py`

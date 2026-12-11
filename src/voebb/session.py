@@ -117,7 +117,9 @@ class Page:
 
     @property
     def is_logged_in(self) -> bool:
-        button = self.soup.find("input", attrs={"name": "SUO1_AUTHFU_1"})
+        # the login/logout button's name prefix varies per screen (SUO1_, ZLO1_, S1W5_, ...);
+        # 'Sitzung beenden' is only a fallback: anonymous pages have it too
+        button = self.soup.find("input", attrs={"name": re.compile(r"_AUTHFU_1$")})
         if button is not None:
             return attr(button, "value") == "Abmelden"
         return self.find_link("Sitzung beenden") is not None
