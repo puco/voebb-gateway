@@ -13,14 +13,15 @@
 <section class="card">
   <p class="muted">{{ ngettext("{n} result", "{n} results", results|length) }} · {{ as_of|tx }}</p>
   <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Title") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
+    <tr><th class="cover"></th><th>{{ _("Title") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
     {% for r in results %}
     <tr>
+      <td class="cover">{% if r.isbn %}<img src="/web/cover/{{ r.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
       <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span></td>
       <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
       <td class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</td>
     </tr>
-    {% else %}<tr><td colspan="4" class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
   </table></div>
 </section>
 {% endif %}

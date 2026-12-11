@@ -19,7 +19,7 @@ import json
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-OPEN_PATHS = frozenset({"/healthz", "/"})
+OPEN_PATHS = frozenset({"/healthz", "/", "/favicon.ico"})
 SESSION_PREFIX = "/web"  # session-authenticated in gateway.web, not here
 
 

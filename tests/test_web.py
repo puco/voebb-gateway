@@ -440,3 +440,15 @@ def test_no_login_refused_for_public_urls(tmp_path, url):
 def test_no_login_refused_when_lan_name_is_also_a_public_host(tmp_path):
     with pytest.raises(ConfigError, match="VOEBB_WEB_NO_LOGIN"):
         web_settings(tmp_path, web_no_login=True, web_public_url=LAN, public_hosts="voebb.lan")
+
+
+def test_search_results_show_covers(web):
+    login(web)
+    page = web.get("/web/search", params={"q": "kafka"}).text
+    assert 'src="/web/cover/9783580633257"' in page  # ISBN from the result list, no extra request
+    assert web.fakes["martin"].calls == {"search": 1}
+
+
+def test_favicon_is_public(web):
+    r = web.get("/favicon.ico")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
