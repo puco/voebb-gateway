@@ -188,3 +188,22 @@ async def test_all_providers_down_raises_instead_of_not_found():
     respx.get(f"{OpenLibrary.BASE}/search.json").mock(return_value=httpx.Response(503))
     with pytest.raises(ProviderError):
         await _lookup().by_isbn(ISBN["hard"])
+
+
+@respx.mock
+async def test_language_filter_is_sent_to_each_provider():
+    dnb = respx.get(DnbSru.URL).mock(
+        return_value=httpx.Response(200, content=(FIX / "dnb_search.xml").read_bytes())
+    )
+    ol = respx.get(f"{OpenLibrary.BASE}/search.json").mock(
+        return_value=httpx.Response(
+            200, json=json.loads((FIX / "openlibrary_search.json").read_text())
+        )
+    )
+    books = await _lookup().search(author="Juli Zeh", language="ger")
+    assert dnb.calls.last.request.url.params["query"] == 'per="Juli Zeh" and spr="ger"'
+    assert ol.calls.last.request.url.params["language"] == "ger"
+    assert books and all(b.language == "ger" for b in books)
+    await _lookup().search(author="Juli Zeh")
+    assert "spr=" not in dnb.calls.last.request.url.params["query"]
+    assert "language" not in ol.calls.last.request.url.params

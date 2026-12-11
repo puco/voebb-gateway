@@ -420,6 +420,9 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
         ] = "",
         limit: Annotated[int, Field(ge=1, le=20)] = 8,
         check_voebb: bool = True,
+        language: Annotated[
+            str, Field(description="Only books in this language, ISO 639-2: ger, eng, slo, …")
+        ] = "",
     ) -> dict:
         """Find books via open bibliographic data and show VÖBB availability for the top
         few (the rest say 'not checked' to protect the VÖBB request budget)."""
@@ -432,6 +435,7 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
             similar_to_isbn=similar_to_isbn,
             limit=limit,
             check_voebb=check_voebb,
+            language=language.strip().lower()[:3],
         )
         return {"results": [_discovered(d) for d in found]}
 

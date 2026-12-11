@@ -83,3 +83,9 @@ availability as "not checked" instead of failing.
 `/web/discover` (docs/WEB.md): the same metadata search, a book page (`/web/book`) that runs
 `find_in_voebb` for one book on request, "More like this" (`discover(similar_to_isbn=…)`
 without VÖBB checks) and follow/unfollow per person.
+
+**Language filter:** `language` (ISO 639-2) is sent to each provider - DNB `spr=<code>`, Open
+Library `language=<code>` (works with an edition in that language), Google `langRestrict` (only
+for languages it can map; otherwise Google is skipped). Verified live 2026-12-11. The web form
+offers German, English, Slovak, Czech, Polish, French, Spanish, Italian, Turkish, Ukrainian,
+Russian and Arabic, each named in its own language.

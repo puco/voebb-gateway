@@ -171,6 +171,7 @@ class DiscoveryService:
         similar_to_isbn: str = "",
         limit: int = 8,
         check_voebb: bool = True,
+        language: str = "",
     ) -> list[Discovered]:
         """Metadata search (free) + VÖBB availability for the top N (budgeted)."""
         exclude: set[str] = set()
@@ -183,7 +184,7 @@ class DiscoveryService:
         books = [
             b
             for b in await self.search_books(
-                query=query, author=author, subject=subject, limit=limit + 2
+                query=query, author=author, subject=subject, language=language, limit=limit + 2
             )
             if b.match_key not in exclude
         ][:limit]

@@ -65,8 +65,10 @@ class BookLookup:
         subject: str = "",
         year_from: int | None = None,
         limit: int = 10,
+        language: str = "",
     ) -> list[BookInfo]:
-        """Search all providers, merge records of the same work (title + author surname)."""
+        """Search all providers, merge records of the same work (title + author surname).
+        ``language``: ISO 639-2 code, filtered at each provider."""
         merged: dict[str, BookInfo] = {}
         asked = failed = 0
         for provider in self.providers:
@@ -81,6 +83,7 @@ class BookLookup:
                     subject=subject,
                     year_from=year_from,
                     limit=limit,
+                    language=language,
                 )
             except (ProviderError, RateLimited) as err:
                 log.info("metadata provider %s failed: %s", provider.name, err)

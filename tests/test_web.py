@@ -529,3 +529,19 @@ def test_wishlist_person_is_picked_once_at_the_top(web):
     page = web.get("/web/discover", params={"author": "Kafka"}).text
     assert 'name="account" value="anna"' in page and 'value="anna" selected' in page
     assert web.get("/web/who", params={"account": "bob"}).status_code == 502  # unknown person
+
+
+def test_discover_language_filter(web, request):
+    login(web)
+    provider = web.app.state.discovery.lookup.providers[0]
+    page = web.get("/web/discover", params={"author": "Kafka", "language": "ger"}).text
+    assert provider.searches[-1]["language"] == "ger"
+    assert 'value="ger" lang="ger" selected' in page and "· Deutsch" in page
+    web.get("/web/discover", params={"author": "Kafka", "language": "xx'"})
+    assert provider.searches[-1]["language"] == ""  # unknown codes are ignored
+
+
+def test_book_page_rows_show_isbn(web):
+    login(web)
+    page = web.get("/web/book", params={"isbn": KAFKA.isbn}).text
+    assert "ISBN 9783580633257" in page.split("this edition", 1)[1]  # in the VÖBB record row

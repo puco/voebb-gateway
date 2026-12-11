@@ -52,7 +52,13 @@ TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
 TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES)
 LANG_COOKIE = "voebb_lang"
-CARD_WARN_DAYS = 30  # warn when a library card expires within this many days
+CARD_WARN_DAYS = 30
+# Discover's language filter: ISO 639-2 code -> name in that language (no translation needed)
+BOOK_LANGUAGES = {
+    "ger": "Deutsch", "eng": "English", "slo": "Slovenčina", "cze": "Čeština",
+    "pol": "Polski", "fre": "Français", "spa": "Español", "ita": "Italiano",
+    "tur": "Türkçe", "ukr": "Українська", "rus": "Русский", "ara": "العربية",
+}  # fmt: skip  # warn when a library card expires within this many days
 
 
 class LoginRequired(Exception):
@@ -499,23 +505,25 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         author: str = "",
         subject: str = "",
         similar: str = "",
+        language: str = "",
     ) -> Response:
         """Book search in DNB / Open Library - costs no VÖBB requests."""
         q, author, subject, similar = (
             " ".join(v.split())[:200] for v in (q, author, subject, similar)
         )
+        language = language if language in BOOK_LANGUAGES else ""
         discovery = _discovery(request)
         results = None
         if similar:
             results = [
                 d.book
                 for d in await discovery.discover(
-                    similar_to_isbn=similar, limit=12, check_voebb=False
+                    similar_to_isbn=similar, limit=12, check_voebb=False, language=language
                 )
             ]
         elif q or author or subject:
             results = await discovery.search_books(
-                query=q, author=author, subject=subject, limit=20
+                query=q, author=author, subject=subject, language=language, limit=20
             )
         followed = [
             (n, service.display_name(n), await discovery.followed(n)) for n in service.account_names
@@ -527,6 +535,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             author=author,
             subject=subject,
             similar=similar,
+            language=language,
+            book_languages=BOOK_LANGUAGES,
             results=results,
             followed=followed,
         )

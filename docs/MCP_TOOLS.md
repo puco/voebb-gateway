@@ -26,7 +26,7 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `reading_history(limit)` | read-only, local | 0 | loans seen by the poller |
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
 | `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
-| `discover_books(query \| author \| subject \| similar_to_isbn)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only |
+| `discover_books(query \| author \| subject \| similar_to_isbn, language)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only; `language` = ISO 639-2 (`ger`, `eng`, `slo`, …) |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 

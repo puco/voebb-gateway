@@ -45,7 +45,7 @@
       <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
       {% for r in voebb.matches %}
       <tr>
-        <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}</span></td>
+        <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}{% if r.isbn %}{{ ' · ' if r.author }}ISBN {{ r.isbn }}{% endif %}</span></td>
         <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
         <td class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</td>
       </tr>

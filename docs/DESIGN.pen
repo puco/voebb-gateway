@@ -1658,6 +1658,49 @@
             },
             {
               "type": "frame",
+              "id": "ItuPm",
+              "name": "Wishlist For Card",
+              "reusable": true,
+              "width": 600,
+              "fill": "$card",
+              "cornerRadius": "$radius-card",
+              "stroke": "$line",
+              "strokeWidth": 1,
+              "gap": 8,
+              "padding": [
+                8,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "USePU",
+                  "name": "Wishlist For Label",
+                  "fill": "$muted",
+                  "content": "♡ Wishlist for",
+                  "lineHeight": 1.45,
+                  "fontFamily": "$font-family",
+                  "fontSize": "$font-small",
+                  "fontWeight": "normal"
+                },
+                {
+                  "id": "vEfJo",
+                  "type": "ref",
+                  "ref": "RKWra",
+                  "name": "Who Select",
+                  "width": 320,
+                  "descendants": {
+                    "INvE7": {
+                      "content": "Martin",
+                      "fontSize": "$font-small"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
               "id": "YPKyB",
               "name": "Card",
               "reusable": true,
@@ -1732,7 +1775,7 @@
                           "type": "frame",
                           "id": "q7Y05z",
                           "name": "TH Due",
-                          "width": 117,
+                          "width": 160,
                           "padding": [
                             "$cell-pad-y",
                             "$cell-pad-x"
@@ -1849,7 +1892,7 @@
                           "type": "frame",
                           "id": "K5umZ",
                           "name": "Due Cell",
-                          "width": 117,
+                          "width": 160,
                           "gap": 4,
                           "padding": [
                             "$cell-pad-y",
@@ -1871,8 +1914,8 @@
                               "type": "text",
                               "id": "U9cI24",
                               "name": "Days Left",
-                              "fill": "$muted",
-                              "content": "(-3 d)",
+                              "fill": "$bad",
+                              "content": "(3 days overdue)",
                               "lineHeight": 1.45,
                               "fontFamily": "$font-family",
                               "fontSize": "$font-small",
@@ -2106,8 +2149,8 @@
                               "type": "text",
                               "id": "NdsVL",
                               "name": "Days Left",
-                              "fill": "$muted",
-                              "content": "(-3 d)",
+                              "fill": "$bad",
+                              "content": "(3 days overdue)",
                               "lineHeight": 1.45,
                               "fontFamily": "$font-family",
                               "fontSize": "$font-small",
@@ -2420,6 +2463,7 @@
                           "name": "Action Cell",
                           "width": 420,
                           "layout": "vertical",
+                          "gap": 4,
                           "padding": [
                             "$cell-pad-y",
                             "$cell-pad-x"
@@ -2435,6 +2479,20 @@
                               "fontFamily": "$font-family",
                               "fontSize": "$font-table",
                               "fontWeight": "normal"
+                            },
+                            {
+                              "id": "S2l3b",
+                              "type": "ref",
+                              "ref": "O2wIr4",
+                              "name": "Wishlist Button",
+                              "variant": {
+                                "kind": "default"
+                              },
+                              "descendants": {
+                                "j2IKO": {
+                                  "content": "♡ Wishlist"
+                                }
+                              }
                             }
                           ]
                         }
@@ -2993,6 +3051,33 @@
                               "fontFamily": "$font-family",
                               "fontSize": "$font-table",
                               "fontWeight": "normal"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "vG1yd",
+                              "name": "Wishlist Action",
+                              "padding": [
+                                3,
+                                0,
+                                0,
+                                0
+                              ],
+                              "children": [
+                                {
+                                  "id": "CVS1m",
+                                  "type": "ref",
+                                  "ref": "O2wIr4",
+                                  "name": "Wishlist Button",
+                                  "variant": {
+                                    "kind": "default"
+                                  },
+                                  "descendants": {
+                                    "j2IKO": {
+                                      "content": "♡ Wishlist"
+                                    }
+                                  }
+                                }
+                              ]
                             }
                           ]
                         }
@@ -3526,7 +3611,8 @@
                                       "fill": "$bad"
                                     },
                                     "U9cI24": {
-                                      "content": "(-3 d)"
+                                      "content": "(3 days overdue)",
+                                      "fill": "$bad"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3561,11 +3647,12 @@
                                   "width": "fill_container",
                                   "descendants": {
                                     "DbRsZ": {
-                                      "content": "13.12.",
+                                      "content": "11.12.",
                                       "fill": "$warn"
                                     },
                                     "U9cI24": {
-                                      "content": "(2 d)"
+                                      "content": "(due today)",
+                                      "fill": "$warn"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3604,7 +3691,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(11 d)"
+                                      "content": "(11 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3643,7 +3731,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(25 d)"
+                                      "content": "(25 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3812,7 +3901,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(4 d)"
+                                      "content": "(4 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3851,7 +3941,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(9 d)"
+                                      "content": "(9 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3890,7 +3981,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(9 d)"
+                                      "content": "(9 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -3928,7 +4020,8 @@
                                       "fill": "$fg"
                                     },
                                     "U9cI24": {
-                                      "content": "(22 d)"
+                                      "content": "(22 d)",
+                                      "fill": "$muted"
                                     },
                                     "rlMSZ": {
                                       "variant": {
@@ -4090,6 +4183,13 @@
                           ]
                         }
                       }
+                    },
+                    {
+                      "id": "XGBTl",
+                      "type": "ref",
+                      "ref": "ItuPm",
+                      "name": "Wishlist For Card",
+                      "width": "fill_container"
                     },
                     {
                       "type": "text",
@@ -4431,6 +4531,13 @@
                   "gap": "$gap-card",
                   "children": [
                     {
+                      "id": "KtPgy",
+                      "type": "ref",
+                      "ref": "ItuPm",
+                      "name": "Wishlist For Card",
+                      "width": "fill_container"
+                    },
+                    {
                       "id": "udAj6",
                       "type": "ref",
                       "ref": "YPKyB",
@@ -4583,6 +4690,20 @@
                                   "fontFamily": "$font-family",
                                   "fontSize": "$font-body",
                                   "fontWeight": "normal"
+                                },
+                                {
+                                  "id": "j1dUwJ",
+                                  "type": "ref",
+                                  "ref": "O2wIr4",
+                                  "name": "Wishlist Button",
+                                  "variant": {
+                                    "kind": "default"
+                                  },
+                                  "descendants": {
+                                    "j2IKO": {
+                                      "content": "♡ Wishlist"
+                                    }
+                                  }
                                 }
                               ]
                             }
@@ -6551,7 +6672,8 @@
                                   "fill": "$bad"
                                 },
                                 "NdsVL": {
-                                  "content": "(-3 d)"
+                                  "content": "(3 days overdue)",
+                                  "fill": "$bad"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -6589,11 +6711,12 @@
                                   "enabled": true
                                 },
                                 "ZyLcj": {
-                                  "content": "13.12.",
+                                  "content": "11.12.",
                                   "fill": "$warn"
                                 },
                                 "NdsVL": {
-                                  "content": "(2 d)"
+                                  "content": "(due today)",
+                                  "fill": "$warn"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -6635,7 +6758,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(11 d)"
+                                  "content": "(11 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"
@@ -6676,7 +6800,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(25 d)"
+                                  "content": "(25 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -6831,7 +6956,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(4 d)"
+                                  "content": "(4 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"
@@ -6873,7 +6999,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(9 d)"
+                                  "content": "(9 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -6914,7 +7041,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(9 d)"
+                                  "content": "(9 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -6955,7 +7083,8 @@
                                   "fill": "$fg"
                                 },
                                 "NdsVL": {
-                                  "content": "(22 d)"
+                                  "content": "(22 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"
@@ -7089,6 +7218,18 @@
                           ]
                         }
                       ]
+                    }
+                  }
+                },
+                {
+                  "id": "UNg32",
+                  "type": "ref",
+                  "ref": "ItuPm",
+                  "name": "Wishlist For Card",
+                  "width": "fill_container",
+                  "descendants": {
+                    "vEfJo": {
+                      "width": "fill_container"
                     }
                   }
                 },
@@ -7410,6 +7551,18 @@
               "padding": "$pad-main",
               "children": [
                 {
+                  "id": "QjFsR",
+                  "type": "ref",
+                  "ref": "ItuPm",
+                  "name": "Wishlist For Card",
+                  "width": "fill_container",
+                  "descendants": {
+                    "vEfJo": {
+                      "width": "fill_container"
+                    }
+                  }
+                },
+                {
                   "id": "dIVtt",
                   "type": "ref",
                   "ref": "YPKyB",
@@ -7565,6 +7718,20 @@
                               "fontFamily": "$font-family",
                               "fontSize": "$font-body",
                               "fontWeight": "normal"
+                            },
+                            {
+                              "id": "safkR",
+                              "type": "ref",
+                              "ref": "O2wIr4",
+                              "name": "Wishlist Button",
+                              "variant": {
+                                "kind": "default"
+                              },
+                              "descendants": {
+                                "j2IKO": {
+                                  "content": "♡ Wishlist"
+                                }
+                              }
                             }
                           ]
                         }
@@ -9296,7 +9463,8 @@
                                   "content": "08.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(-3 d)"
+                                  "content": "(3 days overdue)",
+                                  "fill": "$bad"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -9335,10 +9503,11 @@
                                 },
                                 "ZyLcj": {
                                   "fill": "$warn",
-                                  "content": "13.12."
+                                  "content": "11.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(2 d)"
+                                  "content": "(due today)",
+                                  "fill": "$warn"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -9380,7 +9549,8 @@
                                   "content": "22.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(11 d)"
+                                  "content": "(11 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"
@@ -9421,7 +9591,8 @@
                                   "content": "05.01."
                                 },
                                 "NdsVL": {
-                                  "content": "(25 d)"
+                                  "content": "(25 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -9576,7 +9747,8 @@
                                   "content": "15.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(4 d)"
+                                  "content": "(4 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"
@@ -9618,7 +9790,8 @@
                                   "content": "20.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(9 d)"
+                                  "content": "(9 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -9653,7 +9826,8 @@
                                   "content": "20.12."
                                 },
                                 "NdsVL": {
-                                  "content": "(9 d)"
+                                  "content": "(9 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Mitte: Stadtbibliothek Beispiel"
@@ -9694,7 +9868,8 @@
                                   "content": "02.01."
                                 },
                                 "NdsVL": {
-                                  "content": "(22 d)"
+                                  "content": "(22 d)",
+                                  "fill": "$muted"
                                 },
                                 "j4EUoA": {
                                   "content": "Pankow: Bibliothek am Beispielplatz"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from typing import Any, Protocol
 
 import httpx
@@ -42,6 +43,7 @@ class Provider(Protocol):
         subject: str = "",
         year_from: int | None = None,
         limit: int = 10,
+        language: str = "",  # ISO 639-2 (bibliographic), e.g. "ger", "eng"; "" = any
     ) -> list[BookInfo]: ...
 
 
@@ -105,7 +107,9 @@ class DnbSru(_HttpProvider):
         records = await self._query(f"num={isbn}", limit=3)
         return next((r for r in records if isbn in r.isbns), records[0] if records else None)
 
-    async def search(self, *, query="", title="", author="", subject="", year_from=None, limit=10):
+    async def search(
+        self, *, query="", title="", author="", subject="", year_from=None, limit=10, language=""
+    ):
         clauses = []
         if query:
             clauses.append(f"woe={_cql_quote(query)}")
@@ -120,6 +124,8 @@ class DnbSru(_HttpProvider):
             clauses.append(f"({years})")
         if not clauses:
             return []
+        if language:
+            clauses.append(f"spr={_cql_quote(language)}")  # DNB language index (MARC 041)
         return await self._query(" and ".join(clauses), limit=limit)
 
     async def _query(self, cql: str, *, limit: int) -> list[BookInfo]:
@@ -242,7 +248,9 @@ class OpenLibrary(_HttpProvider):
             return None
         return books[0] if books[0].isbn == isbn else _with_primary(books[0], isbn)
 
-    async def search(self, *, query="", title="", author="", subject="", year_from=None, limit=10):
+    async def search(
+        self, *, query="", title="", author="", subject="", year_from=None, limit=10, language=""
+    ):
         params: dict[str, str] = {}
         if query:
             params["q"] = query
@@ -256,7 +264,10 @@ class OpenLibrary(_HttpProvider):
             params["q"] = f"{params.get('q', '')} first_publish_year:[{year_from} TO *]".strip()
         if not params:
             return []
-        return await self._search(params, limit=limit)
+        if language:
+            params["language"] = language  # works that have an edition in this language
+        books = await self._search(params, limit=limit)
+        return [replace(b, language=language) for b in books] if language else books
 
     async def description(self, work_id: str) -> str:
         """Work description (1 extra request) - only call for a single chosen book."""
@@ -328,21 +339,32 @@ class GoogleBooks(_HttpProvider):
         books = await self._query(f"isbn:{isbn}", limit=1)
         return books[0] if books else None
 
-    async def search(self, *, query="", title="", author="", subject="", year_from=None, limit=10):
+    async def search(
+        self, *, query="", title="", author="", subject="", year_from=None, limit=10, language=""
+    ):
         parts = [query] if query else []
         parts += [f"intitle:{title}"] if title else []
         parts += [f"inauthor:{author}"] if author else []
         parts += [f"subject:{subject}"] if subject else []
-        return await self._query(" ".join(parts), limit=limit) if parts else []
+        if not parts:
+            return []
+        restrict = next((one for one, two in _ISO1_TO_2.items() if two == language), "")
+        if language and not restrict:
+            return []  # cannot filter by this language: return nothing rather than noise
+        return await self._query(" ".join(parts), limit=limit, lang=restrict)
 
-    async def _query(self, q: str, *, limit: int) -> list[BookInfo]:
-        response = await self._get(
-            self.URL, {"q": q, "maxResults": str(min(limit, 40)), "key": self.api_key}
-        )
+    async def _query(self, q: str, *, limit: int, lang: str = "") -> list[BookInfo]:
+        params = {"q": q, "maxResults": str(min(limit, 40)), "key": self.api_key}
+        if lang:
+            params["langRestrict"] = lang
+        response = await self._get(self.URL, params)
         return parse_google_books(response.json())
 
 
-_ISO1_TO_2 = {"de": "ger", "en": "eng", "fr": "fre", "es": "spa", "it": "ita", "tr": "tur"}
+_ISO1_TO_2 = {
+    "de": "ger", "en": "eng", "fr": "fre", "es": "spa", "it": "ita", "tr": "tur",
+    "sk": "slo", "cs": "cze", "pl": "pol", "uk": "ukr", "ru": "rus", "ar": "ara",
+}  # fmt: skip
 
 
 def parse_google_books(data: dict[str, Any]) -> list[BookInfo]:
