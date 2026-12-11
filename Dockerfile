@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Multi-stage build with uv. Multi-arch (amd64 + arm64) via buildx - see .github/workflows/ci.yml
+# Multi-stage build with uv; CI builds amd64 (.github/workflows/ci.yml). arm64 builds work too.
 ARG PYTHON_VERSION=3.14
 
 FROM ghcr.io/astral-sh/uv:python${PYTHON_VERSION}-trixie-slim AS build
