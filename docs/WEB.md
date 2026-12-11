@@ -101,8 +101,11 @@ service only the machines work: no board/console games, Tonies, laptops or other
 (`places.needs_service` matches the media types). OSM has no service hours for VÖBB, so they
 live in `src/gateway/data/branch_hours.json` (`staffed`, with source URL and date) - so far
 Wasserturm, Heinrich-Böll, Janusz-Korczak, Wolfdietrich-Schnurre (berlin.de) and AGB, KiJuBi,
-BStB (zlb.de). The trip page shows the service state, what is not possible without it, which
-loans need the desk and expired cards; the Libraries page marks "self-service now".
+BStB (zlb.de). Everywhere one schedule is shown: the opening hours, with the service desk in
+brackets only on days where it differs ("08:00–22:00 (service 13:00–18:00)", "(no service desk)";
+`hours.service_differs`, macro `_hours.html`). The trip page adds a warning only while the library
+is open without service, plus the loans that need the desk and expired cards; the Libraries page
+marks "self-service now".
 
 ## Trip to a library
 

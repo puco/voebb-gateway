@@ -11,6 +11,7 @@
 {%- endmacro %}
 {% block content %}
 {% from "_icons.html" import icon %}
+{% from "_hours.html" import day_hours %}
 <section class="card">
   <div class="row lib-tools">
     <h2>{{ _("VÖBB libraries") }}</h2>
@@ -39,16 +40,14 @@
         {{ state_text(r) }}
         {% if r.self_service %}<br><span class="warn small">{{ _("self-service now - get in with your library card") }}</span>{% endif %}
         {% if r.week %}
-        <details class="week"><summary>{{ r.today or _("closed today") }}</summary>
+        <details class="week"><summary>{% if r.week.days[weekday] %}{{ day_hours(r.week, r.staffed, weekday) }}{% else %}{{ _("closed today") }}{% endif %}</summary>
           <table class="week">
-            {% for spans in r.week.days %}<tr class="{{ 'today' if loop.index0 == weekday }}"><th>{{ day_names[loop.index0] }}</th><td>{{ span_text(spans) or _("closed") }}</td>
-              {% if r.staffed %}<td class="muted">{{ _("service desk") }}: {{ span_text(r.staffed.days[loop.index0]) or "–" }}</td>{% endif %}</tr>{% endfor %}
+            {% for spans in r.week.days %}<tr class="{{ 'today' if loop.index0 == weekday }}"><th>{{ day_names[loop.index0] }}</th><td>{{ day_hours(r.week, r.staffed, loop.index0) }}</td></tr>{% endfor %}
           </table>
           {% if r.week.closed_on_holidays %}<p class="muted small">{{ _("Closed on public holidays.") }}</p>{% endif %}
           {% if r.place.hours_checked %}<p class="muted small">{{ _("Checked on OpenStreetMap: {date}", date=r.place.hours_checked) }}</p>{% endif %}
         </details>
         {% elif r.place.hours %}<br><span class="muted small">{{ r.place.hours }}</span>{% endif %}
-        {% if r.staffed %}<p class="notice small">ⓘ {{ _("Service desk hours differ from opening hours: outside them the library is open for self-service with your library card.") }}</p>{% endif %}
       </td>
       <td class="muted" data-label="{{ _('Address') }}"><a href="https://www.openstreetmap.org/?mlat={{ r.place.lat }}&mlon={{ r.place.lon }}#map=17/{{ r.place.lat }}/{{ r.place.lon }}" target="_blank" rel="noopener">{{ r.place.address or _("map") }}</a></td>
       <td class="num" data-label="{{ _('Distance') }}">{{ r.km|km }}<br><a class="small" href="/web/trip?{{ {'branch': r.name}|urlencode }}">🎒 {{ _("Trip") }}</a></td>

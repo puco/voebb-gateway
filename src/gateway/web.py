@@ -60,7 +60,13 @@ log = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
-TEMPLATES.env.globals.update(_=_, ngettext=ngettext, languages=LANGUAGES)
+TEMPLATES.env.globals.update(
+    _=_,
+    ngettext=ngettext,
+    languages=LANGUAGES,
+    span_text=hours.span_text,
+    service_differs=hours.service_differs,
+)
 
 
 def km_text(km: float | None) -> str:
@@ -688,7 +694,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             extra_fees=len(extra) * service.settings.fee_return_transport,
             place=place,
             open_state=_hours_status(hours.status(week, now), now.weekday()) if week else "",
-            today=hours.span_text(week.today(now)) if week else "",
+            week=week,
+            staffed=staffed,
+            weekday=now.weekday(),
             covers=covers,
             loan_key=_loan_key,
             choices=sorted(branches.items()),
@@ -696,7 +704,6 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             pick_up=pick_up,
             service=_service_text(service_state, now.weekday()) if service_state else "",
             service_now=bool(service_state and service_state.open_now),
-            service_today=hours.span_text(staffed.today(now)) if staffed else "",
             service_loans=service_loans,
             needs_service=lambda loan: needs_service(loan.media_type),
             expired_cards=[p["display_name"] for p in people if p.get("card_expired")],
@@ -1233,7 +1240,6 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             person=service.display_name(who),
             weekday=now.weekday(),
             days=hours.DAYS,
-            span_text=hours.span_text,
             map_data=map_data,
         )
 

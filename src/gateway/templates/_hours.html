@@ -1,0 +1,7 @@
+{# One schedule: opening hours, with the service desk only where it differs. #}
+{% macro day_hours(week, staffed, day) -%}
+  {%- set spans = week.days[day] -%}
+  {{- span_text(spans) or _("closed") -}}
+  {%- set desk = service_differs(week, staffed, day) -%}
+  {%- if desk is not none %} <span class="desk{{ ' warn' if not desk }}" title="{{ _('Service desk hours. Outside them the library is open for self-service with your library card: no games, Tonies or special items, no card renewals, no fees.') }}">({{ _("service {hours}", hours=span_text(desk)) if desk else _("no service desk") }})</span>{%- endif -%}
+{%- endmacro %}

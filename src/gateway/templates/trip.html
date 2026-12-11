@@ -2,6 +2,7 @@
 {% block title %}{{ _("Trip") }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
+{% from "_hours.html" import day_hours %}
 {% from "_icons.html" import icon, media_icon %}
 {% from "_loan.html" import loan_card with context %}
 {% set many = people|length > 1 %}
@@ -39,14 +40,12 @@
     </form>
   </div>
   <p class="muted">
-    {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if today %} · {{ _("Today") }} {{ today }}{% endif %} · {% endif %}
+    {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if week and week.days[weekday] %} · {{ _("Today") }} {{ day_hours(week, staffed, weekday) }}{% endif %} · {% endif %}
     {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
   </p>
-  {% if service %}
-  <p class="service-line"><b class="{{ 'ok' if service_now else 'warn' }}">🧑‍💼 {{ service }}</b>{% if service_today %} · {{ _("Service desk today") }} {{ service_today }}{% else %} · {{ _("no service desk today") }}{% endif %}</p>
-  {% if not service_now %}
+  {% if service and not service_now and open_state.startswith(_('Open')) %}
+  <p class="service-line"><b class="warn">🧑‍💼 {{ service }}</b></p>
   <p class="notice small">ⓘ {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
-  {% endif %}
   {% endif %}
   {% if service_loans and not service_now %}
   <p class="notice small warn">⚠ {{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}

@@ -99,3 +99,13 @@ def status(week: Week, now: datetime | None = None) -> Status:
 
 def span_text(spans: tuple[Span, ...]) -> str:
     return ", ".join(f"{a:%H:%M}–{b:%H:%M}" for a, b in spans)
+
+
+def service_differs(week: Week | None, staffed: Week | None, day: int) -> tuple[Span, ...] | None:
+    """Staffed spans of ``day`` when they differ from the opening hours, else None.
+    An empty tuple means: open, but no service desk at all that day."""
+    if week is None or staffed is None or not week.days[day]:
+        return None
+    if staffed.days[day] == week.days[day]:
+        return None
+    return staffed.days[day]
