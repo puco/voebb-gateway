@@ -11,6 +11,7 @@
     {% for code, label in book_languages.items() %}<option value="{{ code }}" lang="{{ code }}" {{ 'selected' if code == language }}>{{ label }}</option>{% endfor %}
   </select>
   <button class="primary">{{ _("Find books") }}</button>
+  <a class="button" href="/web/series">📚 {{ _("Series") }}</a>
 </form>
 <div class="search-foot">
   <p class="muted">{{ _("Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.") }}</p>

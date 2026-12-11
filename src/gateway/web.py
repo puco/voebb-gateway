@@ -859,6 +859,40 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             )
         return render(request, "book.html", book=found.book, voebb=found.voebb, where_by_item=where)
 
+    @router.get("/series", response_class=HTMLResponse)
+    @friendly
+    async def series(
+        request: Request,
+        user: User,
+        service: Service,
+        name: str = "",
+        author: str = "",
+        check: bool = False,
+    ) -> Response:
+        """A series' volumes for the selected person: on loan, on the shelf at their
+        libraries, elsewhere, lent, not in VÖBB. Without ``check`` only free data is used
+        (metadata + loans + what is cached); "Check VÖBB" spends ~5 requests per volume."""
+        who = _who(request, service)
+        overview = None
+        if name.strip():
+            overview = await _discovery(request).series_overview(
+                series=name.strip()[:120],
+                author=author.strip()[:120],
+                account=who,
+                max_checks=None if check else 0,
+            )
+        missing = [v for v in (overview.volumes if overview else []) if v.status != "on_loan"]
+        return render(
+            request,
+            "series.html",
+            name=name,
+            author=author,
+            overview=overview,
+            missing=missing,
+            unchecked=sum(v.status == "not_checked" for v in missing),
+            cap=service.settings.series_voebb_checks,
+        )
+
     @router.post("/authors", dependencies=[CSRF])
     @friendly
     async def author_follow(
@@ -926,9 +960,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         account: Annotated[str, Form()],
         title: Annotated[str, Form()] = "",
         author: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "",
     ) -> Response:
         name = service.resolve(account)
-        await service.wishlist_add(item_id, name, title=title, author=author)
+        await service.wishlist_add(  # alert only for the person's own libraries
+            item_id, name, title=title, author=author, branches=service.settings.branches_for(name)
+        )
         flash(
             request,
             _(
@@ -938,6 +975,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             ),
             "ok",
         )
+        if next:
+            return RedirectResponse(_safe_next(next), 303)
         return RedirectResponse(f"/web/item/{quote(item_id)}?account={quote(name)}", 303)
 
     @router.post("/wishlist/book", dependencies=[CSRF])
@@ -956,7 +995,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         background right away (one catalogue search, background budget)."""
         name = service.resolve(account)
         entry = await service.wishlist_add_book(
-            name, isbn=isbn.strip()[:20], title=title[:300], author=author[:200]
+            name,
+            isbn=isbn.strip()[:20],
+            title=title[:300],
+            author=author[:200],
+            branches=service.settings.branches_for(name),
         )
         _start(_resolve_soon(_discovery(request), entry))
         flash(

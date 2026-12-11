@@ -23,6 +23,8 @@ from books import BookInfo, BookLookup, ProviderError, normalize, normalize_titl
 from voebb import SearchResult, TrafficLimited, VoebbError
 
 from .config import Settings
+from .pickup import is_preferred
+from .series import NOT_PRINT, Volume, group_volumes, loan_matches
 from .service import Fetched, VoebbService
 from .store import WishlistEntry
 
@@ -77,6 +79,23 @@ def match_results(book: BookInfo, results: list[SearchResult]) -> list[SearchRes
             matched.append(result)
     # exact ISBN hits first, then available ones
     return sorted(matched, key=lambda r: (r.isbn not in isbns, r.available is not True))
+
+
+@dataclass
+class SeriesOverview:
+    series: str
+    account: str
+    preferred: list[str]
+    volumes: list[Volume]
+    checked: int  # volumes looked up in VÖBB this call
+    cap: int
+
+
+def _int(value: Any) -> int | None:
+    try:
+        return int(str(value).strip().split(".")[0]) if value not in (None, "") else None
+    except ValueError:
+        return None
 
 
 class DiscoveryService:
@@ -241,6 +260,121 @@ class DiscoveryService:
             "wishlist_found", account=entry.account, item_id=best.item_id, title=real.title
         )
         return await self.voebb.wishlist_check(real)
+
+    # ------------------------------------------------------------------- series
+
+    async def series_overview(
+        self,
+        *,
+        series: str = "",
+        author: str = "",
+        volumes: list[dict[str, Any]] | None = None,
+        account: str = "",
+        branches: list[str] | None = None,
+        max_checks: int | None = None,
+        language: str = "ger",
+    ) -> SeriesOverview:
+        """Every volume of a series and how it stands for ``account`` at VÖBB.
+
+        ``volumes`` ({number, title, isbn?, author?}) is the reliable path - e.g. from a
+        photo of the books plus the assistant's own knowledge. Without it the volumes come
+        from DNB / Open Library by series name (best effort: spin-offs and special editions
+        are filtered, numbering can have gaps)."""
+        name = self.voebb.resolve(account)
+        preferred = branches if branches is not None else self.settings.branches_for(name)
+        cap = self.settings.series_voebb_checks if max_checks is None else max_checks
+        if volumes:
+            found = [
+                Volume(
+                    _int(v.get("number")),
+                    BookInfo(
+                        title=str(v.get("title", "")).strip(),
+                        authors=(str(v.get("author") or author),)
+                        if (v.get("author") or author)
+                        else (),
+                        isbn=normalize(str(v.get("isbn", ""))) or "",
+                        isbns=(normalize(str(v.get("isbn", ""))),)
+                        if normalize(str(v.get("isbn", "")))
+                        else (),
+                        series=series,
+                    ),
+                )
+                for v in volumes
+                if str(v.get("title", "")).strip() or v.get("isbn")
+            ]
+            found.sort(key=lambda v: (v.number is None, v.number or 0))
+        else:
+            if not series:
+                raise ValueError("give a series name or the list of volumes")
+            books: dict[str, BookInfo] = {}
+            for criteria in ({"title": series}, {"query": series}):
+                for book in await self.search_books(
+                    **criteria, author=author, language=language, limit=50
+                ):
+                    books.setdefault(book.isbn or book.match_key, book)
+            found = group_volumes(list(books.values()), series)
+        # on loan in the household right now - free, from the cached account pages
+        for holder, fetched in (await self.voebb.all_accounts()).items():
+            if isinstance(fetched, VoebbError):
+                continue
+            for loan in fetched.data.loans:
+                for volume in found:
+                    if volume.status != "on_loan" and loan_matches(volume, loan.title):
+                        volume.status = "on_loan"
+                        volume.on_loan_by = self.voebb.display_name(holder)
+                        volume.earliest_due = loan.due_date
+        checked = 0
+        stopped = ""
+        for volume in found:
+            if volume.status == "on_loan":
+                continue
+            if checked >= cap or stopped:
+                volume.note = stopped or "not checked (limit per call)"
+                continue
+            checked += 1
+            await self._check_volume(volume, preferred)
+            if volume.status == "not_checked" and volume.note.startswith("VÖBB not checked"):
+                stopped = volume.note  # budget or circuit breaker: stop asking
+        return SeriesOverview(series, name, preferred, found, checked, cap)
+
+    async def _check_volume(self, volume: Volume, preferred: list[str]) -> None:
+        """One catalogue search + the best match's item page (both cached)."""
+        avail = await self.availability(volume.book)
+        if not avail.checked:
+            volume.note = avail.note
+            return
+        if not avail.matches:
+            volume.status = "not_in_voebb"
+            return
+        isbns = set(volume.book.isbns) | ({volume.book.isbn} if volume.book.isbn else set())
+        best = min(
+            (m for m in avail.matches if m.item_id),
+            key=lambda m: (
+                m.isbn not in isbns,
+                bool(NOT_PRINT.search(f"{m.media_type} {m.title}")),
+                m.available is not True,
+            ),
+            default=None,
+        )
+        if best is None:
+            volume.status = "not_in_voebb"
+            return
+        volume.item_id, volume.voebb_title = best.item_id, best.title
+        try:
+            item = (await self.voebb.item(best.item_id)).data
+        except (TrafficLimited, VoebbError) as err:
+            volume.note = f"VÖBB not checked: {err}"
+            return
+        on_shelf = sorted({c.branch for c in item.copies if c.available})
+        volume.branches = on_shelf
+        if any(is_preferred(b, preferred) for b in on_shelf):
+            volume.status = "at_your_libraries"
+        elif on_shelf:
+            volume.status = "elsewhere"
+        else:
+            dues = [c.due_date for c in item.copies if c.due_date]
+            volume.status = "all_lent"
+            volume.earliest_due = min(dues) if dues else None
 
     # ---------------------------------------------------------- followed authors
 

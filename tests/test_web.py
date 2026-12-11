@@ -683,3 +683,10 @@ def test_covers_open_in_lightbox_not_new_tab(web):
     login(web)
     page = web.get("/web/", params={"view": "cards"}).text
     assert 'id="lightbox"' in page and 'target="_blank"><img' not in page
+
+
+def test_series_page_spends_no_voebb_requests_until_asked(web):
+    login(web)
+    page = web.get("/web/series", params={"name": "Beispielreihe"}).text
+    assert 'action="/web/series"' in page
+    assert not any(f.calls.get("search") for f in web.fakes.values())  # metadata + loans only

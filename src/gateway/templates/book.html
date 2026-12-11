@@ -12,7 +12,7 @@
       {% for a in book.authors %}<a href="/web/discover?{{ {'author': a}|urlencode }}">{{ a }}</a>{{ ', ' if not loop.last }}{% endfor %}
       {% if book.year %} · {{ book.year }}{% endif %}{% if book.publisher %} · {{ book.publisher }}{% endif %}
       {% if book.page_count %} · {{ ngettext("{n} page", "{n} pages", book.page_count) }}{% endif %}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}
-      {% if book.series %}<br>{{ _("Series: {series}", series=(book.series ~ " " ~ book.series_number)|trim) }}{% endif %}
+      {% if book.series %}<br>{{ _("Series: {series}", series=(book.series ~ " " ~ book.series_number)|trim) }} · <a href="/web/series?{{ {'name': book.series, 'author': book.authors[0] if book.authors else ''}|urlencode }}">{{ _("all volumes") }}</a>{% endif %}
     </p>
     {% if book.description %}<p>{{ book.description|truncate(900) }}</p>{% endif %}
     {% if book.subjects %}<p class="muted">{% for s in book.subjects[:8] %}<a href="/web/discover?{{ {'subject': s}|urlencode }}">{{ s }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}

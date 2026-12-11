@@ -51,6 +51,11 @@ How to use it well:
   from the cached data and tell the user.
 - Typical flow: search_catalog -> get_item(item_id) for per-branch availability ->
   optionally wishlist_add to be alerted when it becomes available.
+- Series ("which of the remaining volumes are at my library?"): call series_overview ONCE
+  with the volumes you know (number + title, from the user's photo or your own knowledge)
+  and the person's account - it marks what they have on loan, what is on the shelf at their
+  libraries, elsewhere, all lent, or not in VÖBB. Then wishlist_add the missing ones
+  (item_id from the overview; or isbn/title if VÖBB has no record yet).
 - Discovery: book_info / discover_books / new_releases use open bibliographic data
   (German National Library, Open Library) and cost nothing at VÖBB; only the top few
   results are checked against the VÖBB catalogue. Use your own book knowledge for
@@ -279,7 +284,12 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
     async def wishlist_add(
-        item_id: Annotated[str, Field(description="Catalogue id from search_catalog")],
+        item_id: Annotated[
+            str, Field(description="Catalogue id (search_catalog / series_overview)")
+        ] = "",
+        isbn: Annotated[
+            str, Field(description="Without item_id: wish by ISBN/title, looked up later")
+        ] = "",
         title: str = "",
         author: str = "",
         note: str = "",
@@ -292,7 +302,16 @@ def build_mcp(service: VoebbService, discovery: DiscoveryService | None = None) 
         account: Account = "",
     ) -> dict:
         """Watch a title for a person; the gateway checks it in the background during
-        opening hours and notifies them (Home Assistant / push) when a copy is available."""
+        opening hours and notifies them (Home Assistant / push) when a copy is available.
+        Without item_id (book not in VÖBB yet, or not looked up) give isbn and/or title: the
+        VÖBB record is found in the background."""
+        if not item_id:
+            if not (isbn or title):
+                raise ValueError("give an item_id, or an isbn / title")
+            entry = await service.wishlist_add_book(
+                account, isbn=isbn, title=title, author=author, note=note, branches=branches
+            )
+            return {"added": _dump(entry), "pending": "VÖBB record is looked up in the background"}
         entry = await service.wishlist_add(
             item_id, account, title=title, author=author, note=note, branches=branches
         )
@@ -438,6 +457,62 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
             language=language.strip().lower()[:3],
         )
         return {"results": [_discovered(d) for d in found]}
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def series_overview(
+        series: Annotated[str, Field(description="Series name, e.g. 'Die drei !!!'")] = "",
+        volumes: Annotated[
+            list[dict] | None,
+            Field(
+                description="Known volumes [{number, title, isbn?, author?}] - preferred; "
+                "without it the volumes come from library metadata (may have gaps)"
+            ),
+        ] = None,
+        author: str = "",
+        account: Account = "",
+        branches: Annotated[
+            list[str] | None,
+            Field(description="Branches that count as 'yours'. Omit = the person's favourites"),
+        ] = None,
+        max_checks: Annotated[int, Field(ge=0, le=20)] = 12,
+    ) -> dict:
+        """Each volume of a series and its state for one person: on_loan (by whom, due),
+        at_your_libraries (branches with a copy on the shelf), elsewhere, all_lent
+        (earliest due), not_in_voebb. Loans cost nothing; each other volume ~5 VÖBB
+        requests (cached), at most max_checks per call - the rest say not_checked."""
+        overview = await discovery.series_overview(
+            series=series,
+            author=author,
+            volumes=volumes,
+            account=account,
+            branches=branches,
+            max_checks=max_checks,
+        )
+        counts: dict[str, int] = {}
+        for v in overview.volumes:
+            counts[v.status] = counts.get(v.status, 0) + 1
+        return {
+            "series": overview.series,
+            "account": overview.account,
+            "your_libraries": overview.preferred,
+            "summary": counts,
+            "volumes": [
+                {
+                    "number": v.number,
+                    "title": v.book.title,
+                    "isbn": v.book.isbn,
+                    "status": v.status,
+                    "item_id": v.item_id,
+                    "branches_on_shelf": v.branches,
+                    "due": v.earliest_due.isoformat() if v.earliest_due else None,
+                    "on_loan_by": v.on_loan_by,
+                    "note": v.note,
+                }
+                for v in overview.volumes
+            ],
+            "voebb_checked": overview.checked,
+        }
 
     @mcp.tool(annotations=READ)
     @_friendly

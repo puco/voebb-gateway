@@ -433,14 +433,23 @@ class VoebbService:
         )
 
     async def wishlist_add_book(
-        self, account: str = "", *, isbn: str = "", title: str = "", author: str = ""
+        self,
+        account: str = "",
+        *,
+        isbn: str = "",
+        title: str = "",
+        author: str = "",
+        note: str = "",
+        branches: list[str] | None = None,
     ) -> WishlistEntry:
         """Wish for a book known only from metadata (Discover). The VÖBB record is looked
         up later by DiscoveryService.resolve_wishlist (one catalogue search)."""
         if not (isbn or title):
             raise ValueError("Give an ISBN or a title.")
         key = pending_key(isbn=isbn, title=title, author=author)
-        return await self.store.wishlist_add(self.resolve(account), key, title=title, author=author)
+        return await self.store.wishlist_add(
+            self.resolve(account), key, title=title, author=author, note=note, branches=branches
+        )
 
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
         return await self.store.wishlist_remove(self.resolve(account), item_id.strip())

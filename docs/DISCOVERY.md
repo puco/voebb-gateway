@@ -56,6 +56,19 @@ Search results from different providers are merged into one work by
   titles per followed author; the first check only seeds what's known (no alert flood); new
   titles are checked against VÖBB (capped) and announced (`kind: new_releases`).
 
+## Series
+
+`DiscoveryService.series_overview` (`src/gateway/series.py`): every volume of a series and its
+state for one person. Volumes come from the caller (MCP: the assistant's own knowledge, e.g.
+from a photo - the reliable path) or from DNB / Open Library by series name (best effort:
+publisher paperback lines like "Arena-Taschenbuch", spin-offs (magazines, cookbooks, graphic
+novels) and audio editions are filtered; numbering can have gaps). Loans of every household
+card are matched first (free); then up to `VOEBB_SERIES_VOEBB_CHECKS` (12) volumes get one
+catalogue search + the best printed match's item page (~5 requests, cached). Budget or breaker
+errors stop the remaining checks. Web: `/web/series` (from Discover, or "all volumes" on a
+book page) shows the free data first; "Check VÖBB" spends the requests. Every row has ♡,
+which watches only the selected person's favourite branches.
+
 ## Caching & budgets
 
 | What | TTL / limit |

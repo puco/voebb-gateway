@@ -186,6 +186,9 @@ class Settings(BaseSettings):
     metadata_daily_cap: int = 2000  # per provider, our own safety net
     ttl_metadata: int = 30 * 24 * 3600
     discovery_voebb_checks: int = 3  # max VÖBB lookups per discover call
+    series_voebb_checks: int = (
+        12  # max volumes checked in VÖBB per series overview (~5 requests each)
+    )
     new_releases_enabled: bool = True
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)

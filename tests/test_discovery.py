@@ -117,3 +117,74 @@ async def test_reading_history_records_loans(discovery):
     history = await discovery.voebb.reading_history()
     assert len(history) == 5
     assert history[0]["returned_at"] is None
+
+
+# ------------------------------------------------------------------ series
+
+
+def test_group_volumes_numbers_filters_spin_offs_and_publisher_lines():
+    from gateway.series import group_volumes, volume_number
+
+    def b(title, series="", number="", **kw):
+        return BookInfo(title=title, series=series, series_number=number, **kw)
+
+    books = [
+        b("Waldläufer (1). Der Anfang", "Waldläufer", "1", isbn="9780000000011"),
+        b("Waldläufer (1). Der Anfang [Hörbuch]", "Waldläufer", "1", isbn="9780000000028"),
+        b("Waldläufer (2). Die Spur", "Waldläufer"),  # number only in the title
+        b("Waldläufer - die Spur", "Beispiel-Taschenbuch", "Band 51307"),  # publisher line
+        b("Waldläufer - das offizielle Kochbuch"),  # spin-off
+        b("Waldläufer – Die Rückkehr (Staffel 2, Band 6). Zeit", "Waldläufer"),
+        b("Andere Reihe (3). Fremd", "Andere Reihe", "3"),
+    ]
+    assert volume_number(books[3]) is None
+    volumes = group_volumes(books, "Waldläufer")
+    numbered = [(v.number, v.book.isbn) for v in volumes if v.number]
+    assert numbered == [(1, "9780000000011"), (2, ""), (6, "")]  # printed edition preferred
+    assert not any("Koch" in v.book.title or "Andere" in v.book.title for v in volumes)
+
+
+async def test_series_overview_marks_loans_and_checks_the_rest(discovery):
+    overview = await discovery.series_overview(
+        series="Beispiel",
+        volumes=[
+            {"number": 1, "title": "Der lange Wintertag"},  # on loan (fixture)
+            {"number": 2, "title": "Die Verwandlung", "author": "Franz Kafka"},
+            {"number": 3, "title": "Gibt es nicht", "author": "Niemand"},
+            {"number": 4, "title": "Auch nicht"},
+        ],
+        max_checks=2,
+    )
+    by = {v.number: v for v in overview.volumes}
+    assert by[1].status == "on_loan" and by[1].on_loan_by
+    assert by[2].status == "at_your_libraries" and by[2].item_id  # Janusz-Korczak is preferred
+    assert by[2].branches == ["Pankow: Janusz-Korczak-Bibliothek"]
+    assert by[3].status == "not_in_voebb"
+    assert by[4].status == "not_checked" and "limit" in by[4].note
+    assert overview.checked == 2
+    assert discovery.fake_client.calls["search"] == 2 and discovery.fake_client.calls["item"] == 1
+    other = await discovery.series_overview(
+        volumes=[{"number": 2, "title": "Die Verwandlung", "author": "Franz Kafka"}],
+        branches=["Philipp-Schaeffer"],
+    )
+    assert other.volumes[0].status == "elsewhere"
+
+
+async def test_wish_by_isbn_keeps_branch_filter(discovery):
+    entry = await discovery.voebb.wishlist_add_book(
+        title="Die Verwandlung", author="Franz Kafka", branches=["Pankow"]
+    )
+    assert entry.pending and entry.branches == ["Pankow"]
+    after = await discovery.resolve_wishlist(entry)
+    assert after.item_id.startswith("AK") and after.branches == ["Pankow"]
+
+
+def test_loan_matching_needs_the_volume_not_just_the_series():
+    from gateway.series import Volume, loan_matches
+
+    v5 = Volume(5, BookInfo(title="Waldläufer (5). Feindliche Spuren", series="Waldläufer"))
+    assert loan_matches(v5, "Waldläufer. - 5. Feindliche Spuren : Roman")
+    assert loan_matches(v5, "Feindliche Spuren / Erika Beispiel")
+    assert not loan_matches(v5, "Waldläufer. - 2. Die Spur")
+    bare = Volume(None, BookInfo(title="Waldläufer - feindliche Spuren"))
+    assert not loan_matches(bare, "Waldläufer. - 2. Die Spur")

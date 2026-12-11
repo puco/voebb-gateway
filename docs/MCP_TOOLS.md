@@ -17,7 +17,7 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `get_account(account?, refresh=false)` | read-only | 4–9 on miss (per card) | loans with `days_left`, `renewal_blocked`, summary |
 | `renew_loans(barcodes?, dry_run=true)` | destructive | 6–11 | dry run = "verlängerbar?" check |
 | `wishlist_list()` | read-only, local | 0 | last known availability |
-| `wishlist_add(item_id, title?, author?, note?, branches?)` | local write | 0 | checked by the poller |
+| `wishlist_add(item_id \| isbn/title, author?, note?, branches?)` | local write | 0 | checked by the poller; without `item_id` the VÖBB record is looked up in the background |
 | `wishlist_remove(item_id)` | local write | 0 | |
 | `gateway_status()` | read-only, local | 0 | budget, breaker, recent events |
 | `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |
@@ -27,6 +27,7 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
 | `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
 | `discover_books(query \| author \| subject \| similar_to_isbn, language)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only; `language` = ISO 639-2 (`ger`, `eng`, `slo`, …) |
+| `series_overview(series?, volumes?, author?, account?, branches?, max_checks=12)` | read-only | ~5 per checked volume (cached) | each volume: `on_loan` / `at_your_libraries` / `elsewhere` / `all_lent` / `not_in_voebb`; loans cost 0; pass `volumes` (number + title) when known |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 
@@ -38,6 +39,10 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 - "Tell me when it's back." → `wishlist_add(item_id, branches=["Pankow"])` → HA push later.
 - "Something like Unterleuten I can pick up today?" → `reading_history` + Claude's taste →
   `discover_books(similar_to_isbn=…)` / `find_in_voebb` → `plan_pickup`.
+- *(photo of 6 books)* "Which of the rest of this series are at KiJuBi? Put them on Laura's list."
+  → Claude reads the photo, lists the volumes it knows → `series_overview(volumes=[…], account="laura")`
+  → `wishlist_add(item_id, account="laura")` for the missing ones (`branches` default to
+  none in MCP - pass the person's libraries to alert only there).
 - "Get it to my library." → `plan_pickup` → `order_item(dry_run=true)` → confirm fee → `order_item(dry_run=false)`.
 
 ## Design rules for new tools
