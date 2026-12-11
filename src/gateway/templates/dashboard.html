@@ -21,42 +21,57 @@
 {# ---- all loans together ---- #}
 {% if total %}
 <section class="card">
+  {% set active = [card, branch, media]|select|list|length %}
   <form class="row loan-tools" method="get" action="/web/">
     <h2>{{ _("Loans") }}</h2>
     <span class="muted total">{{ _("{shown} of {total}", shown=rows|length, total=total) if rows|length != total else ngettext("{n} loan", "{n} loans", total) }}</span>
-    <label class="muted">{{ _("Sort") }}
-      <select name="sort" onchange="this.form.submit()">
-        {% for key, label in [("due", _("Due date")), ("title", _("Title")), ("author", _("Author"))] %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
-      </select></label>
-    {% if many %}<select name="card" aria-label="{{ _('Card') }}" onchange="this.form.submit()">
-      <option value="">{{ _("All cards") }}</option>
-      {% for p in people if p.loans %}<option value="{{ p.name }}" {{ 'selected' if p.name == card }}>{{ p.display_name }}</option>{% endfor %}
-    </select>{% endif %}
-    {% if branches|length > 1 or branch %}<select name="branch" aria-label="{{ _('Branch') }}" onchange="this.form.submit()">
-      <option value="">{{ _("All branches") }}</option>
-      {% for b in branches %}<option value="{{ b }}" title="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }}</option>{% endfor %}
-    </select>{% endif %}
-    {% if media_types|length > 1 or media %}<select name="media" aria-label="{{ _('Media type') }}" onchange="this.form.submit()">
-      <option value="">{{ _("All media types") }}</option>
-      {% for m in media_types %}<option value="{{ m }}" {{ 'selected' if m == media }}>{{ m }}</option>{% endfor %}
-    </select>{% endif %}
-    <noscript><button>{{ _("Show") }}</button></noscript>
-    {% if card or branch or media %}<a href="/web/">{{ _("Clear filters") }}</a>{% endif %}
+    <button type="button" class="filter-open" aria-haspopup="dialog" aria-controls="loan-filters">{{ icon("filter") }} {{ _("Filter") }}{% if active %} <span class="count">{{ active }}</span>{% endif %}</button>
+    <dialog class="filter-fields" id="loan-filters" aria-label="{{ _('Filter') }}">
+      <div class="filter-head"><b>{{ _("Sort and filter") }}</b><button type="button" class="filter-close" aria-label="{{ _('Close') }}">×</button></div>
+      <label class="muted">{{ _("Sort") }}
+        <select name="sort" onchange="this.form.submit()">
+          {% for key, label in [("due", _("Due date")), ("title", _("Title")), ("author", _("Author"))] %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
+        </select></label>
+      {% if many %}<select name="card" aria-label="{{ _('Card') }}" onchange="this.form.submit()">
+        <option value="">{{ _("All cards") }}</option>
+        {% for p in people if p.loans %}<option value="{{ p.name }}" {{ 'selected' if p.name == card }}>{{ p.display_name }}</option>{% endfor %}
+      </select>{% endif %}
+      {% if branches|length > 1 or branch %}<select name="branch" aria-label="{{ _('Branch') }}" onchange="this.form.submit()">
+        <option value="">{{ _("All branches") }}</option>
+        {% for b in branches %}<option value="{{ b }}" title="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }}</option>{% endfor %}
+      </select>{% endif %}
+      {% if media_types|length > 1 or media %}<select name="media" aria-label="{{ _('Media type') }}" onchange="this.form.submit()">
+        <option value="">{{ _("All media types") }}</option>
+        {% for m in media_types %}<option value="{{ m }}" {{ 'selected' if m == media }}>{{ m }}</option>{% endfor %}
+      </select>{% endif %}
+      <noscript><button>{{ _("Show") }}</button></noscript>
+      {% if card or branch or media %}<a class="clear-filters" href="/web/">{{ _("Clear filters") }}</a>{% endif %}
+    </dialog>
+    <noscript><style>dialog.filter-fields { display:contents; } .filter-open, .filter-head { display:none !important; }</style></noscript>
     <nav class="views" aria-label="{{ _('View') }}">
       {% for key, label in [("list", "☰ " ~ _("List")), ("cards", "▦ " ~ _("Cards"))] %}
       <button name="view" value="{{ key }}" class="{{ 'on' if view == key }}" {{ 'aria-pressed=true' if view == key }}>{{ label }}</button>
       {% endfor %}
     </nav>
   </form>
-  <div class="renew-row">
-    <a class="button" href="/web/trip">🎒 {{ _("Trip to the library") }}</a>
-    {% for p in people if p.loans and (not card or p.name == card) %}
+  {% set renewable = people|selectattr('loans')|list %}
+  {% if renewable %}<div class="renew-row">
+    <span class="muted small">{{ _("Check renewals") }}:</span>
+    {% for p in renewable if not card or p.name == card %}
     <form class="inline" method="post" action="/web/renew/check">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button class="primary">{{ icon("renew") }} {{ _("Check renewals…") }}{% if many %} · {{ p.display_name }}{% endif %}</button>
+      <button class="renew-check" title="{{ _('Check renewals…') }} · {{ p.display_name }}">{{ icon("renew") }} {{ p.display_name }}</button>
     </form>
     {% endfor %}
-  </div>
+  </div>{% endif %}
+  <script>
+  (() => {  // phones: sort + filters in a modal; desktop: inline (dialog shown as display:contents)
+    const dlg = document.getElementById("loan-filters");
+    document.querySelector(".filter-open").addEventListener("click", () => dlg.showModal());
+    dlg.querySelector(".filter-close").addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });  // backdrop
+  })();
+  </script>
 
   {% if not rows %}<p class="muted">{{ _("No loans match these filters.") }}</p>
   {% elif view == 'cards' %}

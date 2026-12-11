@@ -219,6 +219,8 @@ both poll the same cards.
 
 ## Mobile
 
+Loans: on phones sort and filters sit behind a "Filter" button (a bottom-sheet `<dialog>`; on desktop the same fields are inline via `display:contents`). "Check renewals" is one small ↻ button per card. Trip is a top-level menu item on desktop and in the tab bar.
+
 Phones (≤ 640 px) get a bottom tab bar instead of the header pills: **Loans, Trip, In the
 library, Search** - the things done on the way to or at the library - and **More**, a sheet with
 Wishlist, Discover, Series, Cards, Libraries, Status, the language switch and log-out. "More" is

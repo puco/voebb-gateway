@@ -108,7 +108,14 @@
   .count { display:inline-block; min-width:1.6rem; padding:0 .45rem; border-radius:999px; background:var(--soft);
            color:var(--accent); font-size:.8rem; text-align:center; vertical-align:2px; }
   form.loan-tools { gap:.5rem; margin-bottom:.75rem; }
-  .renew-row { display:flex; flex-wrap:wrap; gap:.5rem; margin:-.25rem 0 .9rem; }
+  .renew-row { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:-.25rem 0 .9rem; }
+  button.renew-check { height:auto; min-height:2rem; padding:.2rem .7rem; font-size:.88rem; gap:.35rem; display:inline-flex; align-items:center; }
+  button.renew-check svg { width:15px; height:15px; }
+  /* desktop: the filter dialog is just inline fields */
+  .filter-open { display:none; }
+  dialog.filter-fields:not([open]) { display:contents; }
+  dialog.filter-fields .filter-head { display:none; }
+  .filter-close { border:0; background:transparent; font-size:1.5rem; line-height:1; padding:0 .3rem; }
   form.loan-tools h2 { margin:0 .5rem 0 0; }
   form.loan-tools .total { margin-right:auto; }
   form.loan-tools select { max-width:17rem; }
@@ -319,12 +326,18 @@
     th.branch { min-width:0; }
     .loan-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
     form.loan-tools h2 { width:auto; }
-    form.loan-tools select[name=card], form.loan-tools select[name=branch], form.loan-tools select[name=media] { flex:1 1 40% !important; width:auto !important; max-width:none; }
-    .renew-row { display:grid; grid-template-columns:1fr 1fr; }
-    .renew-row > * { width:100%; min-width:0; }
-    .renew-row > * > button, .renew-row > a.button { width:100%; justify-content:center; height:auto; min-height:var(--ctl);
-                 white-space:normal; line-height:1.2; padding:.35rem .5rem; text-align:center; }
-    .renew-row button svg { display:none; } .renew-row button { font-size:.9rem; }
+    /* sort + filters: a modal sheet behind the "Filter" button */
+    .filter-open { display:inline-flex; align-items:center; gap:.35rem; }
+    dialog.filter-fields:not([open]) { display:none; }
+    dialog.filter-fields[open] { display:flex; flex-direction:column; gap:.7rem; margin:auto 0 0; width:100%; max-width:none;
+                 border:0; border-radius:16px 16px 0 0; padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+                 background:var(--card); color:var(--fg); animation:sheet-up .2s ease-out; }
+    dialog.filter-fields::backdrop { background:rgba(10,12,18,.45); }
+    dialog.filter-fields .filter-head { display:flex; justify-content:space-between; align-items:center; align-self:stretch; width:100%; }
+    dialog.filter-fields select, dialog.filter-fields label { width:100%; max-width:none; }
+    dialog.filter-fields label { display:flex; flex-direction:column; align-items:stretch; gap:.25rem; text-align:left; }
+    dialog.filter-fields select { height:2.75rem; min-height:2.75rem; font-size:1rem; }
+    @keyframes sheet-up { from { transform:translateY(30%); opacity:0; } }
     table.series td.num { display:none; } table.series .vol-no { display:inline; }
     .renew-row > a.button:first-child:nth-last-child(odd) { grid-column:1 / -1; }
     nav.views { margin-left:auto; }
@@ -347,7 +360,7 @@
   <a class="brand" href="/web/"><img src="/favicon.ico" alt="">VÖBB</a>
   {% if user %}
   <nav class="top">
-    {% for href, label in [("/web/", _("Loans")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
+    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
     <a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
     {% endfor %}
   </nav>

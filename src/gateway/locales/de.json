@@ -36,6 +36,7 @@
   "Im VÖBB prüfen: {n} Bände"
  ],
  "Check now": "Jetzt prüfen",
+ "Check renewals": "Verlängerungen prüfen",
  "Check renewals…": "Verlängerungen prüfen…",
  "Checked on OpenStreetMap: {date}": "Auf OpenStreetMap geprüft: {date}",
  "Checked {n} title.": [
@@ -43,6 +44,7 @@
   "{n} Titel geprüft."
  ],
  "Clear filters": "Filter zurücksetzen",
+ "Close": "Schließen",
  "Closed": "Geschlossen",
  "Closed on public holidays.": "An Feiertagen geschlossen.",
  "Could not load this card: {error}": "Dieser Ausweis konnte nicht geladen werden: {error}",
@@ -56,6 +58,7 @@
  "Everything is in the bag.": "Alles ist in der Tasche.",
  "Expired card ({people}): renewing it needs the service desk.": "Abgelaufener Ausweis ({people}): Verlängern geht nur mit Service.",
  "Fetch live from VÖBB": "Aktuell vom VÖBB abrufen",
+ "Filter": "Filter",
  "Find books": "Bücher finden",
  "Follow": "Folgen",
  "Followed authors": "Gefolgte Autor/innen",
@@ -161,6 +164,7 @@
  "Showing older data - VÖBB could not be asked just now.": "Ältere Daten – der VÖBB konnte gerade nicht gefragt werden.",
  "Something went wrong": "Etwas ist schiefgelaufen",
  "Sort": "Sortieren",
+ "Sort and filter": "Sortieren und filtern",
  "Status": "Status",
  "Still to find": "Noch zu finden",
  "Stop following": "Nicht mehr folgen",

@@ -37,6 +37,7 @@
   "Overiť vo VÖBB: {n} dielov"
  ],
  "Check now": "Overiť teraz",
+ "Check renewals": "Overiť predĺženie",
  "Check renewals…": "Overiť predĺženie…",
  "Checked on OpenStreetMap: {date}": "Overené na OpenStreetMap: {date}",
  "Checked {n} title.": [
@@ -45,6 +46,7 @@
   "Overených {n} titulov."
  ],
  "Clear filters": "Zrušiť filtre",
+ "Close": "Zavrieť",
  "Closed": "Zatvorené",
  "Closed on public holidays.": "Počas sviatkov zatvorené.",
  "Could not load this card: {error}": "Tento preukaz sa nepodarilo načítať: {error}",
@@ -58,6 +60,7 @@
  "Everything is in the bag.": "Všetko je v taške.",
  "Expired card ({people}): renewing it needs the service desk.": "Preukaz vypršal ({people}): predĺžiť sa dá len počas služieb.",
  "Fetch live from VÖBB": "Načítať aktuálne z VÖBB",
+ "Filter": "Filter",
  "Find books": "Hľadať knihy",
  "Follow": "Sledovať",
  "Followed authors": "Sledovaní autori",
@@ -163,6 +166,7 @@
  "Showing older data - VÖBB could not be asked just now.": "Zobrazujú sa staršie údaje – VÖBB sa teraz nepodarilo opýtať.",
  "Something went wrong": "Niečo sa pokazilo",
  "Sort": "Zoradiť",
+ "Sort and filter": "Triediť a filtrovať",
  "Status": "Stav",
  "Still to find": "Ešte nájsť",
  "Stop following": "Prestať sledovať",
