@@ -78,7 +78,7 @@ def match_scopes(wanted: list[str], scopes: list[str]) -> list[str]:
 
     Per entry, the first rule that matches wins: same name (umlauts folded) / same short
     name ('KiJuBi') / the entry is part of a scope name ('Wasserturm', 'Pankow' = every
-    Pankow branch) / most shared significant words.
+    Pankow branch) / most shared significant words / a ZLB house -> the ZLB scope.
     """
     branches = [s for s in scopes if ":" in s or s.startswith("ZLB")]
     found: list[str] = []
@@ -96,6 +96,10 @@ def match_scopes(wanted: list[str], scopes: list[str]) -> list[str]:
             scored = [(len(mine & _tokens(s)), s) for s in branches]
             best = max((n for n, _ in scored), default=0)
             hits = [s for n, s in scored if best and n == best]
+        if not hits and key.startswith("zlb"):
+            # the ZLB houses (AGB, Berliner Stadtbibliothek) are one scope in the dropdown;
+            # only KiJuBi has its own
+            hits = [s for s in branches if "landesbibliothek" in _key(s)]
         found += [h for h in hits if h not in found]
     return found
 

@@ -85,6 +85,8 @@ async def games(settings):
         ("ZLB: Kinder- und Jugendbibliothek mit Lernzentrum", ["ZLB Kinder- und Jugendbibliothek"]),
         ("Neukölln: Helene-Nathan-Bibliothek", ["Neukoelln: Helene-Nathan-Bibliothek"]),
         ("Helene Nathan", ["Neukoelln: Helene-Nathan-Bibliothek"]),
+        ("ZLB: Amerika-Gedenkbibliothek", ["ZLB Zentral- und Landesbibliothek"]),
+        ("ZLB: Berliner Stadtbibliothek", ["ZLB Zentral- und Landesbibliothek"]),
         ("Atlantis", []),
     ],
 )
