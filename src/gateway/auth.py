@@ -7,15 +7,17 @@ there. Without OIDC configured the web router is not mounted, so /web/... is a 4
 Pure ASGI middleware so it covers the mounted MCP app and the REST API alike.
 
 Claude custom connectors support static credentials in request headers, so a
-long random token is enough for a single-user deployment. OAuth (FastMCP auth
-providers) is the upgrade path when other people use the gateway - see
-docs/DEPLOYMENT.md.
+long random token is enough for a single-user deployment. With MCP OAuth on
+(gateway.mcp_auth, docs/DEPLOYMENT.md §6) the paths served by the MCP app - /mcp and
+the OAuth discovery/authorize/token/register/callback/consent routes - are passed
+through: FastMCP's own auth guards /mcp then and still accepts this token there.
 """
 
 from __future__ import annotations
 
 import hmac
 import json
+from collections.abc import Iterable
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -28,16 +30,18 @@ def is_open(path: str) -> bool:
 
 
 class BearerAuthMiddleware:
-    def __init__(self, app: ASGIApp, token: str) -> None:
+    def __init__(self, app: ASGIApp, token: str, passthrough: Iterable[str] = ()) -> None:
         if len(token) < 32:
             raise ValueError(
                 "VOEBB_API_TOKEN must be at least 32 characters (use `openssl rand -hex 32`)"
             )
         self.app = app
         self._expected = f"Bearer {token}".encode()
+        self._passthrough = frozenset(passthrough)  # exact paths with their own auth
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or is_open(scope["path"]):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or is_open(path) or path in self._passthrough:
             await self.app(scope, receive, send)
             return
         supplied = dict(scope.get("headers") or []).get(b"authorization", b"")

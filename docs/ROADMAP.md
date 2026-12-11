@@ -104,7 +104,8 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 ## M5 – Hardening & sharing ⬜
 
-- ⬜ MCP auth via OAuth (Pocket ID) instead of the static token, so Claude can connect – in progress
+- ✅ OAuth for `/mcp` (FastMCP OIDC proxy in front of Pocket ID, group check, DCR for Claude
+  connectors); static token still accepted - docs/DEPLOYMENT.md §6. Real claude.ai handshake still to verify.
 - ✅ Daily canary: one known search + item page (~5 req), `canary_failed` event + notification,
   shown on `/web/status` (docs/TRAFFIC_POLICY.md)
 - ⏸ HA add-on packaging / custom integration on top of the REST API (with M3)

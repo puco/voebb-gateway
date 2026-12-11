@@ -18,6 +18,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -30,6 +31,7 @@ from .auth import BearerAuthMiddleware
 from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
+from .mcp_auth import build_mcp_auth
 from .mcp_server import build_mcp
 from .notify import Notifier
 from .places import Places
@@ -148,13 +150,20 @@ def create_app(
     poller = Poller(service, settings, discovery, covers)
 
     mcp = build_mcp(service, discovery)
+    hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]
+    if mcp_auth := build_mcp_auth(settings):  # OAuth for Claude connectors (docs/DEPLOYMENT.md)
+        mcp.auth = mcp_auth
+        hosts.append(urlsplit(settings.public_base_url).hostname or "")  # OAuth issuer host
     mcp_app = mcp.http_app(
         path="/mcp",
         stateless_http=True,  # survives restarts/proxies; our tools need no server->client push
         # "auto" only guards loopback-bound servers; we bind 0.0.0.0 behind a tunnel -> force it.
         host_origin_protection=True,
-        allowed_hosts=["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts],
+        allowed_hosts=hosts,
     )
+    # With OAuth, FastMCP authenticates /mcp itself (OAuth or the static token) and the
+    # OAuth routes must be reachable without a token.
+    passthrough = {getattr(r, "path", "") for r in mcp_app.routes} if mcp_auth else set()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -209,5 +218,5 @@ def create_app(
     if settings.web_enabled:
         install_web(app, settings, oauth)  # /web: OIDC login + pages (docs/WEB.md)
     app.mount("/", mcp_app)  # serves /mcp; mounted last so API routes win
-    app.add_middleware(BearerAuthMiddleware, token=token)
+    app.add_middleware(BearerAuthMiddleware, token=token, passthrough=passthrough)
     return app

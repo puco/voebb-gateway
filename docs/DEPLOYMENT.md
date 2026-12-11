@@ -11,15 +11,15 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 | Process | one ASGI server (uvicorn) as uid **10001**, non-root, `python -m gateway` |
 | Port | **8080/tcp** HTTP (change with `VOEBB_PORT`). No TLS inside - terminate TLS in the tunnel / reverse proxy. |
 | Health | `GET /healthz` → 200 `{"ok":true,...}`, no auth. Built-in Docker `HEALTHCHECK` every 60 s. |
-| State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`, `covers/` image cache - a few MB). Must be writable by uid 10001. Back it up. |
+| State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`, `covers/` image cache, `mcp-oauth/` encrypted OAuth state when MCP OAuth is on - a few MB). Must be writable by uid 10001. Back it up. |
 | Replicas | **exactly 1.** Never scale out or run blue/green side by side: the request budget towards voebb.de and the SQLite file are per instance - two instances double the traffic to the library and race on the database. |
 | Resources | ~115 MiB RAM idle, negligible CPU. 256 MiB limit is plenty. |
 | Shutdown | SIGTERM → graceful stop in < 1 s. |
 | Restarts | safe at any time (cache, wishlist and budget state are on `/data`). |
-| Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secret, web session secret. |
+| Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secrets, web session secret, MCP OAuth signing key. |
 | Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `portal.dnb.de` (covers), `openlibrary.org`, `covers.openlibrary.org`, `nominatim.openstreetmap.org` (once, only with `VOEBB_HOME_ADDRESS`), optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
-| Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. |
-| Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token is the gate there. `/web` has its own OIDC login. |
+| Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token or OAuth), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. With MCP OAuth also `/.well-known/oauth-*`, `/register`, `/authorize`, `/token`, `/revoke`, `/consent`, `/auth/callback` (§6). |
+| Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token (or the gateway's own OAuth, §6) is the gate there. `/web` has its own OIDC login. |
 | Clock / TZ | none needed; schedules use Europe/Berlin internally. |
 
 ## 2. Runbook (homelab, Docker Compose)
@@ -71,6 +71,9 @@ startup and exits with a clear message (never echoing secrets) when something is
 | `VOEBB_OIDC_ISSUER`, `VOEBB_OIDC_CLIENT_ID`, `VOEBB_OIDC_CLIENT_SECRET`, `VOEBB_OIDC_ALLOWED_GROUP` | for the web app | Pocket ID; see [WEB.md](WEB.md). Web app is off when issuer/client id are unset. |
 | `VOEBB_WEB_NO_LOGIN` | optional | `true` = no login for requests to a LAN-only `VOEBB_WEB_PUBLIC_URL` (e.g. `http://voebb.lan:8080`); refused for public URLs. See [WEB.md](WEB.md). |
 | `VOEBB_WEB_PUBLIC_URL`, `VOEBB_WEB_SESSION_SECRET` | with OIDC or no-login | `https://voebb.<domain>`; secret ≥ 32 chars |
+| `VOEBB_MCP_OIDC_CLIENT_ID`, `VOEBB_MCP_OIDC_CLIENT_SECRET` | for Claude OAuth | a **second** Pocket ID client for `/mcp` (§6). MCP OAuth is on when the client id is set; also needs `VOEBB_OIDC_ISSUER` and uses `VOEBB_OIDC_ALLOWED_GROUP`. |
+| `VOEBB_MCP_OAUTH_SIGNING_KEY` | optional | ≥ 32 chars; signs the gateway's MCP tokens and encrypts `data/mcp-oauth/`. Default: the MCP client secret (required if the client is public). Changing it disconnects Claude (reconnect once). |
+| `VOEBB_PUBLIC_URL` | optional | public base URL (OAuth issuer, `/mcp` resource URL); default `VOEBB_WEB_PUBLIC_URL` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | with `--profile tunnel` | |
 | `VOEBB_HA_WEBHOOK_URL`, `VOEBB_NTFY_URL` | optional | notifications |
 | `VOEBB_POLLER_ENABLED` | default `true` | background account polls (07:40/18:20, staggered per card) and wishlist checks |
@@ -99,15 +102,50 @@ group `voebb` with the household members. Details and security notes: [WEB.md](W
 
 ## 6. Connect Claude
 
-Claude → Settings → Connectors → **Add custom connector**: URL `https://voebb.<domain>/mcp`,
-request header `Authorization: Bearer <VOEBB_API_TOKEN>`. Quick test from a shell:
+Two ways in; both can be used at the same time.
+
+**Static token** (Claude Code, scripts, clients that can send a header):
 `claude mcp add --transport http voebb https://voebb.<domain>/mcp --header "Authorization: Bearer <token>"`.
+
+**OAuth with Pocket ID** (claude.ai / Claude apps custom connector - they cannot send a fixed
+header). The gateway runs FastMCP's OIDC proxy: towards Claude it is an OAuth authorization
+server with dynamic client registration and PKCE (`/.well-known/oauth-protected-resource/mcp`,
+`/.well-known/oauth-authorization-server`, `/register`, `/authorize`, `/token`), and it hands the
+actual login to Pocket ID through one fixed client. Same rule as the web app: the Pocket ID
+`groups` claim must contain `VOEBB_OIDC_ALLOWED_GROUP` - checked when the token is issued and
+again on every `/mcp` request (signed ID token, re-validated against Pocket ID's keys).
+
+1. Pocket ID → OIDC Clients → **Add**: name `voebb-gateway MCP`, callback URL
+   **`https://voebb.<domain>/auth/callback`** (exactly that - not the web app's
+   `/web/auth/callback`), PKCE on, not a public client (so it gets a secret). Optionally
+   restrict "Allowed user groups" to `voebb` as a second fence. Keep the web app's client separate.
+2. `.env`:
+   ```
+   VOEBB_OIDC_ISSUER=https://id.<domain>          # already set for the web app
+   VOEBB_OIDC_ALLOWED_GROUP=voebb
+   VOEBB_MCP_OIDC_CLIENT_ID=<client id from step 1>
+   VOEBB_MCP_OIDC_CLIENT_SECRET=<client secret from step 1>
+   VOEBB_PUBLIC_URL=https://voebb.<domain>         # or rely on VOEBB_WEB_PUBLIC_URL
+   VOEBB_PUBLIC_HOSTS=voebb.<domain>
+   ```
+   Restart. Check: `curl -s https://voebb.<domain>/.well-known/oauth-authorization-server`
+   lists `registration_endpoint`, and `curl -si -X POST https://voebb.<domain>/mcp` answers 401
+   with `WWW-Authenticate: Bearer ... resource_metadata="https://voebb.<domain>/.well-known/oauth-protected-resource/mcp"`.
+3. Claude → Settings → Connectors → **Add custom connector**: URL `https://voebb.<domain>/mcp`,
+   leave the OAuth client id/secret fields empty (Claude registers itself) → **Connect**.
+   The browser shows the gateway's consent page, then the Pocket ID login, then returns to Claude.
+   Each household member connects with their own Pocket ID account.
+
+The proxy keeps client registrations and the (encrypted) Pocket ID tokens in `data/mcp-oauth/`,
+so connectors survive restarts and upgrades. Removing someone from the group cuts them off at
+their next request; deleting `data/mcp-oauth/` (or changing the signing key) disconnects everyone.
+Note: every MCP OAuth user can use all configured library cards - same as the token.
 
 ## 7. Security checklist
 
 - [ ] `.env` mode 600, never committed; token ≥ 32 random chars, rotate if leaked (restart).
 - [ ] Port 8080 published on `127.0.0.1` or the internal docker network only; public traffic via tunnel/proxy.
-- [ ] No SSO gate in front of `/mcp` and `/api`; `/web` protected by Pocket ID group `voebb`.
+- [ ] No SSO gate in front of `/mcp` and `/api`; `/web` and MCP OAuth protected by Pocket ID group `voebb`.
 - [ ] `VOEBB_ALLOW_ORDER=false`; `data/` backed up.
 - [ ] Anyone with URL + token can act on all configured library cards - treat it like the cards.
 
