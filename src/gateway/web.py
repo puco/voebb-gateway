@@ -1269,6 +1269,17 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     async def status(request: Request, user: User, service: Service) -> Response:
         return render(request, "status.html", gateway=await service.status())
 
+    @router.post("/status/canary", dependencies=[CSRF])
+    @friendly
+    async def run_canary(request: Request, user: User, service: Service) -> Response:
+        """The daily check, now (~5 VÖBB requests)."""
+        result = await service.canary()
+        if result["ok"]:
+            flash(request, _("Daily check passed."), "ok")
+        else:
+            flash(request, _("Daily check: {error}", error=result.get("error", "")), "warn")
+        return RedirectResponse("/web/status", 303)
+
     return router
 
 

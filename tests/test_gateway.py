@@ -10,7 +10,15 @@ from fastapi.testclient import TestClient
 
 from gateway.app import build_service, create_app
 from gateway.config import Settings
-from voebb import Account, BudgetExhausted, Copy, ItemDetail, NotSupportedYet, Throttle
+from voebb import (
+    Account,
+    BudgetExhausted,
+    Copy,
+    ItemDetail,
+    NotSupportedYet,
+    ParseError,
+    Throttle,
+)
 from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
 
 from .conftest import soup
@@ -313,3 +321,23 @@ def test_history_after_account_fetch(http):
 
 def test_lookup_rejects_invalid_isbn(http):
     assert http.get("/api/v1/books/123", headers=AUTH).status_code == 422
+
+
+async def test_canary_ok_then_parse_failure_alerts(service, fake):
+    await service.store.open()
+    assert (await service.canary())["ok"]
+    assert fake.calls == {"search": 1, "item": 1}  # always live, never from the cache
+    fake.fail_with = ParseError("no 'Titel' row")
+    result = await service.canary()
+    assert not result["ok"] and "ParseError" in result["error"]
+    events = await service.store.recent_events(5)
+    assert events[0]["kind"] == "canary_failed"
+    assert (await service.status())["canary"]["error"] == result["error"]
+
+
+async def test_canary_skips_on_traffic_limits(service, fake):
+    await service.store.open()
+    fake.fail_with = BudgetExhausted("used up")
+    result = await service.canary()
+    assert result.get("skipped") and not result["ok"]
+    assert not [e for e in await service.store.recent_events(5) if e["kind"] == "canary_failed"]

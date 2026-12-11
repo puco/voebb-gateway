@@ -9,6 +9,8 @@
 * covers: after each account poll, ISBNs for new loans via metadata (free), then a few
   exact-edition matches via VÖBB (``covers_voebb_daily_requests``), images prefetched.
 * new releases: weekly, titles by followed authors (DNB/Open Library), VÖBB checks capped.
+* canary: daily, one known search + one known item page (~5 requests) so a VÖBB layout
+  change raises an alert before anyone needs the gateway.
 * housekeeping: log out idle sessions, purge very old cache rows.
 
 Loops never die: every iteration catches and logs errors.
@@ -85,6 +87,8 @@ class Poller:
             loops.append(self._account_loop())
         if self.discovery and self.settings.new_releases_enabled:
             loops.append(self._new_releases_loop())
+        if self.settings.canary_enabled:
+            loops.append(self._canary_loop())
         self._tasks = [asyncio.create_task(loop) for loop in loops]
 
     async def stop(self) -> None:
@@ -171,6 +175,20 @@ class Poller:
                     log.info("new-release check: %d new title(s)", len(found))
             except Exception:
                 log.exception("new-release check crashed")
+
+    async def _canary_loop(self) -> None:
+        BACKGROUND.set(True)
+        while True:
+            now = datetime.now(BERLIN)
+            wake = datetime.combine(now.date(), self.settings.canary_time, BERLIN)
+            if wake <= now:
+                wake += timedelta(days=1)
+            await asyncio.sleep((wake - now).total_seconds())
+            try:
+                result = await self.service.canary()
+                log.info("canary: %s", "ok" if result["ok"] else result.get("error"))
+            except Exception:
+                log.exception("canary crashed")
 
     async def _housekeeping_loop(self) -> None:
         ticks = 0

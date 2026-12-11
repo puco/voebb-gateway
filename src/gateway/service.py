@@ -28,12 +28,14 @@ from voebb import (
     AuthError,
     Format,
     ItemDetail,
+    NetworkError,
     OrderPreview,
     ParseError,
     RenewResult,
     Reservation,
     SearchResult,
     Throttle,
+    TrafficLimited,
     UnknownItem,
     VoebbClient,
     VoebbError,
@@ -191,6 +193,37 @@ class VoebbService:
                     "VÖBB gateway needs attention",
                     f"{type(err).__name__}: {err}",
                 )
+
+    # ================================================================== canary
+
+    async def canary(self) -> dict[str, Any]:
+        """Read a known search and a known item page live (~5 requests, no cache) and check
+        that the parsers still find what they must. A failure is an event + a notification,
+        so a VÖBB layout change shows up before someone needs the gateway. Traffic limits
+        and network trouble count as 'skipped', not as a failure."""
+        s = self.settings
+        result: dict[str, Any] = {"at": datetime.now(UTC).timestamp(), "ok": False}
+        try:
+            self.throttle.check(5, background=True)
+            hits = await self.client.search(s.canary_query, limit=10)
+            if not any(h.item_id and h.title for h in hits):
+                raise ParseError(f"search {s.canary_query!r}: no result with id and title")
+            item = await self.client.get_item(s.canary_item)
+            if not item.title or not item.copies:
+                raise ParseError(f"item {s.canary_item}: no title or no copies")
+            if not any(c.branch for c in item.copies):
+                raise ParseError(f"item {s.canary_item}: copies without a branch")
+            result.update(ok=True, results=len(hits), copies=len(item.copies))
+        except (TrafficLimited, NetworkError) as err:
+            result.update(skipped=True, error=str(err))
+        except VoebbError as err:  # parse errors, unknown item, odd screens
+            result.update(error=f"{type(err).__name__}: {err}")
+            await self.store.event("canary_failed", error=result["error"])
+            await self.notifier.send(
+                "canary_failed", "VÖBB gateway: daily check failed", result["error"]
+            )
+        await self.store.cache_put("canary", result, 30 * 24 * 3600)
+        return result
 
     # =============================================================== catalogue
 
@@ -546,4 +579,5 @@ class VoebbService:
             "credentials_configured": self.settings.has_credentials,
             "notifications": self.notifier.enabled,
             "recent_events": await self.store.recent_events(10),
+            "canary": (c.value if (c := await self.store.cache_get("canary")) else None),
         }

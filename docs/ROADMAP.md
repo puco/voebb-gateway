@@ -34,7 +34,8 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 - ✅ Repo on GitHub; every push to main publishes `ghcr.io/puco/voebb-gateway:latest`
 - ✅ Running on the homelab behind Pocket ID (web login)
 - ⬜ Add as Claude custom connector (needs MCP auth, M5); try the example conversations in `MCP_TOOLS.md`
-- ⬜ Watch VÖBB traffic for a week: per-day request history on `/web/status`; tune TTLs / poll times
+- ✅ Per-day request history (30 days) on `/web/status`, `/api/v1/status`, `gateway_status`
+- ⬜ Watch VÖBB traffic for a week; tune TTLs / poll times
 
 ## M2.5 – Multiple named accounts (family cards) ✅ (2026-12-11)
 
@@ -60,7 +61,7 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ In the library: ready for pickup per card, wishes on a shelf by branch
 - ✅ Series page + `series_overview` MCP tool, wishlist by ISBN/title
 - ✅ Mobile: bottom tab bar + More sheet, Loans filters in a sheet
-- ⬜ Service desk hours: one schedule per branch, staffed hours only where they differ
+- ✅ Service desk hours: one schedule per branch, staffed hours only where they differ
 - ⬜ Service desk hours for more branches; public holidays
 
 ## M3 – Home Assistant ⏸ (postponed: HA on the homelab is a later project)
@@ -104,7 +105,8 @@ docs/MULTI_ACCOUNT.md ("As built").
 ## M5 – Hardening & sharing ⬜
 
 - ⬜ MCP auth via OAuth (Pocket ID) instead of the static token, so Claude can connect – in progress
-- ⬜ Daily "canary" parse of a known catalogue page → `parse_error` alert before you notice – in progress
+- ✅ Daily canary: one known search + item page (~5 req), `canary_failed` event + notification,
+  shown on `/web/status` (docs/TRAFFIC_POLICY.md)
 - ⏸ HA add-on packaging / custom integration on top of the REST API (with M3)
 - ⏸ Write to VÖBB about the project; ask about an official API (once polished)
 

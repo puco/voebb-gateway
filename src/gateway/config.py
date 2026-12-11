@@ -193,6 +193,12 @@ class Settings(BaseSettings):
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)
 
+    # --- daily canary (ROADMAP M5): one search + one item page, ~5 requests ---------
+    canary_enabled: bool = True
+    canary_time: time = time(6, 50)
+    canary_query: str = "Kafka Der Process"  # any stable title with several editions
+    canary_item: str = "AK03318824"  # a public catalogue record that should stay put
+
     # --- covers for loans (docs/COVERS.md) -------------------------------------------
     covers_enabled: bool = True
     covers_voebb_daily_requests: int = 20  # exact-edition matching; 0 = metadata covers only

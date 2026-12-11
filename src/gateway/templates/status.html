@@ -24,6 +24,16 @@
   </table>
   <p class="muted small"><span class="key fg"></span> {{ _("interactive") }} · <span class="key bg"></span> {{ _("background (poller)") }} · {{ _("full width = daily budget") }}</p>
   {% if gateway.circuit_open %}<p class="warn">{{ _("Live lookups are paused after errors.") }}</p>{% endif %}
+  {% set c = gateway.canary %}
+  <form method="post" action="/web/status/canary" class="row canary">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ _("Daily check of the VÖBB pages:") }}
+    {% if not c %}<span class="muted">{{ _("not run yet") }}</span>
+    {% elif c.ok %}<b class="ok">✓ {{ _("OK") }}</b> <span class="muted">{{ c.at|when }}</span>
+    {% elif c.skipped %}<span class="muted">{{ _("skipped") }} ({{ c.error }}) {{ c.at|when }}</span>
+    {% else %}<b class="bad">✗ {{ c.error }}</b> <span class="muted">{{ c.at|when }}</span>{% endif %}</span>
+    <button class="small" title="{{ _('One search and one item page, about 5 requests') }}">{{ _("Check now") }}</button>
+  </form>
   <p class="muted">{{ _("Cache age per card (minutes):") }} {% for n, age in gateway.accounts.items() %}{{ n }} {{ age if age is not none else '–' }}{{ ', ' if not loop.last }}{% endfor %}
     · {{ _('notifications on') if gateway.notifications else _('notifications off') }}</p>
 </section>

@@ -47,6 +47,13 @@ in its state file. `/web/status` draws them as bars (interactive vs. background,
 daily budget); `/api/v1/status` and the MCP `gateway_status` tool return `requests_today`,
 `background_today` and `requests_by_day`; `/healthz` has today's count for an uptime monitor.
 
+**Daily canary** (`poller._canary_loop`, `service.canary`): at `VOEBB_CANARY_TIME` (06:50) one
+search (`VOEBB_CANARY_QUERY`) and one item page (`VOEBB_CANARY_ITEM`) are read live - about 5
+background requests - and checked for ids, titles and copies with a branch. A parse failure
+becomes a `canary_failed` event plus a notification (ntfy / HA webhook) and shows on
+`/web/status` (with a "Check now" button); traffic limits and network errors count as skipped.
+`VOEBB_CANARY_ENABLED=false` turns it off.
+
 ## Other services (discovery)
 
 DNB, Open Library and Google Books are separate APIs with their own published limits. Each has
