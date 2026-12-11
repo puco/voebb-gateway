@@ -1,6 +1,7 @@
 {
  "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ ist auf der Merkliste von {person} – wird im VÖBB gesucht.",
  "+ {fees} return fees": "+ {fees} Rücktransport",
+ "About 2 VÖBB requests per title, at most {n} titles": "Etwa 2 VÖBB-Anfragen pro Titel, höchstens {n} Titel",
  "Add to bag": "In die Tasche",
  "Address": "Adresse",
  "Alert me when VÖBB has it on the shelf": "Benachrichtigen, sobald es im VÖBB im Regal steht",
@@ -33,8 +34,13 @@
   "Im VÖBB prüfen: {n} Band",
   "Im VÖBB prüfen: {n} Bände"
  ],
+ "Check now": "Jetzt prüfen",
  "Check renewals…": "Verlängerungen prüfen…",
  "Checked on OpenStreetMap: {date}": "Auf OpenStreetMap geprüft: {date}",
+ "Checked {n} title.": [
+  "{n} Titel geprüft.",
+  "{n} Titel geprüft."
+ ],
  "Clear filters": "Filter zurücksetzen",
  "Closed": "Geschlossen",
  "Closed on public holidays.": "An Feiertagen geschlossen.",
@@ -63,6 +69,7 @@
  "In the bag: {title}": "In der Tasche: {title}",
  "In the catalogue": "Im Katalog",
  "In the catalogue, nothing reported available": "Im Katalog, aber nichts als verfügbar gemeldet",
+ "In the library": "In der Bibliothek",
  "Into the bag": "In die Tasche",
  "Kind": "Art",
  "Language": "Sprache",
@@ -95,6 +102,7 @@
  "No physical copies listed.": "Keine physischen Exemplare verzeichnet.",
  "No such book found.": "Kein solches Buch gefunden.",
  "No volumes found. Try the exact series name or add the author.": "Keine Bände gefunden. Versuche den genauen Reihennamen oder gib den Autor an.",
+ "None of the watched titles is on a shelf at your libraries right now.": "Gerade steht keiner der beobachteten Titel in euren Bibliotheken im Regal.",
  "None yet.": "Noch keine.",
  "Not in the VÖBB catalogue (searched for title and author).": "Nicht im VÖBB-Katalog (nach Titel und Autor/in gesucht).",
  "Not on the shelf anywhere right now.": "Gerade nirgends im Regal.",
@@ -103,16 +111,20 @@
  "Nothing selected - no loans were renewed.": "Nichts ausgewählt – keine Ausleihe wurde verlängert.",
  "Nothing was borrowed here.": "Hier wurde nichts ausgeliehen.",
  "Nothing watched. Find a title via Search and use \"Alert me when available\".": "Nichts auf der Merkliste. Suche einen Titel und nutze „Benachrichtigen, wenn verfügbar“.",
+ "Oldest check: {ago}.": "Älteste Prüfung: {ago}.",
  "On the shelf at your libraries: {branches}": "Im Regal in deinen Bibliotheken: {branches}",
  "On the shelf at: {branches}": "Im Regal in: {branches}",
  "Only at other VÖBB libraries: {branches}": "Nur in anderen VÖBB-Bibliotheken: {branches}",
+ "Only the branches each person watches count (their favourite libraries, unless set otherwise).": "Es zählen nur die Bibliotheken, die die Person beobachtet (ihre Lieblingsbibliotheken, sofern nicht anders eingestellt).",
  "Open": "Geöffnet",
  "Open a record for branches, pickup plan and the wishlist.": "Öffne einen Eintrag für Bibliotheken, Abholplan und Merkliste.",
  "Open now": "Jetzt geöffnet",
  "Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.": "Öffnungszeiten aus OpenStreetMap – Feiertage und kurzfristige Schließungen fehlen.",
  "Pick the library you are going to: you will see everything to return there and can tick it into the bag.": "Wähle die Bibliothek, in die du gehst: du siehst alles, was dort zurück muss, und kannst es in die Tasche abhaken.",
+ "Pick up here too": "Hier auch abholen",
  "Preferred branches: {branches}": "Bevorzugte Bibliotheken: {branches}",
  "Problem": "Problem",
+ "Ready for pickup": "Abholbereit",
  "Recent events": "Letzte Ereignisse",
  "Record": "Eintrag",
  "Refresh": "Aktualisieren",
@@ -123,6 +135,7 @@
  "Renewed": "Verlängert",
  "Renewing is switched off for this card (VOEBB_ALLOW_RENEW).": "Verlängern ist für diesen Ausweis ausgeschaltet (VOEBB_ALLOW_RENEW).",
  "Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})": "Anfragen an voebb.de heute: {used} von {budget} ({left} übrig; Hintergrund-Limit {background})",
+ "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Vormerkungen und Bestellungen, die in der Bibliothek bereitliegen (Bereitstellungen). Ausweis oder Abholcode mitbringen.",
  "Reservations: {n}": "Vormerkungen: {n}",
  "Sat": "Sa",
  "Search": "Suche",
@@ -178,8 +191,11 @@
  "Watching '{title}' for {person}.": "„{title}“ ist auf der Merkliste von {person}.",
  "Wed": "Mi",
  "When": "Wann",
+ "Which titles are ready and where is shown on the VÖBB account page; the gateway reads only the counts so far.": "Welche Titel wo bereitliegen, zeigt das VÖBB-Konto; das Gateway liest bisher nur die Anzahl.",
  "Wishlist": "Merkliste",
  "Wishlist for": "Merkliste für",
+ "Wishlist titles on a shelf": "Wunschtitel im Regal",
+ "Wishlist titles that were on the shelf here at the last check.": "Wunschtitel, die bei der letzten Prüfung hier im Regal standen.",
  "Year": "Jahr",
  "You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.": "Diese kannst du hier auch zurückgeben, aber VÖBB berechnet {fee} Rücktransport pro Medium, das nicht in seine Bibliothek zurückgeht.",
  "Your account is not in the '{group}' group. Ask the Pocket ID admin to add you.": "Dein Konto ist nicht in der Gruppe „{group}“. Bitte die Pocket-ID-Verwaltung, dich hinzuzufügen.",
@@ -196,6 +212,7 @@
  "by post/courier (days)": "per Post/Kurier (Tage)",
  "cache": "Zwischenspeicher",
  "cannot be renewed": "nicht verlängerbar",
+ "card expired - renew it at the desk": "Ausweis abgelaufen - an der Theke verlängern",
  "card valid until {date}": "Ausweis gültig bis {date}",
  "cd": "CD",
  "closed": "geschlossen",
@@ -216,6 +233,10 @@
  "home delivery": "Lieferung nach Hause",
  "hours unknown": "Öffnungszeiten unbekannt",
  "invalid form token - reload the page and try again": "Ungültiges Formular-Token – Seite neu laden und erneut versuchen",
+ "item ready": [
+  "Titel bereit",
+  "Titel bereit"
+ ],
  "journal issue": "Zeitschriftenheft",
  "library card expired": "Ausweis abgelaufen",
  "live": "live",
@@ -244,6 +265,7 @@
  "open in VÖBB": "im VÖBB öffnen",
  "opens {when}": "öffnet {when}",
  "order to branch": "In die Bibliothek bestellen",
+ "pickup code": "Abholcode",
  "pickup code {code}": "Abholcode {code}",
  "renewable": "verlängerbar",
  "reserve": "Vormerken",
@@ -256,6 +278,7 @@
  "stale": "veraltet",
  "tabletop game": "Gesellschaftsspiel",
  "this edition": "diese Ausgabe",
+ "unknown": "unbekannt",
  "until {time}": "bis {time}",
  "vinyl record": "Schallplatte",
  "walk in": "Hingehen",
@@ -268,6 +291,10 @@
   "{n} Bücher"
  ],
  "{n} d": "{n} T",
+ "{n} day ago": [
+  "vor {n} Tag",
+  "vor {n} Tagen"
+ ],
  "{n} day left": [
   "noch {n} Tag",
   "noch {n} Tage"
@@ -276,15 +303,31 @@
   "{n} Tag überfällig",
   "{n} Tage überfällig"
  ],
+ "{n} hour ago": [
+  "vor {n} Stunde",
+  "vor {n} Stunden"
+ ],
  "{n} loan": [
   "{n} Ausleihe",
   "{n} Ausleihen"
+ ],
+ "{n} minute ago": [
+  "vor {n} Minute",
+  "vor {n} Minuten"
+ ],
+ "{n} other watched title is not on a shelf (yet).": [
+  "{n} weiterer beobachteter Titel steht (noch) nicht im Regal.",
+  "{n} weitere beobachtete Titel stehen (noch) nicht im Regal."
  ],
  "{n} page": [
   "{n} Seite",
   "{n} Seiten"
  ],
  "{n} ready for pickup": "{n} abholbereit",
+ "{n} reservation still waiting": [
+  "{n} Vormerkung noch offen",
+  "{n} Vormerkungen noch offen"
+ ],
  "{n} result": [
   "{n} Treffer",
   "{n} Treffer"

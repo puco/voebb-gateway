@@ -41,7 +41,7 @@ from voebb import (
 
 from .config import Settings
 from .notify import Notifier
-from .pickup import Fees, PickupOption, plan_pickup
+from .pickup import Fees, PickupOption, is_preferred, plan_pickup
 from .store import Store, WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
@@ -468,9 +468,8 @@ class VoebbService:
             return after
         detail = fetched.data
         branches = detail.available_branches
-        if entry.branches:  # only branches the user cares about
-            wanted = {b.casefold() for b in entry.branches}
-            branches = [b for b in branches if any(w in b.casefold() for w in wanted)]
+        if entry.branches:  # only branches the user cares about (same rule as favourites)
+            branches = [b for b in branches if is_preferred(b, entry.branches)]
         before, after = await self.store.wishlist_record_check(
             entry.account, entry.item_id, available=bool(branches), branches=branches
         )

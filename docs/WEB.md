@@ -75,6 +75,23 @@ Item page and wishlist use data they already have. The book page opens the item 
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
 
+## In the library
+
+`/web/pickup` ("In the library" in the nav): what is waiting for the household.
+
+- **Ready for pickup** - per card the number of "Bereitstellungen" (reservations/orders ready),
+  open reservations, the pickup code and an expired-card warning, from the cached account
+  overview. Which titles and where is not read yet: `VoebbClient.reservations` is still a stub
+  (ROADMAP M4) - trace the page (`scripts/trace.py account`, follow "Bereitstellung") the next
+  time something is ready, then add the parser.
+- **Wishlist titles on a shelf** - grouped by branch (favourites first, then by distance) with
+  today's hours and a 🎒 Trip link. Only the branches each wish watches count; the web ♡ and
+  Series ♡ set them to the person's favourite libraries. Data from the poller's last check;
+  "Check now" asks VÖBB for up to 15 titles (2 requests each, oldest check first, stops when
+  the budget says no).
+
+The trip page lists the same wishes under "Pick up here too" for the branch you are going to.
+
 ## Trip to a library
 
 `/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to. "Still to find"

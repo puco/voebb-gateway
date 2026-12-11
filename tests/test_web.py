@@ -705,3 +705,20 @@ def test_series_page_spends_no_voebb_requests_until_asked(web):
     page = web.get("/web/series", params={"name": "Beispielreihe"}).text
     assert 'action="/web/series"' in page
     assert not any(f.calls.get("search") for f in web.fakes.values())  # metadata + loans only
+
+
+def test_in_the_library_groups_wishes_by_branch(web):
+    login(web)
+    token = csrf(web, "/web/pickup")
+    page = web.get("/web/pickup").text
+    assert "Ready for pickup" in page and "None of the watched titles" in page
+    web.post(
+        "/web/wishlist",
+        data={"csrf": token, "item_id": "AK1", "account": "anna", "title": "Die Verwandlung"},
+    )
+    r = web.post("/web/pickup/check", data={"csrf": token})  # asks VÖBB (fake) now
+    assert r.status_code == 303
+    page = web.get("/web/pickup").text
+    section = page.split("Wishlist titles on a shelf", 1)[1]
+    assert "Die Verwandlung" in section and 'title="Pankow: Janusz-Korczak-Bibliothek"' in section
+    assert "Philipp-Schaeffer" not in section  # that copy is lent

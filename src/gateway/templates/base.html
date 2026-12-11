@@ -129,6 +129,17 @@
   table.series tr.st-on_loan { opacity:.6; }
   table.series .status { font-size:.9rem; }
   table.series .ok { color:var(--ok, #157f3b); }
+  .ready-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(13rem, 1fr)); gap:.7rem; margin:.6rem 0; }
+  .ready { display:flex; flex-direction:column; gap:.1rem; padding:.8rem 1rem; border:1px solid var(--line); border-radius:10px; }
+  .ready.has { border-color:var(--ok); background:color-mix(in srgb, var(--ok) 7%, transparent); }
+  .ready-top { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; }
+  .ready .big { font-size:1.6rem; font-weight:700; line-height:1.1; } .ready.has .big { color:var(--ok); }
+  .ready:not(.has) .big { color:var(--muted); }
+  .pickup-branch { border-top:1px solid var(--line); padding:.7rem 0; }
+  .pickup-head { display:flex; flex-wrap:wrap; gap:.3rem .8rem; align-items:center; }
+  .pickup-head h3 { margin:0; font-size:1.05rem; } .pickup-head .button { margin-left:auto; }
+  .pickup-items { margin:.4rem 0 0; padding-left:1.2rem; }
+  .pickup-items li { margin:.2rem 0; }
   /* ---- trip ---- */
   .trip-choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(16rem, 1fr)); gap:.6rem; margin:.75rem 0; }
   .trip-choice { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.8rem 1rem;
@@ -295,7 +306,7 @@
   {% if user %}
   <nav>
     {% set path = here.split('?')[0] %}
-    {% for href, label in [("/web/", _("Loans")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
+    {% for href, label in [("/web/", _("Loans")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
     <a href="{{ href }}" class="{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
     {% endfor %}
   </nav>

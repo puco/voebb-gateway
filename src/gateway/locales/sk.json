@@ -1,6 +1,7 @@
 {
  "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ je v zozname želaní ({person}) – hľadá sa vo VÖBB.",
  "+ {fees} return fees": "+ {fees} poplatky za vrátenie",
+ "About 2 VÖBB requests per title, at most {n} titles": "Asi 2 požiadavky na VÖBB na titul, najviac {n} titulov",
  "Add to bag": "Pridať do tašky",
  "Address": "Adresa",
  "Alert me when VÖBB has it on the shelf": "Upozorniť, keď to bude vo VÖBB na polici",
@@ -34,8 +35,14 @@
   "Overiť vo VÖBB: {n} diely",
   "Overiť vo VÖBB: {n} dielov"
  ],
+ "Check now": "Overiť teraz",
  "Check renewals…": "Overiť predĺženie…",
  "Checked on OpenStreetMap: {date}": "Overené na OpenStreetMap: {date}",
+ "Checked {n} title.": [
+  "Overený {n} titul.",
+  "Overené {n} tituly.",
+  "Overených {n} titulov."
+ ],
  "Clear filters": "Zrušiť filtre",
  "Closed": "Zatvorené",
  "Closed on public holidays.": "Počas sviatkov zatvorené.",
@@ -64,6 +71,7 @@
  "In the bag: {title}": "V taške: {title}",
  "In the catalogue": "V katalógu",
  "In the catalogue, nothing reported available": "V katalógu, ale nič nie je hlásené ako dostupné",
+ "In the library": "V knižnici",
  "Into the bag": "Do tašky",
  "Kind": "Druh",
  "Language": "Jazyk",
@@ -96,6 +104,7 @@
  "No physical copies listed.": "Nie sú uvedené žiadne fyzické exempláre.",
  "No such book found.": "Takáto kniha sa nenašla.",
  "No volumes found. Try the exact series name or add the author.": "Nenašli sa žiadne diely. Skús presný názov série alebo pridaj autora.",
+ "None of the watched titles is on a shelf at your libraries right now.": "Žiadny zo sledovaných titulov teraz nie je v regáli vo vašich knižniciach.",
  "None yet.": "Zatiaľ žiadne.",
  "Not in the VÖBB catalogue (searched for title and author).": "Nie je v katalógu VÖBB (hľadané podľa názvu a autora).",
  "Not on the shelf anywhere right now.": "Momentálne nie je nikde na polici.",
@@ -104,16 +113,20 @@
  "Nothing selected - no loans were renewed.": "Nič nebolo vybrané – žiadna výpožička nebola predĺžená.",
  "Nothing was borrowed here.": "Odtiaľto nie je nič požičané.",
  "Nothing watched. Find a title via Search and use \"Alert me when available\".": "Nič nesleduješ. Nájdi titul cez Hľadať a použi „Upozorniť, keď bude dostupné“.",
+ "Oldest check: {ago}.": "Najstaršia kontrola: {ago}.",
  "On the shelf at your libraries: {branches}": "Na polici v tvojich knižniciach: {branches}",
  "On the shelf at: {branches}": "Na polici v: {branches}",
  "Only at other VÖBB libraries: {branches}": "Iba v iných knižniciach VÖBB: {branches}",
+ "Only the branches each person watches count (their favourite libraries, unless set otherwise).": "Počítajú sa len knižnice, ktoré osoba sleduje (jej obľúbené knižnice, ak nie je nastavené inak).",
  "Open": "Otvorené",
  "Open a record for branches, pickup plan and the wishlist.": "Otvor záznam pre knižnice, plán vyzdvihnutia a zoznam želaní.",
  "Open now": "Teraz otvorené",
  "Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.": "Otváracie hodiny z OpenStreetMap – sviatky a náhle zatvorenia tu nie sú.",
  "Pick the library you are going to: you will see everything to return there and can tick it into the bag.": "Vyber knižnicu, do ktorej ideš: uvidíš všetko, čo tam treba vrátiť, a môžeš to odškrtnúť do tašky.",
+ "Pick up here too": "Tu si vyzdvihni aj",
  "Preferred branches: {branches}": "Obľúbené knižnice: {branches}",
  "Problem": "Problém",
+ "Ready for pickup": "Pripravené na vyzdvihnutie",
  "Recent events": "Posledné udalosti",
  "Record": "Záznam",
  "Refresh": "Obnoviť",
@@ -124,6 +137,7 @@
  "Renewed": "Predĺžené",
  "Renewing is switched off for this card (VOEBB_ALLOW_RENEW).": "Predlžovanie je pre tento preukaz vypnuté (VOEBB_ALLOW_RENEW).",
  "Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})": "Dopyty na voebb.de dnes: {used} z {budget} (zostáva {left}; limit na pozadí {background})",
+ "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Rezervácie a objednávky, ktoré čakajú v knižnici („Bereitstellungen“). Vezmi preukaz alebo kód na vyzdvihnutie.",
  "Reservations: {n}": "Rezervácie: {n}",
  "Sat": "So",
  "Search": "Hľadať",
@@ -179,8 +193,11 @@
  "Watching '{title}' for {person}.": "„{title}“ je v zozname želaní: {person}.",
  "Wed": "St",
  "When": "Kedy",
+ "Which titles are ready and where is shown on the VÖBB account page; the gateway reads only the counts so far.": "Ktoré tituly a kde sú pripravené, ukazuje konto VÖBB; brána zatiaľ číta len počty.",
  "Wishlist": "Zoznam želaní",
  "Wishlist for": "Zoznam želaní pre",
+ "Wishlist titles on a shelf": "Tituly zo zoznamu želaní v regáli",
+ "Wishlist titles that were on the shelf here at the last check.": "Tituly zo zoznamu želaní, ktoré tu pri poslednej kontrole boli v regáli.",
  "Year": "Rok",
  "You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.": "Tieto môžeš vrátiť aj tu, ale VÖBB účtuje poplatok {fee} za spätnú prepravu za každú položku vrátenú v inej knižnici.",
  "Your account is not in the '{group}' group. Ask the Pocket ID admin to add you.": "Tvoj účet nie je v skupine „{group}“. Požiadaj správcu Pocket ID, aby ťa pridal.",
@@ -197,6 +214,7 @@
  "by post/courier (days)": "poštou/kuriérom (dni)",
  "cache": "vyrovnávacia pamäť",
  "cannot be renewed": "nedá sa predĺžiť",
+ "card expired - renew it at the desk": "preukaz vypršal - predĺž ho pri pulte",
  "card valid until {date}": "preukaz platný do {date}",
  "cd": "CD",
  "closed": "zatvorené",
@@ -217,6 +235,11 @@
  "home delivery": "Doručenie domov",
  "hours unknown": "otváracie hodiny neznáme",
  "invalid form token - reload the page and try again": "Neplatný token formulára – obnov stránku a skús to znova",
+ "item ready": [
+  "titul pripravený",
+  "tituly pripravené",
+  "titulov pripravených"
+ ],
  "journal issue": "číslo časopisu",
  "library card expired": "preukaz vypršal",
  "live": "živé",
@@ -245,6 +268,7 @@
  "open in VÖBB": "otvoriť vo VÖBB",
  "opens {when}": "otvára {when}",
  "order to branch": "Objednať do knižnice",
+ "pickup code": "kód na vyzdvihnutie",
  "pickup code {code}": "kód na vyzdvihnutie {code}",
  "renewable": "dá sa predĺžiť",
  "reserve": "Rezervovať",
@@ -257,6 +281,7 @@
  "stale": "zastarané",
  "tabletop game": "spoločenská hra",
  "this edition": "toto vydanie",
+ "unknown": "neznáme",
  "until {time}": "do {time}",
  "vinyl record": "gramofónová platňa",
  "walk in": "Ísť osobne",
@@ -270,6 +295,11 @@
   "{n} kníh"
  ],
  "{n} d": "{n} d",
+ "{n} day ago": [
+  "pred {n} dňom",
+  "pred {n} dňami",
+  "pred {n} dňami"
+ ],
  "{n} day left": [
   "ešte {n} deň",
   "ešte {n} dni",
@@ -280,10 +310,25 @@
   "{n} dni po termíne",
   "{n} dní po termíne"
  ],
+ "{n} hour ago": [
+  "pred {n} hodinou",
+  "pred {n} hodinami",
+  "pred {n} hodinami"
+ ],
  "{n} loan": [
   "{n} výpožička",
   "{n} výpožičky",
   "{n} výpožičiek"
+ ],
+ "{n} minute ago": [
+  "pred {n} minútou",
+  "pred {n} minútami",
+  "pred {n} minútami"
+ ],
+ "{n} other watched title is not on a shelf (yet).": [
+  "{n} ďalší sledovaný titul (zatiaľ) nie je v regáli.",
+  "{n} ďalšie sledované tituly (zatiaľ) nie sú v regáli.",
+  "{n} ďalších sledovaných titulov (zatiaľ) nie je v regáli."
  ],
  "{n} page": [
   "{n} strana",
@@ -291,6 +336,11 @@
   "{n} strán"
  ],
  "{n} ready for pickup": "pripravené na vyzdvihnutie: {n}",
+ "{n} reservation still waiting": [
+  "{n} rezervácia ešte čaká",
+  "{n} rezervácie ešte čakajú",
+  "{n} rezervácií ešte čaká"
+ ],
  "{n} result": [
   "{n} výsledok",
   "{n} výsledky",

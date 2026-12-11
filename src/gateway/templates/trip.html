@@ -76,6 +76,16 @@
   {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
 </section>
 
+{% if pick_up %}
+<section class="card">
+  <h2>♡ {{ _("Pick up here too") }} <span class="count">{{ pick_up|length }}</span></h2>
+  <p class="muted small">{{ _("Wishlist titles that were on the shelf here at the last check.") }} <a href="/web/pickup">{{ _("In the library") }}</a></p>
+  <ul class="pickup-items">
+    {% for e in pick_up %}<li><a href="/web/item/{{ e.item_id }}?account={{ e.account }}">{{ e.title or e.item_id }}</a>{% if e.author %}<span class="muted"> · {{ e.author }}</span>{% endif %}{% if many %} <span class="who-tag">{{ display_name(e.account) }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 {% if other %}
 <section class="card">
   <h2>{{ _("Borrowed at other libraries") }} <span class="count">{{ other|length }}</span></h2>

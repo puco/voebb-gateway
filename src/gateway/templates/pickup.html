@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ _("In the library") }}{% endblock %}
+{% block content %}
+{% set many = people|length > 1 %}
+<section class="card">
+  <h2>{{ _("Ready for pickup") }}</h2>
+  <p class="muted">{{ _("Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.") }}</p>
+  <div class="ready-cards">
+  {% for p in people %}
+    <div class="ready {{ 'has' if p.summary and p.summary.ready_for_pickup }}">
+      {% if p.error %}<b>{{ p.display_name }}</b><span class="warn">{{ _("could not be loaded") }}</span>
+      {% else %}
+        {% set n = p.summary.ready_for_pickup %}
+        <div class="ready-top"><b>{{ p.display_name }}</b>
+          <span><span class="big">{{ n if n is not none else '?' }}</span> {{ ngettext("item ready", "items ready", n or 0) if n is not none else _("unknown") }}</span></div>
+        {% if p.summary.reservations %}<span class="muted small">{{ ngettext("{n} reservation still waiting", "{n} reservations still waiting", p.summary.reservations) }}</span>{% endif %}
+        {% if p.summary.pickup_code %}<span class="muted small">{{ _("pickup code") }} <b>{{ p.summary.pickup_code }}</b></span>{% endif %}
+        {% if p.card_expired %}<span class="warn small">{{ _("card expired - renew it at the desk") }}</span>{% endif %}
+        <span class="muted small">{{ p.as_of }}</span>
+      {% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <p class="muted small">{{ _("Which titles are ready and where is shown on the VÖBB account page; the gateway reads only the counts so far.") }} <a href="https://www.voebb.de/" target="_blank" rel="noopener">voebb.de</a></p>
+</section>
+
+<section class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">{{ _("Wishlist titles on a shelf") }}</h2>
+    <form class="inline" method="post" action="/web/pickup/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button title="{{ _('About 2 VÖBB requests per title, at most {n} titles', n=check_cap) }}">↻ {{ _("Check now") }}</button>
+    </form>
+  </div>
+  <p class="muted small">{% if oldest_check %}{{ _("Oldest check: {ago}.", ago=oldest_check) }} {% endif %}{{ _("Only the branches each person watches count (their favourite libraries, unless set otherwise).") }}</p>
+  {% for b in branches %}
+  <div class="pickup-branch">
+    <div class="pickup-head">
+      <h3>{{ b.name|branch }}</h3>
+      <span class="muted">{% if b.open_state %}<b class="{{ 'ok' if b.open_state.startswith(_('Open')) }}">{{ b.open_state }}</b>{% if b.today %} · {{ b.today }}{% endif %}{% endif %}</span>
+      <a class="button" href="/web/trip?{{ {'branch': b.name}|urlencode }}">🎒 {{ _("Trip") }}</a>
+    </div>
+    <ul class="pickup-items">
+      {% for e in b["items"] %}
+      <li><a href="/web/item/{{ e.item_id }}?account={{ e.account }}">{{ e.title or e.item_id }}</a>
+        {% if e.author %}<span class="muted"> · {{ e.author }}</span>{% endif %}
+        {% if many %} <span class="who-tag">{{ display_name(e.account) }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <p class="empty">{{ _("None of the watched titles is on a shelf at your libraries right now.") }}</p>
+  {% endfor %}
+  {% if waiting or pending %}<p class="muted small">{{ ngettext("{n} other watched title is not on a shelf (yet).", "{n} other watched titles are not on a shelf (yet).", waiting|length + pending) }} <a href="/web/wishlist">{{ _("Wishlist") }}</a></p>{% endif %}
+</section>
+{% endblock %}

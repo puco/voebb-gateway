@@ -53,6 +53,7 @@ from .i18n import gettext as _
 from .pickup import is_preferred, split_available
 from .places import Places, same_branch, short_name
 from .service import ActionNotAllowed, VoebbService
+from .store import WishlistEntry
 
 log = logging.getLogger(__name__)
 
@@ -120,6 +121,18 @@ LOAN_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "title": lambda r: (_text_key(r[1].title), r[1].due_date or date.max),
     "author": lambda r: (_text_key(r[1].author), _text_key(r[1].title)),
 }
+
+PICKUP_CHECKS = 15  # titles per "Check now" (~2 VÖBB requests each)
+
+
+def _ago(ts: float) -> str:
+    minutes = max(0, int((time.time() - ts) // 60))
+    if minutes < 60:
+        return ngettext("{n} minute ago", "{n} minutes ago", minutes)
+    if minutes < 48 * 60:
+        return ngettext("{n} hour ago", "{n} hours ago", minutes // 60)
+    return ngettext("{n} day ago", "{n} days ago", minutes // 1440)
+
 
 TRIP_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "shelf": lambda r: (_shelf_key(r[1].shelf_mark), _text_key(r[1].title)),
@@ -285,6 +298,7 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
             "who": _who(request, service),
             "km": _places(request).km,
             "preferred_for": service.settings.branches_for,
+            "display_name": service.display_name,
             "is_fav": lambda name: is_preferred(
                 name, service.settings.branches_for(_who(request, service))
             ),
@@ -634,6 +648,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         place = places.branch(branch) or {}
         week = hours.parse(place.get("hours", ""))
         now = datetime.now(hours.BERLIN)
+        pick_up = [  # wishlist titles last seen on the shelf here
+            e
+            for e in await service.wishlist("all")
+            if e.available and any(same_branch(b, branch) for b in e.available_branches)
+        ]
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
             covers = await cover_service.isbns_for([loan for _p, loan in loans])
@@ -657,6 +676,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             loan_key=_loan_key,
             choices=sorted(branches.items()),
             sort=sort,
+            pick_up=pick_up,
             bagged=bagged,
             unbagged=[(p, loan) for p, loan in here + other if _loan_key(loan) not in bag],
             packed_here=sum(1 for _p, loan in here if _loan_key(loan) in bag),
@@ -670,6 +690,72 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             if (here or extra)
             else 0,
         )
+
+    @router.get("/pickup", response_class=HTMLResponse)
+    @friendly
+    async def pickup(request: Request, user: User, service: Service) -> Response:
+        """In the library: what is waiting for the household - reservations ready for pickup
+        ("Bereitstellungen", per card) and wishlist titles on a shelf, grouped by branch with
+        today's hours. Cached data only (the poller checks the wishlist); "Check now" asks
+        VÖBB for each watched title."""
+        people = await _people(service)
+        entries = [e for e in await service.wishlist("all") if not e.pending]
+        places = _places(request)
+        now = datetime.now(hours.BERLIN)
+        groups: dict[str, list[WishlistEntry]] = {}
+        for entry in entries:
+            for branch in entry.available_branches if entry.available else []:
+                groups.setdefault(branch, []).append(entry)
+
+        def fav(branch: str, items: list[WishlistEntry]) -> bool:
+            return any(
+                is_preferred(branch, service.settings.branches_for(e.account)) for e in items
+            )
+
+        branches = []
+        for branch, items in groups.items():
+            place = places.branch(branch) or {}
+            week = hours.parse(place.get("hours", ""))
+            branches.append(
+                {
+                    "name": branch,
+                    "items": items,
+                    "fav": fav(branch, items),
+                    "km": places.km(branch),
+                    "open_state": _hours_status(hours.status(week, now), now.weekday())
+                    if week
+                    else "",
+                    "today": hours.span_text(week.today(now)) if week else "",
+                }
+            )
+        branches.sort(key=lambda b: (not b["fav"], b["km"] is None, b["km"] or 0, b["name"]))
+        checked = [e.last_checked_at for e in entries if e.last_checked_at]
+        return render(
+            request,
+            "pickup.html",
+            people=people,
+            branches=branches,
+            waiting=[e for e in entries if not e.available],
+            pending=sum(1 for e in await service.wishlist("all") if e.pending),
+            oldest_check=_ago(min(checked)) if checked else "",
+            check_cap=PICKUP_CHECKS,
+        )
+
+    @router.post("/pickup/check", dependencies=[CSRF])
+    @friendly
+    async def pickup_check(request: Request, user: User, service: Service) -> Response:
+        """Ask VÖBB now for every watched title (2 requests each, cached 30 min), the ones
+        checked longest ago first; stops at the cap or when the budget says no."""
+        entries = [e for e in await service.wishlist("all") if not e.pending]
+        entries.sort(key=lambda e: e.last_checked_at or 0)
+        done = 0
+        for entry in entries[:PICKUP_CHECKS]:
+            after = await service.wishlist_check(entry)
+            if after and after.last_error and "budget" in after.last_error.casefold():
+                break
+            done += 1
+        flash(request, ngettext("Checked {n} title.", "Checked {n} titles.", done), "ok")
+        return RedirectResponse("/web/pickup", 303)
 
     @router.post("/trip/bag", dependencies=[CSRF])
     @friendly
