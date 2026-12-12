@@ -15,7 +15,7 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
-SCHEMA_VERSION = 4  # v4: games index (docs/GAMES.md)
+SCHEMA_VERSION = 5  # v5: read marks + catalogue ids on the loan history (docs/WEB.md)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -60,6 +60,21 @@ CREATE TABLE IF NOT EXISTS game_scans (
 );
 """
 
+# Books a person marked as read (v5): read anywhere, not only borrowed through VÖBB. key =
+# ISBN, else VÖBB item id, else "t:<normalised title>|<author surname>" (gateway/readlog.py).
+READ_TABLES = """
+CREATE TABLE IF NOT EXISTS read_marks (
+    account    TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    isbn       TEXT NOT NULL DEFAULT '',
+    item_id    TEXT NOT NULL DEFAULT '',
+    title      TEXT NOT NULL DEFAULT '',
+    author     TEXT NOT NULL DEFAULT '',
+    marked_at  REAL NOT NULL,
+    PRIMARY KEY (account, key)
+);
+"""
+
 # Per-person tables (v3: keyed by account, docs/MULTI_ACCOUNT.md).
 ACCOUNT_TABLES = {
     "wishlist": """
@@ -89,6 +104,8 @@ CREATE TABLE IF NOT EXISTS loan_history (
     first_seen    REAL NOT NULL,
     last_seen     REAL NOT NULL,
     returned_at   REAL,                          -- inferred: absent from a later poll
+    isbn          TEXT NOT NULL DEFAULT '',      -- v5: from the cover lookup, when known
+    item_id       TEXT NOT NULL DEFAULT '',      -- v5: exact VÖBB record, when known
     PRIMARY KEY (account, key)
 )""",
     "followed_authors": """
@@ -207,6 +224,14 @@ class Store:
         for ddl in ACCOUNT_TABLES.values():
             await db.execute(ddl)
         await db.executescript(GAME_TABLES)  # v3 -> v4: new tables only
+        await db.executescript(READ_TABLES)  # v4 -> v5: a new table ...
+        async with db.execute("PRAGMA table_info(loan_history)") as cur:
+            columns = {r["name"] for r in await cur.fetchall()}
+        for column in ("isbn", "item_id"):  # ... and two columns
+            if column not in columns:
+                await db.execute(
+                    f"ALTER TABLE loan_history ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -420,6 +445,55 @@ class Store:
             (now, account, *keys),
         )
         await self.db.commit()
+
+    async def history_link(self, key: str, isbn: str = "", item_id: str = "") -> None:
+        """Remember the ISBN / VÖBB record found for a loan (barcode) - outlives the cover
+        cache, so returned books can still be recognised in Search and Discover."""
+        await self.db.execute(
+            "UPDATE loan_history SET isbn = CASE WHEN ? != '' THEN ? ELSE isbn END, "
+            "item_id = CASE WHEN ? != '' THEN ? ELSE item_id END WHERE key = ?",
+            (isbn, isbn, item_id, item_id, key),
+        )
+        await self.db.commit()
+
+    async def history_all(self) -> list[dict[str, Any]]:
+        """Everyone's loan history (read notices in Search / Discover)."""
+        async with self.db.execute("SELECT * FROM loan_history") as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+    # -------------------------------------------------------------- read marks
+
+    async def read_marks(self, account: str | None = None) -> list[dict[str, Any]]:
+        sql, args = "SELECT * FROM read_marks", ()
+        if account is not None:
+            sql, args = sql + " WHERE account = ?", (account,)
+        async with self.db.execute(sql + " ORDER BY marked_at DESC", args) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+    async def read_mark(self, account: str, key: str, **fields: str) -> bool:
+        """Mark as read; False if it already was."""
+        cur = await self.db.execute(
+            "INSERT OR IGNORE INTO read_marks (account, key, isbn, item_id, title, author, "
+            "marked_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                account,
+                key,
+                fields.get("isbn", ""),
+                fields.get("item_id", ""),
+                fields.get("title", ""),
+                fields.get("author", ""),
+                time.time(),
+            ),
+        )
+        await self.db.commit()
+        return cur.rowcount > 0
+
+    async def read_unmark(self, account: str, key: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM read_marks WHERE account = ? AND key = ?", (account, key)
+        )
+        await self.db.commit()
+        return cur.rowcount > 0
 
     async def history(self, account: str, limit: int = 200) -> list[dict[str, Any]]:
         async with self.db.execute(

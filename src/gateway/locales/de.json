@@ -1,5 +1,7 @@
 {
+ "'{title}' is no longer marked as read.": "„{title}“ ist nicht mehr als gelesen markiert.",
  "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ ist auf der Merkliste von {person} – wird im VÖBB gesucht.",
+ "'{title}' marked as read for {person}.": "„{title}“ für {person} als gelesen markiert.",
  "+ {fees} return fees": "+ {fees} Rücktransport",
  "About 2 VÖBB requests per title, at most {n} titles": "Etwa 2 VÖBB-Anfragen pro Titel, höchstens {n} Titel",
  "Add to bag": "In die Tasche",
@@ -109,6 +111,9 @@
  "Main": "Hauptmenü",
  "Map": "Karte",
  "Map of the VÖBB libraries": "Karte der VÖBB-Bibliotheken",
+ "Mark as read": "Als gelesen markieren",
+ "Marked as read - click to undo": "Als gelesen markiert - klicken zum Zurücknehmen",
+ "Matched by title and author - maybe another edition": "Über Titel und Autor erkannt - vielleicht eine andere Ausgabe",
  "Media type": "Medienart",
  "Mon": "Mo",
  "More": "Mehr",
@@ -155,6 +160,7 @@
  "Platform": "Plattform",
  "Preferred branches: {branches}": "Bevorzugte Bibliotheken: {branches}",
  "Problem": "Problem",
+ "Read": "Gelesen",
  "Ready for pickup": "Abholbereit",
  "Recent events": "Letzte Ereignisse",
  "Record": "Eintrag",
@@ -318,6 +324,7 @@
  "open in VÖBB": "im VÖBB öffnen",
  "opens {when}": "öffnet {when}",
  "order to branch": "In die Bibliothek bestellen",
+ "other edition?": "andere Ausgabe?",
  "pickup code": "Abholcode",
  "pickup code {code}": "Abholcode {code}",
  "renewable": "verlängerbar",
@@ -410,12 +417,19 @@
   "{n} Titel auf {person}s Wunschliste gesetzt.",
   "{n} Titel auf {person}s Wunschliste gesetzt."
  ],
+ "{n} title marked as read for {person}.": [
+  "{n} Titel für {person} als gelesen markiert.",
+  "{n} Titel für {person} als gelesen markiert."
+ ],
  "{n} was already on it.": [
   "{n} war schon drauf.",
   "{n} waren schon drauf."
  ],
  "{packed} of {total} in the bag": "{packed} von {total} in der Tasche",
+ "{person} borrowed it (returned {date})": "{person} hatte es ausgeliehen (zurück am {date})",
+ "{person} has it now": "{person} hat es gerade ausgeliehen",
  "{person} no longer follows {author}.": "{person} folgt {author} nicht mehr.",
  "{person} now follows {author}: new titles are announced weekly.": "{person} folgt jetzt {author}: neue Titel werden wöchentlich gemeldet.",
+ "{person} read it": "{person} hat es gelesen",
  "{shown} of {total}": "{shown} von {total}"
 }

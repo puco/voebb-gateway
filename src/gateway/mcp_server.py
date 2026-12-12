@@ -38,6 +38,7 @@ from voebb import (
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
+from .readlog import mark_key
 from .service import ActionNotAllowed, VoebbService
 
 INSTRUCTIONS = """\
@@ -391,8 +392,38 @@ def build_mcp(
         limit: Annotated[int, Field(ge=1, le=300)] = 50, account: Account = ""
     ) -> dict:
         """Everything the gateway has seen a person borrow (recorded since the gateway runs),
-        newest first. Use it to ground recommendations in their taste."""
-        return {"history": await service.reading_history(limit, account)}
+        newest first, plus books they marked as read (read anywhere). Use it to ground
+        recommendations in their taste and to avoid suggesting what they already read."""
+        name = service.resolve(account)
+        return {
+            "history": await service.reading_history(limit, name),
+            "marked_read": [
+                {k: m[k] for k in ("title", "author", "isbn", "item_id", "marked_at")}
+                for m in (await service.store.read_marks(name))[:limit]
+            ],
+        }
+
+    @mcp.tool(annotations=LOCAL_WRITE)
+    @_friendly
+    async def mark_read(
+        title: str = "",
+        author: str = "",
+        isbn: str = "",
+        item_id: Annotated[str, Field(description="VÖBB catalogue id, if known")] = "",
+        undo: bool = False,
+        account: Account = "",
+    ) -> dict:
+        """Mark a book as read by a person (read anywhere, not only borrowed), or undo it.
+        The web app then shows "<person> read it" wherever the book turns up. No VÖBB
+        request. Give an ISBN when known; title + author also match other editions."""
+        if not (title or isbn or item_id):
+            raise ValueError("give a title, isbn or item_id")
+        name = service.resolve(account)
+        book = {"title": title[:300], "author": author[:200], "isbn": isbn, "item_id": item_id}
+        key = mark_key(**book)
+        if undo:
+            return {"account": name, "unmarked": await service.store.read_unmark(name, key)}
+        return {"account": name, "marked": await service.store.read_mark(name, key, **book)}
 
     # ---------------------------------------------------------------- discovery
 

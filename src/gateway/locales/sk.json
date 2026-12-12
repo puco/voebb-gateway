@@ -1,5 +1,7 @@
 {
+ "'{title}' is no longer marked as read.": "„{title}“ už nie je označené ako prečítané.",
  "'{title}' is on {person}'s wishlist - looking it up in VÖBB.": "„{title}“ je v zozname želaní ({person}) – hľadá sa vo VÖBB.",
+ "'{title}' marked as read for {person}.": "„{title}“ označené ako prečítané: {person}.",
  "+ {fees} return fees": "+ {fees} poplatky za vrátenie",
  "About 2 VÖBB requests per title, at most {n} titles": "Asi 2 požiadavky na VÖBB na titul, najviac {n} titulov",
  "Add to bag": "Pridať do tašky",
@@ -111,6 +113,9 @@
  "Main": "Hlavné menu",
  "Map": "Mapa",
  "Map of the VÖBB libraries": "Mapa knižníc VÖBB",
+ "Mark as read": "Označiť ako prečítané",
+ "Marked as read - click to undo": "Označené ako prečítané - kliknutím zrušíte",
+ "Matched by title and author - maybe another edition": "Rozpoznané podľa názvu a autora - možno iné vydanie",
  "Media type": "Typ média",
  "Mon": "Po",
  "More": "Viac",
@@ -157,6 +162,7 @@
  "Platform": "Platforma",
  "Preferred branches: {branches}": "Obľúbené knižnice: {branches}",
  "Problem": "Problém",
+ "Read": "Prečítané",
  "Ready for pickup": "Pripravené na vyzdvihnutie",
  "Recent events": "Posledné udalosti",
  "Record": "Záznam",
@@ -321,6 +327,7 @@
  "open in VÖBB": "otvoriť vo VÖBB",
  "opens {when}": "otvára {when}",
  "order to branch": "Objednať do knižnice",
+ "other edition?": "iné vydanie?",
  "pickup code": "kód na vyzdvihnutie",
  "pickup code {code}": "kód na vyzdvihnutie {code}",
  "renewable": "dá sa predĺžiť",
@@ -429,13 +436,21 @@
   "{n} tituly pridané do zoznamu prianí: {person}.",
   "{n} titulov pridaných do zoznamu prianí: {person}."
  ],
+ "{n} title marked as read for {person}.": [
+  "{n} titul označený ako prečítaný: {person}.",
+  "{n} tituly označené ako prečítané: {person}.",
+  "{n} titulov označených ako prečítané: {person}."
+ ],
  "{n} was already on it.": [
   "{n} tam už bol.",
   "{n} tam už boli.",
   "{n} tam už bolo."
  ],
  "{packed} of {total} in the bag": "{packed} z {total} v taške",
+ "{person} borrowed it (returned {date})": "{person}: už požičané (vrátené {date})",
+ "{person} has it now": "{person}: práve požičané",
  "{person} no longer follows {author}.": "{person} už nesleduje: {author}.",
  "{person} now follows {author}: new titles are announced weekly.": "{person} teraz sleduje: {author}. Nové tituly sa oznamujú každý týždeň.",
+ "{person} read it": "{person}: prečítané",
  "{shown} of {total}": "{shown} z {total}"
 }

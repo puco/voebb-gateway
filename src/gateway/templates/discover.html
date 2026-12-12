@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_bulk.html" import bulk_bar, pick with context %}
+{% from "_read.html" import read_note, read_toggle with context %}
 {% block title %}{{ _("Discover") }}{% endblock %}
 {% block content %}
 <section class="card search">
@@ -32,7 +33,8 @@
     <tr>
       <td class="cover">{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
       <td class="main"><a href="{{ link }}">{{ b.title }}</a>{% if b.subtitle %} <span class="muted">– {{ b.subtitle }}</span>{% endif %}
-        <br><span class="muted">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.publisher %} · {{ b.publisher }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span></td>
+        <br><span class="muted">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.publisher %} · {{ b.publisher }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span>
+        {% set bk = {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''} %}{{ read_note(bk) }}</td>
       <td class="action"><div class="wish-pick">{{ pick("book", {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}, false, b.title) }}<div class="stack"><a class="button" href="{{ link }}">{{ _("Check VÖBB") }}</a>
         {% if people %}<form class="inline wish" method="post" action="/web/wishlist/book">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
@@ -40,7 +42,7 @@
           <input type="hidden" name="author" value="{{ b.authors[0] if b.authors else '' }}">
           <input type="hidden" name="account" value="{{ who }}">
           <button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>
-        </form>{% endif %}</div></div></td>
+        </form>{% endif %}{{ read_toggle(bk, full=true) }}</div></div></td>
     </tr>
     {% else %}<tr><td class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
   </table></div>

@@ -1,0 +1,22 @@
+{# Who already read a book: loan history + read marks (gateway/readlog.py). Needs `readlog`. #}
+{% macro read_note(book) -%}
+{% if readlog %}{% for h in readlog.find(**book) %}
+<span class="read-note {{ h.kind }}" title="{{ _('Matched by title and author - maybe another edition') if not h.exact and h.kind != 'marked' }}">📖
+  {%- if h.kind == 'now' %} {{ _("{person} has it now", person=display_name(h.account)) }}
+  {%- elif h.kind == 'borrowed' %} {{ _("{person} borrowed it (returned {date})", person=display_name(h.account), date=h.when|datestamp) }}
+  {%- else %} {{ _("{person} read it", person=display_name(h.account)) }}{% endif %}
+  {%- if not h.exact and h.kind != 'marked' %} <span class="muted">({{ _("other edition?") }})</span>{% endif %}</span>
+{% endfor %}{% endif %}
+{%- endmacro %}
+
+{% macro read_toggle(book, full=false) -%}
+{% if people and readlog %}{% set key = readlog.marked(who, **book) %}
+<form class="inline read" method="post" action="/web/read">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  <input type="hidden" name="account" value="{{ who }}">
+  {% for k, v in book.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  {% if key %}<input type="hidden" name="undo" value="{{ key }}">
+  <button class="on" aria-pressed="true" title="{{ _('Marked as read - click to undo') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>
+  {% else %}<button title="{{ _('Mark as read') }}" aria-label="{{ _('Mark as read') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>{% endif %}
+</form>{% endif %}
+{%- endmacro %}

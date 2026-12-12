@@ -2,6 +2,7 @@
 {% from "_where.html" import where with context %}
 {% from "_icons.html" import icon, media_icon %}
 {% from "_bulk.html" import bulk_bar, pick with context %}
+{% from "_read.html" import read_note, read_toggle with context %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
 {% macro wish(r, full=false) -%}
@@ -44,7 +45,7 @@
   <div class="loan-grid">
     {% for r in results %}
     <article class="loan hit {{ 'is-off' if r.available is false }}">
-      {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
+      {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
       <a class="cover-wrap" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">
         <div class="nocover big"><span>{{ r.title[:60] }}</span></div>
         {% if r.isbn %}<img src="/web/cover/{{ r.isbn }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
@@ -56,7 +57,9 @@
           <li class="muted">{{ media_icon(r.media_type) }}<span>{{ r.media_type or _("Book") }}{% if r.year %} · {{ r.year }}{% endif %}</span></li>
           <li class="{{ 'ok' if r.available else 'muted' }}">{{ icon("library") }}<span>{% if r.item_id in splits_by_item %}{{ where(splits_by_item[r.item_id], short=true) }}{% else %}{{ r.availability or _("see item page") }}{% endif %}</span></li>
         </ul>
-        {{ wish(r, full=true) }}
+        {% set bk = {'item_id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author} %}
+        {{ read_note(bk) }}
+        <div class="hit-actions">{{ wish(r, full=true) }}{{ read_toggle(bk, full=true) }}</div>
       </div>
     </article>
     {% endfor %}
@@ -67,10 +70,11 @@
     {% for r in results %}
     <tr>
       <td class="cover">{% if r.isbn %}<img src="/web/cover/{{ r.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span></td>
+      {% set bk = {'item_id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author} %}
+      <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span>{{ read_note(bk) }}</td>
       <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
       <td>{% if r.item_id in splits_by_item %}{{ where(splits_by_item[r.item_id], short=true) }}{% else %}<span class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</span>{% endif %}</td>
-      <td class="wish-cell"><div class="wish-pick">{% if r.item_id %}{{ pick("item", {'id': r.item_id, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}{{ wish(r) }}</div></td>
+      <td class="wish-cell"><div class="wish-pick">{% if r.item_id %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}{{ wish(r) }}{{ read_toggle(bk) }}</div></td>
     </tr>
     {% endfor %}
   </table></div>

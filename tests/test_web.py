@@ -796,6 +796,45 @@ def test_bulk_wishlist_from_discover_is_capped(web, monkeypatch):
     assert "1 was already on it" in web.get("/web/discover").text
 
 
+def test_mark_as_read_shows_a_notice_and_can_be_undone(web):
+    login(web)
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert 'action="/web/read"' in page and "read it" not in page
+    token = csrf(web, "/web/discover")
+    book = {"isbn": KAFKA.isbn, "title": "Die Verwandlung", "author": "Franz Kafka"}
+    r = web.post(
+        "/web/read", data={"csrf": token, "account": "anna", "next": "/web/discover", **book}
+    )
+    assert r.status_code == 303
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert "Anna read it" in page or "anna read it" in page.lower()
+    assert 'name="undo"' not in page  # the picker is on Martin: his ✓ is not pressed
+    web.get("/web/who", params={"account": "anna", "next": "/web/discover"})
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert f'name="undo" value="{KAFKA.isbn}"' in page
+    web.post("/web/read", data={"csrf": token, "account": "anna", "undo": KAFKA.isbn, **book})
+    assert "read it" not in web.get("/web/discover", params={"author": "Kafka"}).text
+    assert "search" not in web.fakes["martin"].calls  # all local
+
+
+def test_bulk_mark_as_read_from_search(web):
+    login(web)
+    token = csrf(web, "/web/search?q=kafka")
+    data = {
+        "csrf": token,
+        "account": "martin",
+        "kind": "item",
+        "do": "read",
+        "next": "/web/search?q=kafka",
+    }
+    picks = [("pick", _pick(id="AK03318824", isbn="", title="Der Process", author="Franz Kafka"))]
+    r = web.post("/web/wishlist/bulk", content=_form(data, picks), headers=FORM)
+    assert r.status_code == 303
+    page = web.get("/web/search", params={"q": "kafka"}).text
+    assert "1 title marked as read" in page and "read it" in page
+    assert "Der Process" not in web.get("/web/wishlist").text  # not wished
+
+
 FORM = {"content-type": "application/x-www-form-urlencoded"}
 
 

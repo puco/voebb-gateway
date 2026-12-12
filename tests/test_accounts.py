@@ -275,3 +275,23 @@ def test_rest_accounts_and_family_due(http):
     assert [loan["due_date"] for loan in due["loans"]] == sorted(
         loan["due_date"] for loan in due["loans"]
     )
+
+
+async def test_mcp_mark_read_shows_up_in_reading_history(fam):
+    from fastmcp import Client
+
+    from gateway.mcp_server import build_mcp
+
+    _, service, _ = fam
+    await service.store.open()
+    try:
+        async with Client(build_mcp(service)) as client:
+            args = {"title": "Momo", "author": "Michael Ende", "account": "anna"}
+            assert (await client.call_tool("mark_read", args)).data["marked"] is True
+            history = (await client.call_tool("reading_history", {"account": "anna"})).data
+            assert [m["title"] for m in history["marked_read"]] == ["Momo"]
+            undone = await client.call_tool("mark_read", {**args, "undo": True})
+            assert undone.data["unmarked"] is True
+        assert await service.store.read_marks() == []
+    finally:
+        await service.store.close()

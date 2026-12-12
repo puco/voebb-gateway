@@ -6,17 +6,18 @@
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
   <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="account" value="{{ who }}">
   <label class="pick-all"><input type="checkbox" class="pick-all"> {{ _("Select all") }}</label>
-  <button class="primary" data-label="{{ _('Add to wishlist') }}">♡ {{ _("Add to wishlist") }} <span class="pick-count"></span></button>
+  <button class="primary" name="do" value="wish">♡ {{ _("Add to wishlist") }} <span class="pick-count"></span></button>
+  <button name="do" value="read">✓ {{ _("Mark as read") }} <span class="pick-count"></span></button>
 </form>
 <script>
 (() => {
   const bar = document.getElementById("bulk-wish");
   const boxes = () => [...document.querySelectorAll('input[form="bulk-wish"][name="pick"]:not(:disabled)')];
-  const all = bar.querySelector("input.pick-all"), btn = bar.querySelector("button"), count = bar.querySelector(".pick-count");
+  const all = bar.querySelector("input.pick-all"), btns = bar.querySelectorAll("button"), counts = bar.querySelectorAll(".pick-count");
   const sync = () => {
     const b = boxes(), n = b.filter(x => x.checked).length;
-    count.textContent = n ? "(" + n + ")" : "";
-    btn.disabled = !n;
+    counts.forEach(c => c.textContent = n ? "(" + n + ")" : "");
+    btns.forEach(b => b.disabled = !n);
     all.checked = n > 0 && n === b.length; all.indeterminate = n > 0 && n < b.length;
   };
   all.addEventListener("change", () => { boxes().forEach(x => x.checked = all.checked); sync(); });
@@ -27,5 +28,5 @@
 {% endif %}
 {%- endmacro %}
 {% macro pick(kind, value, wished=false, label="") -%}
-{% if people %}<label class="pick" title="{{ _('Select') }}"><input type="checkbox" name="pick" form="bulk-wish" value='{{ value|tojson }}' {{ 'disabled checked' if wished }} aria-label="{{ _('Select') }}{{ ': ' ~ label if label }}"></label>{% endif %}
+{% if people %}<label class="pick" title="{{ _('Select') }}"><input type="checkbox" name="pick" form="bulk-wish" value='{{ value|tojson }}' class="{{ 'wished' if wished }}" aria-label="{{ _('Select') }}{{ ': ' ~ label if label }}"></label>{% endif %}
 {%- endmacro %}

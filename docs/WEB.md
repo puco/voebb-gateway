@@ -178,6 +178,25 @@ library refreshes it now (at most once a day). Without covers (docs/GAMES.md) a 
 console tile. The title opens the item page (2 requests) with copies everywhere and the
 pickup plan – most games can be ordered to another branch.
 
+## Read before
+
+Search (list and cards), Discover and the book page show who in the household already has a
+book: "📖 Laura has it now", "Katka borrowed it (returned 03.10.2026)", "Laura read it". Two
+sources, both local (`gateway/readlog.py`, no request):
+
+- **Loan history** (`loan_history`): every loan the gateway saw on a card, kept after return.
+  Loans carry no ISBN or record id; the cover lookup's match (ISBN, exact VÖBB record) is
+  copied onto the history row (`Store.history_link`, older rows from the cover cache on first
+  use), so returned books are recognised after the cover cache is gone.
+- **Read marks** (`read_marks`): "✓ Read" on a result marks it for the person in the picker
+  (pressed = marked, press again to undo); "✓ Mark as read" in the bulk bar marks every ticked
+  result. For books read anywhere - own copy, a friend's. MCP: `mark_read`.
+
+Matching: VÖBB record id, then ISBN, then normalised title + author surname - the last one
+also finds other editions and says "other edition?" for loans. One notice per person, the
+strongest first (on loan now > borrowed > marked). Only what the gateway has seen since it
+started reading the cards; VÖBB's own older loan history is not imported.
+
 ## Wishlist from Discover
 
 "♡ Wishlist" on a Discover result or book page adds the book for the chosen person without

@@ -210,6 +210,8 @@ class CoverService:
 
     async def _save(self, barcode: str, entry: CoverEntry) -> None:
         await self.store.cache_put(f"cover:{barcode}", entry.__dict__, ENTRY_TTL)
+        if entry.isbn or entry.item_id:  # keep the link on the loan history (read notices)
+            await self.store.history_link(barcode, entry.isbn, entry.item_id)
 
     # --------------------------------------------------------- stage 1: metadata
 

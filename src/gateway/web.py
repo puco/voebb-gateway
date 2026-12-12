@@ -56,6 +56,7 @@ from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
 from .places import Places, needs_service, same_branch, short_name
+from .readlog import ReadLog, mark_key
 from .service import ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 
@@ -64,6 +65,9 @@ log = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["branch_short"] = short_name
+TEMPLATES.env.filters["datestamp"] = lambda ts: (
+    datetime.fromtimestamp(ts).strftime("%d.%m.%Y") if ts else ""
+)
 TEMPLATES.env.filters["ddmm"] = lambda d: d.strftime("%d.%m.") if d else ""
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
 TEMPLATES.env.globals.update(
@@ -339,6 +343,27 @@ def _start(coro: Awaitable[Any]) -> None:
     task = asyncio.ensure_future(coro)
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
+
+
+async def _readlog(service: VoebbService) -> ReadLog:
+    """Loan history + read marks of everyone (no VÖBB request). History rows from before
+    v5 get their ISBN / record id from the cover cache once."""
+    store = service.store
+    history = await store.history_all()
+    for row in history:
+        if not (row.get("isbn") or row.get("item_id")) and (
+            cached := await store.cache_get(f"cover:{row['key']}")
+        ):
+            isbn, item_id = cached.value.get("isbn", ""), cached.value.get("item_id", "")
+            if isbn or item_id:
+                await store.history_link(row["key"], isbn, item_id)
+                row["isbn"], row["item_id"] = isbn, item_id
+    return ReadLog(history, await store.read_marks())
+
+
+async def _mark_read(service: VoebbService, account: str, **book: str) -> int:
+    book = {k: v.strip()[:300] for k, v in book.items()}
+    return int(await service.store.read_mark(account, mark_key(**book), **book))
 
 
 BULK_DISCOVER_MAX = 20  # each placeholder costs one background catalogue search
@@ -969,6 +994,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             as_of=as_of,
             view=view,
             wished={e.item_id for e in await service.wishlist(_who(request, service))},
+            readlog=await _readlog(service),
             splits_by_item=await _cached_splits(
                 service, results or [], _who(request, service), _places(request).km
             ),
@@ -1046,6 +1072,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             book_languages=BOOK_LANGUAGES,
             results=results,
             followed=followed,
+            readlog=await _readlog(service) if results else None,
         )
 
     @router.get("/book", response_class=HTMLResponse)
@@ -1080,7 +1107,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             where[match.item_id] = split_available(
                 item.available_branches, preferred, _places(request).km
             )
-        return render(request, "book.html", book=found.book, voebb=found.voebb, where_by_item=where)
+        return render(
+            request,
+            "book.html",
+            book=found.book,
+            voebb=found.voebb,
+            where_by_item=where,
+            readlog=await _readlog(service),
+        )
 
     @router.get("/series", response_class=HTMLResponse)
     @friendly
@@ -1252,6 +1286,36 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         return RedirectResponse(_safe_next(next), 303)
 
+    @router.post("/read", dependencies=[CSRF])
+    @friendly
+    async def read_toggle(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        item_id: Annotated[str, Form()] = "",
+        isbn: Annotated[str, Form()] = "",
+        title: Annotated[str, Form()] = "",
+        author: Annotated[str, Form()] = "",
+        undo: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/discover",
+    ) -> Response:
+        """✓ Read: mark a book as read by this person (Search, Discover, book page), or
+        undo the mark. Shown as a notice wherever the book turns up again."""
+        name = service.resolve(account)
+        person = service.display_name(name)
+        if undo:
+            await service.store.read_unmark(name, undo)
+            flash(request, _("'{title}' is no longer marked as read.", title=title or isbn))
+        else:
+            await _mark_read(service, name, item_id=item_id, isbn=isbn, title=title, author=author)
+            flash(
+                request,
+                _("'{title}' marked as read for {person}.", title=title or isbn, person=person),
+                "ok",
+            )
+        return RedirectResponse(_safe_next(next), 303)
+
     @router.post("/wishlist/bulk", dependencies=[CSRF])
     @friendly
     async def wishlist_bulk(
@@ -1262,6 +1326,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         kind: Annotated[str, Form()] = "item",
         pick: Annotated[list[str], Form()] = [],  # noqa: B006 - FastAPI default
         next: Annotated[str, Form()] = "/web/wishlist",
+        do: Annotated[str, Form()] = "wish",
     ) -> Response:
         """Ticked results of Search (kind=item: catalogue ids, no request) or Discover
         (kind=book: placeholders, looked up one by one in the background, capped)."""
@@ -1276,6 +1341,29 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 continue
             if isinstance(data, dict):
                 picks.append({k: str(data.get(k, "")) for k in ("id", "isbn", "title", "author")})
+        if do == "read":  # mark the ticked books as read: local only, no request, no cap
+            marked = 0
+            for p in picks:
+                if p["id"] or p["isbn"] or p["title"]:
+                    marked += await _mark_read(
+                        service,
+                        name,
+                        item_id=p["id"],
+                        isbn=p["isbn"],
+                        title=p["title"],
+                        author=p["author"],
+                    )
+            flash(
+                request,
+                ngettext(
+                    "{n} title marked as read for {person}.",
+                    "{n} titles marked as read for {person}.",
+                    marked,
+                    person=service.display_name(name),
+                ),
+                "ok",
+            )
+            return RedirectResponse(_safe_next(next), 303)
         added: list[Any] = []
         skipped = 0
         capped = 0

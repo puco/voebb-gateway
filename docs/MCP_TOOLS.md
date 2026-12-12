@@ -32,7 +32,8 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |
 | `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
 | `list_reservations()` | read-only | 4–9 on miss | parser stubbed until M4 |
-| `reading_history(limit)` | read-only, local | 0 | loans seen by the poller |
+| `reading_history(limit)` | read-only, local | 0 | loans seen by the poller + books marked as read |
+| `mark_read(title, author, isbn, item_id, undo)` | write, local | 0 | "Laura read Momo": shown as a notice in the web app |
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
 | `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
 | `discover_books(query \| author \| subject \| similar_to_isbn, language)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only; `language` = ISO 639-2 (`ger`, `eng`, `slo`, …) |

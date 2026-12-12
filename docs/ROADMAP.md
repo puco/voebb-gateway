@@ -60,6 +60,8 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ Trip to the library: still-to-find list, bag with undo, shelf marks, sorting, service desk notices
 - ✅ In the library: ready for pickup per card, wishes on a shelf by branch
 - ✅ Series page + `series_overview` MCP tool, wishlist by ISBN/title
+- ✅ Search/Wishlist cards view, bulk add to wishlist, "read before" notices (loan history +
+  ✓ Read marks, `mark_read` MCP tool; store schema v5)
 - ✅ Mobile: bottom tab bar + More sheet, Loans filters in a sheet
 - ✅ Service desk hours: one schedule per branch, staffed hours only where they differ
 - ✅ Hours, service hours, special hours and notices for every branch from VÖBB's directory
