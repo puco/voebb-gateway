@@ -13,15 +13,16 @@ Design rules for tools (keep them when adding new ones):
 # server in build_mcp(), and FastMCP must resolve them from the enclosing scope.
 
 import functools
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
 from books import ProviderError
@@ -81,6 +82,36 @@ How to use it well:
 """
 
 FormatName = Literal[tuple(f.name.lower() for f in Format)]  # type: ignore[valid-type]
+
+READ_ON = re.compile(r"\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?")
+ReadOn = Annotated[
+    str,
+    Field(
+        description="when it was read: YYYY-MM-DD, or YYYY-MM / YYYY if that is all that is known"
+    ),
+]
+
+
+def check_read_on(value: str) -> str:
+    """'' or a valid ISO date (day or month may be left out), not in the future."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if not READ_ON.fullmatch(value):
+        raise ValueError(f"read_on {value!r}: use YYYY-MM-DD, YYYY-MM or YYYY")
+    if len(value) == 10:
+        date.fromisoformat(value)  # 2025-02-30 -> ValueError
+    if value > date.today().isoformat()[: len(value)]:
+        raise ValueError(f"read_on {value!r} is in the future")
+    return value
+
+
+class ReadBook(BaseModel):
+    title: str = ""
+    author: str = ""
+    isbn: str = ""
+    read_on: ReadOn = ""
+
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=True, idempotentHint=True)
 LOCAL_WRITE = ToolAnnotations(
@@ -443,7 +474,7 @@ def build_mcp(
         return {
             "reader": name,
             "marked_read": [
-                {k: m[k] for k in ("title", "author", "isbn", "item_id", "marked_at")}
+                {k: m[k] for k in ("title", "author", "isbn", "item_id", "read_on", "marked_at")}
                 for m in (await service.store.read_marks(name))[:limit]
             ],
             "borrowed_on_their_cards": {
@@ -458,12 +489,14 @@ def build_mcp(
         author: str = "",
         isbn: str = "",
         item_id: Annotated[str, Field(description="VÖBB catalogue id, if known")] = "",
+        read_on: ReadOn = "",
         undo: bool = False,
         reader: Reader = "",
     ) -> dict:
         """Mark a book as read by a person (read anywhere, not only borrowed), or undo it.
         The web app then shows "<person> read it" wherever the book turns up. No VÖBB
-        request. Give an ISBN when known; title + author also match other editions."""
+        request. Give an ISBN when known; title + author also match other editions.
+        read_on dates it (also dates a book that was marked before)."""
         if not (title or isbn or item_id):
             raise ValueError("give a title, isbn or item_id")
         name = reader_of(reader)
@@ -471,8 +504,77 @@ def build_mcp(
         key = mark_key(**book)
         if undo:
             return {"reader": name, "unmarked": await service.store.read_unmark(name, key)}
-        marked = await service.store.read_mark(name, key, marked_by="Claude", **book)
-        return {"reader": name, "marked": marked}
+        read_on = check_read_on(read_on)
+        marked = await service.store.read_mark(
+            name, key, marked_by="Claude", read_on=read_on, **book
+        )
+        dated = not marked and bool(read_on) and await service.store.set_read_on(name, key, read_on)
+        return {"reader": name, "marked": marked, "dated": dated}
+
+    @mcp.tool(annotations=LOCAL_WRITE)
+    @_friendly
+    async def mark_read_bulk(
+        books: Annotated[
+            list[ReadBook],
+            Field(min_length=1, max_length=200, description="one entry per book read"),
+        ],
+        reader: Reader = "",
+        dry_run: Annotated[
+            bool,
+            Field(description="true (default): only report what would be saved"),
+        ] = True,
+    ) -> dict:
+        """Save many read books at once, e.g. transcribed from a photo of a paper reading log
+        (Leseausweis / Lesepass: title and the date it was read). One reader per call. No VÖBB
+        request. Call with dry_run=true first and show the user the list as understood
+        (titles, dates, what is new / already marked) - handwriting is easy to misread - and
+        save with dry_run=false only after they confirmed it. Books marked before get the date
+        if they had none or a different one; nothing is ever removed."""
+        name = reader_of(reader)
+        existing = {m["key"]: m for m in await service.store.read_marks(name)}
+        seen: set[str] = set()
+        rows = []
+        for entry in books:
+            book = {
+                "title": entry.title.strip()[:300],
+                "author": entry.author.strip()[:200],
+                "isbn": entry.isbn.strip(),
+                "item_id": "",
+            }
+            if not (book["title"] or book["isbn"]):
+                rows.append({**book, "result": "skipped: no title or isbn"})
+                continue
+            read_on = check_read_on(entry.read_on)
+            key = mark_key(**book)
+            row = {"title": book["title"], "author": book["author"], "read_on": read_on}
+            if key in seen:
+                rows.append({**row, "result": "duplicate in this list"})
+                continue
+            seen.add(key)
+            old = existing.get(key)
+            if old is None:
+                result = "new"
+            elif read_on and old.get("read_on") != read_on:
+                result = "date added" if not old.get("read_on") else "date changed"
+            else:
+                result = "already marked"
+            if not dry_run and result == "new":
+                await service.store.read_mark(
+                    name, key, marked_by="Claude", read_on=read_on, **book
+                )
+            elif not dry_run and result.startswith("date"):
+                await service.store.set_read_on(name, key, read_on)
+            rows.append({**row, "result": result})
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row["result"]] = counts.get(row["result"], 0) + 1
+        return {
+            "reader": name,
+            "dry_run": dry_run,
+            "saved": not dry_run,
+            "counts": counts,
+            "books": rows,
+        }
 
     # ---------------------------------------------------------------- discovery
 

@@ -246,6 +246,8 @@ class Store:
         )
         await db.executescript(READER_TABLES)  # v5 -> v6: readers, who marked, return review
         await self._add_columns("read_marks", {"marked_by": "TEXT NOT NULL DEFAULT ''"})
+        # when the book was read (ISO date, YYYY-MM or YYYY; '' = unknown), not when it was marked
+        await self._add_columns("read_marks", {"read_on": "TEXT NOT NULL DEFAULT ''"})
         await self._add_columns("loan_history", {"review": "TEXT"})  # pending | read | skip
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
@@ -572,7 +574,7 @@ class Store:
         """Mark as read; False if it already was."""
         cur = await self.db.execute(
             "INSERT OR IGNORE INTO read_marks (account, key, isbn, item_id, title, author, "
-            "marked_at, marked_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "marked_at, marked_by, read_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 account,
                 key,
@@ -582,7 +584,17 @@ class Store:
                 fields.get("author", ""),
                 time.time(),
                 fields.get("marked_by", ""),
+                fields.get("read_on", ""),
             ),
+        )
+        await self.db.commit()
+        return cur.rowcount > 0
+
+    async def set_read_on(self, account: str, key: str, read_on: str) -> bool:
+        """Date an existing read mark; False if there is none or it already had that date."""
+        cur = await self.db.execute(
+            "UPDATE read_marks SET read_on = ? WHERE account = ? AND key = ? AND read_on != ?",
+            (read_on, account, key, read_on),
         )
         await self.db.commit()
         return cur.rowcount > 0

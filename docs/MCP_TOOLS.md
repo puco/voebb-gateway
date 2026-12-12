@@ -36,7 +36,8 @@ are shared.
 | `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
 | `list_reservations()` | read-only | 4–9 on miss | parser stubbed until M4 |
 | `reading_history(limit, reader?)` | read-only, local | 0 | the reader's read marks + loans seen on their cards |
-| `mark_read(title, author, isbn, item_id, undo, reader?)` | write, local | 0 | "Laura read Momo": shown as a notice in the web app |
+| `mark_read(title, author, isbn, item_id, read_on?, undo, reader?)` | write, local | 0 | "Laura read Momo": shown as a notice in the web app; `read_on` dates it (YYYY-MM-DD, YYYY-MM or YYYY) |
+| `mark_read_bulk(books[{title, author, isbn, read_on}], reader?, dry_run=true)` | write, local | 0 | up to 200 books at once, e.g. transcribed from a photo of a paper reading log (Leseausweis); dry run reports new / date added / already marked; adds dates, never removes |
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
 | `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
 | `discover_books(query \| author \| subject \| similar_to_isbn, language)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only; `language` = ISO 639-2 (`ger`, `eng`, `slo`, …) |
@@ -52,6 +53,9 @@ are shared.
   → confirm → `renew_loans(dry_run=false)`.
 - "Is the new Juli Zeh novel at Pankow or Prenzlauer Berg?" → `search_catalog` → `get_item`.
 - "Tell me when it's back." → `wishlist_add(item_id, branches=["Pankow"])` → HA push later.
+- Photo of Lea's Leseausweis → Claude transcribes title + date per line →
+  `mark_read_bulk(dry_run=true)` → shows the list as understood → user corrects/confirms →
+  `mark_read_bulk(dry_run=false)`.
 - "Something like Unterleuten I can pick up today?" → `reading_history` + Claude's taste →
   `discover_books(similar_to_isbn=…)` / `find_in_voebb` → `plan_pickup`.
 - *(photo of 6 books)* "Which of the rest of this series are at KiJuBi? Put them on Laura's list."

@@ -302,3 +302,70 @@ async def test_mcp_mark_read_shows_up_in_reading_history(fam):
         assert await service.store.read_marks() == []
     finally:
         await service.store.close()
+
+
+async def test_mcp_bulk_read_marks_from_a_reading_log(fam):
+    """A photographed Leseausweis: dry run first, then saved; dates added, never removed."""
+    from fastmcp import Client
+    from fastmcp.exceptions import ToolError
+
+    from gateway.mcp_server import build_mcp
+
+    _, service, _ = fam
+    await service.store.open()
+    await service.load_readers()
+    try:
+        async with Client(build_mcp(service)) as client:
+            await client.call_tool(
+                "mark_read", {"title": "Momo", "author": "Michael Ende", "reader": "anna"}
+            )
+            books = [
+                {"title": "Momo", "author": "Michael Ende", "read_on": "2026-03-14"},
+                {"title": "Die kleine Hexe", "read_on": "2026-04"},
+                {"title": "Die kleine Hexe", "read_on": "2026-05-01"},
+                {"title": "", "read_on": "2026"},
+            ]
+            args = {"books": books, "reader": "anna"}
+            dry = (await client.call_tool("mark_read_bulk", args)).data
+            assert dry["dry_run"] is True and dry["saved"] is False
+            assert [b["result"] for b in dry["books"]] == [
+                "date added",
+                "new",
+                "duplicate in this list",
+                "skipped: no title or isbn",
+            ]
+            assert len(await service.store.read_marks("anna")) == 1  # nothing written yet
+
+            saved = (await client.call_tool("mark_read_bulk", {**args, "dry_run": False})).data
+            assert saved["counts"] == {
+                "date added": 1,
+                "new": 1,
+                "duplicate in this list": 1,
+                "skipped: no title or isbn": 1,
+            }
+            history = (await client.call_tool("reading_history", {"reader": "anna"})).data
+            assert {m["title"]: m["read_on"] for m in history["marked_read"]} == {
+                "Momo": "2026-03-14",
+                "Die kleine Hexe": "2026-04",
+            }
+            again = (await client.call_tool("mark_read_bulk", {**args, "dry_run": False})).data
+            assert again["counts"]["already marked"] == 2
+
+            for bad in ("14.03.2026", "2026-13", "2999-01-01"):
+                with pytest.raises(ToolError, match="read_on"):
+                    await client.call_tool(
+                        "mark_read_bulk",
+                        {"books": [{"title": "X", "read_on": bad}], "reader": "anna"},
+                    )
+            dated = await client.call_tool(
+                "mark_read",
+                {
+                    "title": "Momo",
+                    "author": "Michael Ende",
+                    "read_on": "2026-03-15",
+                    "reader": "anna",
+                },
+            )
+            assert dated.data == {"reader": "anna", "marked": False, "dated": True}
+    finally:
+        await service.store.close()
