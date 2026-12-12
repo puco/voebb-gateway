@@ -21,12 +21,14 @@ dependencies = [
     "jinja2>=3.1",
     "itsdangerous>=2.2",
     "tzdata>=2026.6",
+    "jinja2-fragments>=1.12.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-playwright>=0.10.0",
     "respx>=0.22",
     "ruff>=0.8",
 ]
@@ -43,8 +45,11 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
-markers = ["live: hits the real voebb.de - never run in CI (pytest -m live)"]
-addopts = "-m 'not live'"
+markers = [
+    "live: hits the real voebb.de - never run in CI (pytest -m live)",
+    "ui: browser screenshot checks with Playwright (pytest -m ui; needs `playwright install chromium`)",
+]
+addopts = "-m 'not live and not ui'"
 
 [tool.ruff]
 line-length = 100
