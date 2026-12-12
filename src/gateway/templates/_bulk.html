@@ -1,13 +1,20 @@
 {# Tick results and add them to the wishlist in one go (Search, Discover). The checkboxes
-   live outside this form (rows have their own ♡ forms) and point at it via form="bulk-wish". #}
+   live outside this form (rows have their own ♡ forms) and point at it via form="bulk-wish".
+   They show in select mode only: pick_toggle() is a checkbox, find.css shows the ticks and
+   the bar while it is on (no JS needed). #}
+{% from "_icons.html" import icon %}
+{% macro pick_toggle() -%}
+{% if people %}<label class="pick-mode button small ghost"><input type="checkbox" id="pick-mode" class="sr-only">{{ icon("check", 15) }}<span class="off">{{ _("Select") }}</span><span class="on">{{ _("Done") }}</span></label>{% endif %}
+{%- endmacro %}
+
 {% macro bulk_bar(kind) -%}
 {% if people %}
 <form id="bulk-wish" class="bulk-bar" method="post" action="/web/wishlist/bulk">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
   <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="account" value="{{ who }}">
-  <label class="pick-all"><input type="checkbox" class="pick-all"> {{ _("Select all") }}</label>
-  <button class="primary" name="do" value="wish">♡ {{ _("Add to wishlist") }} <span class="pick-count"></span></button>
-  <button name="do" value="read">✓ {{ _("Mark as read") }} <span class="pick-count"></span></button>
+  <label class="pick-all"><input type="checkbox" class="pick-all"> <span>{{ _("Select all") }}</span></label>
+  <button class="primary small" name="do" value="wish">{{ icon("heart", 15) }}<span>{{ _("Add to wishlist") }}</span> <span class="pick-count"></span></button>
+  <button class="small" name="do" value="read">{{ icon("check", 15) }}<span>{{ _("Mark as read") }}</span> <span class="pick-count"></span></button>
 </form>
 <script>
 (() => {

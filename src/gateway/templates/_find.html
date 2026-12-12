@@ -1,0 +1,73 @@
+{# Find area pieces (Search, item, book, Discover, Series): wishlist buttons, the "For"
+   picker, availability lines, platform badges. css/find.css. #}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
+
+{# Lucide's heart, filled (the sprite's symbols are outline only). #}
+{% macro heart(filled=false, size=16) -%}
+{%- if filled %}<svg class="ico heart-on" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>
+{%- else %}{{ icon("heart", size) }}{% endif -%}
+{%- endmacro %}
+
+{# ♡ for a VÖBB record (item_id) or a book from the metadata (isbn): posts with htmx and
+   swaps itself for the "Watching" state; a plain form post without JS.
+   look: "row" (label on desktop, round icon on phones), "icon", "full" (always a label). #}
+{% macro wish(item_id="", title="", author="", isbn="", wished=false, look="row", seed="") -%}
+{% if people %}
+{%- set person = display_name(who) -%}
+{% if wished %}
+<span class="wish is-on look-{{ look }}" title="{{ _('On the wishlist') }} · {{ person }}">
+  {{ stamp(_("Watching"), "brand", seed or item_id or isbn or title, "lands" if just_wished) }}
+  <span class="wish-btn on" role="img" aria-label="{{ _('On the wishlist') }}">{{ heart(true, 18) }}</span>
+</span>
+{% else %}
+<form class="wish look-{{ look }}" method="post" action="{{ '/web/wishlist' if item_id else '/web/wishlist/book' }}"
+  hx-post="{{ '/web/wishlist' if item_id else '/web/wishlist/book' }}" hx-swap="outerHTML" hx-vals='{"look": "{{ look }}"}'>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  {% if item_id %}<input type="hidden" name="item_id" value="{{ item_id }}">{% else %}<input type="hidden" name="isbn" value="{{ isbn }}">{% endif %}
+  <input type="hidden" name="title" value="{{ title }}"><input type="hidden" name="author" value="{{ author }}">
+  <input type="hidden" name="account" value="{{ who }}">
+  <button class="wish-btn" title="{{ _('Alert me when VÖBB has it on the shelf') }} · {{ person }}" aria-label="{{ _('Wishlist') }} · {{ person }}">
+    {{ heart(false, 17) }}<span class="lbl">{{ _("Wishlist") }}{% if people|length > 1 %} <span class="for">· {{ person }}</span>{% endif %}</span></button>
+</form>
+{% endif %}
+{% endif %}
+{%- endmacro %}
+
+
+{# "For": whose wishlist / read marks the buttons act for (one per page, docs/READERS.md). #}
+{% macro who_picker(label="") -%}
+{% if people|length > 1 %}<form class="who-pick" method="get" action="/web/who">
+  <input type="hidden" name="next" value="{{ here }}">
+  <label>{{ icon("user", 15) }}<span class="lbl">{{ label or _("For") }}</span>
+    <select name="account" onchange="this.form.submit()" aria-label="{{ label or _('For') }}">{% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == who }}>{{ d }}</option>{% endfor %}</select></label>
+  <noscript><button class="small">{{ _("Show") }}</button></noscript>
+</form>{% endif %}
+{%- endmacro %}
+
+{# Availability in one line: a dot and where. s = BranchSplit (cached item page) or none. #}
+{% macro avail(r, s=none) -%}
+{%- if s is not none -%}
+  {%- set kind = 'ok' if s.mine or (s.any and not s.known) else 'warn' if s.any else 'bad' -%}
+  <span class="avail {{ kind }}"><span class="dot {{ kind }}"></span><span class="txt">
+  {%- if not s.any %}{{ _("Not on the shelf anywhere right now.") }}
+  {%- elif not s.known %}{{ _("On the shelf at: {branches}", branches=s.other[:2]|map('branch')|join(', ')) }}{% if s.other|length > 2 %} <span class="more">{{ _("+ {n} more libraries", n=s.other|length - 2) }}</span>{% endif %}
+  {%- elif s.mine %}{{ _("On the shelf at your libraries: {branches}", branches=s.mine|map('branch')|join(', ')) }}{% if s.other %} <span class="more">{{ _("+ {n} more libraries", n=s.other|length) }}</span>{% endif %}
+  {%- else %}{{ _("Only at other VÖBB libraries: {branches}", branches=s.other[:2]|map('branch')|join(', ')) }}{% if s.other|length > 2 %} <span class="more">{{ _("+ {n} more libraries", n=s.other|length - 2) }}</span>{% endif %}
+  {%- endif %}</span>
+  {#- phones: just the places #}
+  {%- set first = (s.mine or s.other)[:2] -%}
+  <span class="txt-s">{% if s.any %}{{ first|map('branch_short')|join(', ') }}{% set rest = (s.mine|length + s.other|length) - first|length %}{% if rest > 0 %} +{{ rest }}{% endif %}{% else %}{{ _("not on the shelf") }}{% endif %}</span></span>
+{%- else -%}
+  {%- set kind = 'ok' if r.available else 'bad' if r.available is false else 'muted' -%}
+  <span class="avail {{ kind }}"><span class="dot {{ kind }}"></span><span class="txt">{{ r.availability or _("see item page") }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+
+{# A console game's system on its cover: Switch red, PlayStation blue, Xbox green. #}
+{% macro platform_badge(title) -%}
+{%- set p = platform_of(title) -%}
+{%- if p -%}
+<span class="platform-badge {{ 'switch' if 'Switch' in p or 'Wii' in p or '3DS' in p else 'ps' if 'PlayStation' in p else 'xbox' if 'Xbox' in p else '' }}" title="{{ p }}">{{ p.replace('Nintendo ', '').replace('PlayStation ', 'PS') }}</span>
+{%- endif -%}
+{%- endmacro %}

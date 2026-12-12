@@ -1,72 +1,102 @@
 {% extends "base.html" %}
-{% from "_bulk.html" import bulk_bar, pick with context %}
-{% from "_read.html" import read_note, read_toggle with context %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
+{% from "_bulk.html" import bulk_bar, pick, pick_toggle with context %}
+{% from "_read.html" import read_stamps, read_toggle with context %}
+{% from "_find.html" import wish, who_picker with context %}
 {% block title %}{{ _("Discover") }}{% endblock %}
+{% block main_class %}find{% endblock %}
+{% macro book_link(b) %}/web/book?{{ {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode }}{% endmacro %}
 {% block content %}
-<section class="card search">
-<form class="row" method="get" action="/web/discover">
-  <input name="q" value="{{ q }}" placeholder="{{ _('Title or keywords') }}" style="flex:2; min-width:12rem" autofocus>
-  <input name="author" value="{{ author }}" placeholder="{{ _('Author') }}" style="flex:1; min-width:9rem">
-  <input name="subject" value="{{ subject }}" placeholder="{{ _('Subject, e.g. horses') }}" style="flex:1; min-width:9rem">
-  <select name="language" aria-label="{{ _('Language') }}">
-    <option value="">{{ _("any language") }}</option>
-    {% for code, label in book_languages.items() %}<option value="{{ code }}" lang="{{ code }}" {{ 'selected' if code == language }}>{{ label }}</option>{% endfor %}
-  </select>
-  <button class="primary">{{ _("Find books") }}</button>
-  <a class="button" href="/web/series">📚 {{ _("Series") }}</a>
-</form>
-<div class="search-foot">
-  <p class="muted">{{ _("Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.") }}</p>
-  {% include "_who.html" %}
+<div class="page-head disc-head">
+  <h1>{{ _("Discover") }}</h1>
+  <span class="muted head-note">{{ _("free · no VÖBB requests") }}</span>
+  <p class="sub">{{ _("Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.") }}</p>
 </div>
+<div class="find-bar disc-bar">
+  <form class="find-search" method="get" action="/web/discover" role="search">
+    <label class="find-input">{{ icon("search", 18) }}
+      <input name="q" value="{{ q }}" placeholder="{{ _('Author, title or ISBN') }}" aria-label="{{ _('Find books') }}" enterkeyhint="search" autocomplete="off" data-search-focus {{ 'autofocus' if not (q or author or subject or similar) }}>
+      {% if q %}<a class="clear" href="/web/discover" title="{{ _('Clear') }}" aria-label="{{ _('Clear') }}">{{ icon("x", 18) }}</a>{% endif %}
+    </label>
+    {% if author %}<input type="hidden" name="author" value="{{ author }}">{% endif %}
+    {% if subject %}<input type="hidden" name="subject" value="{{ subject }}">{% endif %}
+    <nav class="seg kind" aria-label="{{ _('Find') }}"><a class="on" aria-current="true" href="/web/discover">{{ _("Books") }}</a><a href="/web/series">{{ _("Series") }}</a></nav>
+    <select name="language" aria-label="{{ _('Language') }}" class="lang">
+      <option value="">{{ _("any language") }}</option>
+      {% for code, label in book_languages.items() %}<option value="{{ code }}" lang="{{ code }}" {{ 'selected' if code == language }}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="primary">{{ _("Find books") }}</button>
+  </form>
+  {% if author or subject or similar %}<div class="chips filters">
+    {% if author %}<a class="chip on" href="/web/discover?{{ {'q': q, 'subject': subject, 'language': language}|urlencode }}" title="{{ _('Remove') }}">{{ _("Author") }}: {{ author }} {{ icon("x", 13) }}</a>{% endif %}
+    {% if subject %}<a class="chip on" href="/web/discover?{{ {'q': q, 'author': author, 'language': language}|urlencode }}" title="{{ _('Remove') }}">{{ _("Subject") }}: {{ subject }} {{ icon("x", 13) }}</a>{% endif %}
+    {% if similar %}<a class="chip on" href="/web/discover" title="{{ _('Remove') }}">{{ _("similar to ISBN {isbn}", isbn=similar) }} {{ icon("x", 13) }}</a>{% endif %}
+  </div>{% endif %}
+</div>
+
+<section class="sheet follows">
+  <div class="follows-head">
+    {{ icon("user-plus", 17) }}<b>{{ _("Followed authors") }}</b>
+    <span class="muted note">{{ _("New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).") }}</span>
+  </div>
+  <div class="chips scroll follow-chips">
+    {% for name, readers in follows.items() %}
+    <span class="chip brand follow">
+      <a href="/web/discover?{{ {'author': name}|urlencode }}">{{ name }}</a>
+      {% for rid, rname in readers %}
+      <form class="inline" method="post" action="/web/authors/remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ rid }}"><input type="hidden" name="name" value="{{ name }}">
+        <span class="who">{{ rname }}</span><button class="x" title="{{ _('Stop following') }} · {{ rname }}" aria-label="{{ _('Stop following') }} · {{ rname }}">{{ icon("x", 13) }}</button>
+      </form>
+      {% endfor %}
+    </span>
+    {% else %}<span class="muted">{{ _("nobody yet") }}</span>{% endfor %}
+    <form class="chip add-follow" method="post" action="/web/authors">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="account" value="{{ who }}">
+      {{ icon("plus", 14) }}<input name="name" placeholder="{{ _("Author's name") }}" value="{{ author }}" required aria-label="{{ _("Author's name") }}">
+      <button class="small primary">{{ _("Follow") }}</button>
+    </form>
+  </div>
 </section>
 
 {% if results is not none %}
-<section class="card">
-  <div class="results-head">
-    <p class="muted">{{ ngettext("{n} book", "{n} books", results|length) }}{% if similar %} {{ _("similar to ISBN {isbn}", isbn=similar) }}{% endif %}{% if language %} · {{ book_languages[language] }}{% endif %}</p>
-    {% if results %}{{ bulk_bar("book") }}{% endif %}
-  </div>
-  <div class="table-wrap"><table class="cards">
+<div class="find-meta">
+  <span class="sec-label">{{ ngettext("{n} book", "{n} books", results|length) }}{% if similar %} {{ _("similar to ISBN {isbn}", isbn=similar) }}{% endif %}{% if language %} · {{ book_languages[language] }}{% endif %}</span>
+  {{ who_picker() }}
+</div>
+{% if not results %}
+<section class="sheet"><p class="empty">{{ stamp(_("Nothing found"), "muted", q ~ author) }}<br>{{ _("Try fewer words or another spelling.") }}</p></section>
+{% else %}
+<section class="results">
+  {% if people %}<div class="results-head">{{ pick_toggle() }}{{ bulk_bar("book") }}</div>{% endif %}
+  <div class="book-grid">
     {% for b in results %}
-    {% set link = '/web/book?' ~ ({'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode) %}
-    <tr>
-      <td class="cover">{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main"><a href="{{ link }}">{{ b.title }}</a>{% if b.subtitle %} <span class="muted">– {{ b.subtitle }}</span>{% endif %}
-        <br><span class="muted">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.publisher %} · {{ b.publisher }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span>
-        {% set bk = {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''} %}{{ read_note(bk) }}</td>
-      <td class="action"><div class="wish-pick">{{ pick("book", {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}, false, b.title) }}<div class="stack"><a class="button" href="{{ link }}">{{ _("Check VÖBB") }}</a>
-        {% if people %}<form class="inline wish" method="post" action="/web/wishlist/book">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="isbn" value="{{ b.isbn }}"><input type="hidden" name="title" value="{{ b.title }}">
-          <input type="hidden" name="author" value="{{ b.authors[0] if b.authors else '' }}">
-          <input type="hidden" name="account" value="{{ who }}">
-          <button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>
-        </form>{% endif %}{{ read_toggle(bk, full=true) }}</div></div></td>
-    </tr>
-    {% else %}<tr><td class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
-  </table></div>
+    {% set link = book_link(b) %}
+    {% set bk = {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''} %}
+    <article class="book-card sheet">
+      {{ pick("book", bk, false, b.title) }}
+      <a class="cov" href="{{ link }}" tabindex="-1" aria-hidden="true">
+        <span class="ph">{{ icon("book", 26) }}<span>{{ b.title[:70] }}</span></span>
+        {% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+      </a>
+      <div class="body">
+        <a class="title" href="{{ link }}">{{ b.title }}</a>
+        {% if b.subtitle %}<span class="sub subtitle">{{ b.subtitle }}</span>{% endif %}
+        <span class="sub">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span>
+        <div class="stamps">{{ read_stamps(bk, "", b.isbn or b.title) }}</div>
+        <div class="acts">
+          <a class="button small check" href="{{ link }}" title="{{ _('One catalogue search (about 3 VÖBB requests)') }}">{{ icon("search", 15) }}<span>{{ _("Check VÖBB") }}</span></a>
+          {{ wish(isbn=b.isbn, title=b.title, author=bk.author, look="icon") }}
+          {{ read_toggle(bk) }}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
-
-<section class="card">
-  <h2 style="margin-top:0">{{ _("Followed authors") }}</h2>
-  <p class="muted">{{ _("New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).") }}</p>
-  {% for name, display_name, authors in followed %}
-  <p><b>{{ display_name }}:</b>
-    {% for a in authors %}
-      <form class="inline" method="post" action="/web/authors/remove">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}"><input type="hidden" name="name" value="{{ a.name }}">
-        <a href="/web/discover?{{ {'author': a.name}|urlencode }}">{{ a.name }}</a> <button title="{{ _('Stop following') }}">×</button>
-      </form>
-    {% else %}<span class="muted">{{ _("nobody yet") }}</span>{% endfor %}
-  </p>
-  {% endfor %}
-  <form class="row" method="post" action="/web/authors">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input name="name" placeholder="{{ _("Author's name") }}" value="{{ author }}" required>
-    <select name="account">{% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == who }}>{{ d }}</option>{% endfor %}</select>
-    <button>{{ _("Follow") }}</button>
-  </form>
-</section>
+{% endif %}
 {% endblock %}
+

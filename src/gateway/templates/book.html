@@ -1,72 +1,96 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
-{% from "_read.html" import read_note, read_toggle with context %}
-{% from "_icons.html" import media_icon %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp %}
+{% from "_read.html" import read_stamps, read_note, read_toggle with context %}
+{% from "_find.html" import wish, who_picker, avail with context %}
 {% block title %}{{ book.title }}{% endblock %}
+{% block main_class %}find{% endblock %}
+{% block head %}<script src="/web/static/js/find.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
-<style>.editions { margin-top:.25rem; } .editions a { white-space:nowrap; } .editions svg, table.versions td svg { width:14px; height:14px; vertical-align:-2px; } .editions form { display:inline; } table.versions tr.group th { padding-top:.8rem; text-transform:none; font-size:.85rem; }</style>
-{% if people|length > 1 %}<div class="bar">{% include "_who.html" %}</div>{% endif %}
-<section class="card book-head">
-  {% if book.isbn %}<img src="/web/cover/{{ book.isbn }}" alt="" width="110">{% endif %}
-  <div>
-    <h2 style="margin:0">{{ book.title }}</h2>
-    {% if book.subtitle %}<p style="margin:.2rem 0">{{ book.subtitle }}</p>{% endif %}
-    <p class="muted">
-      {% for a in book.authors %}<a href="/web/discover?{{ {'author': a}|urlencode }}">{{ a }}</a>{{ ', ' if not loop.last }}{% endfor %}
-      {% if book.year %} · {{ book.year }}{% endif %}{% if book.publisher %} · {{ book.publisher }}{% endif %}
-      {% if book.page_count %} · {{ ngettext("{n} page", "{n} pages", book.page_count) }}{% endif %}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}
-      {% if book.series %}<br>{{ _("Series: {series}", series=(book.series ~ " " ~ book.series_number)|trim) }} · <a href="/web/series?{{ {'name': book.series, 'author': book.authors[0] if book.authors else ''}|urlencode }}">{{ _("all volumes") }}</a>{% endif %}
-    </p>
-    {% set bk = {'isbn': book.isbn, 'title': book.title, 'author': book.authors[0] if book.authors else ''} %}
-    {% if readlog and readlog.find(**bk) %}<p>{{ read_note(bk) }}</p>{% endif %}
-    {% if book.description %}<p>{{ book.description|truncate(900) }}</p>{% endif %}
-    {% if book.subjects %}<p class="muted">{% for s in book.subjects[:8] %}<a href="/web/discover?{{ {'subject': s}|urlencode }}">{{ s }}</a>{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
-    {% if book.isbn %}<p><a href="/web/discover?{{ {'similar': book.isbn}|urlencode }}">{{ _("More like this") }}</a></p>{% endif %}
-    <p>{% if people %}<form class="inline wish" method="post" action="/web/wishlist/book">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="isbn" value="{{ book.isbn }}"><input type="hidden" name="title" value="{{ book.title }}">
-          <input type="hidden" name="author" value="{{ book.authors[0] if book.authors else '' }}">
-          <input type="hidden" name="account" value="{{ who }}">
-          <button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>
-        </form>{{ read_toggle(bk, full=true) }}{% endif %}</p>
-  </div>
-</section>
+{% set author = book.authors[0] if book.authors else '' %}
+{% set bk = {'isbn': book.isbn, 'title': book.title, 'author': author} %}
+<div class="find-top">
+  <a class="find-back" href="/web/discover{{ '?' ~ {'author': author}|urlencode if author }}" data-back>{{ icon("arrow-left", 16) }}<span>{{ _("Discover") }}{% if author %} · {{ author }}{% endif %}</span></a>
+  {{ who_picker() }}
+</div>
 
-<section class="card">
-  <h2 style="margin-top:0">{{ _("At VÖBB") }}</h2>
-  {% if not voebb.checked %}
-    <p class="warn">{{ voebb.note|tx if voebb.note else _("VÖBB was not checked.") }}</p>
-  {% elif not voebb.matches %}
-    <p>{{ _("Not in the VÖBB catalogue (searched for title and author).") }}</p>
-  {% else %}
+<div class="detail-head">
+  <div class="detail-cover">
+    {% if book.isbn %}<a class="zoom cov-l ph" href="/web/cover/{{ book.isbn }}">{{ icon("book", 34) }}<img src="/web/cover/{{ book.isbn }}?missing=404" alt="" width="180" height="266" onerror="this.remove()"></a>
+    {% else %}<span class="cov-l ph">{{ icon("book", 34) }}</span>{% endif %}
+    <div class="detail-read">{{ read_stamps(bk, "", book.isbn) }}</div>
+  </div>
+  <div class="detail-main">
+    <h1><span>{{ book.title }}</span></h1>
+    <p class="detail-meta authors">
+      {% for a in book.authors %}<a href="/web/discover?{{ {'author': a}|urlencode }}">{{ a }}</a>{{ ', ' if not loop.last }}{% endfor %}
+      {% if author in following %}<span class="chip brand following">{{ icon("check", 14) }}{{ _("Following") }}</span>
+      {% elif author and people %}<form class="inline" method="post" action="/web/authors">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ who }}"><input type="hidden" name="name" value="{{ author }}">
+        <button class="chip" title="{{ _('New titles are looked up weekly and announced (Home Assistant / ntfy).') }}">{{ icon("user-plus", 14) }}{{ _("Follow") }}</button></form>{% endif %}
+    </p>
+    {% if book.subtitle %}<p class="detail-sub">{{ book.subtitle }}</p>{% endif %}
+    <p class="detail-meta">
+      {%- set bits = [] -%}
+      {%- if book.publisher %}{% set _x = bits.append(book.publisher) %}{% endif -%}
+      {%- if book.year %}{% set _x = bits.append(book.year|string) %}{% endif -%}
+      {%- if book.page_count %}{% set _x = bits.append(ngettext("{n} page", "{n} pages", book.page_count)) %}{% endif -%}
+      {%- if book.isbn %}{% set _x = bits.append("ISBN " ~ book.isbn) %}{% endif -%}
+      {{ bits|join(' · ') }}</p>
+    <div class="detail-mobile-read">{{ read_stamps(bk, "", book.isbn) }}</div>
+    {% if book.series %}<div class="chips detail-chips"><a class="chip brand" href="/web/series?{{ {'name': book.series, 'author': author}|urlencode }}">{{ icon("library-big", 14) }}{{ _("Series: {series}", series=(book.series ~ " " ~ book.series_number)|trim) }}</a></div>{% endif %}
+    {% if readlog and readlog.find(**bk) %}<div class="detail-notes">{{ read_note(bk) }}</div>{% endif %}
+    {% if book.description %}<p class="detail-desc">{{ book.description|truncate(700) }}</p>{% endif %}
+    {% if book.subjects %}<div class="chips detail-subjects">{% for s in book.subjects[:8] %}<a class="chip" href="/web/discover?{{ {'subject': s}|urlencode }}">{{ s }}</a>{% endfor %}</div>{% endif %}
+
     {% set splits = where_by_item.values()|list %}
     {% set at_mine = splits|selectattr('mine')|list %}
     {% set known = splits|selectattr('known')|list %}
-    <p class="{{ 'ok' if at_mine or (voebb.available_now and not known) else 'warn' if known and voebb.available_now else 'muted' }}">
-      {{ _("Available now at your libraries") if at_mine else _("Available only at other VÖBB libraries") if known and splits|selectattr('any')|list else _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}
-      · {{ voebb.as_of|tx }}</p>
-    <div class="table-wrap"><table class="cards versions">
-      <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th><th></th></tr>
-      {% for r in versions %}
-      {% if loop.first or is_print(r) != is_print(loop.previtem) %}
-      <tr class="group"><th colspan="5">{{ _("Books") if is_print(r) else _("Other formats") }}</th></tr>
-      {% endif %}
-      <tr>
-        <td class="main">{{ media_icon(r.media_type) }} <a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}{% if r.isbn %}{{ ' · ' if r.author }}ISBN {{ r.isbn }}{% endif %}</span></td>
-        <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ media_icon(r.media_type) }} {{ r.media_type }}</td>
-        <td>{% if r.item_id in where_by_item %}{{ where(where_by_item[r.item_id]) }}{% else %}<span class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</span>{% endif %}</td>
-        <td class="action">{% if people and r.item_id %}<form class="inline wish" method="post" action="/web/wishlist">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="item_id" value="{{ r.item_id }}"><input type="hidden" name="title" value="{{ book.title }}">
-          <input type="hidden" name="author" value="{{ book.authors[0] if book.authors else '' }}"><input type="hidden" name="account" value="{{ who }}">
-          {% if r.item_id in wished %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥</button>
-          {% else %}<button title="{{ _('Watch this version') }}" aria-label="{{ _('Watch this version') }}">♡</button>{% endif %}
-        </form>{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </table></div>
-    <p class="muted">{{ _("Open a record for branches, pickup plan and the wishlist.") }}</p>
-  {% endif %}
-  {% if voebb.note and voebb.checked %}<p class="muted">{{ voebb.note|tx }}</p>{% endif %}
+    {% set kind = 'ok' if at_mine or (voebb.available_now and not known) else 'warn' if known and voebb.available_now else 'muted' %}
+    <section class="sheet book-avail {{ kind }}">
+      <p class="avail-big {{ kind }}"><span class="dot {{ kind }}"></span><span>
+      {%- if not voebb.checked %}{{ voebb.note|tx if voebb.note else _("VÖBB was not checked.") }}
+      {%- elif not voebb.matches %}{{ _("Not in the VÖBB catalogue (searched for title and author).") }}
+      {%- else %}{{ _("Available now at your libraries") if at_mine else _("Available only at other VÖBB libraries") if known and splits|selectattr('any')|list else _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}{% endif %}</span>
+        {% if at_mine %}<span class="where-mine">{{ (at_mine|map(attribute='mine')|sum(start=()))|unique|map('branch')|join(', ') }}</span>{% endif %}
+        {% if voebb.matches %}<span class="muted n">{{ ngettext("{n} record in the catalogue", "{n} records in the catalogue", voebb.matches|length) }}</span>{% endif %}
+      </p>
+      <div class="book-avail-acts">{{ wish(isbn=book.isbn, title=book.title, author=author, look="full") }}{{ read_toggle(bk, full=true) }}</div>
+    </section>
+  </div>
+</div>
+
+{% if voebb.matches %}
+<section class="sheet flush editions">
+  <div class="sheet-head"><span class="sec-label">{{ _("At VÖBB · all editions") }}</span><span class="muted small">{{ voebb.as_of|tx }}</span></div>
+  <ul class="rows">
+    {% for r in versions %}
+    {% if loop.first or is_print(r) != is_print(loop.previtem) %}<li class="ed-group sec-label">{{ _("Books") if is_print(r) else _("Other formats") }}</li>{% endif %}
+    {% set this = r.isbn and r.isbn == book.isbn %}
+    <li class="ed {{ 'this' if this }}">
+      <span class="ed-media">{{ media_icon(r.media_type, 18) }}<span>{{ r.media_type or _("Book") }}</span></span>
+      <a class="t" href="/web/item/{{ r.item_id }}">
+        <span class="title"><span>{{ r.title }}</span>{% if this %}{{ stamp(_("this edition"), "brand", r.item_id) }}{% endif %}</span>
+        <span class="sub">{{ r.year }}{% if r.author %}{{ ' · ' if r.year }}{{ r.author }}{% endif %}{% if r.isbn %} · ISBN {{ r.isbn }}{% endif %}</span>
+        <span class="sub ed-where-m">{{ avail(r, where_by_item.get(r.item_id)) }}</span>
+      </a>
+      <span class="ed-where">{{ avail(r, where_by_item.get(r.item_id)) }}</span>
+      <span class="ed-acts">
+        {% if r.item_id %}{{ wish(r.item_id, book.title, author, wished=r.item_id in wished) }}{% endif %}
+        <a class="button small ghost rec" href="/web/item/{{ r.item_id }}">{{ icon("arrow-right", 15) }}<span>{{ _("Record") }}</span></a>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
+{% endif %}
+{% if voebb.note and voebb.checked %}<p class="muted small">{{ voebb.note|tx }}</p>{% endif %}
+
+{% if book.isbn %}
+<section class="more-like" hx-get="/web/discover?{{ {'similar': book.isbn, 'part': 'strip'}|urlencode }}" hx-trigger="revealed" hx-swap="innerHTML">
+  <h2>{{ _("More like this") }}</h2>
+  <p><a href="/web/discover?{{ {'similar': book.isbn}|urlencode }}">{{ _("More like this") }} →</a></p>
+</section>
+{% endif %}
 {% endblock %}

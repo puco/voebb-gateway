@@ -1,0 +1,3 @@
+{# htmx answer to a ♡ (web._wish_swap): the button in its "Watching" state. #}
+{% from "_find.html" import wish with context %}
+{{ wish(item_id=w.item_id, title=w.title, author=w.author, isbn=w.isbn, wished=true, look=w.look) }}

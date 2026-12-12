@@ -1,24 +1,40 @@
-{# Who already read a book: loan history + read marks (gateway/readlog.py). Needs `readlog`. #}
-{% macro read_note(book) -%}
-{% if readlog %}{% for h in readlog.find(**book) %}
-<span class="read-note {{ h.kind }}" title="{{ _('Matched by title and author - maybe another edition') if not h.exact and h.kind != 'marked' }}">📖
-  {%- if h.kind == 'now' %} {{ _("{person} has it now", person=display_name(h.account)) }}
-  {%- elif h.kind == 'borrowed' %} {{ _("{person} borrowed it (returned {date})", person=display_name(h.account), date=h.when|datestamp) }}
-  {%- else %} {{ _("{person} read it", person=display_name(h.account)) }}{% endif %}
+{# Who already read a book: loan history + read marks (gateway/readlog.py). Needs `readlog`.
+   Games cannot be read: pass `media` and they get no read stamps / ✓ (only "has it now"). #}
+{% from "_icons.html" import icon, media_name %}
+{% from "_ui.html" import stamp %}
+
+{% macro is_game(media) -%}{{ 'yes' if media and media_name(media)|trim in ("console", "game") }}{%- endmacro %}
+
+{# Rubber stamps: "BEN HAS IT NOW" (warn), "BEN READ IT" (muted). seed: the item id. #}
+{% macro read_stamps(book, media="", seed="") -%}
+{% if readlog %}{% set game = is_game(media)|trim %}{% for h in readlog.find(**book) if h.kind == 'now' or not game %}
+  {%- set guess = not h.exact and h.kind != 'marked' -%}
+  {%- set text = _("{person} has it now", person=display_name(h.account)) if h.kind == 'now' else _("{person} read it", person=display_name(h.account)) -%}
+  <span class="read-stamp" title="{{ _('{person} borrowed it (returned {date})', person=display_name(h.account), date=h.when|datestamp) if h.kind == 'borrowed' else text }}{{ ' · ' ~ _('Matched by title and author - maybe another edition') if guess }}">{{ stamp(text ~ ('?' if guess else ''), 'warn' if h.kind == 'now' else 'muted', (seed or book.get('title', '')) ~ h.account) }}</span>
+{% endfor %}{% endif %}
+{%- endmacro %}
+
+{# The longer form (item and book pages): one line per person. #}
+{% macro read_note(book, media="") -%}
+{% if readlog %}{% set game = is_game(media)|trim %}{% for h in readlog.find(**book) if h.kind == 'now' or not game %}
+<span class="read-note {{ h.kind }}" title="{{ _('Matched by title and author - maybe another edition') if not h.exact and h.kind != 'marked' }}">
+  {%- if h.kind == 'now' %}{{ _("{person} has it now", person=display_name(h.account)) }}
+  {%- elif h.kind == 'borrowed' %}{{ _("{person} borrowed it (returned {date})", person=display_name(h.account), date=h.when|datestamp) }}
+  {%- else %}{{ _("{person} read it", person=display_name(h.account)) }}{% endif %}
   {%- if not h.exact and h.kind != 'marked' %} <span class="muted">({{ _("other edition?") }})</span>{% endif %}</span>
 {% endfor %}{% endif %}
 {%- endmacro %}
 
-{% macro read_toggle(book, full=false, reader=none) -%}
+{% macro read_toggle(book, full=false, reader=none, media="") -%}
 {# reader: whom the ✓ is for (Loans / Trip: the card's reader); default the "For" picker's #}
 {% set rid = reader or who %}
-{% if people and readlog %}{% set key = readlog.marked(rid, **book) %}
+{% if people and readlog and not is_game(media)|trim %}{% set key = readlog.marked(rid, **book) %}
 <form class="inline read" method="post" action="/web/read">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
   <input type="hidden" name="account" value="{{ rid }}">
   {% for k, v in book.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   {% if key %}<input type="hidden" name="undo" value="{{ key }}">
-  <button class="on" aria-pressed="true" title="{{ _('Marked as read - click to undo') }} · {{ display_name(rid) }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>
-  {% else %}<button title="{{ _('Mark as read') }} · {{ display_name(rid) }}" aria-label="{{ _('Mark as read') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>{% endif %}
+  <button class="on{{ '' if full else ' icon-only' }}" aria-pressed="true" title="{{ _('Marked as read - click to undo') }} · {{ display_name(rid) }}"{% if not full %} aria-label="{{ _('Read') }}"{% endif %}>{{ icon("check", 16) }}{% if full %} {{ _("Read") }}{% endif %}</button>
+  {% else %}<button class="{{ '' if full else 'icon-only' }}" title="{{ _('Mark as read') }} · {{ display_name(rid) }}" aria-label="{{ _('Mark as read') }}">{{ icon("check", 16) }}{% if full %} {{ _("Read") }}{% endif %}</button>{% endif %}
 </form>{% endif %}
 {%- endmacro %}

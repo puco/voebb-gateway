@@ -264,7 +264,7 @@ def test_search_item_and_wishlist(web):
 def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
     login(web)
     r = web.get("/web/search", params={"q": "kafka"})
-    assert 'name="item_id" value="AK03318824"' in r.text and "♡" in r.text
+    assert 'name="item_id" value="AK03318824"' in r.text and 'class="wish-btn"' in r.text
     web.get("/web/who", params={"account": "martin", "next": "/web/search?q=kafka"})
     token = csrf(web, "/web/search?q=kafka")
     r = web.post(
@@ -279,10 +279,68 @@ def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
     )
     assert r.status_code == 303 and r.headers["location"] == "/web/search?q=kafka"
     r = web.get("/web/search", params={"q": "kafka", "view": "cards"})
-    assert 'class="loan hit' in r.text and "♥ Watching" in r.text
+    assert 'class="hit-grid"' in r.text and "Watching" in r.text and "wish is-on" in r.text
     r = web.get("/web/search", params={"q": "kafka"})  # the view is remembered
-    assert 'class="loan hit' in r.text
+    assert 'class="hit-grid"' in r.text
     assert web.get("/web/cover/9780000000002", params={"missing": "404"}).status_code == 404
+
+
+def test_wishlist_heart_swaps_itself_with_htmx(web):
+    login(web)
+    token = csrf(web, "/web/search?q=kafka")
+    data = {"csrf": token, "item_id": "AK1", "account": "anna", "title": "Die Verwandlung"}
+    r = web.post("/web/wishlist", data={**data, "look": "icon"}, headers={"HX-Request": "true"})
+    assert r.status_code == 200 and "<html" not in r.text  # only the button, no redirect
+    assert "wish is-on look-icon" in r.text and "Watching" in r.text
+    page = web.get("/web/wishlist").text
+    assert "Die Verwandlung" in page and 'class="flash' not in page  # no flash for htmx
+    r = web.post(
+        "/web/wishlist/book",
+        data={"csrf": token, "account": "anna", "isbn": KAFKA.isbn, "title": "Die Verwandlung"},
+        headers={"HX-Request": "true"},
+    )
+    assert r.status_code == 200 and "wish is-on look-row" in r.text
+
+
+def test_games_get_no_read_button_and_a_platform_badge(web):
+    from voebb.models import SearchResult
+
+    async def search(query, formats=None, limit=20):
+        return [
+            SearchResult(
+                1, "Pikmin 4 : [Nintendo Switch]", item_id="AK9", media_type="Konsolenspiel"
+            ),
+            SearchResult(2, "Die Verwandlung", item_id="AK1", media_type="Buch"),
+        ]
+
+    for fake in web.fakes.values():
+        fake.search = search  # type: ignore[method-assign]
+    login(web)
+    page = web.get("/web/search", params={"q": "pikmin", "view": "cards"}).text
+    assert 'class="platform-badge switch"' in page and ">Switch<" in page
+    assert page.count('action="/web/read"') == 1  # the book only, not the game
+    page = web.get("/web/search", params={"q": "pikmin", "view": "list"}).text
+    assert page.count('action="/web/read"') == 1
+
+
+def test_item_page_lists_copies_of_your_libraries_first(tmp_path):
+    with web_client(tmp_path, preferred_branches="Pankow") as client:
+        login(client)
+        page = client.get("/web/item/AK03318824").text
+        assert "Janusz-Korczak" in page and "Philipp-Schaeffer" not in page.split("copy-table")[1]
+        assert "/web/trip?branch=Pankow" in page  # Plan a visit: the library with a copy
+        page = client.get("/web/item/AK03318824", params={"copies": "all"}).text
+        rows = page.split("copy-table")[1]
+        assert rows.index("Janusz-Korczak") < rows.index("Philipp-Schaeffer")
+        assert "lent until" in rows
+
+
+def test_book_page_loads_more_like_this_lazily(web):
+    login(web)
+    page = web.get("/web/book", params={"isbn": KAFKA.isbn}).text
+    assert 'hx-get="/web/discover?similar=' in page
+    strip = web.get("/web/discover", params={"similar": KAFKA.isbn, "part": "strip"}).text
+    assert "<html" not in strip  # the strip only (empty here: the fake knows one book)
 
 
 def test_unknown_account_shows_an_error_page(web):

@@ -1,48 +1,96 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp, sheet_head %}
+{% from "_read.html" import read_stamps, read_note, read_toggle with context %}
+{% from "_find.html" import wish, platform_badge, who_picker with context %}
 {% block title %}{{ item.title }}{% endblock %}
+{% block main_class %}find{% endblock %}
+{% block head %}<script src="/web/static/js/find.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
-<section class="card">
-  <h2 style="margin-top:0">{{ item.title }}</h2>
-  <p class="muted">{{ item.author }}{% if item.year %} · {{ item.year }}{% endif %}{% if item.media_type %} · {{ item.media_type }}{% endif %}{% if item.isbn %} · ISBN {{ item.isbn }}{% endif %}
-    {% if item.url %}· <a href="{{ item.url }}" target="_blank" rel="noopener">{{ _("open in VÖBB") }}</a>{% endif %}</p>
-  <p>{{ where(here_split) }}</p>
-  <p class="muted">{{ as_of|tx }}</p>
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Branch") }}</th><th>{{ _("Location / shelf mark") }}</th><th>{{ _("Status") }}</th><th>{{ _("Loan / order") }}</th></tr>
-    {% for c in item.copies %}
-    <tr>
-      <td class="main">{{ c.branch|branch(account) }}</td>
-      <td class="muted">{{ c.location }}{% if c.shelf_mark %}<br>{{ c.shelf_mark }}{% endif %}</td>
-      <td class="{{ 'ok' if c.available else 'muted' }}">{{ c.status }}</td>
-      <td class="muted">{{ c.order_info }}</td>
-    </tr>
-    {% else %}<tr><td colspan="4" class="muted">{{ _("No physical copies listed.") }}</td></tr>{% endfor %}
-  </table></div>
+{% set bk = {'item_id': item.item_id, 'isbn': item.isbn, 'title': item.title, 'author': item.author} %}
+<div class="find-top">
+  <a class="find-back" href="/web/search" data-back>{{ icon("arrow-left", 16) }}<span>{{ _("Search") }}</span></a>
+  {% if item.url %}<a class="find-ext" href="{{ item.url }}" target="_blank" rel="noopener" title="{{ _('open in VÖBB') }}" aria-label="{{ _('open in VÖBB') }}">{{ icon("external-link", 18) }}</a>{% endif %}
+</div>
+
+<div class="detail-head">
+  <div class="detail-cover">
+    {% if item.isbn %}<a class="zoom cov-l ph" href="/web/cover/{{ item.isbn }}">{{ media_icon(item.media_type, 34) }}<img src="/web/cover/{{ item.isbn }}?missing=404" alt="" width="180" height="266" onerror="this.remove()"></a>
+    {% else %}<span class="cov-l ph">{{ media_icon(item.media_type, 34) }}</span>{% endif %}
+    {{ platform_badge(item.title) }}
+    <div class="detail-read">{{ read_stamps(bk, item.media_type, item.item_id) }}</div>
+  </div>
+  <div class="detail-main">
+    <h1>{{ media_icon(item.media_type, 22) }}<span>{{ item.title }}</span></h1>
+    <p class="detail-meta">{{ item.author }}{% if item.year %}{{ ' · ' if item.author }}{{ item.year }}{% endif %}{% if item.isbn %} · ISBN {{ item.isbn }}{% endif %}</p>
+    <div class="chips detail-chips">
+      {% if item.media_type %}<span class="chip">{{ media_icon(item.media_type, 14) }}{{ item.media_type }}</span>{% endif %}
+      {% if item.isbn %}<a class="chip brand" href="/web/book?{{ {'isbn': item.isbn, 'title': item.title, 'author': item.author}|urlencode }}">{{ icon("library-big", 14) }}{{ _("All editions") }}</a>{% endif %}
+    </div>
+    <div class="detail-mobile-read">{{ read_stamps(bk, item.media_type, item.item_id) }}</div>
+
+    <section class="sheet avail-sheet">
+      <p class="avail-big {{ 'ok' if here_split.mine or (here_split.any and not here_split.known) else 'warn' if here_split.any else 'bad' }}"><span class="dot {{ 'ok' if here_split.mine or (here_split.any and not here_split.known) else 'warn' if here_split.any else 'bad' }}"></span>
+        <span>{{ where(here_split, short=true) }}</span></p>
+      {% if here_split.mine and here_split.other %}<p class="muted avail-also">{{ _("Also at: {branches}", branches=here_split.other[:4]|map('branch')|join(', ')) }}{% if here_split.other|length > 4 %} {{ _("+ {n} more libraries", n=here_split.other|length - 4) }}{% endif %}</p>{% endif %}
+      <div class="avail-acts">
+        {{ wish(item.item_id, item.title, item.author, wished=item.item_id in wished, look="full") }}
+        {% if magazin %}<a class="button soft" href="/web/order?{{ {'item_id': item.item_id, 'account': who, 'branch': magazin.branch, 'next': here}|urlencode }}">{{ icon("package", 16) }}<span class="long">{{ _("Order from the Magazin") }}</span><span class="short">{{ _("Order") }}</span></a>{% endif %}
+        {% if visit_branch %}<a class="button" href="/web/trip?{{ {'branch': visit_branch, 'tab': 'find'}|urlencode }}">{{ icon("map-pin", 16) }}<span>{{ _("Plan a visit") }}</span></a>{% endif %}
+        {% if item.url %}<a class="button ghost ext" href="{{ item.url }}" target="_blank" rel="noopener">{{ icon("external-link", 16) }}<span>{{ _("open in VÖBB") }}</span></a>{% endif %}
+        {{ read_toggle(bk, full=true, media=item.media_type) }}
+      </div>
+      <p class="muted avail-note">{{ _("Preferred branches: {branches}", branches=branches|map('branch_short')|join(', ') or _('none set')) }} · {{ as_of|tx }}</p>{{ who_picker() }}
+      {% if readlog %}<div class="detail-notes">{{ read_note(bk, item.media_type) }}</div>{% endif %}
+    </section>
+  </div>
+</div>
+
+<section class="sheet flush copies">
+  <div class="sheet-head">
+    <span class="sec-label">{{ _("Copies") }}{% if not show_all %} · {{ _("your libraries") }}{% endif %}</span>
+    <span class="muted counts">{{ ngettext("{n} library", "{n} libraries", n_branches) }} · {{ ngettext("{n} copy", "{n} copies", item.copies|length) }}</span>
+    {% if branches %}<nav class="seg" aria-label="{{ _('Copies') }}">
+      <a href="?{{ {'account': account}|urlencode }}" class="{{ 'on' if not show_all }}">{{ _("Your libraries") }}</a>
+      <a href="?{{ {'account': account, 'copies': 'all'}|urlencode }}" class="{{ 'on' if show_all }}">{{ _("All by distance") }}</a>
+    </nav>{% endif %}
+  </div>
+  <div class="copy-table" role="table">
+    <div class="copy-row th" role="row"><span role="columnheader">{{ _("Branch") }}</span><span role="columnheader">{{ _("Section / location") }}</span><span role="columnheader">{{ _("Shelf mark") }}</span><span role="columnheader">{{ _("Status") }}</span><span></span></div>
+    {% for r in copy_rows %}{% set c = r.c %}
+    <div class="copy-row kind-{{ r.kind }}" role="row">
+      <span class="br" role="cell"><b>{{ c.branch|branch(account) }}</b>{% if r.hours %}<small class="muted">{{ r.hours }}</small>{% endif %}</span>
+      <span class="loc muted" role="cell">{{ c.location }}</span>
+      <span class="mark" role="cell">{% if c.shelf_mark %}<span class="shelf">{{ c.shelf_mark }}</span>{% endif %}</span>
+      <span class="st avail {{ 'ok' if r.kind == 'ok' else 'warn' if r.kind in ('lent', 'magazin') else 'muted' }}" role="cell"><span class="dot {{ 'ok' if r.kind == 'ok' else 'warn' if r.kind in ('lent', 'magazin') else 'muted' }}"></span><span>{{ r.text }}</span>{% if c.order_info %}<small class="muted oi">{{ c.order_info }}</small>{% endif %}</span>
+      <span class="act" role="cell">{% if r.kind == 'magazin' %}<a class="button soft small" href="/web/order?{{ {'item_id': item.item_id, 'account': who, 'branch': c.branch, 'next': here}|urlencode }}">{{ icon("package", 14) }}{{ _("Order") }}</a>{% endif %}</span>
+    </div>
+    {% else %}
+    <p class="empty">{{ _("No physical copies listed.") if not item.copies else _("No copy at your libraries.") }}{% if item.copies and not show_all %} <a href="?{{ {'account': account, 'copies': 'all'}|urlencode }}">{{ _("All by distance") }}</a>{% endif %}</p>
+    {% endfor %}
+  </div>
 </section>
-<section class="card">
-  <form class="row" method="get">
-    <h2>{{ _("Getting it") }}</h2>
-    <label class="muted">{{ _("for") }}
-      <select name="account" onchange="this.form.submit()">
-        {% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == account }}>{{ d }}</option>{% endfor %}
-      </select></label>
-    <noscript><button>{{ _("Show") }}</button></noscript>
-  </form>
-  <p class="muted">{{ _("Preferred branches: {branches}", branches=branches|join(', ') or _('none set')) }} · <a href="/web/libraries">{{ _("All libraries by distance") }}</a></p>
-  <ol>
-    {% for o in options %}
-    <li><b>{{ _(o.kind.replace('_', ' ')) }}</b> @ {{ o.pickup_branch or _('home') }} –
-      {{ _('free') if o.fee == 0 else '%.2f €'|format(o.fee) }}, {{ o.expected|tx }}
-      {% if o.note %}<br><span class="muted">{{ o.note|tx }}</span>{% endif %}</li>
-    {% else %}<li class="muted">{{ _("No lendable copy known.") }}</li>{% endfor %}
-  </ol>
-  <p class="muted">{{ _("VÖBB charges order fees even if the item is never collected. Ordering from here comes later.") }}</p>
-  <form class="row" method="post" action="/web/wishlist">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ item.item_id }}">
-    <input type="hidden" name="title" value="{{ item.title }}"><input type="hidden" name="author" value="{{ item.author }}">
-    <input type="hidden" name="account" value="{{ account }}">
-    <button>{{ _("Alert me when available (wishlist)") }}</button>
-  </form>
+
+<section class="sheet getting">
+  <details>
+    <summary><span class="sec-label">{{ _("Ways to get it") }}</span> <span class="muted">{{ ngettext("{n} option", "{n} options", options|length) }}</span></summary>
+    <form class="row" method="get">
+      <label class="muted">{{ _("for") }}
+        <select name="account" onchange="this.form.submit()">
+          {% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == account }}>{{ d }}</option>{% endfor %}
+        </select></label>
+      <noscript><button>{{ _("Show") }}</button></noscript>
+      <a href="/web/libraries" class="small">{{ _("All libraries by distance") }}</a>
+    </form>
+    <ol class="ways">
+      {% for o in options %}
+      <li><b>{{ _(o.kind.replace('_', ' ')) }}</b> · {{ o.pickup_branch|branch_short if o.pickup_branch else _('home') }} ·
+        {{ _('free') if o.fee == 0 else o.fee|money }} · {{ o.expected|tx }}
+        {% if o.note %}<br><span class="muted">{{ o.note|tx }}</span>{% endif %}</li>
+      {% else %}<li class="muted">{{ _("No lendable copy known.") }}</li>{% endfor %}
+    </ol>
+    <p class="muted small">{{ _("VÖBB charges order fees even if the item is never collected.") }}</p>
+  </details>
 </section>
 {% endblock %}
