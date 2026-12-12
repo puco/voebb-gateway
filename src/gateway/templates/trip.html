@@ -248,7 +248,10 @@
     const body = new FormData();
     body.set("csrf", root.dataset.csrf); body.set("branch", root.dataset.branch);
     body.set("key", key); body.set("put", put);
-    const r = await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
+    // offline.js queues the tick without a connection (null) and sends it later
+    const r = window.voebbOffline ? await voebbOffline.postBag(body)
+      : await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
+    if (r === null) return;
     if (!r.ok) throw new Error(r.status);
     totals(await r.json());
   };
@@ -278,6 +281,11 @@
   summary.addEventListener("click", () => {
     const open = panel.classList.toggle("open");
     summary.setAttribute("aria-expanded", open);
+  });
+  // ticks made offline and not sent yet (offline.js) - show them as done
+  // (after DOMContentLoaded: offline.js is a deferred script and runs after this one)
+  addEventListener("DOMContentLoaded", () => {
+    for (const t of window.voebbOffline?.pendingBag(root.dataset.branch) || []) show(t.key, t.put === "in");
   });
 })();
 </script>

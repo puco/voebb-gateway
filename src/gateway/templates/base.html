@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <meta name="theme-color" content="#2f5bd3">
+<link rel="manifest" href="/web/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/web/static/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VÖBB">
+<script src="/web/static/offline.js" defer></script>
 <title>{% block title %}VÖBB{% endblock %} · voebb-gateway</title>
 <style>
   :root { --fg:#1d2433; --muted:#667085; --line:#e4e7ec; --bg:#f4f6f9; --card:#fff; --soft:#eef2fb;
@@ -409,8 +415,16 @@
   footer.site { text-align:center; margin:2rem 0 1rem; }
   footer.site a { color:inherit; }
 </style>
+<style>
+  .offline-banner { position:sticky; top:0; z-index:1300; padding:.4rem 1rem; text-align:center; font-size:.85rem;
+                    background:#fef0c7; color:#7a2e0e; border-bottom:1px solid #fedf89; }
+  .offline-banner.ok { background:#e6f4ea; color:#1e6b34; border-color:#b7e1c1; }
+</style>
 </head>
 <body>
+<div id="offline-banner" class="offline-banner" hidden role="status"
+  data-offline="{{ _('Offline - as of {time}') }}" data-nonet="{{ _('No connection - showing what was loaded before.') }}"
+  data-queued="{{ _('Bag changes waiting to be sent: {n}') }}" data-sent="{{ _('Back online - bag changes sent.') }}"></div>
 {% from "_icons.html" import icon %}
 {% set path = here.split('?')[0] %}
 {% macro on(href) %}{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) }}{% endmacro %}

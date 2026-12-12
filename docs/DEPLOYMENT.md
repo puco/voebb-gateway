@@ -97,6 +97,10 @@ token into `CLOUDFLARE_TUNNEL_TOKEN`; public hostname `voebb.<domain>` → servi
 container's network, keep `Host` unchanged, allow request bodies of a few KB and streaming
 responses (MCP uses Server-Sent Events) - no response buffering on `/mcp`.
 
+**Phones:** the web app can be installed to the home screen and works offline with the pages
+seen before (docs/WEB.md "App on the home screen and offline"). Browsers allow that only over
+**HTTPS** - open it via the public hostname or another TLS proxy, not `http://<lan-ip>:8080`.
+
 ## 5. Pocket ID (web app)
 
 Create an OIDC client with callback `https://voebb.<domain>/web/auth/callback`, PKCE on, and a

@@ -66,6 +66,7 @@ log = logging.getLogger(__name__)
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["branch_short"] = short_name
+STATIC = Path(__file__).parent / "static"
 TEMPLATES.env.filters["datestamp"] = lambda ts: (
     datetime.fromtimestamp(ts).strftime("%d.%m.%Y") if ts else ""
 )
@@ -702,6 +703,48 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     async def logout(request: Request) -> Response:
         request.session.clear()
         return render(request, "logged_out.html")
+
+    # ------------------------------------------------- app install + offline (docs/WEB.md)
+
+    @router.get("/sw.js", include_in_schema=False)
+    async def service_worker() -> Response:
+        """The service worker; served under /web/ so its scope is the web app."""
+        return Response(
+            (STATIC / "sw.js").read_bytes(),
+            media_type="text/javascript",
+            headers={"Service-Worker-Allowed": "/web/", "Cache-Control": "no-cache"},
+        )
+
+    @router.get("/manifest.webmanifest", include_in_schema=False)
+    async def manifest(request: Request) -> Response:
+        CURRENT.set(request_language(request))
+        icons = [
+            {"src": "/web/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/web/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {
+                "src": "/web/static/icon-maskable-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "maskable",
+            },
+        ]
+        body = {
+            "name": "VÖBB",
+            "short_name": "VÖBB",
+            "description": _("The household's library cards: loans, trips, wishlist."),
+            "start_url": "/web/",
+            "scope": "/web/",
+            "display": "standalone",
+            "background_color": "#f4f6f9",
+            "theme_color": "#2f5bd3",
+            "icons": icons,
+        }
+        return JSONResponse(body, media_type="application/manifest+json")
+
+    @router.get("/offline", response_class=HTMLResponse, include_in_schema=False)
+    async def offline(request: Request) -> Response:
+        """Shown by the service worker for pages without a saved copy (no login, no data)."""
+        return render(request, "offline.html")
 
     # ----------------------------------------------------------------- pages
 
