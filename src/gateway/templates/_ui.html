@@ -1,0 +1,18 @@
+{# Shared UI pieces of the paper design (css/app.css). Import: {% from "_ui.html" import stamp, cover, sheet_head %} #}
+{% from "_icons.html" import icon %}
+
+{# Rubber stamp. kind: ok | brand | warn | bad | muted | mark. seed: the item id, so the tilt stays put. #}
+{% macro stamp(text, kind="brand", seed="", cls="") -%}
+<span class="stamp {{ kind }}{{ ' ' ~ cls if cls }}" style="--tilt:{{ (seed or text)|tilt }}">{{ text }}</span>
+{%- endmacro %}
+
+{# Book cover thumbnail (size s = 34x50 rows, m = 56x84) or a placeholder with the media icon. #}
+{% macro cover(src, size="s", media="", alt="") -%}
+{%- if src %}<img class="cover-{{ size }}" src="{{ src }}" alt="{{ alt }}" loading="lazy" decoding="async">
+{%- else %}{% from "_icons.html" import media_icon %}<span class="cover-{{ size }} cover-ph" aria-hidden="true">{{ media_icon(media, 16 if size == "s" else 22) }}</span>{% endif %}
+{%- endmacro %}
+
+{# Sheet header row: section label left, anything (links, buttons) right. #}
+{% macro sheet_head(label) -%}
+<div class="sheet-head"><span class="sec-label">{{ label }}</span>{{ caller() if caller }}</div>
+{%- endmacro %}
