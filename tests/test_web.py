@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import re
@@ -698,9 +699,7 @@ def test_trip_to_a_library(web):
     page = web.get("/web/trip", params={"branch": branch}).text
     # (both fake cards hold the same copy, so one tick packs it twice)
     assert re.search(r"[1-9] of \d+ in the bag", page)
-    assert (
-        f'class="trip-card" data-key="{key}"' in page.split("hidden>", 1)[0] + "hidden>"
-    )  # card hidden
+    assert re.search(rf'class="trip-card" data-key="{key}"[^>]*hidden>', page)  # card hidden
     r = web.post(  # "put" is idempotent: a second "in" keeps it in, JSON for the JS
         "/web/trip/bag",
         data={"csrf": token, "branch": branch, "key": key, "put": "in"},
@@ -737,21 +736,99 @@ def test_series_page_spends_no_voebb_requests_until_asked(web):
     assert not any(f.calls.get("search") for f in web.fakes.values())  # metadata + loans only
 
 
-def test_in_the_library_groups_wishes_by_branch(web):
+AGB = "ZLB: Amerika-Gedenkbibliothek (AGB)"
+KIJUBI = "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum"
+
+
+def _wait_job(web, url: str, params: dict | None = None) -> dict:
+    for _ in range(200):
+        status = web.get(url, params=params or {}).json()
+        if status and not status["running"]:
+            return status
+        time.sleep(0.02)
+    raise AssertionError("job did not finish")
+
+
+def _site_items(web) -> None:
+    """Every title: open shelf at AGB, Magazin at KiJuBi, lent at Wasserturm."""
+    from voebb.models import Copy, ItemDetail
+
+    async def get_item(item_id: str) -> ItemDetail:
+        web.fakes["martin"]._hit("item")
+        mark = {"AK1": "Kaf 2", "AK2": "Kaf 10", "AK3": ""}[item_id]
+        copies = [Copy(branch=AGB, shelf_mark=mark, location="Freihand", available=True)]
+        if item_id == "AK3":  # only in the Magazin here
+            copies = [Copy(branch=KIJUBI, shelf_mark="M 5", location="Magazin", available=True)]
+        return ItemDetail(item_id=item_id, title=f"Titel {item_id}", copies=tuple(copies))
+
+    web.fakes["martin"].get_item = get_item
+
+
+def test_visit_find_tab_lists_everyones_wishes_by_shelf_mark(web):
     login(web)
-    token = csrf(web, "/web/pickup")
-    page = web.get("/web/pickup").text
-    assert "Ready for pickup" in page and "None of the watched titles" in page
-    web.post(
-        "/web/wishlist",
-        data={"csrf": token, "item_id": "AK1", "account": "anna", "title": "Die Verwandlung"},
+    _site_items(web)
+    token = csrf(web, "/web/wishlist")
+    for item_id, who in (("AK2", "anna"), ("AK1", "martin"), ("AK3", "anna"), ("AK1", "anna")):
+        web.post("/web/wishlist", data={"csrf": token, "item_id": item_id, "account": who})
+    r = web.get("/web/pickup")  # the old page is the Find tab now
+    assert r.status_code == 303 and r.headers["location"] == "/web/trip?tab=find"
+    url = "/web/trip?" + urllib.parse.urlencode({"branch": KIJUBI, "tab": "find"})
+    page = web.get(url).text
+    assert "never checked" in page and "Trip to AGB / KiJuBi" in page
+    r = web.post(
+        "/web/trip/check",
+        data={"csrf": token, "branch": KIJUBI},
+        headers={"Accept": "application/json"},
     )
-    r = web.post("/web/pickup/check", data={"csrf": token})  # asks VÖBB (fake) now
-    assert r.status_code == 303
-    page = web.get("/web/pickup").text
-    section = page.split("Wishlist titles on a shelf", 1)[1]
-    assert "Die Verwandlung" in section and 'title="Pankow: Janusz-Korczak-Bibliothek"' in section
-    assert "Philipp-Schaeffer" not in section  # that copy is lent
+    assert r.json()["total"] == 3
+    status = _wait_job(web, "/web/trip/check", {"branch": AGB})  # same site, same job
+    assert status["done"] == 3 and not status["error"]
+    assert web.fakes["martin"].calls["item"] == 3  # one item page per title, not per wish
+    find = web.get("/web/trip", params={"branch": AGB, "part": "find"}).text
+    shelf = find.split("On the shelf", 1)[1].split("In the Magazin", 1)[0]
+    assert shelf.index("Kaf 2") < shelf.index("Kaf 10")  # natural shelf-mark order
+    assert shelf.count("Titel AK1") == 1  # two readers, one row
+    assert 'class="section-tag">AGB<' in shelf
+    magazin = find.split("In the Magazin", 1)[1]
+    assert "Titel AK3" in magazin and "KiJuBi" in magazin and "Bereitstellung" in magazin
+
+
+def test_agb_and_kijubi_are_one_site():
+    from gateway.places import same_site, site_key, site_of
+
+    assert site_of(AGB) == site_of(KIJUBI) == "AGB / KiJuBi"
+    assert same_site(AGB, "ZLB Kinder- und Jugendbibliothek") and site_key(AGB) == site_key(KIJUBI)
+    assert not same_site(AGB, "ZLB: Berliner Stadtbibliothek (BStB)")
+    assert same_site("Pankow: Bibliothek am Wasserturm", "Pankow: Bibliothek am Wasserturm")
+
+
+def test_loans_refresh_runs_in_the_background_and_lists_returns(web, monkeypatch):
+    from gateway import service as service_module
+    from voebb import Account
+
+    monkeypatch.setattr(service_module, "MIN_REFRESH_SECONDS", 0)
+    login(web)
+    page = web.get("/web/").text
+    assert "As of" in page and 'action="/web/loans/refresh"' in page
+    real = web.fakes["anna"].account
+
+    async def one_returned():
+        acc = await real()
+        return Account(summary=acc.summary, loans=acc.loans[1:])
+
+    first = asyncio.run(_first_title(web))
+    web.fakes["anna"].account = one_returned
+    web.fakes["martin"].account = one_returned
+    token = csrf(web, "/web/")
+    r = web.post("/web/loans/refresh", data={"csrf": token}, headers={"Accept": "application/json"})
+    assert r.status_code == 200 and r.json()["total"] == 2
+    status = _wait_job(web, "/web/loans/refresh")
+    assert [x["title"] for x in status["result"]["returned"]] == [first, first]
+    assert "Returned and registered" in web.get("/web/").text
+
+
+async def _first_title(web) -> str:
+    return (await web.app.state.service.account("anna")).data.loans[0].title
 
 
 def _pick(**data) -> str:

@@ -162,7 +162,7 @@ class Settings(BaseSettings):
         default_factory=lambda: [time(7, 40), time(18, 20)]
     )
     wishlist_interval_minutes: int = 20  # checks ONE item per tick
-    wishlist_recheck_hours: float = 6.0  # min age before an item is checked again
+    wishlist_recheck_hours: float = 24.0  # min age before an item is checked again (daily)
     # Branches are closed outside these hours; availability barely changes then.
     active_hours: tuple[int, int] = (8, 20)
     active_weekdays: Annotated[list[int], NoDecode] = Field(

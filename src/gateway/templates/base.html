@@ -156,6 +156,38 @@
   .trip-head h2 { font-size:1.35rem; }
   .loan-actions { margin-top:.6rem; } .loan-actions form, .loan-actions button { width:100%; }
   .loan-actions { display:flex; flex-direction:column; gap:.35rem; }
+  /* visit page: tabs, Find rows */
+  .visit-tabs { display:flex; gap:.3rem; margin:.2rem 0 .8rem; position:sticky; top:3.6rem; z-index:5; background:var(--bg, #f5f6f8); padding:.25rem 0; }
+  .visit-tabs a { flex:1; text-align:center; padding:.55rem .4rem; border-radius:10px; border:1px solid var(--line); background:var(--card, #fff); color:var(--fg); font-weight:600; }
+  .visit-tabs a.on { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
+  .visit-tabs a:hover { text-decoration:none; }
+  .visit-tabs .count { font-size:.8rem; }
+  .find-status { justify-content:space-between; align-items:center; gap:.6rem; margin-bottom:.4rem; }
+  .find-status p { margin:0; }
+  .find-meter { height:4px; background:var(--soft); border-radius:2px; margin-bottom:.6rem; overflow:hidden; }
+  .find-meter span { display:block; height:100%; background:var(--accent); transition:width .3s; }
+  .wish-rows { list-style:none; padding:0; margin:.3rem 0 0; }
+  .wish-row { display:grid; grid-template-columns:44px 7.5rem minmax(0, 1fr); gap:.7rem; align-items:start; padding:.55rem 0; border-bottom:1px solid var(--line); }
+  .wish-row .cover { position:relative; width:44px; height:66px; display:block; }
+  .wish-row .cover img { position:absolute; inset:0; width:44px; height:66px; object-fit:cover; border-radius:3px; z-index:1; }
+  .wish-row .cover .nocover { width:44px; height:66px; display:block; }
+  .wish-row .where { display:flex; flex-direction:column; gap:.2rem; align-items:flex-start; }
+  .wish-row .what { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+  .shelf.big { font-size:1rem; padding:.15rem .45rem; }
+  .section-tag { font-size:.75rem; font-weight:700; padding:.05rem .4rem; border-radius:4px; background:#e8eefc; color:#2a4aa8; }
+  .wish-row.is-lent { opacity:.75; }
+  .keep-home { border-top:1px solid var(--line); margin-top:.6rem; padding-top:.5rem; }
+  .keep-home h3 { margin:.2rem 0 .3rem; font-size:1rem; }
+  .bag-text .stays { display:block; }
+  .loans-refresh { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.2rem 0 .6rem; }
+  .loans-refresh .done { flex-basis:100%; }
+  @media (max-width: 640px) {
+    .wish-row { grid-template-columns:44px minmax(0, 1fr); row-gap:.25rem; }
+    .wish-row .cover { grid-row:span 2; }
+    .wish-row .where { grid-column:2; flex-direction:row; flex-wrap:wrap; align-items:center; }
+    .wish-row .what { grid-column:2; }
+    .visit-tabs { top:0; }
+  }
   .pack-tag { display:inline-block; margin-top:.25rem; padding:.1rem .5rem; border-radius:999px; font-size:.85rem; background:#fdf0e3; color:#8a4b0f; text-decoration:none; }
   .pack-tag.home { background:#e6f4ea; color:#1e6b34; }
   .keep-items { list-style:none; padding:0; margin:.5rem 0 .8rem; }
@@ -418,7 +450,7 @@
   <a class="brand" href="/web/"><img src="/favicon.ico" alt="">VÖBB</a>
   {% if user %}
   <nav class="top">
-    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/reading", _("Reading")), ("/web/games", _("Games")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
+    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/reading", _("Reading")), ("/web/games", _("Games")), ("/web/cards", _("Cards")), ("/web/readers", _("Household")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
     <a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
     {% endfor %}
   </nav>
@@ -437,8 +469,8 @@
 </main>
 {% if user %}
 {# phones: four main places + "More" (a <details> sheet - works without JS) #}
-{% set tabs = [("/web/", _("Loans"), "book"), ("/web/trip", _("Trip"), "bag"), ("/web/pickup", _("In the library"), "pickup"), ("/web/search", _("Search"), "search")] %}
-{% set more = [("/web/wishlist", _("Wishlist"), "heart"), ("/web/reading", _("Reading"), "book"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/games", _("Games"), "console"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
+{% set tabs = [("/web/", _("Loans"), "book"), ("/web/trip", _("Trip"), "bag"), ("/web/wishlist", _("Wishlist"), "heart"), ("/web/search", _("Search"), "search")] %}
+{% set more = [("/web/readers", _("Household"), "person"), ("/web/reading", _("Reading"), "book"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/games", _("Games"), "console"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">
   {% for href, label, ic in tabs %}<a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 22) }}<span>{{ label }}</span></a>{% endfor %}
   <details class="more">
@@ -471,7 +503,7 @@
 (() => {
   const KEY = "scroll-back", here = location.pathname + location.search;
   document.addEventListener("submit", (e) => {
-    if ((e.target.method || "").toLowerCase() !== "post") return;
+    if (e.defaultPrevented || (e.target.method || "").toLowerCase() !== "post") return;
     sessionStorage.setItem(KEY, JSON.stringify({ url: here, y: scrollY, t: Date.now() }));
   });
   try {

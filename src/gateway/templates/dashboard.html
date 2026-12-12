@@ -57,6 +57,43 @@
       {% endfor %}
     </nav>
   </form>
+  {% set job = loans_job %}
+  <div class="loans-refresh" data-running="{{ 'true' if job and job.running else 'false' }}">
+    <span class="muted small">{% if job and job.running %}<b>⟳ {{ _("Reading the cards from VÖBB… {done} of {total}", done=job.done, total=job.total) }}</b>
+      {% elif loans_as_of %}{{ _("As of {when}", when=loans_as_of) }}{% endif %}</span>
+    <form class="inline" method="post" action="/web/loans/refresh">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="small" {{ 'disabled' if job and job.running }} title="{{ _('About 9 VÖBB requests per card') }}">↻ {{ _("Refresh") }}</button>
+    </form>
+    {% if job and not job.running and job.result %}
+    <div class="done small">
+      {% if job.result.returned %}<span class="ok">✓ {{ ngettext("Returned and registered ({ago}): {n} item", "Returned and registered ({ago}): {n} items", job.result.returned|length, ago=job.ago) }}</span>
+        <span class="muted">{% for r in job.result.returned %}{{ r.title }}{% if many %} ({{ r.who }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}</span>
+      {% else %}<span class="muted">{{ _("Refreshed {ago}: nothing was returned since the last check.", ago=job.ago) }}</span>{% endif %}
+      {% if job.result.new %}<br><span class="muted">{{ ngettext("New: {n} item", "New: {n} items", job.result.new|length) }} - {% for r in job.result.new %}{{ r.title }}{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
+      {% for e in job.result.errors %}<br><span class="warn">{{ e }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <script>
+  (() => {  // refresh in the background; the page reloads once VÖBB has answered
+    const box = document.querySelector(".loans-refresh");
+    const poll = async () => {
+      try {
+        const j = await (await fetch("/web/loans/refresh")).json();
+        if (j.running) { box.querySelector("b").textContent = "⟳ " + {{ _("Reading the cards from VÖBB… {done} of {total}")|tojson }}.replace("{done}", j.done).replace("{total}", j.total); setTimeout(poll, 1500); }
+        else location.reload();
+      } catch (_) { setTimeout(poll, 5000); }
+    };
+    box.querySelector("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target; form.querySelector("button").disabled = true;
+      await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
+      box.querySelector("span").innerHTML = "<b>⟳</b>"; poll();
+    });
+    if (box.dataset.running === "true") poll();
+  })();
+  </script>
   {% set renewable = people|selectattr('loans')|list %}
   {% if renewable %}<div class="renew-row">
     <span class="muted small">{{ _("Check renewals") }}:</span>

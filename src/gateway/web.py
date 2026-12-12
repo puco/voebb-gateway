@@ -54,10 +54,19 @@ from .discovery import DiscoveryService
 from .games import GamesService, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
+from .jobs import Job, Jobs
 from .pickup import is_preferred, split_available
-from .places import Places, needs_service, same_branch, short_name
+from .places import (
+    Places,
+    is_site,
+    needs_service,
+    same_site,
+    short_name,
+    site_key,
+    site_of,
+)
 from .readlog import ReadLog, mark_key
-from .service import ActionNotAllowed, VoebbService
+from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
 
@@ -444,6 +453,7 @@ async def _people(service: VoebbService) -> list[dict[str, Any]]:
             valid = account.summary.card_valid_until
             entry.update(
                 as_of=fetched.describe(),
+                fetched_ts=fetched.fetched_at.timestamp(),
                 stale=fetched.source == "stale",
                 summary=account.summary,
                 loans=account.loans,
@@ -530,10 +540,10 @@ async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: st
     loans = [loan for p in await _people(service) for loan in p.get("loans", [])]
     keep = set((await _trip_keep(service, branch))["keep"])
     here = [
-        loan for loan in loans if same_branch(loan.library, branch) and _loan_key(loan) not in keep
+        loan for loan in loans if same_site(loan.library, branch) and _loan_key(loan) not in keep
     ]
     extra = [
-        loan for loan in loans if not same_branch(loan.library, branch) and _loan_key(loan) in bag
+        loan for loan in loans if not same_site(loan.library, branch) and _loan_key(loan) in bag
     ]
     packed = sum(1 for loan in here if _loan_key(loan) in bag) + len(extra)
     total = len(here) + len(extra)
@@ -547,7 +557,8 @@ async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: st
 
 
 def _trip_cache_key(branch: str) -> str:
-    return "trip:" + hashlib.sha256(" ".join(branch.casefold().split()).encode()).hexdigest()[:16]
+    """Per site: AGB and KiJuBi share one bag (one building, the same return machines)."""
+    return "trip:" + hashlib.sha256(site_key(branch).encode()).hexdigest()[:16]
 
 
 async def _trip_bag(service: VoebbService, branch: str) -> list[str]:
@@ -576,6 +587,93 @@ async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, s
         in_bag |= dict.fromkeys(await _trip_bag(service, branch), branch)
         staying |= set((await _trip_keep(service, branch))["keep"])
     return in_bag, staying
+
+
+def _jobs(request: Request) -> Jobs:
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        jobs = request.app.state.jobs = Jobs()
+    return jobs
+
+
+VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
+
+
+def is_magazin(copy: Any) -> bool:
+    """Closed stacks: the copy has to be ordered to the pickup shelf ("Bereitstellung")."""
+    return "magazin" in f"{copy.location} {copy.status}".casefold()
+
+
+async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
+    """Everyone's wishlist at one site, from the cached item pages (no VÖBB request):
+    on the shelf (Freihand, sorted by shelf mark), in the Magazin (order ahead), lent, and
+    titles never checked. Wishes for the same record are merged (who: several readers)."""
+    merged: dict[str, dict[str, Any]] = {}
+    for e in await service.wishlist("all"):
+        if e.pending:
+            continue
+        w = merged.setdefault(
+            e.item_id,
+            {"item_id": e.item_id, "title": e.title, "author": e.author, "who": [], "isbn": ""},
+        )
+        w["who"].append(e.account)
+    out: dict[str, Any] = {"shelf": [], "magazin": [], "lent": [], "unknown": [], "elsewhere": 0}
+    checked: list[float] = []
+    for w in merged.values():
+        entry = await service.store.cache_get(f"item:{w['item_id']}")
+        try:
+            detail = ITEM.validate_python(entry.value) if entry else None
+        except ValueError:
+            detail = None
+        if entry is None or detail is None:
+            out["unknown"].append(w)
+            continue
+        checked.append(entry.fetched_at)
+        w.update(
+            title=w["title"] or detail.title,
+            author=w["author"] or detail.author,
+            isbn=detail.isbn or "",
+            media=detail.media_type,
+            url=detail.url,
+            checked_at=entry.fetched_at,
+        )
+        copies = [c for c in detail.copies if same_site(c.branch, branch)]
+        if not copies:
+            out["elsewhere"] += 1
+            continue
+        free = [c for c in copies if c.available]
+        shelf = [c for c in free if not is_magazin(c)]
+        if shelf:
+            out["shelf"].append({**w, "copies": shelf})
+        elif free:
+            out["magazin"].append({**w, "copies": free})
+        else:
+            dues = [c.due_date for c in copies if c.due_date]
+            out["lent"].append({**w, "copies": copies, "due": min(dues) if dues else None})
+    by_shelf = lambda w: (_shelf_key(w["copies"][0].shelf_mark), _text_key(w["title"]))  # noqa: E731
+    out["shelf"].sort(key=by_shelf)
+    out["magazin"].sort(key=by_shelf)
+    out["lent"].sort(key=lambda w: (w["due"] or date.max, _text_key(w["title"])))
+    out["oldest"] = min(checked) if checked else None
+    out["to_check"] = [
+        w["item_id"] for k in ("shelf", "magazin", "lent", "unknown") for w in out[k]
+    ]
+    return out
+
+
+def _as_of(ts: float) -> str:
+    """'14:02 (12 minutes ago)' - when data was read from VÖBB (the oldest card)."""
+    if not ts:
+        return ""
+    when = datetime.fromtimestamp(ts, hours.BERLIN)
+    day = "" if when.date() == datetime.now(hours.BERLIN).date() else when.strftime("%d.%m. ")
+    return f"{day}{when:%H:%M} ({_ago(ts)})"
+
+
+def _job_view(job: Job | None) -> dict[str, Any] | None:
+    if job is None:
+        return None
+    return {**job.as_dict(), "ago": _ago(job.finished_at) if job.finished_at else ""}
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -747,6 +845,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             people=people,
             in_bag=in_bag,
             staying=staying,
+            loans_job=_job_view(_jobs(request).get("loans")),
+            loans_as_of=_as_of(
+                min((p["fetched_ts"] for p in people if p.get("fetched_ts")), default=0)
+            ),
             loan_key=_loan_key,
             readlog=await _readlog(service),
             returned=len(await service.store.returned_pending()),
@@ -762,6 +864,55 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             media_types=sorted({loan.media_type for _, loan in everything if loan.media_type}),
         )
 
+    @router.post("/loans/refresh", dependencies=[CSRF])
+    @friendly
+    async def loans_refresh(request: Request, user: User, service: Service) -> Response:
+        """Read every card's loans from VÖBB again, in the background (~9 requests per
+        card). The result lists what disappeared since the last read - returned and
+        registered by the library - and what is new."""
+
+        async def cached_loans() -> dict[str, tuple[str, Any]]:
+            out: dict[str, tuple[str, Any]] = {}
+            for name in service.account_names:
+                entry = await service.store.cache_get(f"account:{name}")
+                if entry is None:
+                    continue
+                try:
+                    account = ACCOUNT.validate_python(entry.value)
+                except ValueError:
+                    continue
+                out.update({f"{name}|{_loan_key(loan)}": (name, loan) for loan in account.loans})
+            return out
+
+        async def work(job: Job) -> None:
+            before = await cached_loans()
+            errors = []
+            for name in service.account_names:
+                try:
+                    await service.account(name, refresh=True)
+                except VoebbError as err:
+                    errors.append(f"{service.display_name(name)}: {translate_generated(str(err))}")
+                job.step()
+            after = await cached_loans()
+
+            def row(name: str, loan: Any) -> dict[str, str]:
+                return {"title": loan.title, "who": service.display_name(name)}
+
+            job.result = {
+                "returned": [row(*before[k]) for k in before if k not in after],
+                "new": [row(*after[k]) for k in after if k not in before],
+                "errors": errors,
+            }
+
+        job = _jobs(request).start("loans", work, total=len(service.account_names))
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse(_job_view(job))
+        return RedirectResponse("/web/", 303)
+
+    @router.get("/loans/refresh")
+    async def loans_refresh_status(request: Request, user: User) -> Response:
+        return JSONResponse(_job_view(_jobs(request).get("loans")) or {})
+
     @router.get("/cards", response_class=HTMLResponse)
     @friendly
     async def cards(request: Request, user: User, service: Service) -> Response:
@@ -773,32 +924,67 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/trip", response_class=HTMLResponse)
     @friendly
     async def trip(
-        request: Request, user: User, service: Service, branch: str = "", sort: str = ""
+        request: Request,
+        user: User,
+        service: Service,
+        branch: str = "",
+        sort: str = "",
+        tab: str = "",
+        part: str = "",
     ) -> Response:
-        """Going to one branch: what to return there (tick into the bag), and what else could
-        go along (returning at another branch costs the return-transport fee)."""
+        """The visit to one library (site: AGB and KiJuBi are one): Return (what to bring
+        back, the bag, what stays home), Find (everyone's wishlist on the shelf there, by
+        shelf mark) and Pick up (reservations waiting). ``part=find`` renders only the Find
+        panel (the page swaps it in while a check runs)."""
         people = await _people(service)
         loans = [(p, loan) for p in people for loan in p.get("loans", [])]
         loans.sort(key=LOAN_SORTS["due"])
-        branches: dict[str, int] = {}
-        for _p, loan in loans:
-            if loan.library:
-                branches[loan.library] = branches.get(loan.library, 0) + 1
         places = _places(request)
+        if branch:
+            request.session["visit_branch"] = branch
+        elif part or tab:
+            branch = request.session.get("visit_branch", "")
         if not branch:
+            sites: dict[str, dict[str, Any]] = {}
+            for _p, loan in loans:
+                if loan.library:
+                    site = sites.setdefault(site_of(loan.library), {"branch": loan.library, "n": 0})
+                    site["n"] += 1
+            prefs = [b for r in service.readers for b in service.reader_branches(r.id)]
+            for name in places.branches:  # the favourite libraries, even without loans
+                if prefs and is_preferred(name, prefs):
+                    sites.setdefault(site_of(name), {"branch": name, "n": 0})
             choices = sorted(
-                branches.items(),
-                key=lambda b: (places.km(b[0]) is None, places.km(b[0]) or 0, b[0]),
+                ((site, v["branch"], v["n"]) for site, v in sites.items()),
+                key=lambda c: (places.km(c[1]) is None, places.km(c[1]) or 0, c[0]),
             )
             return render(request, "trip.html", branch="", choices=choices, people=people)
-        branch = next((b for b in branches if same_branch(b, branch)), branch)
+        if tab in ("return", "find", "pickup"):
+            request.session["visit_tab"] = tab
+        tab = request.session.get("visit_tab", "return")
+        site = site_of(branch)
+        wishes = await _wishes_at(service, branch)
+        wish_job = _job_view(_jobs(request).get("wish:" + site_key(branch)))
+        common = {
+            "branch": branch,
+            "site": site,
+            "people": people,
+            "wishes": wishes,
+            "wish_job": wish_job,
+            "oldest_check": _ago(wishes["oldest"]) if wishes["oldest"] else "",
+            "visit_checks": VISIT_CHECKS,
+            "section": lambda name: short_name(name) if is_site(name) else "",
+            "is_magazin": is_magazin,
+        }
+        if part == "find":
+            return render(request, "_visit_find.html", **common)
         bag = set(await _trip_bag(service, branch))
         keep_state = await _trip_keep(service, branch)
         keep = set(keep_state["keep"])
-        here = [(p, loan) for p, loan in loans if same_branch(loan.library, branch)]
+        here = [(p, loan) for p, loan in loans if same_site(loan.library, branch)]
         kept = [(p, loan) for p, loan in here if _loan_key(loan) in keep]  # stays home
         here = [(p, loan) for p, loan in here if _loan_key(loan) not in keep]
-        other = [(p, loan) for p, loan in loans if not same_branch(loan.library, branch)]
+        other = [(p, loan) for p, loan in loans if not same_site(loan.library, branch)]
         extra = [loan for _p, loan in other if _loan_key(loan) in bag]
         if sort in TRIP_SORTS:
             request.session["trip_sort"] = sort
@@ -816,24 +1002,25 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         service_loans = [loan for _p, loan in here if needs_service(loan.media_type)] + [
             loan for _p, loan in other if _loan_key(loan) in bag and needs_service(loan.media_type)
         ]
-        pick_up = [  # wishlist titles last seen on the shelf here
-            e
-            for e in await service.wishlist("all")
-            if e.available and any(same_branch(b, branch) for b in e.available_branches)
-        ]
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
             covers = await cover_service.isbns_for([loan for _p, loan in loans])
+        packed_here = sum(1 for _p, loan in here if _loan_key(loan) in bag)
+        choices: dict[str, str] = {}
+        for _p, loan in loans:
+            if loan.library:
+                choices.setdefault(site_of(loan.library), loan.library)
+        choices.setdefault(site, branch)
         return render(
             request,
             "trip.html",
-            branch=branch,
-            people=people,
+            **common,
+            tab=tab,
             readlog=await _readlog(service),
             returns=here,
             other=other,
             bag=bag,
-            packed=sum(1 for _p, loan in here if _loan_key(loan) in bag) + len(extra),
+            packed=packed_here + len(extra),
             total=len(here) + len(extra),
             total_here=len(here),
             fee=service.settings.fee_return_transport,
@@ -845,9 +1032,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             weekday=now.weekday(),
             covers=covers,
             loan_key=_loan_key,
-            choices=sorted(branches.items()),
+            choices=sorted(choices.items()),
             sort=sort,
-            pick_up=pick_up,
             kept=kept,
             renew_results=keep_state["results"],
             renew_pending=[
@@ -862,81 +1048,61 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             expired_cards=[p["display_name"] for p in people if p.get("card_expired")],
             bagged=bagged,
             unbagged=[(p, loan) for p, loan in here + other if _loan_key(loan) not in bag],
-            packed_here=sum(1 for _p, loan in here if _loan_key(loan) in bag),
-            same=same_branch,
+            packed_here=packed_here,
+            same=same_site,
             vt=lambda loan: "l" + hashlib.sha1(_loan_key(loan).encode()).hexdigest()[:12],
-            percent=round(
-                100
-                * (sum(1 for _p, loan in here if _loan_key(loan) in bag) + len(extra))
-                / (len(here) + len(extra))
-            )
+            percent=round(100 * (packed_here + len(extra)) / (len(here) + len(extra)))
             if (here or extra)
             else 0,
+            ready=[p for p in people if p.get("summary") and p["summary"].ready_for_pickup],
+            waiting_reservations=sum(
+                (p["summary"].reservations or 0) for p in people if p.get("summary")
+            ),
         )
 
-    @router.get("/pickup", response_class=HTMLResponse)
+    @router.get("/pickup")
+    async def pickup(request: Request, user: User) -> Response:
+        """Old "In the library" page: now the Find tab of the visit page."""
+        return RedirectResponse("/web/trip?tab=find", 303)
+
+    @router.post("/trip/check", dependencies=[CSRF])
     @friendly
-    async def pickup(request: Request, user: User, service: Service) -> Response:
-        """In the library: what is waiting for the household - reservations ready for pickup
-        ("Bereitstellungen", per card) and wishlist titles on a shelf, grouped by branch with
-        today's hours. Cached data only (the poller checks the wishlist); "Check now" asks
-        VÖBB for each watched title."""
-        people = await _people(service)
+    async def visit_check(
+        request: Request, user: User, service: Service, branch: Annotated[str, Form()]
+    ) -> Response:
+        """Ask VÖBB now about the wishlist titles that have (or may have) a copy at this
+        site, in the background (~2 requests each, at most VISIT_CHECKS titles, the ones
+        checked longest ago first). The page polls /web/trip/check and swaps the list in."""
+        wishes = await _wishes_at(service, branch)
         entries = [e for e in await service.wishlist("all") if not e.pending]
-        places = _places(request)
-        now = datetime.now(hours.BERLIN)
-        groups: dict[str, list[WishlistEntry]] = {}
-        for entry in entries:
-            for branch in entry.available_branches if entry.available else []:
-                groups.setdefault(branch, []).append(entry)
+        by_item: dict[str, list[WishlistEntry]] = {}
+        for e in entries:
+            by_item.setdefault(e.item_id, []).append(e)
+        todo = sorted(
+            wishes["to_check"],
+            key=lambda i: (
+                min((e.last_checked_at or 0) for e in by_item.get(i, [])) if by_item.get(i) else 0
+            ),
+        )[:VISIT_CHECKS]
 
-        def fav(branch: str, items: list[WishlistEntry]) -> bool:
-            return any(is_preferred(branch, service.reader_branches(e.account)) for e in items)
+        async def work(job: Job) -> None:
+            for item_id in todo:
+                for n, entry in enumerate(by_item.get(item_id, [])):
+                    after = await service.wishlist_check(entry, refresh=n == 0)
+                    if after and after.last_error and "budget" in after.last_error.casefold():
+                        job.error = _("The daily VÖBB budget is used up - try again tomorrow.")
+                        return
+                job.step()
 
-        branches = []
-        for branch, items in groups.items():
-            place = places.branch(branch) or {}
-            week, _staffed = _weeks(place, datetime.now(hours.BERLIN))
-            branches.append(
-                {
-                    "name": branch,
-                    "items": items,
-                    "fav": fav(branch, items),
-                    "km": places.km(branch),
-                    "open_state": _hours_status(hours.status(week, now), now.weekday())
-                    if week
-                    else "",
-                    "today": hours.span_text(week.today(now)) if week else "",
-                }
-            )
-        branches.sort(key=lambda b: (not b["fav"], b["km"] is None, b["km"] or 0, b["name"]))
-        checked = [e.last_checked_at for e in entries if e.last_checked_at]
-        return render(
-            request,
-            "pickup.html",
-            people=people,
-            branches=branches,
-            waiting=[e for e in entries if not e.available],
-            pending=sum(1 for e in await service.wishlist("all") if e.pending),
-            oldest_check=_ago(min(checked)) if checked else "",
-            check_cap=PICKUP_CHECKS,
-        )
+        job = _jobs(request).start("wish:" + site_key(branch), work, total=len(todo))
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse(_job_view(job))
+        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'find'})}", 303)
 
-    @router.post("/pickup/check", dependencies=[CSRF])
-    @friendly
-    async def pickup_check(request: Request, user: User, service: Service) -> Response:
-        """Ask VÖBB now for every watched title (2 requests each, cached 30 min), the ones
-        checked longest ago first; stops at the cap or when the budget says no."""
-        entries = [e for e in await service.wishlist("all") if not e.pending]
-        entries.sort(key=lambda e: e.last_checked_at or 0)
-        done = 0
-        for entry in entries[:PICKUP_CHECKS]:
-            after = await service.wishlist_check(entry)
-            if after and after.last_error and "budget" in after.last_error.casefold():
-                break
-            done += 1
-        flash(request, ngettext("Checked {n} title.", "Checked {n} titles.", done), "ok")
-        return RedirectResponse("/web/pickup", 303)
+    @router.get("/trip/check")
+    async def visit_check_status(request: Request, user: User, branch: str = "") -> Response:
+        branch = branch or request.session.get("visit_branch", "")
+        return JSONResponse(_job_view(_jobs(request).get("wish:" + site_key(branch))) or {})
 
     @router.post("/trip/bag", dependencies=[CSRF])
     @friendly

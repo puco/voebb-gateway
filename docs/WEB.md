@@ -3,7 +3,7 @@
 `https://<your-host>/web/` (English / Deutsch / Slovenčina, works on phones) - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, **Discover** (book search in
 DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), **Series**,
-wishlists, **Trip** (packing the bag for one library), **In the library**, **Libraries** (hours
+wishlists, **Trip** (one library visit: return, find, pick up), **Libraries** (hours
 and map), cards, gateway status.
 Server-rendered (Jinja2, no JavaScript build), served by the same container as `/mcp` and
 `/api`. Code: `src/gateway/web.py`, templates in `src/gateway/templates/`.
@@ -76,22 +76,60 @@ Item page and wishlist use data they already have. The book page opens the item 
 that are already cached - otherwise they keep VÖBB's plain "Verfügbar". The person is the one
 picked in "Wishlist for" (session), else the default card.
 
-## In the library
+## In the library (the visit page)
 
-`/web/pickup` ("In the library" in the nav): what is waiting for the household.
+There is one page per library visit: `/web/trip?branch=…` ("Trip" in the nav). It has three
+tabs, which switch without a reload and show as `?tab=return|find|pickup`. The chosen library
+and tab are remembered for the session. `/web/pickup` (the old "In the library" page)
+redirects to the Find tab.
 
-- **Ready for pickup** - per card the number of "Bereitstellungen" (reservations/orders ready),
-  open reservations, the pickup code and an expired-card warning, from the cached account
-  overview. Which titles and where is not read yet: `VoebbClient.reservations` is still a stub
-  (ROADMAP M4) - trace the page (`scripts/trace.py account`, follow "Bereitstellung") the next
-  time something is ready, then add the parser.
-- **Wishlist titles on a shelf** - grouped by branch (favourites first, then by distance) with
-  today's hours and a 🎒 Trip link. Only the branches each wish watches count; the web ♡ and
-  Series ♡ set them to the person's favourite libraries. Data from the poller's last check;
-  "Check now" asks VÖBB for up to 15 titles (2 requests each, oldest check first, stops when
-  the budget says no).
+**Sites.** AGB and KiJuBi are one building with the same return machines (`places.SITES`,
+`site_of`, `same_site`, `site_key`). A trip to either one:
 
-The trip page lists the same wishes under "Pick up here too" for the branch you are going to.
+- lists the returns of both;
+- shares one bag;
+- charges no return-transport fee between them;
+- shows the section (AGB / KiJuBi) on each wish.
+
+**Return:** the bag (see "Trip to a library" below).
+
+**Find:** everyone's wishlist at this site in one list, merged per VÖBB record and tagged with
+whose wish it is. The data comes from the cached item pages, so opening the tab costs no VÖBB
+request. Each row shows cover, shelf mark, section and location. The rows are in three groups:
+
+- **🟢 On the shelf (Freihand):** sorted by shelf mark (natural order), so you find the shelf,
+  then the book.
+- **📦 In the Magazin:** order these to the pickup shelf before you go. Ordering is under
+  "Orders" below.
+- **⏳ Lent at the moment:** with the due date.
+
+Titles never checked, and titles without a copy at this site, are counted below the groups.
+
+"Check now" (`POST /web/trip/check`) runs in the background (`gateway.jobs`):
+
+- It asks VÖBB about the titles that have, or may have, a copy at this site: about 2 requests
+  each, at most 40, the oldest checks first.
+- It stops when the daily budget says no.
+- The page polls `GET /web/trip/check`, shows "Checking 3 of 12…" and swaps in the list
+  (`?part=find`) as results arrive.
+
+Apart from that, the poller checks every wish once a day (`VOEBB_WISHLIST_RECHECK_HOURS=24`).
+
+**Pick up:** only the cards with something waiting ("Bereitstellungen") plus their pickup
+codes; otherwise one line "Nothing is waiting for pickup". Which titles and where is not read
+yet: `VoebbClient.reservations` is still a stub. Trace the page the next time something is
+ready.
+
+## Loans refresh
+
+Loans shows "As of 14:02 (12 minutes ago)" for the oldest card and a ↻ Refresh button
+(`POST /web/loans/refresh`):
+
+- It reads every card again in the background, about 9 requests per card.
+- The page polls `GET /web/loans/refresh` and reloads when done.
+- It then lists what disappeared since the last read as "Returned and registered", so you can
+  check the library booked the returns. New loans are listed too.
+- A refresh within 2 minutes of the last read returns the cache (`MIN_REFRESH_SECONDS`).
 
 ## Service desk hours
 
@@ -137,6 +175,9 @@ charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per it
 library it does not belong to; the bag adds those fees up. `POST /web/trip/bag` takes
 `put=in|out` (idempotent, used by the JS and Undo); without JS the forms post and redirect.
 Packing costs no VÖBB requests.
+
+On phones "Stays home" and the Renew-all button sit inside the bag panel; the bag bar
+shows "🏠 2 stay home · not renewed yet" until they are renewed.
 
 **Keep at home.** "🏠 Keep (renew)" on a card (not shown when VÖBB already says it cannot be
 renewed) moves it out of "Still to find" and the bag into **Stays home**; it no longer counts

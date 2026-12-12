@@ -4,6 +4,7 @@
  "'{title}' marked as read for {person}.": "„{title}“ für {person} als gelesen markiert.",
  "+ {fees} return fees": "+ {fees} Rücktransport",
  "About 2 VÖBB requests per title, at most {n} titles": "Etwa 2 VÖBB-Anfragen pro Titel, höchstens {n} Titel",
+ "About 9 VÖBB requests per card": "Etwa 9 VÖBB-Anfragen pro Ausweis",
  "Add": "Hinzufügen",
  "Add a reader": "Leser:in hinzufügen",
  "Add to bag": "In die Tasche",
@@ -18,6 +19,7 @@
  "All libraries by distance": "Alle Bibliotheken nach Entfernung",
  "All media types": "Alle Medienarten",
  "Also at: {branches}": "Auch in: {branches}",
+ "As of {when}": "Stand {when}",
  "At VÖBB": "Im VÖBB",
  "At most once a day per library": "Höchstens einmal am Tag pro Bibliothek",
  "Author": "Autor/in",
@@ -47,14 +49,14 @@
  "Check renewals…": "Verlängerungen prüfen…",
  "Checked on OpenStreetMap: {date}": "Auf OpenStreetMap geprüft: {date}",
  "Checked on voebb.de: {date}": "Auf voebb.de geprüft: {date}",
- "Checked {n} title.": [
-  "{n} Titel geprüft.",
-  "{n} Titel geprüft."
- ],
+ "Checked once a day by itself.": "Wird einmal am Tag von selbst geprüft.",
+ "Checked {ago}.": "Geprüft {ago}.",
+ "Checking {done} of {total}…": "Prüfe {done} von {total}…",
  "Clear filters": "Filter zurücksetzen",
  "Close": "Schließen",
  "Closed": "Geschlossen",
  "Closed on public holidays.": "An Feiertagen geschlossen.",
+ "Closed stacks: order them to the pickup shelf (\"Bereitstellung\") before you go - free of charge.": "Magazin: vorher zur Bereitstellung bestellen - kostenlos.",
  "Console games": "Konsolenspiele",
  "Could not load this card: {error}": "Dieser Ausweis konnte nicht geladen werden: {error}",
  "Cover": "Cover",
@@ -73,6 +75,7 @@
  "Expired card ({people}): renewing it needs the service desk.": "Abgelaufener Ausweis ({people}): Verlängern geht nur mit Service.",
  "Fetch live from VÖBB": "Aktuell vom VÖBB abrufen",
  "Filter": "Filter",
+ "Find": "Finden",
  "Find books": "Bücher finden",
  "Follow": "Folgen",
  "Followed authors": "Gefolgte Autor/innen",
@@ -91,6 +94,7 @@
  "Home": "Zuhause",
  "Home network": "Heimnetz",
  "Household": "Haushalt",
+ "In the Magazin": "Im Magazin",
  "In the bag": "In der Tasche",
  "In the bag: {title}": "In der Tasche: {title}",
  "In the catalogue": "Im Katalog",
@@ -101,6 +105,7 @@
  "Keep it at home and renew it": "Zu Hause behalten und verlängern",
  "Kind": "Art",
  "Language": "Sprache",
+ "Lent at the moment": "Gerade ausgeliehen",
  "Libraries": "Bibliotheken",
  "Libraries in the index": "Bibliotheken im Index",
  "Library": "Bibliothek",
@@ -134,11 +139,15 @@
  "More like this": "Ähnliche Bücher",
  "Name": "Name",
  "New titles by these authors are looked up weekly and announced (Home Assistant / ntfy).": "Neue Titel dieser Autor/innen werden wöchentlich gesucht und gemeldet (Home Assistant / ntfy).",
+ "New: {n} item": [
+  "Neu: {n} Titel",
+  "Neu: {n} Titel"
+ ],
  "No games on the shelf right now.": "Gerade keine Spiele im Regal.",
  "No lendable copy known.": "Kein ausleihbares Exemplar bekannt.",
  "No library cards configured (VOEBB_ACCOUNTS).": "Keine Bibliotheksausweise eingerichtet (VOEBB_ACCOUNTS).",
  "No library is open right now.": "Gerade ist keine Bibliothek geöffnet.",
- "No loans - nothing to return.": "Keine Ausleihen – nichts zurückzugeben.",
+ "No loans and no favourite libraries yet.": "Noch keine Ausleihen und keine Lieblingsbibliotheken.",
  "No loans match these filters.": "Keine Ausleihen passen zu diesen Filtern.",
  "No outside return box": "Keine Außenrückgabe",
  "No physical copies listed.": "Keine physischen Exemplare verzeichnet.",
@@ -146,6 +155,7 @@
  "No service now - next {when}": "Gerade kein Service - nächster {when}",
  "No such book found.": "Kein solches Buch gefunden.",
  "No volumes found. Try the exact series name or add the author.": "Keine Bände gefunden. Versuche den genauen Reihennamen oder gib den Autor an.",
+ "No wishlist title is on an open shelf here (as of the last check).": "Kein Wunschtitel steht hier frei im Regal (Stand der letzten Prüfung).",
  "Nobody read it": "Niemand hat es gelesen",
  "None of the watched titles is on a shelf at your libraries right now.": "Gerade steht keiner der beobachteten Titel in euren Bibliotheken im Regal.",
  "None yet.": "Noch keine.",
@@ -156,6 +166,7 @@
  "Not rescanned: {reason}": "Nicht neu abgefragt: {reason}",
  "Nothing can be renewed right now.": "Gerade lässt sich nichts verlängern.",
  "Nothing found.": "Nichts gefunden.",
+ "Nothing is waiting for pickup.": "Nichts liegt zur Abholung bereit.",
  "Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.": "Noch nichts als gelesen markiert. Nutze ✓ Gelesen in Suche oder Entdecken oder beantworte „wer hat es gelesen?“ bei zurückgegebenen Büchern.",
  "Nothing selected - no loans were renewed.": "Nichts ausgewählt – keine Ausleihe wurde verlängert.",
  "Nothing to renew.": "Nichts zu verlängern.",
@@ -173,10 +184,12 @@
  "Open": "Geöffnet",
  "Open a record for branches, pickup plan and the wishlist.": "Öffne einen Eintrag für Bibliotheken, Abholplan und Merkliste.",
  "Open now": "Jetzt geöffnet",
+ "Open shelves (Freihand): take them yourself. Sorted by shelf mark - find the shelf, then the book.": "Freihand: selbst aus dem Regal nehmen. Nach Signatur sortiert - erst das Regal, dann das Buch.",
  "Opening hours from OpenStreetMap - public holidays and short-notice closures are not included.": "Öffnungszeiten aus OpenStreetMap – Feiertage und kurzfristige Schließungen fehlen.",
  "Opening hours, service desk hours and notices from voebb.de, re-read weekly.": "Öffnungs- und Servicezeiten sowie Hinweise von voebb.de, wöchentlich aktualisiert.",
- "Pick the library you are going to: you will see everything to return there and can tick it into the bag.": "Wähle die Bibliothek, in die du gehst: du siehst alles, was dort zurück muss, und kannst es in die Tasche abhaken.",
- "Pick up here too": "Hier auch abholen",
+ "Order on voebb.de": "Auf voebb.de bestellen",
+ "Pick the library you are going to: what to return there, which wishlist titles are on its shelves, and what is waiting for pickup.": "Wähle die Bibliothek, in die du gehst: was zurück muss, welche Wunschtitel dort im Regal stehen und was zur Abholung bereitliegt.",
+ "Pick up": "Abholen",
  "Platform": "Plattform",
  "Preferred branches: {branches}": "Bevorzugte Bibliotheken: {branches}",
  "Problem": "Problem",
@@ -184,10 +197,12 @@
  "Reader": "Leser:in",
  "Readers are the people whose wishes and reading are tracked. A reader can borrow with one or more cards (the first one sets their libraries and alerts), and can be linked to a login - then the pages start with that person. Everyone can act for everyone.": "Leser:innen sind die Personen, deren Wünsche und Gelesenes gemerkt werden. Wer liest, kann mit einer oder mehreren Karten ausleihen (die erste bestimmt Bibliotheken und Benachrichtigungen) und mit einem Login verknüpft sein - dann starten die Seiten mit dieser Person. Alle dürfen für alle handeln.",
  "Reading": "Gelesen",
+ "Reading the cards from VÖBB… {done} of {total}": "Lese die Ausweise beim VÖBB… {done} von {total}",
  "Ready for pickup": "Abholbereit",
  "Recent events": "Letzte Ereignisse",
  "Record": "Eintrag",
  "Refresh": "Aktualisieren",
+ "Refreshed {ago}: nothing was returned since the last check.": "Aktualisiert {ago}: seit dem letzten Abruf wurde nichts zurückgegeben.",
  "Remove": "Entfernen",
  "Removes their wishlist and read marks too": "Entfernt auch Wunschliste und Gelesen-Markierungen",
  "Renew": "Verlängern",
@@ -207,8 +222,13 @@
  "Rescan": "Neu abfragen",
  "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Vormerkungen und Bestellungen, die in der Bibliothek bereitliegen (Bereitstellungen). Ausweis oder Abholcode mitbringen.",
  "Reservations: {n}": "Vormerkungen: {n}",
+ "Return": "Zurückgeben",
  "Return it after all": "Doch zurückgeben",
  "Returned - who read it?": "Zurückgegeben - wer hat es gelesen?",
+ "Returned and registered ({ago}): {n} item": [
+  "Zurückgegeben und verbucht ({ago}): {n} Titel",
+  "Zurückgegeben und verbucht ({ago}): {n} Titel"
+ ],
  "Sat": "Sa",
  "Save": "Speichern",
  "Search": "Suche",
@@ -245,6 +265,7 @@
  "Tap a card to put it into the bag, the cover to see it bigger.": "Tippe auf eine Karte, um sie in die Tasche zu legen, auf das Cover, um es groß zu sehen.",
  "The bag": "Die Tasche",
  "The bag is empty. Tap a card to pack it.": "Die Tasche ist leer. Tippe auf eine Karte, um sie einzupacken.",
+ "The daily VÖBB budget is used up - try again tomorrow.": "Das tägliche VÖBB-Kontingent ist aufgebraucht - morgen wieder.",
  "The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).": "Der Spiele-Index ist noch leer: Eure Bibliotheken werden im Hintergrund abgefragt (eine nach der anderen, während der Öffnungszeiten).",
  "This action is switched off in the gateway settings: {reason}": "Diese Aktion ist in den Gateway-Einstellungen ausgeschaltet: {reason}",
  "This is me": "Das bin ich",
@@ -273,6 +294,7 @@
  "VÖBB says": "Der VÖBB sagt",
  "VÖBB was asked which loans can be renewed. Nothing has changed yet.": "Der VÖBB wurde gefragt, welche Ausleihen sich verlängern lassen. Noch wurde nichts geändert.",
  "VÖBB was not checked.": "Der VÖBB wurde nicht geprüft.",
+ "Want to keep something? \"Keep (renew)\" on its card, then renew them all here in one go.": "Etwas behalten? „Behalten (verlängern)“ auf der Karte, dann hier alle auf einmal verlängern.",
  "Warning: {warning}": "Achtung: {warning}",
  "Watching": "Beobachtet",
  "Watching '{title}' for {person}.": "„{title}“ ist auf der Merkliste von {person}.",
@@ -281,7 +303,6 @@
  "Which titles are ready and where is shown on the VÖBB account page; the gateway reads only the counts so far.": "Welche Titel wo bereitliegen, zeigt das VÖBB-Konto; das Gateway liest bisher nur die Anzahl.",
  "Wishlist": "Merkliste",
  "Wishlist titles on a shelf": "Wunschtitel im Regal",
- "Wishlist titles that were on the shelf here at the last check.": "Wunschtitel, die bei der letzten Prüfung hier im Regal standen.",
  "Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.": "Ohne Service kannst du an den Automaten ausleihen und zurückgeben, aber nicht: Brett- und Konsolenspiele, Tonies, Laptops und andere besondere Medien; Bibliotheksausweise erstellen oder verlängern; Entgelte bezahlen.",
  "Year": "Jahr",
  "You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.": "Diese kannst du hier auch zurückgeben, aber VÖBB berechnet {fee} Rücktransport pro Medium, das nicht in seine Bibliothek zurückgeht.",
@@ -316,6 +337,7 @@
  "dvd": "DVD",
  "e audio": "E-Audio",
  "e book": "E-Book",
+ "favourite": "Favorit",
  "for": "für",
  "free": "kostenlos",
  "full width = daily budget": "volle Breite = Tageslimit",
@@ -332,6 +354,7 @@
  ],
  "journal issue": "Zeitschriftenheft",
  "lent": "ausgeliehen",
+ "lent until {date}": "ausgeliehen bis {date}",
  "library card expired": "Ausweis abgelaufen",
  "live": "live",
  "looking it up in VÖBB…": "wird im VÖBB gesucht…",
@@ -350,6 +373,7 @@
  "not on the shelf": "nicht im Regal",
  "not one of your preferred branches": "keine deiner bevorzugten Bibliotheken",
  "not renewable": "nicht verlängerbar",
+ "not renewed yet": "noch nicht verlängert",
  "not run yet": "noch nicht gelaufen",
  "not scanned yet": "noch nicht abgefragt",
  "notifications off": "Benachrichtigungen aus",
@@ -400,6 +424,10 @@
  "{n} book": [
   "{n} Buch",
   "{n} Bücher"
+ ],
+ "{n} copy": [
+  "{n} Exemplar",
+  "{n} Exemplare"
  ],
  "{n} d": "{n} T",
  "{n} day ago": [
@@ -464,13 +492,25 @@
   "{n} zurückgegebenes Buch: wer hat es gelesen?",
   "{n} zurückgegebene Bücher: wer hat sie gelesen?"
  ],
+ "{n} stays home": [
+  "{n} bleibt zu Hause",
+  "{n} bleiben zu Hause"
+ ],
  "{n} title added to {person}'s wishlist.": [
   "{n} Titel auf {person}s Wunschliste gesetzt.",
   "{n} Titel auf {person}s Wunschliste gesetzt."
  ],
+ "{n} title has no copy here.": [
+  "{n} Titel hat hier kein Exemplar.",
+  "{n} Titel haben hier kein Exemplar."
+ ],
  "{n} title marked as read for {person}.": [
   "{n} Titel für {person} als gelesen markiert.",
   "{n} Titel für {person} als gelesen markiert."
+ ],
+ "{n} title was never checked - Check now asks VÖBB.": [
+  "{n} Titel wurde noch nie geprüft - Jetzt prüfen fragt beim VÖBB.",
+  "{n} Titel wurden noch nie geprüft - Jetzt prüfen fragt beim VÖBB."
  ],
  "{n} was already on it.": [
   "{n} war schon drauf.",

@@ -92,6 +92,35 @@ def short_name(name: str) -> str:
     return short or name
 
 
+# Branches in one building: they share the return machines, so a trip to one is a trip to
+# all, and returning there costs no return-transport fee (short names, see SHORT).
+SITES: dict[str, tuple[str, ...]] = {"AGB / KiJuBi": ("AGB", "KiJuBi")}
+
+
+def site_of(name: str) -> str:
+    """The building a branch is in: the site name ("AGB / KiJuBi") or the branch itself."""
+    short = short_name(name) if name else ""
+    return next((site for site, members in SITES.items() if short in members), name)
+
+
+def same_site(a: str, b: str) -> bool:
+    """Same building (AGB and KiJuBi) or the same branch."""
+    if not (a and b):
+        return False
+    return same_branch(a, b) or (site_of(a) in SITES and site_of(a) == site_of(b))
+
+
+def site_key(name: str) -> str:
+    """Folded key for per-site state (the trip bag): AGB and KiJuBi share one."""
+    site = site_of(name)
+    return _key(site) if site in SITES else _key(name)
+
+
+def is_site(name: str) -> bool:
+    """True when the branch is part of a multi-branch building (show its section)."""
+    return site_of(name) in SITES
+
+
 # Media only the service desk lends and takes back (berlin.de "Was bedeutet Service?", ZLB):
 # board and console games, Tonies, laptops, "Bibliothek der Dinge" items, Ozobots.
 SERVICE_ONLY = re.compile(

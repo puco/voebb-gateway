@@ -633,13 +633,16 @@ class VoebbService:
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
         return await self.store.wishlist_remove(self.resolve_reader(account), item_id.strip())
 
-    async def wishlist_check(self, entry: WishlistEntry) -> WishlistEntry | None:
+    async def wishlist_check(
+        self, entry: WishlistEntry, *, refresh: bool = False
+    ) -> WishlistEntry | None:
         """Check one wishlist item live (or from a fresh cache) and alert on
-        'became available'. Called by the poller, one item per tick."""
+        'became available'. Called by the poller, one item per tick, and by "Check now"
+        (``refresh``: ask VÖBB even when the cached item page is still fresh)."""
         if entry.pending:  # no VÖBB record yet - DiscoveryService.resolve_wishlist finds it
             return entry
         try:
-            fetched = await self.item(entry.item_id)
+            fetched = await self.item(entry.item_id, refresh=refresh)
         except VoebbError as err:
             _, after = await self.store.wishlist_record_check(
                 entry.account, entry.item_id, available=None, branches=[], error=str(err)
