@@ -1,123 +1,160 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
+{% from "_platform.html" import platform_badge %}
 {% block title %}{{ _("Games") }}{% endblock %}
-{% block main_class %}wide{% endblock %}
+{# docs/GAMES.md. The index costs 0 requests; "Search VÖBB" is one live catalogue search. #}
+{% macro url(p=platform, a=show_all, b=branch) -%}
+/web/games?{{ {'branch': b, 'platform': p, 'q': q, 'all': '1' if a else ''}|urlencode }}
+{%- endmacro %}
+{% macro kind(code) -%}
+{{ "switch" if code.startswith("switch") or code in ("wii", "wii_u", "3ds") else "ps" if code.startswith("ps") else "xbox" if code.startswith("xbox") else "other" }}
+{%- endmacro %}
+{% macro wish(item_id, title, is_wished) -%}
+{% if people %}
+<form class="gm-wish" method="post" action="/web/wishlist">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+  <input type="hidden" name="item_id" value="{{ item_id }}"><input type="hidden" name="title" value="{{ title }}">
+  <input type="hidden" name="account" value="{{ who }}">
+  {% if is_wished %}<button class="ghost icon-only on" disabled title="{{ _('On the wishlist') }}" aria-label="{{ _('On the wishlist') }}">{{ icon("heart", 18) }}</button>
+  {% else %}<button class="ghost icon-only" title="{{ _('Alert me when VÖBB has it on the shelf') }}" aria-label="{{ _('Wishlist') }}">{{ icon("heart", 18) }}</button>{% endif %}
+</form>
+{% endif %}
+{%- endmacro %}
+{% macro place(c_short, location, mark, available, href="") -%}
+<li class="{{ 'on' if available else 'off' }}"><span class="dot {{ 'ok' if available }}"></span>
+  {% if mark %}<span class="shelf">{{ mark }}</span>{% endif %}
+  <span>{% if href %}<a href="{{ href }}">{{ c_short }}</a>{% else %}{{ c_short }}{% endif %}{% if location %} · {{ location }}{% endif %}</span>
+  <span class="sr-only">{% if available %}{{ _("on the shelf") }}{% elif available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span>
+</li>
+{%- endmacro %}
+
+{% block main_class %}gm-page{% endblock %}
 {% block content %}
-<style>.games-filter input[type=search] { min-width:10rem; flex:1; } .facts.places li span { white-space:normal; } .facts.places .shelf { font-size:.8em; }</style>
-<section class="card">
-  <div class="row games-head">
-    <h2>{{ _("Console games") }}</h2>
-    <form class="row inline games-filter" method="get" action="/web/games">
-      <input type="search" name="q" value="{{ q }}" placeholder="{{ _('Search games') }}" aria-label="{{ _('Search games') }}">
-      {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
-      {% if index.branches|length > 1 %}
-      <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
-        <option value="">{{ _("all my libraries") }}</option>
-        {% for b in index.branches %}<option value="{{ b.branch }}" {{ 'selected' if b.branch == branch }}>{{ b.short }}</option>{% endfor %}
-      </select>{% endif %}
-      {% if platforms|length > 1 %}
-      <select name="platform" aria-label="{{ _('Platform') }}" onchange="this.form.submit()">
-        <option value="">{{ _("my consoles") }}</option>
-        {% for code, label in platforms %}<option value="{{ code }}" {{ 'selected' if code == platform }}>{{ label }}</option>{% endfor %}
-      </select>{% endif %}
-      <button>{{ _("Search") }}</button>
-      <nav class="views" aria-label="{{ _('Show') }}">
-        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'q': q, 'all': ''}|urlencode }}" class="{{ 'on' if not show_all }}">{{ _("On the shelf") }}</a>
-        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'q': q, 'all': '1'}|urlencode }}" class="{{ 'on' if show_all }}">{{ _("All") }}</a>
-      </nav>
-    </form>
-  </div>
-  <p class="muted">{{ ngettext("{n} game", "{n} games", titles|length) }} · {{ platform_names }}
+<div class="page-head">
+  <h1>{{ _("Console games") }} <span class="count gm-count">{{ n_games }}</span></h1>
+  <p class="sub">{{ ngettext("{n} game", "{n} games", n_games) }} · {{ platform_names }}{% if n_shelf %} · {{ ngettext("{n} on the shelf now", "{n} on the shelf now", n_shelf) }}{% endif %}
     · {{ _("Games are lent for 4 weeks at the service desk.") }}</p>
+</div>
+
+<form class="gm-search" method="get" action="/web/games" role="search">
+  <label class="gm-q">{{ icon("search", 17) }}
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ _('Search games') }}" aria-label="{{ _('Search games') }}" data-search-focus enterkeyhint="search"></label>
+  {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+  {% if platform %}<input type="hidden" name="platform" value="{{ platform }}">{% endif %}
+  {% if index.branches|length > 1 %}
+  <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
+    <option value="">{{ _("all my libraries") }}</option>
+    {% for b in index.branches %}<option value="{{ b.branch }}" {{ 'selected' if b.branch == branch }}>{{ b.short }}</option>{% endfor %}
+  </select>{% endif %}
+  <button class="gm-go">{{ _("Search") }}</button>
+</form>
+
+<div class="chips scroll gm-chips">
+  {% if platforms|length > 1 %}
+  <a class="chip {{ 'on' if not platform }}" href="{{ url('') }}">{{ icon("console", 14) }} {{ _("my consoles") }}</a>
+  {% for code, label in platforms %}<a class="chip {{ 'on' if code == platform }}" href="{{ url(code) }}"><span class="pdot {{ kind(code) }}"></span>{{ label }}</a>{% endfor %}
+  <span class="wl-sep" aria-hidden="true"></span>
+  {% endif %}
+  <a class="chip {{ 'on' if not show_all }}" href="{{ url(a=false) }}">{{ icon("circle-check", 14) }} {{ _("On the shelf") }}</a>
+  <a class="chip {{ 'on' if show_all }}" href="{{ url(a=true) }}">{{ _("All") }}</a>
+</div>
+
+<div class="gm-layout">
+<div class="gm-main">
   {% if titles %}
-  <div class="loan-grid game-grid">
-    {% for g in titles %}
-    {% set here_av = g.available_at|length > 0 %}
-    <article class="loan game {{ 'is-off' if not here_av }}">
-      <div class="cover-wrap">
-        {% if g.ean and g.ean in covers %}<img src="/web/game-cover/{{ g.ean }}" alt="" loading="lazy">
-        {% else %}<div class="nocover big" aria-hidden="true">{{ icon("console", 34) }}</div>{% endif %}
-        <span class="platform-tag">{{ g.platform_label }}</span>
-      </div>
-      <div class="body">
-        <b><a href="/web/item/{{ g.item_id }}">{{ g.title }}</a></b>
-        {% if g.year %}<span class="muted small">{{ g.year }}</span>{% endif %}
-        <ul class="facts places">
+  <div class="gm-grid">
+    {% for g in titles %}{% set here_av = g.available_at|length > 0 %}
+    <article class="gcard sheet {{ 'is-off' if not here_av }}">
+      <a class="gm-tile {{ kind(g.platform) }}" href="/web/item/{{ g.item_id }}" tabindex="-1" aria-hidden="true">
+        {% if g.ean and g.ean in covers %}<img src="/web/game-cover/{{ g.ean }}" alt="" loading="lazy">{% else %}{{ icon("console", 26) }}{% endif %}
+        {{ platform_badge(g.platform_label) }}
+      </a>
+      <div class="gm-body">
+        <div class="gm-top">
+          <a class="gm-title" href="/web/item/{{ g.item_id }}">{{ g.title }}</a>
+          {{ wish(g.item_id, g.title, g.item_ids|select('in', wished)|list) }}
+        </div>
+        <div class="gm-meta">{% if here_av %}{{ stamp(_("On the shelf"), "ok", g.item_id) }}{% else %}{{ stamp(_("All lent"), "muted", g.item_id) }}{% endif %}
+          <span class="muted gm-plat">{{ g.platform_label }}{% if g.year %} · {{ g.year }}{% endif %}</span></div>
+        <ul class="gm-places">
           {% for b in g.places %}
-          {% if b.copies %}
-          {% for c in b.copies %}
-          <li class="{{ 'ok' if c.available else 'muted' }}">{{ icon("library") }}<span>{{ c.short }}{% if c.location %} · {{ c.location }}{% endif %}{% if c.shelf_mark %} <span class="shelf">{{ c.shelf_mark }}</span>{% endif %} · {% if c.available %}{{ _("on the shelf") }}{% elif c.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
-          {% endfor %}
-          {% else %}
-          <li class="{{ 'ok' if b.available else 'muted' }}">{{ icon("library") }}<span>{% if g.item_ids|length > 1 %}<a href="/web/item/{{ b.item_id }}">{{ b.short }}</a>{% else %}{{ b.short }}{% endif %} · {% if b.available %}{{ _("on the shelf") }}{% elif b.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
-          {% endif %}
+          {% if b.copies %}{% for c in b.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available) }}{% endfor %}
+          {% else %}{{ place(b.short, "", "", b.available, "/web/item/" ~ b.item_id if g.item_ids|length > 1 else "") }}{% endif %}
           {% endfor %}
         </ul>
-        {% if people %}
-        <form class="inline wish" method="post" action="/web/wishlist">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="item_id" value="{{ g.item_id }}"><input type="hidden" name="title" value="{{ g.title }}">
-          <input type="hidden" name="account" value="{{ who }}">
-          {% if g.item_ids|select('in', wished)|list %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥ {{ _("Watching") }}</button>
-          {% else %}<button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>{% endif %}
-        </form>{% endif %}
       </div>
     </article>
     {% endfor %}
   </div>
   {% elif q %}
-  <p class="empty">{{ _("No game in the index matches '{q}'.", q=q) }}</p>
-  {% if catalogue is none %}
-  <p><a class="button primary" href="/web/games?{{ {'q': q, 'platform': platform, 'branch': branch, 'all': '1' if show_all else '', 'live': 1}|urlencode }}">{{ _("Search VÖBB for '{q}'", q=q) }}</a>
-    <span class="muted small">{{ _("one catalogue search for console games, about 3-9 requests") }}</span></p>
-  {% endif %}
+  <p class="empty sheet">{{ _("No game in the index matches '{q}'.", q=q) }}</p>
   {% elif index.branches %}
-  <p class="empty">{{ _("No games on the shelf right now.") if not show_all else _("Nothing found.") }}</p>
+  <p class="empty sheet">{{ _("No games on the shelf right now.") if not show_all else _("Nothing found.") }}</p>
   {% else %}
-  <p class="empty">{{ _("The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).") }}</p>
+  <p class="empty sheet">{{ _("The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).") }}</p>
   {% endif %}
-</section>
 
-{% if catalogue is not none %}
-<section class="card">
-  <h2>{{ _("At VÖBB") }} <span class="count">{{ catalogue|length }}</span></h2>
-  {% if not catalogue %}<p class="empty">{{ _("Nothing found.") }}</p>{% else %}
-  <div class="table-wrap"><table class="cards">
-    {% for h in catalogue %}
-    <tr>
-      <td class="main"><a href="/web/item/{{ h.item_id }}">{{ h.title }}</a>{% if h.platform %} <span class="muted">· {{ h.platform }}</span>{% endif %}
-        {% if h.copies %}<ul class="facts places">{% for c in h.copies %}
-          <li class="{{ 'ok' if c.available else 'muted' }}">{{ icon("library") }}<span>{{ c.short }}{% if c.location %} · {{ c.location }}{% endif %}{% if c.shelf_mark %} <span class="shelf">{{ c.shelf_mark }}</span>{% endif %} · {{ _("on the shelf") if c.available else _("lent") }}</span></li>
-        {% endfor %}</ul>
-        {% else %}<br><span class="{{ 'ok' if h.available else 'muted' }}">{{ h.availability }}</span> · <a href="/web/item/{{ h.item_id }}">{{ _("where?") }}</a>{% endif %}</td>
-      <td class="action">{% if people and h.item_id %}<form class="inline wish" method="post" action="/web/wishlist">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="item_id" value="{{ h.item_id }}"><input type="hidden" name="title" value="{{ h.title }}">
-          <input type="hidden" name="account" value="{{ who }}">
-          {% if h.item_id in wished %}<button class="wished" disabled>♥</button>{% else %}<button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>{% endif %}
-        </form>{% endif %}</td>
-    </tr>
-    {% endfor %}
-  </table></div>
-  <p class="muted small">{{ _("Libraries are shown for the first hits; open a game for the others.") }}</p>
+  {% if q and catalogue is none %}
+  <div class="gm-missing">
+    {{ icon("globe", 20) }}
+    <div class="grow"><b>{{ _("Missing a game?") }}</b>
+      <p class="muted">{{ _("The index only covers the libraries in it. One live catalogue search covers all of VÖBB.") }}</p></div>
+    <a class="button soft" href="/web/games?{{ {'q': q, 'platform': platform, 'branch': branch, 'all': '1' if show_all else '', 'live': 1}|urlencode }}"
+       title="{{ _('one catalogue search for console games, about 3-9 requests') }}">{{ icon("search", 15) }} {{ _("Search VÖBB for '{q}'", q=q) }}</a>
+  </div>
   {% endif %}
-</section>
-{% endif %}
 
-<section class="card">
-  <h2>{{ _("Libraries in the index") }}</h2>
+  {% if catalogue is not none %}
+  <section class="sheet flush">
+    <div class="sheet-head"><span class="sec-label">{{ _("At VÖBB") }} · {{ catalogue|length }}</span></div>
+    {% if not catalogue %}<p class="empty">{{ _("Nothing found.") }}</p>{% else %}
+    <ul class="rows">
+      {% for h in catalogue %}
+      <li class="gm-hit">
+        <div class="t">
+          <a class="title" href="/web/item/{{ h.item_id }}">{{ icon("console") }}<span>{{ h.title }}</span></a>
+          {% if h.copies %}<ul class="gm-places">{% for c in h.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available) }}{% endfor %}</ul>
+          {% else %}<span class="sub">{% if h.platform %}{{ h.platform }} · {% endif %}<span class="{{ 'ok' if h.available else '' }}">{{ h.availability }}</span> · <a href="/web/item/{{ h.item_id }}">{{ _("where?") }}</a></span>{% endif %}
+        </div>
+        {% if h.item_id %}{{ wish(h.item_id, h.title, h.item_id in wished) }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="muted small gm-note">{{ _("Libraries are shown for the first hits; open a game for the others.") }}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<aside class="gm-aside sheet">
+  <h2 class="sec-label">{{ _("Libraries in the index") }}</h2>
   {% if index.branches %}
-  <ul class="game-branches">
+  <ul class="gm-libs">
     {% for b in index.branches %}
-    <li>{{ b.branch|branch }} · <span class="muted">{% if b.scanned_at %}{{ _("scanned {when}", when=b.ago) }}{% else %}{{ _("not scanned yet") }}{% endif %}{% if b.error %} · <span class="warn">{{ b.error }}</span>{% endif %}</span>
-      <form class="inline" method="post" action="/web/games/refresh">
+    <li>
+      <div class="grow"><b title="{{ b.branch }}">{{ b.short }}</b>
+        <span class="muted">{% if b.scanned_at %}{{ _("scanned {when}", when=b.ago) }}{% else %}{{ _("not scanned yet") }}{% endif %}{% if b.error %} · <span class="warn">{{ b.error }}</span>{% endif %}</span></div>
+      <span class="muted">{{ ngettext("{n} game", "{n} games", b.games) }}</span>
+      <form method="post" action="/web/games/refresh">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ b.branch }}">
-        <button class="small" title="{{ _('At most once a day per library') }}">{{ icon("renew") }} {{ _("Rescan") }}</button>
+        <button class="ghost icon-only" title="{{ _('Rescan') }} · {{ _('At most once a day per library') }}" aria-label="{{ _('Rescan') }}">{{ icon("renew", 16) }}</button>
       </form>
     </li>
     {% endfor %}
   </ul>
   {% else %}<p class="muted">{{ _("None yet.") }}</p>{% endif %}
-  <p class="muted small">{{ _("Your preferred libraries are scanned weekly. A Switch, Switch OLED or Lite plays Switch games only; Switch 2 titles are listed when VOEBB_GAME_PLATFORMS includes switch2.") }}</p>
-</section>
+  {% if watching %}
+  <h2 class="sec-label">{{ _("Watching") }} · {{ watching|length }}</h2>
+  <ul class="gm-watch">
+    {% for e, g in watching %}
+    <li><a href="/web/item/{{ g.item_id }}">{{ g.title }}</a>
+      {% if g.available_at %}<span class="ok">{{ _("On the shelf at: {branches}", branches=g.available_at|map('branch_short')|join(', ')) }}</span>
+      {% else %}<span class="muted">{{ _("lent") }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="muted small gm-note">{{ _("Your preferred libraries are scanned weekly. A Switch, Switch OLED or Lite plays Switch games only; Switch 2 titles are listed when VOEBB_GAME_PLATFORMS includes switch2.") }}</p>
+</aside>
+</div>
 {% endblock %}

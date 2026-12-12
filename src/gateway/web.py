@@ -67,7 +67,7 @@ from .places import (
     site_key,
     site_of,
 )
-from .readlog import ReadLog, mark_key
+from .readlog import ReadLog, borrowed_before, is_game, mark_key
 from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
@@ -89,7 +89,14 @@ TEMPLATES.env.filters["datestamp"] = lambda ts: (
     datetime.fromtimestamp(ts).strftime("%d.%m.%Y") if ts else ""
 )
 TEMPLATES.env.filters["ddmm"] = lambda d: d.strftime("%d.%m.") if d else ""
+TEMPLATES.env.filters["ddts"] = lambda ts: (
+    datetime.fromtimestamp(ts).strftime("%d.%m.") if ts else ""
+)
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
+# a console game's platform label from its title ("… [Nintendo Switch]"), else ""
+TEMPLATES.env.globals["platform_of"] = lambda title: (
+    platform_label(code) if (code := split_platform(title or "")[1]) else ""
+)
 TEMPLATES.env.globals.update(
     _=_,
     ngettext=ngettext,
@@ -392,8 +399,13 @@ def _start(coro: Awaitable[Any]) -> None:
 
 
 async def _readlog(service: VoebbService) -> ReadLog:
-    """Loan history + read marks of everyone (no VÖBB request). History rows from before
-    v5 get their ISBN / record id from the cover cache once."""
+    """Loan history + read marks of everyone (no VÖBB request)."""
+    return ReadLog(await _history(service), await service.store.read_marks())
+
+
+async def _history(service: VoebbService) -> list[dict[str, Any]]:
+    """Everyone's loan history (no VÖBB request). Rows from before v5 get their ISBN /
+    record id from the cover cache once."""
     store = service.store
     history = await store.history_all()
     for row in history:
@@ -404,7 +416,7 @@ async def _readlog(service: VoebbService) -> ReadLog:
             if isbn or item_id:
                 await store.history_link(row["key"], isbn, item_id)
                 row["isbn"], row["item_id"] = isbn, item_id
-    return ReadLog(history, await store.read_marks())
+    return history
 
 
 async def _mark_read(service: VoebbService, reader: str, marked_by: str = "", **book: str) -> int:
@@ -725,6 +737,63 @@ async def _wish_formats(
             continue  # a book with no other versions known: nothing to say
         out[e.item_id] = {"media": media, "print": printed, "others": others}
     return out
+
+
+# wishlist status filters (chips) -> the row statuses they show
+WISH_FILTERS = {"shelf": ("shelf",), "magazin": ("magazin",), "lent": ("lent", "nothere")}
+WISH_PLACES = 2  # shelf marks shown per wish; the rest is "+N"
+
+
+def _wish_row(
+    service: VoebbService, e: WishlistEntry, item: Any, preferred: list[str]
+) -> dict[str, Any]:
+    """One wish for the list / cards: status stamp, where it stands (shelf mark + library,
+    preferred libraries first), when it comes back, the Magazin copy to order, the cover.
+    From the wish and a cached item page only - no request."""
+    places: list[dict[str, str]] = []  # {mark, branch}
+    back = None
+    magazin = service.magazin_copy(item) if item else None
+    if e.pending:
+        status = "pending"
+    elif e.available is None:
+        status = "unchecked"
+    elif e.available:
+        status = "shelf"
+        if item:
+            here = [c for c in item.copies if c.available and c.branch in e.available_branches]
+            open_ = [c for c in here if not is_magazin(c)]
+            if not open_ and here:
+                status = "magazin"
+            order = split_available([c.branch for c in open_ or here], preferred)
+            rank = {b: i for i, b in enumerate(order.mine + order.other)}
+            for c in sorted(open_ or here, key=lambda c: rank.get(c.branch, 99)):
+                places.append({"mark": c.shelf_mark, "branch": c.branch})
+        else:
+            split = split_available(e.available_branches, preferred)
+            places = [{"mark": "", "branch": b} for b in split.mine + split.other]
+    else:
+        # on a shelf, but not at the wish's libraries / lent everywhere
+        status = "nothere" if item and any(c.available for c in item.copies) else "lent"
+        if item and status == "lent":
+            dates = [c.due_date for c in item.copies if c.due_date]
+            back = min(dates) if dates else None
+    cover = e.pending_isbn or (item.isbn if item and item.isbn else "")
+    title, code = split_platform(e.title or (item.title if item else ""))
+    code = code or (split_platform(item.title)[1] if item else "")
+    return {
+        "title": title or e.pending_isbn or e.item_id,
+        # console games: the system badge (the record's title says "[Nintendo Switch]")
+        "platform": platform_label(code) if code else "",
+        "entry": e,
+        "status": status,
+        "places": places[:WISH_PLACES],
+        "more": max(0, len(places) - WISH_PLACES),
+        "back": back,
+        "magazin": magazin,
+        "cover": cover,
+        "media": item.media_type if item else "",
+        "ago": _ago(e.last_checked_at) if e.last_checked_at else "",
+    }
 
 
 GAME_ITEM_CHECKS = 3  # live game search: item pages opened to show where hits stand
@@ -1736,35 +1805,48 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.get("/wishlist", response_class=HTMLResponse)
     @friendly
-    async def wishlist(request: Request, user: User, service: Service, view: str = "") -> Response:
+    async def wishlist(
+        request: Request,
+        user: User,
+        service: Service,
+        view: str = "",
+        reader: str = "",
+        status: str = "",
+    ) -> Response:
+        """Everyone's wishes, grouped by reader; filters by reader and status. 0 requests
+        (cached item pages only)."""
         if view in ("list", "cards"):
             request.session["wishlist_view"] = view  # remembered for this browser session
         view = request.session.get("wishlist_view", "list")
+        reader = reader if reader in service.readers_by_id else ""
+        status = status if status in WISH_FILTERS else ""
         entries = await service.wishlist("all")
-        by_person = [
-            (r.id, r.name, [e for e in entries if e.account == r.id]) for r in service.readers
-        ]
-        preferred = {r.id: service.reader_branches(r.id) for r in service.readers}
-        covers = {}  # item_id -> ISBN: the placeholder's, or a cached item page's (no request)
-        for e in entries if view == "cards" else []:
-            if e.pending_isbn:
-                covers[e.item_id] = e.pending_isbn
-            elif not e.pending and (item := await service.peek_item(e.item_id)) and item.isbn:
-                covers[e.item_id] = item.isbn
-        magazin = {}  # item_id -> an available Magazin copy (cached item pages, no request)
+        formats = await _wish_formats(_discovery(request), entries)
+        rows = []
         for e in entries:
             item = None if e.pending else await service.peek_item(e.item_id)
-            if item and (copy := service.magazin_copy(item)):
-                magazin[e.item_id] = copy
+            rows.append(_wish_row(service, e, item, service.reader_branches(e.account)))
+        mine = [r for r in rows if not reader or r["entry"].account == reader]
+        counts = {f: sum(r["status"] in WISH_FILTERS[f] for r in mine) for f in WISH_FILTERS}
+        shown = [r for r in mine if not status or r["status"] in WISH_FILTERS[status]]
+        by_person = [
+            (r.id, r.name, [row for row in shown if row["entry"].account == r.id])
+            for r in service.readers
+        ]
+        checked = [e.last_checked_at for e in entries if e.last_checked_at]
         return render(
             request,
             "wishlist.html",
-            magazin=magazin,
             by_person=by_person,
-            preferred=preferred,
+            rows=shown,
+            total=len(entries),
+            counts=counts,
+            reader=reader,
+            filter=status,
             view=view,
-            covers=covers,
-            formats=await _wish_formats(_discovery(request), entries),
+            formats=formats,
+            last_check=_ago(max(checked)) if checked else "",
+            n_readers=len({e.account for e in entries}),
         )
 
     @router.post("/wishlist/editions", dependencies=[CSRF])
@@ -2049,12 +2131,16 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         catalogue: list[dict[str, Any]] | None = None
         if live and len(q) >= 2 and not titles:
             catalogue = await _live_games(service, q)
+        everything = await games.list_games(platform)  # header counts, "Watching" (0 requests)
         if branch:  # the branch list in the header always shows every indexed library
-            index["branches"] = (await games.list_games(platform))["branches"]
+            index["branches"] = everything["branches"]
         for b in index["branches"]:
             b["ago"] = _ago(b["scanned_ts"]) if b.get("scanned_ts") else ""
         who = _who(request, service)
-        wished = {e.item_id for e in await service.wishlist(who)}
+        wishes = await service.wishlist(who)
+        wished = {e.item_id for e in wishes}
+        by_id = {g["item_id"]: g for g in everything["games"]}
+        watching = [(e, by_id[e.item_id]) for e in wishes if e.item_id in by_id]
         configured = list(service.settings.game_platforms)
         platforms = [(c, platform_label(c)) for c in configured]
         shown = [platform] if platform else configured
@@ -2068,6 +2154,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             platform_names=", ".join(platform_label(c) for c in shown),
             show_all=show_all,
             wished=wished,
+            watching=watching,
+            n_games=len(everything["games"]),
+            n_shelf=sum(bool(g["available_at"]) for g in everything["games"]),
             titles=titles,
             q=q,
             catalogue=catalogue,
@@ -2205,16 +2294,23 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     async def reading(request: Request, user: User, service: Service, reader: str = "") -> Response:
         """Returned loans waiting for "who read it?", and what each reader read."""
         shown = service.resolve_reader(reader) if reader else _who(request, service)
-        pending = await service.store.returned_pending()
-        for row in pending:
+        pending = []
+        for row in await service.store.returned_pending():
+            if is_game(row.get("media_type", "")):  # played, not read: never asked about
+                await service.store.history_review(row["account"], row["key"], "skip")
+                continue
+            pending.append(row)
             readers = service.card_readers(row["account"])
             row["readers"] = readers or [_who(request, service)]
+        cards = service.readers_by_id[shown].cards if shown in service.readers_by_id else []
         return render(
             request,
             "reading.html",
             pending=pending,
             shown=shown,
             marks=await service.store.read_marks(shown),
+            borrowed=borrowed_before(await _history(service), cards),
+            several_cards=len(cards) > 1,
         )
 
     @router.post("/returned", dependencies=[CSRF])

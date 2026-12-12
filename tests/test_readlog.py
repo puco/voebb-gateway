@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from gateway.readlog import BORROWED, MARKED, NOW, ReadLog, mark_key
+from gateway.readlog import BORROWED, MARKED, NOW, ReadLog, borrowed_before, is_game, mark_key
 from gateway.store import Store
 
 
@@ -105,3 +105,27 @@ async def test_store_upgrades_v4_history_and_keeps_marks(tmp_path):
         assert await store.read_unmark("anna", "k") and await store.read_marks() == []
     finally:
         await store.close()
+
+
+def test_borrowed_before_is_per_card_newest_first_one_row_per_book():
+    rows = [
+        history(title="Momo", author="Michael Ende", isbn="9783522202107", returned_at=10.0),
+        history(title="Momo", author="Michael Ende", isbn="9783522202107", returned_at=50.0),
+        history(title="Tschick", author="Wolfgang Herrndorf", returned_at=30.0),
+        history(title="Still here", returned_at=None),  # on the card now
+        history(account="ben", title="Die kleine Hexe", returned_at=40.0),
+        history(title="Mario Kart 8", media_type="Konsolenspiel", returned_at=60.0),  # played
+    ]
+    got = borrowed_before(rows, ["anna"])
+    assert [(r["title"], r["returned_at"]) for r in got] == [("Momo", 50.0), ("Tschick", 30.0)]
+    assert [r["title"] for r in borrowed_before(rows, ["anna", "ben"], limit=2)] == [
+        "Momo",
+        "Die kleine Hexe",
+    ]
+    assert borrowed_before(rows, []) == []
+
+
+def test_games_are_not_read():
+    assert is_game("Konsolenspiel") and is_game("Konventionelles Spiel")
+    assert not is_game("Buch") and not is_game("") and not is_game("DVD")
+    assert not is_game("CD (Hörspiel)")
