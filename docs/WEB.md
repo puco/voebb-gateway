@@ -308,6 +308,26 @@ Tables turn into cards below 640 px (cover left, details stacked), the header me
 bottom tab bar (see [Mobile](#mobile)), buttons and inputs get finger-sized. Checked with
 headless Chrome at 390 px width.
 
+## App on the home screen and offline
+
+The web app is installable (PWA): `GET /web/manifest.webmanifest` (name VÖBB, start `/web/`,
+standalone, icons in `static/icon-*.png`) and a service worker `GET /web/sw.js` (scope `/web/`,
+`Service-Worker-Allowed: /web/`, `no-cache`). Installing and the service worker need HTTPS (or
+localhost).
+
+- **Pages** (`/web/*` navigations): network first, but after 4 s without an answer the last copy
+  saved on this device is shown (the library Wi-Fi is slow) - a late answer still refreshes the
+  copy. The last 60 pages are kept. A saved copy carries `<body data-offline-at>`; `offline.js`
+  then shows the banner "Offline - as of 14:02". Pages never opened online get `/web/offline`.
+- **Covers and static files**: cache first (400 entries).
+- **Never saved**: POSTs, login/logout/auth, language switch, JSON, `/api`, `/mcp`.
+- **Bag ticks without a connection** (Trip): `voebbOffline.postBag()` queues them in
+  `localStorage` (newest tick per item wins), the page shows them as done, a reload re-applies
+  them (`voebbOffline.pendingBag(branch)`), and they are sent when the browser is online again
+  (`put=in|out` is idempotent; refused ones, e.g. an expired session, are dropped). The bag
+  counter catches up after sending. Everything else is read-only offline.
+- **Logout** deletes every saved copy and the queue on that device.
+
 ## No login on the home network (`VOEBB_WEB_NO_LOGIN`)
 
 For a kitchen tablet or local development: requests to the LAN address skip the login and

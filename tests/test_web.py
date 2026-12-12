@@ -1039,3 +1039,28 @@ def test_version_in_footer_and_on_status(web):
     label = build_info()["label"]
     assert label in web.get("/web/").text
     assert "Version" in web.get("/web/status").text
+
+
+def test_pwa_service_worker_manifest_and_offline_page(web):
+    r = web.get("/web/sw.js")  # no login: the browser fetches it on its own
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    assert r.headers["service-worker-allowed"] == "/web/"
+    assert "networkFirst" in r.text
+    m = web.get("/web/manifest.webmanifest")
+    assert m.headers["content-type"].startswith("application/manifest+json")
+    manifest = m.json()
+    assert manifest["start_url"] == "/web/" and manifest["display"] == "standalone"
+    assert {i["sizes"] for i in manifest["icons"]} == {"192x192", "512x512"}
+    for icon in manifest["icons"]:
+        assert web.get(icon["src"]).content.startswith(b"\x89PNG")
+    assert "no copy of it on this device" in web.get("/web/offline").text
+    login(web)
+    page = web.get("/web/").text
+    assert 'rel="manifest"' in page and "/web/static/offline.js" in page
+    assert 'id="offline-banner"' in page and "data-offline=" in page
+
+
+def test_logout_clears_the_offline_copies(web):
+    login(web)
+    r = web.post("/web/logout", data={"csrf": csrf(web)})
+    assert 'id="clear-offline"' in r.text
