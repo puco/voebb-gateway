@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_icons.html" import media_icon %}
 {% block title %}{{ _("Series") }}{% endblock %}
 {% block content %}
+<style>.editions a { white-space:nowrap; } .editions svg { width:14px; height:14px; vertical-align:-2px; }</style>
 <section class="card search">
 <form class="row" method="get" action="/web/series">
   <input name="name" value="{{ name }}" placeholder="{{ _('Series, e.g. Die drei !!!') }}" style="flex:2; min-width:12rem" required>
@@ -32,7 +34,10 @@
         {%- elif v.status == "elsewhere" %}{{ _("only at other libraries:") }} {% for b in v.branches[:4] %}{{ b|branch }}{{ ', ' if not loop.last }}{% endfor %}{% if v.branches|length > 4 %} +{{ v.branches|length - 4 }}{% endif %}
         {%- elif v.status == "all_lent" %}{{ _("all copies lent") }}{% if v.earliest_due %} · {{ _("back from {date}", date=v.earliest_due.strftime('%d.%m.')) }}{% endif %}
         {%- elif v.status == "not_in_voebb" %}{{ _("not in VÖBB") }}
-        {%- else %}<span class="muted">{{ _("not checked yet") }}</span>{% endif %}</span></td>
+        {%- else %}<span class="muted">{{ _("not checked yet") }}</span>{% endif %}</span>
+        {% set others = v.editions|rejectattr('item_id', 'equalto', v.item_id)|list %}
+        {% if others %}<br><span class="editions small muted">{{ _("Also at VÖBB:") }}
+          {% for o in others %}<a href="/web/item/{{ o.item_id }}" title="{{ o.title }}" class="{{ 'ok' if o.available }}">{{ media_icon(o.media_type) }} {{ o.media_type or _("Book") }}{% if o.available %} ✓{% endif %}</a>{{ ',' if not loop.last }}{% endfor %}</span>{% endif %}</td>
       <td class="action">{% if v.status != "on_loan" %}
         {% if v.item_id %}<form class="inline" method="post" action="/web/wishlist">
           <input type="hidden" name="item_id" value="{{ v.item_id }}">

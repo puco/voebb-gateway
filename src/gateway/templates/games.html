@@ -3,10 +3,13 @@
 {% block title %}{{ _("Games") }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
+<style>.games-filter input[type=search] { min-width:10rem; flex:1; } .facts.places li span { white-space:normal; } .facts.places .shelf { font-size:.8em; }</style>
 <section class="card">
   <div class="row games-head">
     <h2>{{ _("Console games") }}</h2>
-    <form class="row inline" method="get" action="/web/games">
+    <form class="row inline games-filter" method="get" action="/web/games">
+      <input type="search" name="q" value="{{ q }}" placeholder="{{ _('Search games') }}" aria-label="{{ _('Search games') }}">
+      {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
       {% if index.branches|length > 1 %}
       <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
         <option value="">{{ _("all my libraries") }}</option>
@@ -17,18 +20,18 @@
         <option value="">{{ _("my consoles") }}</option>
         {% for code, label in platforms %}<option value="{{ code }}" {{ 'selected' if code == platform }}>{{ label }}</option>{% endfor %}
       </select>{% endif %}
+      <button>{{ _("Search") }}</button>
       <nav class="views" aria-label="{{ _('Show') }}">
-        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'all': ''}|urlencode }}" class="{{ 'on' if not show_all }}">{{ _("On the shelf") }}</a>
-        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'all': '1'}|urlencode }}" class="{{ 'on' if show_all }}">{{ _("All") }}</a>
+        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'q': q, 'all': ''}|urlencode }}" class="{{ 'on' if not show_all }}">{{ _("On the shelf") }}</a>
+        <a href="/web/games?{{ {'branch': branch, 'platform': platform, 'q': q, 'all': '1'}|urlencode }}" class="{{ 'on' if show_all }}">{{ _("All") }}</a>
       </nav>
-      <noscript><button>{{ _("Show") }}</button></noscript>
     </form>
   </div>
-  <p class="muted">{{ ngettext("{n} game", "{n} games", index.games|length) }} · {{ platform_names }}
+  <p class="muted">{{ ngettext("{n} game", "{n} games", titles|length) }} · {{ platform_names }}
     · {{ _("Games are lent for 4 weeks at the service desk.") }}</p>
-  {% if index.games %}
+  {% if titles %}
   <div class="loan-grid game-grid">
-    {% for g in index.games %}
+    {% for g in titles %}
     {% set here_av = g.available_at|length > 0 %}
     <article class="loan game {{ 'is-off' if not here_av }}">
       <div class="cover-wrap">
@@ -39,9 +42,15 @@
       <div class="body">
         <b><a href="/web/item/{{ g.item_id }}">{{ g.title }}</a></b>
         {% if g.year %}<span class="muted small">{{ g.year }}</span>{% endif %}
-        <ul class="facts">
-          {% for b in g.branches %}
-          <li class="{{ 'ok' if b.available else 'muted' }}">{{ icon("library") }}<span>{{ b.short }} · {% if b.available %}{{ _("on the shelf") }}{% elif b.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
+        <ul class="facts places">
+          {% for b in g.places %}
+          {% if b.copies %}
+          {% for c in b.copies %}
+          <li class="{{ 'ok' if c.available else 'muted' }}">{{ icon("library") }}<span>{{ c.short }}{% if c.location %} · {{ c.location }}{% endif %}{% if c.shelf_mark %} <span class="shelf">{{ c.shelf_mark }}</span>{% endif %} · {% if c.available %}{{ _("on the shelf") }}{% elif c.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
+          {% endfor %}
+          {% else %}
+          <li class="{{ 'ok' if b.available else 'muted' }}">{{ icon("library") }}<span>{% if g.item_ids|length > 1 %}<a href="/web/item/{{ b.item_id }}">{{ b.short }}</a>{% else %}{{ b.short }}{% endif %} · {% if b.available %}{{ _("on the shelf") }}{% elif b.available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span></li>
+          {% endif %}
           {% endfor %}
         </ul>
         {% if people %}
@@ -49,19 +58,51 @@
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
           <input type="hidden" name="item_id" value="{{ g.item_id }}"><input type="hidden" name="title" value="{{ g.title }}">
           <input type="hidden" name="account" value="{{ who }}">
-          {% if g.item_id in wished %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥ {{ _("Watching") }}</button>
+          {% if g.item_ids|select('in', wished)|list %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥ {{ _("Watching") }}</button>
           {% else %}<button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>{% endif %}
         </form>{% endif %}
       </div>
     </article>
     {% endfor %}
   </div>
+  {% elif q %}
+  <p class="empty">{{ _("No game in the index matches '{q}'.", q=q) }}</p>
+  {% if catalogue is none %}
+  <p><a class="button primary" href="/web/games?{{ {'q': q, 'platform': platform, 'branch': branch, 'all': '1' if show_all else '', 'live': 1}|urlencode }}">{{ _("Search VÖBB for '{q}'", q=q) }}</a>
+    <span class="muted small">{{ _("one catalogue search for console games, about 3-9 requests") }}</span></p>
+  {% endif %}
   {% elif index.branches %}
   <p class="empty">{{ _("No games on the shelf right now.") if not show_all else _("Nothing found.") }}</p>
   {% else %}
   <p class="empty">{{ _("The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).") }}</p>
   {% endif %}
 </section>
+
+{% if catalogue is not none %}
+<section class="card">
+  <h2>{{ _("At VÖBB") }} <span class="count">{{ catalogue|length }}</span></h2>
+  {% if not catalogue %}<p class="empty">{{ _("Nothing found.") }}</p>{% else %}
+  <div class="table-wrap"><table class="cards">
+    {% for h in catalogue %}
+    <tr>
+      <td class="main"><a href="/web/item/{{ h.item_id }}">{{ h.title }}</a>{% if h.platform %} <span class="muted">· {{ h.platform }}</span>{% endif %}
+        {% if h.copies %}<ul class="facts places">{% for c in h.copies %}
+          <li class="{{ 'ok' if c.available else 'muted' }}">{{ icon("library") }}<span>{{ c.short }}{% if c.location %} · {{ c.location }}{% endif %}{% if c.shelf_mark %} <span class="shelf">{{ c.shelf_mark }}</span>{% endif %} · {{ _("on the shelf") if c.available else _("lent") }}</span></li>
+        {% endfor %}</ul>
+        {% else %}<br><span class="{{ 'ok' if h.available else 'muted' }}">{{ h.availability }}</span> · <a href="/web/item/{{ h.item_id }}">{{ _("where?") }}</a>{% endif %}</td>
+      <td class="action">{% if people and h.item_id %}<form class="inline wish" method="post" action="/web/wishlist">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+          <input type="hidden" name="item_id" value="{{ h.item_id }}"><input type="hidden" name="title" value="{{ h.title }}">
+          <input type="hidden" name="account" value="{{ who }}">
+          {% if h.item_id in wished %}<button class="wished" disabled>♥</button>{% else %}<button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>{% endif %}
+        </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted small">{{ _("Libraries are shown for the first hits; open a game for the others.") }}</p>
+  {% endif %}
+</section>
+{% endif %}
 
 <section class="card">
   <h2>{{ _("Libraries in the index") }}</h2>

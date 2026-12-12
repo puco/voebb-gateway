@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
 {% from "_read.html" import read_note, read_toggle with context %}
+{% from "_icons.html" import media_icon %}
 {% block title %}{{ book.title }}{% endblock %}
 {% block content %}
+<style>.editions { margin-top:.25rem; } .editions a { white-space:nowrap; } .editions svg, table.versions td svg { width:14px; height:14px; vertical-align:-2px; } .editions form { display:inline; } table.versions tr.group th { padding-top:.8rem; text-transform:none; font-size:.85rem; }</style>
 {% if people|length > 1 %}<div class="bar">{% include "_who.html" %}</div>{% endif %}
 <section class="card book-head">
   {% if book.isbn %}<img src="/web/cover/{{ book.isbn }}" alt="" width="110">{% endif %}
@@ -43,13 +45,23 @@
     <p class="{{ 'ok' if at_mine or (voebb.available_now and not known) else 'warn' if known and voebb.available_now else 'muted' }}">
       {{ _("Available now at your libraries") if at_mine else _("Available only at other VÖBB libraries") if known and splits|selectattr('any')|list else _("Available now") if voebb.available_now else _("In the catalogue, nothing reported available") if voebb.available_now is false else _("In the catalogue") }}
       · {{ voebb.as_of|tx }}</p>
-    <div class="table-wrap"><table class="cards">
-      <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th></tr>
-      {% for r in voebb.matches %}
+    <div class="table-wrap"><table class="cards versions">
+      <tr><th>{{ _("Record") }}</th><th>{{ _("Year") }}</th><th>{{ _("Format") }}</th><th>{{ _("Availability") }}</th><th></th></tr>
+      {% for r in versions %}
+      {% if loop.first or is_print(r) != is_print(loop.previtem) %}
+      <tr class="group"><th colspan="5">{{ _("Books") if is_print(r) else _("Other formats") }}</th></tr>
+      {% endif %}
       <tr>
-        <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}{% if r.isbn %}{{ ' · ' if r.author }}ISBN {{ r.isbn }}{% endif %}</span></td>
-        <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
+        <td class="main">{{ media_icon(r.media_type) }} <a href="/web/item/{{ r.item_id }}">{{ r.title }}</a>{% if r.isbn and r.isbn == book.isbn %} <span class="ok">{{ _("this edition") }}</span>{% endif %}<br><span class="muted">{{ r.author }}{% if r.isbn %}{{ ' · ' if r.author }}ISBN {{ r.isbn }}{% endif %}</span></td>
+        <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ media_icon(r.media_type) }} {{ r.media_type }}</td>
         <td>{% if r.item_id in where_by_item %}{{ where(where_by_item[r.item_id]) }}{% else %}<span class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</span>{% endif %}</td>
+        <td class="action">{% if people and r.item_id %}<form class="inline wish" method="post" action="/web/wishlist">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+          <input type="hidden" name="item_id" value="{{ r.item_id }}"><input type="hidden" name="title" value="{{ book.title }}">
+          <input type="hidden" name="author" value="{{ book.authors[0] if book.authors else '' }}"><input type="hidden" name="account" value="{{ who }}">
+          {% if r.item_id in wished %}<button class="wished" disabled title="{{ _('On the wishlist') }}">♥</button>
+          {% else %}<button title="{{ _('Watch this version') }}" aria-label="{{ _('Watch this version') }}">♡</button>{% endif %}
+        </form>{% endif %}</td>
       </tr>
       {% endfor %}
     </table></div>

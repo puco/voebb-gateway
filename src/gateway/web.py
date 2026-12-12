@@ -44,14 +44,15 @@ from starlette.middleware.sessions import SessionMiddleware
 from books import ProviderError
 from books.models import nfc
 from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
+from voebb.parsers import split_platform
 
 from . import hours
 from .config import Settings, is_lan_ip
 from .covers import CoverService
 from .covers import _sniff as sniff_image
 from .directory import week_on
-from .discovery import DiscoveryService
-from .games import GamesService, platform_label
+from .discovery import DiscoveryService, is_print
+from .games import GamesService, group_titles, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .pickup import is_preferred, split_available
@@ -576,6 +577,75 @@ async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, s
         in_bag |= dict.fromkeys(await _trip_bag(service, branch), branch)
         staying |= set((await _trip_keep(service, branch))["keep"])
     return in_bag, staying
+
+
+async def _wish(service: VoebbService, account: str, item_id: str) -> WishlistEntry:
+    name = service.resolve_reader(account)
+    entry = next((e for e in await service.wishlist(name) if e.item_id == item_id), None)
+    if entry is None:
+        raise ValueError(_("Not on the wishlist."))
+    return entry
+
+
+async def _wish_formats(
+    discovery: DiscoveryService, entries: list[WishlistEntry]
+) -> dict[str, dict[str, Any]]:
+    """item_id -> {media, print, others}: the wish's format (from a cached item page) and
+    the work's other versions (cached when the wish was resolved). 0 requests."""
+    out: dict[str, dict[str, Any]] = {}
+    for e in entries:
+        if e.pending:
+            continue
+        known = await discovery.editions(e.item_id)
+        found = await discovery.record_media(e.item_id)
+        if found is None and known is None:
+            continue
+        mine = next((o for o in known or [] if o["item_id"] == e.item_id), None)
+        media, printed = (
+            found if found else (mine["media_type"], mine["print"]) if mine else ("", True)
+        )
+        others = None if known is None else [o for o in known if o["item_id"] != e.item_id]
+        if printed and not others:
+            continue  # a book with no other versions known: nothing to say
+        out[e.item_id] = {"media": media, "print": printed, "others": others}
+    return out
+
+
+GAME_ITEM_CHECKS = 3  # live game search: item pages opened to show where hits stand
+
+
+async def _live_games(service: VoebbService, q: str) -> list[dict[str, Any]]:
+    """One catalogue search for console games (cached) + up to GAME_ITEM_CHECKS item pages
+    (2 requests each, cached) for the copies per library."""
+    fetched = await service.search(q, [Format.CONSOLE_GAME], 20)
+    out = []
+    for i, r in enumerate(fetched.data):
+        title, platform = split_platform(r.title)
+        hit: dict[str, Any] = {
+            "item_id": r.item_id,
+            "title": title or r.title,
+            "platform": platform_label(platform) if platform else "",
+            "available": r.available,
+            "availability": r.availability,
+            "copies": None,
+        }
+        if i < GAME_ITEM_CHECKS and r.item_id:
+            try:
+                item = (await service.item(r.item_id)).data
+            except (TrafficLimited, VoebbError) as err:
+                log.info("game search: item %s not opened: %s", r.item_id, err)
+            else:
+                hit["copies"] = [
+                    {
+                        "short": short_name(c.branch),
+                        "location": c.location,
+                        "shelf_mark": c.shelf_mark,
+                        "available": c.available,
+                    }
+                    for c in sorted(item.copies, key=lambda c: (not c.available, c.branch))
+                ]
+        out.append(hit)
+    return out
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -1270,11 +1340,18 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             where[match.item_id] = split_available(
                 item.available_branches, preferred, _places(request).km
             )
+        who = _who(request, service)
         return render(
             request,
             "book.html",
             book=found.book,
             voebb=found.voebb,
+            # every VÖBB version of the work: printed books first, then CD, eBook, DVD ...
+            versions=sorted(
+                found.voebb.matches, key=lambda m: (not is_print(m), m.media_type.casefold())
+            ),
+            is_print=is_print,
+            wished={e.item_id for e in await service.wishlist(who)},
             where_by_item=where,
             readlog=await _readlog(service),
         )
@@ -1383,7 +1460,64 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             preferred=preferred,
             view=view,
             covers=covers,
+            formats=await _wish_formats(_discovery(request), entries),
         )
+
+    @router.post("/wishlist/editions", dependencies=[CSRF])
+    @friendly
+    async def wishlist_editions(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        item_id: Annotated[str, Form()],
+    ) -> Response:
+        """Look up the other VÖBB versions of a wish (one catalogue search, cached)."""
+        entry = await _wish(service, account, item_id)
+        found = await _discovery(request).find_editions(entry)
+        books = [o for o in found if o["print"] and o["item_id"] != item_id]
+        flash(
+            request,
+            ngettext("{n} printed edition found.", "{n} printed editions found.", len(books))
+            if books
+            else _("No printed edition at VÖBB."),
+            "ok" if books else "warn",
+        )
+        return RedirectResponse("/web/wishlist", 303)
+
+    @router.post("/wishlist/switch", dependencies=[CSRF])
+    @friendly
+    async def wishlist_switch(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        item_id: Annotated[str, Form()],
+        to: Annotated[str, Form()],
+    ) -> Response:
+        """Point a wish at another version of the same work (e.g. the book instead of the
+        audiobook CD), keeping the person, note and libraries. Only to a version found for
+        this wish - never an arbitrary record."""
+        entry = await _wish(service, account, item_id)
+        discovery = _discovery(request)
+        known = await discovery.editions(item_id) or []
+        if not any(o["item_id"] == to for o in known):
+            raise ValueError(_("That edition is not one of this wish's editions."))
+        store = service.store
+        await store.wishlist_add(
+            entry.account,
+            to,
+            title=entry.title,
+            author=entry.author,
+            note=entry.note,
+            branches=entry.branches,
+        )
+        await store.wishlist_remove(entry.account, item_id)
+        await store.cache_put(  # the new record knows the same editions
+            f"meta:editions:{to}", known, service.settings.ttl_metadata
+        )
+        flash(request, _("'{title}': now watching the book.", title=entry.title or to), "ok")
+        return RedirectResponse("/web/wishlist", 303)
 
     @router.post("/wishlist", dependencies=[CSRF])
     @friendly
@@ -1594,10 +1728,23 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         branch: str = "",
         platform: str = "",
         all: str = "",
+        q: str = "",
+        live: bool = False,
     ) -> Response:
+        """The games index (0 requests), filtered by library, platform, on the shelf and a
+        title search. Nothing found + "Search VÖBB" = one live catalogue search for console
+        games (cached) plus the item pages of the first hits (where they stand)."""
         games = _games(request)
         show_all = bool(all)
-        index = await games.list_games(platform, available_only=not show_all, branch=branch)
+        q = " ".join(q.split())[:80]
+        index = await games.list_games(
+            platform, available_only=not show_all, branch=branch, query=q
+        )
+        titles = group_titles(index["games"])
+        await games.add_copies(titles)
+        catalogue: list[dict[str, Any]] | None = None
+        if live and len(q) >= 2 and not titles:
+            catalogue = await _live_games(service, q)
         if branch:  # the branch list in the header always shows every indexed library
             index["branches"] = (await games.list_games(platform))["branches"]
         for b in index["branches"]:
@@ -1617,6 +1764,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             platform_names=", ".join(platform_label(c) for c in shown),
             show_all=show_all,
             wished=wished,
+            titles=titles,
+            q=q,
+            catalogue=catalogue,
             covers={g["ean"] for g in index["games"] if g["ean"] and games.has_cover(g["ean"])},
         )
 

@@ -19,6 +19,7 @@ import asyncio
 import logging
 import re
 import time
+import unicodedata
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -29,7 +30,7 @@ from voebb.parsers import split_platform
 from voebb.session import item_url
 
 from .places import _key, short_name
-from .service import ActionNotAllowed, VoebbService
+from .service import ITEM, ActionNotAllowed, VoebbService
 
 log = logging.getLogger(__name__)
 
@@ -106,6 +107,50 @@ def match_scopes(wanted: list[str], scopes: list[str]) -> list[str]:
 
 def platform_label(code: str) -> str:
     return PLATFORM_LABELS.get(code, code)
+
+
+def fold(text: str) -> str:
+    """Case- and accent-insensitive form for the title filter ('Pokémon' == 'pokemon')."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
+
+
+def in_scope(branch: str, scope: str) -> bool:
+    """Does a copy's branch ('ZLB: Amerika-Gedenkbibliothek') belong to a search scope
+    ('Zentral- und Landesbibliothek Berlin')? Same rules as the scope matching."""
+    return bool(match_scopes([branch], [scope]))
+
+
+def group_titles(games: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One entry per title + platform: VÖBB often has several records of the same game
+    (one per library or section). Each place keeps its record, so nothing is merged away."""
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for game in games:
+        key = (fold(game["title"]), game["platform"])
+        group = groups.setdefault(
+            key,
+            {
+                **{k: game[k] for k in ("title", "platform", "platform_label", "year", "ean")},
+                "item_id": game["item_id"],
+                "item_ids": [],
+                "places": [],
+                "available_at": [],
+            },
+        )
+        group["item_ids"].append(game["item_id"])
+        group["ean"] = group["ean"] or game["ean"]
+        for place in game["branches"]:
+            group["places"].append({**place, "item_id": game["item_id"], "copies": []})
+        group["available_at"] += [b for b in game["available_at"] if b not in group["available_at"]]
+        if game["available_at"] and not any(
+            p["available"] for p in group["places"] if p["item_id"] == group["item_id"]
+        ):
+            group["item_id"] = game["item_id"]  # link / wish the record that is on a shelf
+    out = list(groups.values())
+    for group in out:
+        group["places"].sort(key=lambda p: (not p["available"], p["short"].casefold()))
+    out.sort(key=lambda g: (not g["available_at"], g["title"].casefold()))
+    return out
 
 
 class GamesService:
@@ -277,10 +322,12 @@ class GamesService:
         *,
         available_only: bool = False,
         branch: str = "",
+        query: str = "",
     ) -> dict[str, Any]:
         """The index, one entry per title with its availability per branch. 0 requests.
 
-        ``platform``: '' = the configured platforms, 'all' = any, else one code."""
+        ``platform``: '' = the configured platforms, 'all' = any, else one code.
+        ``query``: only titles containing these words (case and accents ignored)."""
         if platform in ("", None):
             platforms: list[str] | None = list(self.settings.game_platforms)
         elif platform == "all":
@@ -325,6 +372,8 @@ class GamesService:
             if row["available"]:
                 game["available_at"].append(row["branch"])
         items = list(games.values())
+        if words := fold(query).split():
+            items = [g for g in items if all(w in fold(g["title"]) for w in words)]
         if available_only:
             items = [g for g in items if g["available_at"]]
         items.sort(key=lambda g: (not g["available_at"], g["title"].casefold()))
@@ -346,6 +395,34 @@ class GamesService:
             ],
             "as_of": _iso(min(finished)) if finished else None,
         }
+
+    async def add_copies(self, groups: list[dict[str, Any]]) -> None:
+        """Section and shelf mark per place from item pages already in the cache (old ones
+        too: where a game stands does not change). 0 requests; places without a cached
+        page keep an empty ``copies`` list."""
+        pages: dict[str, Any] = {}
+        for group in groups:
+            for place in group["places"]:
+                item_id = place["item_id"]
+                if item_id not in pages:
+                    entry = await self.store.cache_get(f"item:{item_id}")
+                    try:
+                        pages[item_id] = ITEM.validate_python(entry.value) if entry else None
+                    except ValueError:
+                        pages[item_id] = None
+                if (item := pages[item_id]) is None:
+                    continue
+                place["copies"] = [
+                    {
+                        "branch": c.branch,
+                        "short": short_name(c.branch),
+                        "location": c.location,
+                        "shelf_mark": c.shelf_mark,
+                        "available": c.available,
+                    }
+                    for c in item.copies
+                    if in_scope(c.branch, place["branch"])
+                ]
 
     # -------------------------------------------------------------- covers
 
