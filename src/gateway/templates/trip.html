@@ -1,358 +1,247 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Trip") }}{% endblock %}
+{% block title %}{{ _("Visit") }}{% endblock %}
 {% block main_class %}wide{% endblock %}
+{% block head %}<script src="/web/static/js/visit.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
 {% from "_hours.html" import day_hours %}
 {% from "_icons.html" import icon, media_icon %}
-{% from "_loan.html" import loan_card with context %}
-{% from "_read.html" import read_toggle with context %}
+{% from "_ui.html" import stamp, cover %}
+{% from "_loan.html" import due_class, ddmm with context %}
 {% set many = people|length > 1 %}
 
 {% if not branch %}
 {# ---- where to? ---- #}
-<section class="card">
-  <h2>{{ _("Trip to the library") }}</h2>
-  <p class="muted">{{ _("Pick the library you are going to: what to return there, which wishlist titles are on its shelves, and what is waiting for pickup.") }}</p>
-  {% if choices %}
-  <div class="trip-choices">
-    {% for site, b, n in choices %}
-    <a class="trip-choice" href="/web/trip?{{ {'branch': b}|urlencode }}">
-      <span>{{ site if site != b else b|branch }}</span>
-      <span class="muted">{{ ngettext("{n} loan", "{n} loans", n) if n else _("favourite") }}</span>
-    </a>
-    {% endfor %}
-  </div>
-  {% else %}<p class="empty">{{ _("No loans and no favourite libraries yet.") }}</p>{% endif %}
-  <p class="muted small"><a href="/web/libraries">{{ _("All libraries by distance") }}</a></p>
-</section>
+<header class="page-head visit-choose">
+  <h1>{{ _("Visit a library") }}</h1>
+  <p class="sub">{{ _("Pick the library you are going to: what to return there, which wishlist titles are on its shelves, and what is waiting for pickup.") }}</p>
+</header>
+{% if choices %}
+<div class="site-grid">
+  {% for c in choices %}
+  <a class="sheet site-card" href="/web/trip?{{ {'branch': c.branch}|urlencode }}">
+    <span class="site-name">{{ icon("library", 20, "lib") }}<b>{{ c.site if c.site != c.branch else short(c.branch) }}</b>{% if is_fav(c.branch) %}{{ icon("star", 16, "fav") }}{% endif %}{{ icon("chevron-right", 18, "chev") }}</span>
+    {% if c.open_state %}<span class="open-line {{ 'ok' if c.open_now else 'bad' }}"><span class="dot {{ 'ok' if c.open_now else 'bad' }}"></span>{{ c.open_state }}{% if c.week and c.week.days[weekday] %} · {{ _("Today") }} {{ day_hours(c.week, c.staffed, weekday) }}{% endif %}</span>{% endif %}
+    <span class="chips">
+      {% if c.n %}<span class="chip">{{ icon("undo-2", 13) }} {{ ngettext("{n} to return", "{n} to return", c.n) }}</span>{% endif %}
+      {% if c.shelf %}<span class="chip">{{ icon("search", 13) }} {{ ngettext("{n} wish on the shelf", "{n} wishes on the shelf", c.shelf) }}</span>{% endif %}
+      {% if c.overdue %}<span class="chip tone-bad">{{ icon("triangle-alert", 13) }} {{ ngettext("{n} overdue", "{n} overdue", c.overdue) }}</span>{% endif %}
+    </span>
+    <span class="muted small foot">{% if c.service %}{{ c.service }}{% endif %}{% if not c.n %}{{ ' · ' if c.service }}{{ _("Nothing borrowed here · return fee {fee} per item from other libraries", fee=fee|money) }}{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}<div class="sheet"><p class="empty">{{ _("No loans and no favourite libraries yet.") }}</p></div>{% endif %}
+<a class="sheet all-libs" href="/web/libraries">{{ icon("map", 18) }}<span class="t"><b>{{ _("All libraries by distance") }}</b><span class="muted small">{{ _("Opening hours, service desk times and the way there") }}</span></span><span class="show">{{ _("Show") }}</span></a>
+<p class="notice small">{{ icon("info", 14) }} {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
 
 {% else %}
 {# ---- the visit: Return (bag) / Find (wishlist on the shelf) / Pick up ---- #}
-<section class="card trip-head">
-  <div class="row">
-    <h2>{{ _("Trip to {branch}", branch=site if site != branch else branch|branch) }}</h2>
-    <form class="inline" method="get" action="/web/trip">
+{% set title = site if site != branch else short(branch) %}
+<header class="visit-head">
+  <span class="site-icon" aria-hidden="true">{{ icon("library", 22) }}</span>
+  <div class="vh-t">
+    <form class="site-pick" method="get" action="/web/trip">
+      <h1>{{ title }}{{ icon("chevron-down", 18) }}</h1>
       <select name="branch" aria-label="{{ _('Library') }}" onchange="this.form.submit()">
         {% for label, b in choices %}<option value="{{ b }}" {{ 'selected' if label == site }}>{{ '★ ' if is_fav(b) }}{{ label if label != b else short(b) }}</option>{% endfor %}
-      </select>
-      <noscript><button>{{ _("Show") }}</button></noscript>
-    </form>
+        <option value="">{{ _("Other library…") }}</option>
+      </select><noscript><button>{{ _("Show") }}</button></noscript></form>
+    <p class="sub">{% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else 'bad' }}">{{ open_state }}</b>{% if week and week.days[weekday] %} · {{ _("Today") }} {{ day_hours(week, staffed, weekday) }}{% endif %}{% endif %}
+      {% if place.address %} · <a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}</p>
   </div>
-  <p class="muted">
-    {% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else '' }}">{{ open_state }}</b>{% if week and week.days[weekday] %} · {{ _("Today") }} {{ day_hours(week, staffed, weekday) }}{% endif %} · {% endif %}
-    {% if place.address %}<a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}
-  </p>
-  {% if place.notice %}<p class="notice small">ⓘ {{ place.notice }}</p>{% endif %}
+  {% if open_state %}<span class="vh-until">{{ icon("clock", 15) }} {{ open_state }}</span>{% endif %}
+</header>
+<nav class="seg visit-tabs" role="tablist">
+  {% for key, label, ic, n in [("return", _("Return"), "undo-2", total_here), ("find", _("Find"), "search", wishes.shelf|length), ("pickup", _("Pick up"), "package", ready|sum(attribute='summary.ready_for_pickup') + ordered|length)] %}
+  <a href="/web/trip?{{ {'branch': branch, 'tab': key}|urlencode }}" role="tab" data-tab="{{ key }}" class="{{ 'on' if tab == key }}" aria-selected="{{ 'true' if tab == key else 'false' }}">{{ icon(ic, 15) }}<span>{{ label }}</span><span class="n">{{ n }}</span></a>
+  {% endfor %}
+</nav>
+
+{% set notices %}
+  {% if place.notice %}<p class="notice small">{{ icon("info", 14) }} {{ place.notice }}</p>{% endif %}
   {% if service and not service_now and open_state.startswith(_('Open')) %}
-  <p class="service-line"><b class="warn">🧑‍💼 {{ service }}</b></p>
-  <p class="notice small">ⓘ {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
+  <p class="notice small"><b class="warn">{{ service }}</b> – {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
   {% endif %}
   {% if service_loans and not service_now %}
-  <p class="notice small warn">⚠ {{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}
+  <p class="notice small">{{ icon("triangle-alert", 14) }} {{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}
     {% for loan in service_loans %}<b>{{ loan.title }}</b>{{ ', ' if not loop.last }}{% endfor %}</p>
   {% endif %}
   {% if expired_cards and service %}
-  <p class="notice small">🪪 {{ _("Expired card ({people}): renewing it needs the service desk.", people=expired_cards|join(', ')) }}</p>
+  <p class="notice bad small">{{ icon("id-card", 14) }} {{ _("Expired card ({people}): renewing it needs the service desk.", people=expired_cards|join(', ')) }}</p>
   {% endif %}
-</section>
-<nav class="visit-tabs" role="tablist">
-  {% for key, label, n in [("return", _("Return"), total_here), ("find", _("Find"), wishes.shelf|length), ("pickup", _("Pick up"), ready|length)] %}
-  <a href="/web/trip?{{ {'branch': branch, 'tab': key}|urlencode }}" role="tab" data-tab="{{ key }}" class="{{ 'on' if tab == key }}" aria-selected="{{ 'true' if tab == key else 'false' }}">{{ label }}{% if n %} <span class="count">{{ n }}</span>{% endif %}</a>
-  {% endfor %}
-</nav>
+{% endset %}
 
 <div class="tab-panel" data-tab="find" {{ 'hidden' if tab != 'find' }}>
   <div id="find-panel" data-branch="{{ branch }}">{% include "_visit_find.html" %}</div>
 </div>
 
+{# ---- Pick up: VÖBB gives one pickup code per card and only counts what is ready ---- #}
 <div class="tab-panel" data-tab="pickup" {{ 'hidden' if tab != 'pickup' }}>
-<section class="card">
-  <h2>{{ _("Ready for pickup") }}</h2>
-  {% if ready %}
-  <p class="muted small">{{ _("Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.") }}</p>
-  <div class="ready-cards">
-  {% for p in ready %}
-    <div class="ready has">
-      <div class="ready-top"><b>{{ p.display_name }}</b>
-        <span><span class="big">{{ p.summary.ready_for_pickup }}</span> {{ ngettext("item ready", "items ready", p.summary.ready_for_pickup) }}</span></div>
-      {% if p.summary.pickup_code %}<span class="muted small">{{ _("pickup code") }} <b>{{ p.summary.pickup_code }}</b></span>{% endif %}
+{% set n_ready = ready|sum(attribute='summary.ready_for_pickup') %}
+{% if ready or ordered %}
+  <p class="muted small pickup-intro">{{ icon("info", 14) }} {{ _("Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.") }}</p>
+  <p class="pickup-sum">{{ icon("package", 16) }} <b>{{ ngettext("{n} to pick up", "{n} to pick up", n_ready) }}{% if ready %} · {{ ngettext("{n} card", "{n} cards", ready|length) }}{% endif %}{% if ordered %} · {{ ngettext("{n} on the way", "{n} on the way", ordered|length) }}{% endif %}</b></p>
+  {% for p in ready %}{% set s = p.summary %}
+  <section class="sheet code-sheet">
+    {% if s.pickup_code %}<div class="code-box"><span>{{ _("Code") }}</span><b>{{ s.pickup_code }}</b></div>{% endif %}
+    <div class="code-t">
+      <span class="code-title"><span class="who-tag">{{ p.display_name }}</span><b>{{ ngettext("{n} item ready", "{n} items ready", s.ready_for_pickup) }}</b></span>
+      <span class="muted small">{{ _("Show this code at the machine or the desk.") if s.pickup_code else _("Bring the library card.") }} {{ _("VÖBB counts what is ready but does not say which titles or at which library.") }} <a href="https://www.voebb.de/" target="_blank" rel="noopener">voebb.de</a></span>
       {% if p.card_expired %}<span class="warn small">{{ _("card expired - renew it at the desk") }}</span>{% endif %}
     </div>
+  </section>
   {% endfor %}
-  </div>
-  {% else %}<p class="empty">{{ _("Nothing is waiting for pickup.") }}</p>{% endif %}
+  {% if ordered %}
+  <section class="sheet flush">
+    <div class="sheet-head"><span class="sec-label">{{ icon("hourglass", 13) }} {{ _("Ordered · on the way") }}</span></div>
+    <ul class="rows">{% for o in ordered %}
+      <li>{{ cover("/web/cover/" ~ o.isbn if o.isbn else "", "s", o.media) }}
+        <div class="t"><a class="title" href="/web/item/{{ o.item_id }}">{{ media_icon(o.media) }}<span>{{ o.title }}</span></a>
+          <span class="sub">{{ display_name(o.account) }} · {{ _("ordered {when} from the Magazin", when=(o.when.strftime('%H:%M') if o.when.date() == today else o.when.strftime('%d.%m. %H:%M'))) }}{% if not o.verified %} · <span class="warn">{{ _("not confirmed") }}</span>{% endif %}</span></div>
+        {{ stamp(_("Ordered"), "muted", o.item_id) }}
+      </li>{% endfor %}</ul>
+    <p class="muted small sheet-note">{{ _("Placed here in the last days. Once VÖBB has prepared an order it counts as ready above.") }}</p>
+  </section>
+  {% endif %}
   {% if waiting_reservations %}<p class="muted small">{{ ngettext("{n} reservation still waiting", "{n} reservations still waiting", waiting_reservations) }}</p>{% endif %}
-</section>
+{% else %}
+  <div class="pickup-empty">
+    {{ stamp(_("Nothing waiting"), "muted", branch, "big") }}
+    <p><b>{{ _("Nothing is waiting for pickup at {site}.", site=title) }}</b></p>
+    {% if wishes.magazin %}<p class="muted">{{ _("Magazin titles from your wishlist can be ordered to the pickup shelf here for free.") }}</p>
+    <a class="button soft" href="/web/trip?{{ {'branch': branch, 'tab': 'find'}|urlencode }}#magazin" data-tab-link="find">{{ icon("package", 16) }} {{ _("See Magazin titles in Find") }}</a>{% endif %}
+    {% if waiting_reservations %}<p class="muted small">{{ ngettext("{n} reservation still waiting", "{n} reservations still waiting", waiting_reservations) }}</p>{% endif %}
+  </div>
+{% endif %}
 </div>
 
+{# ---- Return: still to pack | in the bag, stays home ---- #}
+{% macro who_due(p, loan) %}{% if many %}{{ p.display_name }} · {% endif %}<span class="{{ due_class(loan) }}">{{ _("due {date}", date=ddmm(loan.due_date)) }}</span>{% endmacro %}
+{% macro thumb(loan, zoom=true) %}{% set isbn = covers.get(loan.barcode) %}{% if isbn and zoom %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}">{{ cover("/web/cover/" ~ isbn, "s", loan.media_type) }}</a>{% else %}{{ cover("/web/cover/" ~ isbn if isbn else "", "s", loan.media_type) }}{% endif %}{% endmacro %}
+{% macro bag_form(k, put, cls, label, ic) %}<form method="post" action="/web/trip/bag">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+  <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="{{ put }}">
+  <button class="tick {{ cls }}" title="{{ label }}" aria-label="{{ label }}">{{ icon(ic, 18) }}</button></form>{% endmacro %}
+{% set n_kept = kept|length %}
 <div class="tab-panel" data-tab="return" {{ 'hidden' if tab != 'return' }}>
 <div class="trip-layout" data-branch="{{ branch }}" data-csrf="{{ csrf }}">
-<div class="trip-main">
-<section class="card">
-  <div class="row find-head">
-    <h2>{{ _("Still to find") }} <span class="count" id="left-count">{{ total_here - packed_here }}</span></h2>
-    <form class="inline" method="get" action="/web/trip">
-      <input type="hidden" name="branch" value="{{ branch }}">
-      <label class="muted small">{{ _("Sort") }}
-      <select name="sort" onchange="this.form.submit()">
-        {% for k, label in [("shelf", _("Shelf mark")), ("title", _("Title")), ("author", _("Author")), ("due", _("Due date")), ("card", _("Card"))] %}
-        <option value="{{ k }}" {{ 'selected' if k == sort }}>{{ label }}</option>{% endfor %}
-      </select></label>
-      <noscript><button>{{ _("Show") }}</button></noscript>
-    </form>
-  </div>
-  {% if returns %}
-  <p class="muted small hint">{{ _("Tap a card to put it into the bag, the cover to see it bigger.") }}</p>
-  <div class="loan-grid trip-grid">
-    {% for p, loan in returns %}{% set k = loan_key(loan) %}
-    <div class="trip-card" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ 'hidden' if k in bag }}>
-    {% call loan_card(p, loan, show_person=many, shelf=true) %}
-      <form method="post" action="/web/trip/bag">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
-        <button class="bag">🎒 {{ _("Into the bag") }}</button>
-      </form>
-      {% set r = renew_results.get(k) %}
-      {% if r and not r.ok %}<p class="warn small renew-failed">⚠ {{ _("Not renewed - pack it.") }}{% if r.message %} <span class="muted">{{ r.message }}</span>{% endif %}</p>
-      {% elif loan.barcode and not loan.renewal_blocked %}
-      <form method="post" action="/web/trip/keep">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
-        <button class="keep" title="{{ _('Keep it at home and renew it') }}">🏠 {{ _("Keep (renew)") }}</button>
-      </form>
-      {% endif %}
-      {{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=true, reader=card_reader(p.name)) }}
-    {% endcall %}
+  <section class="sheet bag-bar" id="bag">
+    <span class="bag-icon" aria-hidden="true">{{ icon("shopping-bag", 20) }}</span>
+    <div class="bb-t">
+      <span class="bb-line"><b class="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
+        {% if n_kept %}<span class="muted"> · {{ ngettext("{n} stays home", "{n} stay home", n_kept) }}{% if renew_pending %} ({{ _("not renewed yet") }}){% endif %}</span>{% endif %}</span>
+      <span class="meter"><span style="width:{{ percent }}%"></span></span>
     </div>
-    {% endfor %}
-  </div>
-  <p class="empty all-packed" {{ 'hidden' if packed_here < total_here }}>🎉 {{ _("Everything is in the bag.") }}</p>
-  {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
-</section>
-
-
-
-
-{% if other %}
-<section class="card">
-  <h2>{{ _("Borrowed at other libraries") }} <span class="count">{{ other|length }}</span></h2>
-  <p class="notice">ⓘ {{ _("You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.", fee=fee|money) }}</p>
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th><th class="branch">{{ _("Branch") }}</th><th></th></tr>
-    {% for p, loan in other %}{% set isbn = covers.get(loan.barcode) %}{% set k = loan_key(loan) %}
-    <tr class="other-row {{ 'packed' if k in bag }}" data-key="{{ k }}">
-      <td class="due"><b>{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</b></td>
-      <td class="cover">{% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{{ loan.title }}{% if loan.shelf_mark %} <span class="shelf">{{ loan.shelf_mark }}</span>{% endif %}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
-        {% if many %}<br><span class="who-tag">{{ p.display_name }}</span>{% endif %}</td>
-      <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
-      <td class="action"><form method="post" action="/web/trip/bag">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-        <input type="hidden" name="key" value="{{ k }}">
-        <button class="bag{{ ' in' if k in bag }}" data-in="✓ {{ _('In the bag') }} · +{{ fee|money }}" data-out="+ {{ _('Add to bag') }}">{{ ('✓ ' ~ _('In the bag') ~ ' · +' ~ fee|money) if k in bag else ('+ ' ~ _('Add to bag')) }}</button>
-      </form></td>
-    </tr>
-    {% endfor %}
-  </table></div>
-</section>
-{% endif %}
-</div>
-
-<aside class="bag-panel" id="bag" aria-label="{{ _('The bag') }}">
-  <button type="button" class="bag-summary" aria-expanded="false" aria-controls="bag-list">
-    <span class="bag-icon" aria-hidden="true">🎒</span>
-    <span class="bag-text"><b class="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
-      <span class="warn bag-fees">{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
-      {% if kept %}<span class="muted small stays">🏠 {{ ngettext("{n} stays home", "{n} stay home", kept|length) }}{% if renew_pending %} · <b class="warn">{{ _("not renewed yet") }}</b>{% endif %}</span>{% endif %}</span>
-    <span class="chev" aria-hidden="true">▴</span>
-    <span class="meter"><span style="width:{{ percent }}%"></span></span>
-  </button>
-  <div class="bag-list" id="bag-list">
-    <ul>
-      {% for p, loan in bagged + unbagged %}{% set k = loan_key(loan) %}{% set isbn = covers.get(loan.barcode) %}
-      <li data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}-b" {{ '' if k in bag else 'hidden' }}>
-        {% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="34" height="50">{% else %}<span class="nocover"></span>{% endif %}
-        <span class="t"><span class="title">{{ loan.title }}</span>
-          <span class="muted small">{% if loan.shelf_mark %}<span class="shelf">{{ loan.shelf_mark }}</span> {% endif %}{% if not same(loan.library, branch) %}<span class="warn">+{{ fee|money }}</span>{% endif %}</span></span>
-        <form method="post" action="/web/trip/bag">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-          <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
-          <button class="out" title="{{ _('Take out of the bag') }}" aria-label="{{ _('Take out of the bag') }}">↩</button>
-        </form>
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="muted small bag-empty" {{ 'hidden' if bag }}>{{ _("The bag is empty. Tap a card to pack it.") }}</p>
-    <form class="inline clear" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
+    <span class="chip tone-warn bag-fees" {{ '' if extra_fees else 'hidden' }}>{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
+    <span class="chip sync-chip" hidden data-text="{{ _('{n} waiting to sync') }}">{{ icon("wifi-off", 13) }} <span></span></span>
+    <form class="clear" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-      <button name="clear" value="true">{{ _("Empty the bag") }}</button></form>
-    {% if kept %}
-<div class="keep-home" id="keep">
-  <h3>🏠 {{ _("Stays home") }} <span class="count">{{ kept|length }}</span></h3>
-  <p class="muted small">{{ _("Renew these instead of returning them. What cannot be renewed goes back to the list above - then it has to go into the bag.") }}</p>
-  <ul class="keep-items">
-    {% for p, loan in kept %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}{% set isbn = covers.get(loan.barcode) %}
-    <li class="{{ 'renewed' if r and r.ok }}">
-      {% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="34" height="50">{% else %}<span class="nocover"></span>{% endif %}
-      <span class="t"><b>{{ loan.title }}</b>{% if many %} <span class="who-tag">{{ p.display_name }}</span>{% endif %}<br>
-        {% if r and r.ok %}<span class="ok small">✓ {{ _("Renewed - due {date}", date=loan.due_date.strftime('%d.%m.') if loan.due_date else '?') }}</span>
-        {% else %}<span class="muted small">{{ _("Not renewed yet - due {date}", date=loan.due_date.strftime('%d.%m.') if loan.due_date else '?') }}</span>{% endif %}</span>
-      <form method="post" action="/web/trip/keep">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
-        <button class="out" title="{{ _('Return it after all') }}" aria-label="{{ _('Return it after all') }}">↩</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% if renew_pending %}
-  <form method="post" action="/web/trip/renew">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-    <button class="primary renew-all">🔄 {{ ngettext("Renew {n} item", "Renew all {n} items", renew_pending|length) }}</button>
-  </form>
-  {% endif %}
-</div>
-{% endif %}
-    {% if not kept and returns %}<p class="muted small keep-hint">🏠 {{ _("Want to keep something? \"Keep (renew)\" on its card, then renew them all here in one go.") }}</p>{% endif %}
+      <button class="small" name="clear" value="true">{{ _("Empty the bag") }}</button></form>
+  </section>
+  {{ notices }}
+  <div class="trip-cols">
+    <section class="sheet flush pack-sheet">
+      <div class="sheet-head"><span class="sec-label">{{ icon("package", 13) }} {{ _("Still to pack") }} · <span id="left-count">{{ total_here - packed_here }}</span></span>
+        <form class="sort-form" method="get" action="/web/trip"><input type="hidden" name="branch" value="{{ branch }}">
+          <select name="sort" onchange="this.form.submit()" aria-label="{{ _('Sort') }}">
+            {% for k, label in [("shelf", _("Shelf mark")), ("title", _("Title")), ("author", _("Author")), ("due", _("Due date")), ("card", _("Card"))] %}
+            <option value="{{ k }}" {{ 'selected' if k == sort }}>{{ label }}</option>{% endfor %}
+          </select><noscript><button>{{ _("Show") }}</button></noscript></form></div>
+      {% if returns %}
+      <ul class="rows pack-rows">
+        {% for p, loan in returns %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}
+        <li class="pack-row" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ 'hidden' if k in bag }}>
+          {{ thumb(loan) }}
+          <div class="t"><span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+            <span class="sub">{% if loan.shelf_mark %}<span class="shelf" title="{{ _('Shelf mark (on the spine)') }}">{{ loan.shelf_mark }}</span>{% endif %}<span>{{ who_due(p, loan) }}</span>
+              {% if loan.renewal_blocked or (r and not r.ok) %}{{ stamp(_("Can't renew"), "bad", k) }}{% endif %}
+              {% if needs_service(loan) %}<span class="warn">{{ _("service desk") }}</span>{% endif %}</span>
+            {% if r and not r.ok %}<span class="warn small renew-failed">{{ _("Not renewed - pack it.") }}{% if r.message %} <span class="muted">{{ r.message }}</span>{% endif %}</span>{% endif %}
+          </div>
+          {% if loan.barcode and not loan.renewal_blocked and not (r and not r.ok) %}<form method="post" action="/web/trip/keep">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+            <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
+            <button class="tick keep" title="{{ _('Keep it at home and renew it') }}" aria-label="{{ _('Keep it at home and renew it') }}">{{ icon("house", 17) }}</button>
+          </form>{% endif %}
+          {{ bag_form(k, "in", "bag", _("Into the bag"), "check") }}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="empty all-packed" {{ 'hidden' if packed_here < total_here }}>{{ stamp(_("All packed"), "ok", branch) }}<br>{{ _("Everything is in the bag.") }}</p>
+      {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
+      {% if other %}
+      <div class="sub-head"><span class="sec-label">{{ icon("map-pin", 13) }} {{ _("Borrowed at other libraries") }} · {{ other|length }}</span><span class="warn small">{{ _("+{fee} each here", fee=fee|money) }}</span></div>
+      <ul class="rows pack-rows other">
+        {% for p, loan in other %}{% set k = loan_key(loan) %}
+        <li class="pack-row" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ 'hidden' if k in bag }}>
+          {{ thumb(loan) }}
+          <div class="t"><span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+            <span class="sub"><span>{{ who_due(p, loan) }}</span></span>
+            <span class="warn small">{{ _("from {library}", library=short(loan.library)) }}{% if needs_service(loan) %} · {{ _("needs the service desk") }}{% endif %}</span>
+          </div>
+          {{ bag_form(k, "in", "bag", _("Add to bag") ~ " · +" ~ fee|money, "check") }}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small sheet-note">{{ _("You can return these here too, but VÖBB charges a return-transport fee of {fee} per item returned at a library it does not belong to.", fee=fee|money) }}</p>
+      {% endif %}
+    </section>
+
+    <div class="trip-side">
+      <section class="sheet flush bag-sheet">
+        <div class="sheet-head"><span class="sec-label">{{ icon("shopping-bag", 13) }} {{ _("In the bag") }} · <span class="bag-n">{{ bagged|length }}</span></span>
+          <button type="button" class="ghost small undo-last" hidden>{{ _("Undo") }}</button>
+          <form class="clear ph" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+            <button class="ghost small" name="clear" value="true">{{ _("Empty the bag") }}</button></form></div>
+        <ul class="rows bag-rows">
+          {% for p, loan in bagged + unbagged %}{% set k = loan_key(loan) %}
+          <li class="bag-row" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ '' if k in bag else 'hidden' }}>
+            {{ thumb(loan, zoom=false) }}
+            <div class="t"><span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+              <span class="sub"><span>{{ who_due(p, loan) }}</span>{% if not same(loan.library, branch) %}<span class="warn">+{{ fee|money }}</span>{% endif %}</span></div>
+            <span class="dk">{{ stamp(_("In the bag"), "brand", k) }}</span>
+            {{ bag_form(k, "out", "on", _("Take out of the bag"), "check") }}
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="empty bag-empty" {{ 'hidden' if bag }}>{{ _("The bag is empty. Tap ✓ to pack.") }}</p>
+      </section>
+
+      {% if kept %}
+      <section class="sheet flush keep-sheet" id="keep">
+        <div class="sheet-head"><span class="sec-label">{{ icon("house", 13) }} {{ _("Stays home") }} · {{ n_kept }}</span><span class="muted small dk">{{ _("Renew these instead of returning them") }}</span></div>
+        <ul class="rows">
+          {% for p, loan in kept %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}
+          <li class="{{ 'renewed' if r and r.ok }}">
+            {{ thumb(loan, zoom=false) }}
+            <div class="t"><span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+              <span class="sub"><span>{{ who_due(p, loan) }}</span>
+                {% if r and r.ok %}{{ stamp(_("Renewed · {date}", date=ddmm(loan.due_date)), "ok", k) }}{% else %}<span class="muted">{{ _("not renewed yet") }}</span>{% endif %}</span>
+              {% if p.card_expired and not (r and r.ok) %}<span class="bad small">{{ _("{name}'s card expired - pack it", name=p.display_name) }}</span>{% endif %}</div>
+            <form method="post" action="/web/trip/keep">
+              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+              <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
+              <button class="tick" title="{{ _('Return it after all') }}" aria-label="{{ _('Return it after all') }}">{{ icon("undo-2", 17) }}</button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="keep-foot">
+          <span class="muted small">{{ _("What cannot be renewed goes back to the list - then it has to go into the bag.") }}</span>
+          {% if renew_pending %}<form method="post" action="/web/trip/renew">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+            <button class="primary renew-all">{{ icon("refresh-cw", 15) }} {{ ngettext("Renew {n} item", "Renew all {n} items", renew_pending|length) }}</button>
+          </form>{% endif %}
+        </div>
+      </section>
+      {% elif returns %}<p class="muted small keep-hint">{{ icon("house", 13) }} {{ _("Want to keep something? Tap the house on its row, then renew them all here in one go.") }}</p>{% endif %}
+    </div>
   </div>
-</aside>
 </div>
 <div class="toast" id="toast" role="status" hidden><span class="msg"></span><button type="button" class="undo">{{ _("Undo") }}</button></div>
+<span hidden id="visit-texts" data-packed="{{ _('In the bag: {title}') }}" data-out="{{ _('Taken out: {title}') }}"></span>
 </div>{# return panel #}
-<script>
-(() => {
-  const root = document.querySelector(".trip-layout");
-  document.documentElement.classList.add("js");
-  const panel = document.getElementById("bag"), summary = panel.querySelector(".bag-summary");
-  const list = panel.querySelector("ul"), toast = document.getElementById("toast");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const T = { packed: {{ _("In the bag: {title}")|tojson }}, out: {{ _("Taken out: {title}")|tojson }} };
-  const sel = (k) => `[data-key="${CSS.escape(k)}"]`;
-  const titleOf = (k) => list.querySelector(sel(k) + " .title")?.textContent || "";
-  const sheetOpen = () => getComputedStyle(panel.querySelector(".bag-list")).display !== "none";
-  let toastTimer;
-
-  const show = (key, inBag) => {  // move the item between "still to find" and the bag
-    const card = root.querySelector(".trip-card" + sel(key));
-    const row = root.querySelector(".other-row" + sel(key));
-    const item = list.querySelector("li" + sel(key));
-    if (card) card.hidden = inBag;
-    if (row) {
-      row.classList.toggle("packed", inBag);
-      const b = row.querySelector("button.bag"); b.classList.toggle("in", inBag);
-      b.textContent = inBag ? b.dataset.in : b.dataset.out;
-    }
-    if (item) { item.hidden = !inBag; if (inBag) list.prepend(item); }
-    const left = root.querySelectorAll(".trip-card:not([hidden])").length;
-    document.getElementById("left-count").textContent = left;
-    root.querySelector(".all-packed")?.toggleAttribute("hidden", left > 0);
-    const any = !!list.querySelector("li:not([hidden])");
-    panel.querySelector(".bag-empty").hidden = any;
-    panel.querySelector("form.clear").hidden = !any;
-  };
-  const animate = (key, inBag, change) => {
-    if (reduce || !document.startViewTransition) { change(); return; }
-    // phones: with the sheet closed the card flies into the bag bar
-    const card = root.querySelector(".trip-card" + sel(key));
-    const target = !sheetOpen() && card ? summary : null;
-    const name = card?.style.viewTransitionName;
-    if (target && inBag) {
-      const vt = document.startViewTransition(() => { change(); target.style.viewTransitionName = name; card.style.viewTransitionName = "none"; });
-      vt.finished.finally(() => { target.style.viewTransitionName = ""; card.style.viewTransitionName = name; bump(); });
-    } else {
-      document.startViewTransition(change).finished.finally(bump);
-    }
-  };
-  const bump = () => { summary.classList.remove("bump"); void summary.offsetWidth; summary.classList.add("bump"); };
-  const totals = (s) => {
-    panel.querySelector(".bag-count").textContent = s.count_text;
-    panel.querySelector(".bag-fees").textContent = s.fees_text;
-    panel.querySelector(".meter span").style.width = s.percent + "%";
-  };
-  const post = async (key, put) => {
-    const body = new FormData();
-    body.set("csrf", root.dataset.csrf); body.set("branch", root.dataset.branch);
-    body.set("key", key); body.set("put", put);
-    // offline.js queues the tick without a connection (null) and sends it later
-    const r = window.voebbOffline ? await voebbOffline.postBag(body)
-      : await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
-    if (r === null) return;
-    if (!r.ok) throw new Error(r.status);
-    totals(await r.json());
-  };
-  const setBag = (key, inBag, { undo = true } = {}) => {
-    animate(key, inBag, () => show(key, inBag));
-    post(key, inBag ? "in" : "out").catch(() => { show(key, !inBag); location.reload(); });
-    if (undo) {
-      toast.querySelector(".msg").textContent = (inBag ? T.packed : T.out).replace("{title}", titleOf(key));
-      toast.querySelector(".undo").onclick = () => { toast.hidden = true; setBag(key, !inBag, { undo: false }); };
-      toast.hidden = false; clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => (toast.hidden = true), 6000);
-    }
-  };
-
-  root.addEventListener("submit", (e) => {
-    const form = e.target, key = form.elements.key?.value;
-    if (!key || !form.action.endsWith("/web/trip/bag")) return;  // "Empty the bag", keep, renew post normally
-    e.preventDefault();
-    const put = form.elements.put?.value;  // other-library rows toggle
-    setBag(key, put ? put === "in" : list.querySelector("li" + sel(key)).hidden);
-  });
-  root.addEventListener("click", (e) => {
-    const card = e.target.closest(".trip-card");
-    if (!card || e.target.closest("a, button, select")) return;  // cover = lightbox
-    setBag(card.dataset.key, true);
-  });
-  summary.addEventListener("click", () => {
-    const open = panel.classList.toggle("open");
-    summary.setAttribute("aria-expanded", open);
-  });
-  // ticks made offline and not sent yet (offline.js) - show them as done
-  // (after DOMContentLoaded: offline.js is a deferred script and runs after this one)
-  addEventListener("DOMContentLoaded", () => {
-    for (const t of window.voebbOffline?.pendingBag(root.dataset.branch) || []) show(t.key, t.put === "in");
-  });
-})();
-</script>
-<script>
-(() => {  // tabs without reloading (links still work without JS); the Find check updates live
-  const tabs = document.querySelectorAll(".visit-tabs a[data-tab]");
-  const panels = document.querySelectorAll(".tab-panel");
-  const show = (key) => {
-    tabs.forEach((a) => { const on = a.dataset.tab === key; a.classList.toggle("on", on); a.setAttribute("aria-selected", on); });
-    panels.forEach((p) => { p.hidden = p.dataset.tab !== key; });
-    const url = new URL(location.href); url.searchParams.set("tab", key); history.replaceState(null, "", url);
-  };
-  tabs.forEach((a) => a.addEventListener("click", (e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault(); show(a.dataset.tab);
-  }));
-
-  const find = document.getElementById("find-panel");
-  if (!find) return;
-  const q = (extra) => new URLSearchParams({ branch: find.dataset.branch, ...extra });
-  let last = -1;
-  const swap = async () => {
-    const r = await fetch("/web/trip?" + q({ part: "find" }));
-    if (r.ok) find.innerHTML = await r.text();
-  };
-  const poll = async () => {
-    try {
-      const j = await (await fetch("/web/trip/check?" + q({}))).json();
-      if (j.done !== last || !j.running) { last = j.done; await swap(); }
-      if (j.running) setTimeout(poll, 1500);
-    } catch (_) { setTimeout(poll, 5000); }  // bad Wi-Fi: keep trying, slower
-  };
-  find.addEventListener("submit", async (e) => {
-    const form = e.target.closest("form.check-now");
-    if (!form) return;
-    e.preventDefault();
-    form.querySelector("button").disabled = true;
-    await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-    last = -1; poll();
-  });
-  if (find.querySelector('.find-status[data-running="true"]')) poll();
-})();
-</script>
+<dialog class="order-dialog" id="order-dialog" aria-label="{{ _('Order from the Magazin') }}"><div class="od-body"></div></dialog>
 {% endif %}
 {% endblock %}

@@ -372,7 +372,7 @@ def test_dashboard_shows_covers_once_resolved(web):
         time.sleep(0.05)
         page = web.get("/web/").text
     assert f'src="/web/cover/{ISBN}"' in page
-    assert 'class="nocover"' in page  # loans without a known edition keep a placeholder
+    assert "cover-ph" in page  # loans without a known edition keep a placeholder
 
     r = web.get(f"/web/cover/{ISBN}")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
@@ -701,25 +701,25 @@ def test_search_uses_cached_item_pages_only(tmp_path):
 def test_loans_list_and_card_views(web):
     login(web)
     page = web.get("/web/").text
-    assert 'class="loan-grid"' not in page and 'td class="muted branch"' in page
+    assert 'class="loan-cards"' not in page and 'class="loan-row"' in page
     page = web.get("/web/", params={"view": "cards"}).text
-    assert 'class="loan-grid"' in page and 'value="cards" class="on"' in page
-    assert 'class="due-badge' in page and 'class="ico"' in page
-    assert 'class="loan-grid"' in web.get("/web/").text  # remembered
-    assert 'class="loan-grid"' not in web.get("/web/", params={"view": "list"}).text
-    assert 'class="loan-grid"' not in web.get("/web/", params={"view": "bogus"}).text
+    assert 'class="loan-cards"' in page and 'class="on" aria-current=true data-view="cards"' in page
+    assert 'class="lc-due' in page and 'class="ico"' in page
+    assert 'class="loan-cards"' in web.get("/web/").text  # remembered
+    assert 'class="loan-cards"' not in web.get("/web/", params={"view": "list"}).text
+    assert 'class="loan-cards"' not in web.get("/web/", params={"view": "bogus"}).text
 
 
 def test_loans_are_mixed_sorted_and_filtered(web):
     login(web)
     page = web.get("/web/", params={"view": "list"}).text
-    assert 'class="card person"' not in page and page.count("<h2>Loans</h2>") == 1
-    assert page.count('action="/web/renew/check"') == 2  # one per card
+    assert "lib-card person" not in page and page.count("<h1>Loans") == 1
+    assert page.count('action="/web/renew/check"') == 1  # the renew page switches cards
     cards = web.get("/web/cards").text
-    assert cards.count('class="card person"') == 2 and "renew/check" not in cards
-    assert '<option value="anna"' in page  # card filter
+    assert cards.count("lib-card person") == 2 and cards.count("renew/check") == 2
+    assert 'href="/web/?card=anna"' in page  # card filter
     only = web.get("/web/", params={"card": "anna"}).text
-    assert "<th>Card</th>" not in only  # one card: no card column
+    assert 'class="who-tag dk"' not in only  # one card: no card tags
     by_title = web.get("/web/", params={"sort": "title"}).text
     assert 'value="title" selected' in by_title
     assert 'value="title" selected' in web.get("/web/").text  # sort remembered
@@ -749,7 +749,7 @@ def test_trip_to_a_library(web):
     assert 'href="/web/trip?branch=' in page  # branches with loans to pick from
     branch = urllib.parse.unquote_plus(page.split('href="/web/trip?branch=', 1)[1].split('"', 1)[0])
     page = web.get("/web/trip", params={"branch": branch, "sort": "shelf"}).text
-    assert "Still to find" in page and "0 of" in page and 'class="shelf"' in page
+    assert "Still to pack" in page and "0 of" in page and 'class="shelf"' in page
     token = csrf(web, "/web/trip?" + urllib.parse.urlencode({"branch": branch}))
     key = page.split('name="key" value="', 1)[1].split('"', 1)[0]
     r = web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
@@ -757,7 +757,8 @@ def test_trip_to_a_library(web):
     page = web.get("/web/trip", params={"branch": branch}).text
     # (both fake cards hold the same copy, so one tick packs it twice)
     assert re.search(r"[1-9] of \d+ in the bag", page)
-    assert re.search(rf'class="trip-card" data-key="{key}"[^>]*hidden>', page)  # card hidden
+    assert re.search(rf'class="pack-row" data-key="{key}"[^>]*hidden>', page)  # row hidden
+    assert re.search(rf'class="bag-row" data-key="{key}"[^>]* >', page)  # ... and in the bag
     r = web.post(  # "put" is idempotent: a second "in" keeps it in, JSON for the JS
         "/web/trip/bag",
         data={"csrf": token, "branch": branch, "key": key, "put": "in"},
@@ -832,7 +833,7 @@ def test_visit_find_tab_lists_everyones_wishes_by_shelf_mark(web):
     assert r.status_code == 303 and r.headers["location"] == "/web/trip?tab=find"
     url = "/web/trip?" + urllib.parse.urlencode({"branch": KIJUBI, "tab": "find"})
     page = web.get(url).text
-    assert "never checked" in page and "Trip to AGB / KiJuBi" in page
+    assert "never checked" in page and "<h1>AGB / KiJuBi" in page
     r = web.post(
         "/web/trip/check",
         data={"csrf": token, "branch": KIJUBI},
@@ -867,7 +868,7 @@ def test_loans_refresh_runs_in_the_background_and_lists_returns(web, monkeypatch
     monkeypatch.setattr(service_module, "MIN_REFRESH_SECONDS", 0)
     login(web)
     page = web.get("/web/").text
-    assert "As of" in page and 'action="/web/loans/refresh"' in page
+    assert "Refreshed " in page and 'action="/web/loans/refresh"' in page
     real = web.fakes["anna"].account
 
     async def one_returned():
@@ -882,7 +883,8 @@ def test_loans_refresh_runs_in_the_background_and_lists_returns(web, monkeypatch
     assert r.status_code == 200 and r.json()["total"] == 2
     status = _wait_job(web, "/web/loans/refresh")
     assert [x["title"] for x in status["result"]["returned"]] == [first, first]
-    assert "Returned and registered" in web.get("/web/").text
+    page = web.get("/web/").text
+    assert "Returned and registered · 2" in page and 'class="sheet refresh-result"' in page
 
 
 async def _first_title(web) -> str:
@@ -1040,10 +1042,10 @@ def test_trip_keep_at_home_and_renew_all(web, ok):
     assert calls == [([key], False)]  # one real renewal, only what stays home
     page = web.get(url).text
     if ok:
-        assert "1 renewed - it can stay home." in page and "✓ Renewed - due" in page
+        assert "1 renewed - it can stay home." in page and "Renewed · " in page
         assert "Renew 1 item" not in page  # nothing left to renew
         loans = web.get("/web/", params={"view": "list"}).text
-        assert "🏠 Stays home" in loans
+        assert ">Stays home</span>" in loans
     else:
         assert "could not be renewed - pack them" in page
         assert "Not renewed - pack it." in page and "Vorgemerkt" in page
@@ -1084,10 +1086,12 @@ def test_loans_page_shows_what_is_in_the_bag(web):
     url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
     token = csrf(web, url)
     key = web.get(url).text.split('name="key" value="', 1)[1].split('"', 1)[0]
-    assert "🎒 In the bag" not in web.get("/web/", params={"view": "list"}).text
+    assert ">In the bag</span>" not in web.get("/web/", params={"view": "list"}).text
     web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
-    assert "🎒 In the bag" in web.get("/web/", params={"view": "list"}).text
-    assert "🎒 In the bag" in web.get("/web/", params={"view": "cards"}).text
+    assert ">In the bag</span>" in web.get("/web/", params={"view": "list"}).text
+    assert ">In the bag</span>" in web.get("/web/", params={"view": "cards"}).text
+    bag = web.get("/web/", params={"due": "bag", "view": "list"}).text  # only what is packed
+    assert bag.count('class="loan-row"') == 2  # (both fake cards hold this copy)
 
 
 def test_version_in_footer_and_on_status(web):
@@ -1201,9 +1205,97 @@ def test_magazin_order_needs_the_opt_in_and_goes_to_the_agb(web):
     assert calls == [("AK3", "ZLB: Amerika-Gedenkbibliothek (AGB)", True)]  # once, for real
     page = web.get("/web/wishlist").text
     assert "Ordered: Titel AK3" in page  # verified by the account counters (0 -> 1 order)
+    pickup = web.get("/web/trip", params={"branch": KIJUBI, "tab": "pickup"}).text
+    assert "Ordered · on the way" in pickup and "Titel AK3" in pickup  # the AGB: same site
+    sheet = web.get(  # opened from the Find tab: only the confirm sheet, for the dialog
+        "/web/order", params={"item_id": "AK3", "account": "anna"}, headers={"HX-Request": "true"}
+    ).text
+    assert 'class="sheet order-sheet"' in sheet and "<html" not in sheet
 
 
 async def _check_all(web) -> None:
     service = web.app.state.service
     for e in await service.wishlist("all"):
         await service.wishlist_check(e)
+
+
+def _game_and_book(web) -> None:
+    """martin: one console game (overdue) and one book (due in 3 days); anna: nothing."""
+    from datetime import date, timedelta
+
+    from voebb import Account, AccountSummary, Loan
+
+    async def account():
+        return Account(
+            summary=AccountSummary(pickup_code="12 Mu", ready_for_pickup=2),
+            loans=(
+                Loan("Kosmo-Kart : [Nintendo Switch]", date.today() - timedelta(days=1),
+                     AGB, media_type="Konsolenspiel", barcode="G1"),
+                Loan("Ein Buch", date.today() + timedelta(days=3), AGB, barcode="B1"),
+            ),
+        )  # fmt: skip
+
+    async def nothing():
+        return Account(summary=AccountSummary(), loans=())
+
+    web.fakes["martin"].account = account
+    web.fakes["anna"].account = nothing
+
+
+def test_games_cannot_be_marked_read_and_show_their_console(web):
+    login(web)
+    _game_and_book(web)
+    for view in ("list", "cards"):
+        page = web.get("/web/", params={"view": view}).text
+        assert page.count('action="/web/read"') == 1  # the book only, not the game
+    assert 'class="platform-badge switch">Switch<' in page  # cards view: console on the cover
+
+
+def test_loans_quick_filters_and_groups(web):
+    login(web)
+    _game_and_book(web)
+    page = web.get("/web/", params={"view": "list"}).text
+    assert "Overdue · 1" in page and "This week · 1" in page and "1 overdue" in page
+    overdue = web.get("/web/", params={"due": "overdue"}).text
+    assert "Kosmo-Kart" in overdue and "Ein Buch" not in overdue
+    assert "Ein Buch" in web.get("/web/", params={"due": "bogus"}).text  # ignored
+
+
+def test_visit_pickup_groups_by_the_cards_pickup_code(web):
+    login(web)
+    _game_and_book(web)
+    page = web.get("/web/trip", params={"branch": AGB, "tab": "pickup"}).text
+    assert 'class="code-box"' in page and "12 Mu" in page and "2 items ready" in page
+    assert "Nothing is waiting" not in page
+    choose = web.get("/web/trip", params={"branch": ""}).text
+    assert "2 to return" in choose and "1 overdue" in choose
+
+
+def test_renew_result_page_after_the_renewal(web):
+    from voebb.models import RenewResult
+
+    login(web)
+    _game_and_book(web)
+
+    async def renew(barcodes=None, *, check_only=False):
+        return [RenewResult("B1", "Ein Buch", None, True, "", check_only),
+                RenewResult("G1", "Kosmo-Kart", None, False, "Vorgemerkt", check_only)]  # fmt: skip
+
+    web.fakes["martin"].renew = renew
+    token = csrf(web)
+    page = web.post("/web/renew/check", data={"csrf": token, "account": "martin"}).text
+    assert "Nothing has changed yet" in page and page.count('name="barcodes" value=') == 1
+    r = web.post("/web/renew", data={"csrf": token, "account": "martin", "barcodes": ["B1", "G1"]})
+    assert r.status_code == 303 and r.headers["location"] == "/web/renew?account=martin"
+    page = web.get(r.headers["location"]).text  # a reload shows the result, never renews again
+    assert "1 renewed, 1 must go back." in page and "Pack these · 1" in page
+    assert "Vorgemerkt" in page
+    assert web.get("/web/renew", params={"account": "anna"}).status_code == 303  # no result
+
+
+def test_cards_page_shows_the_switches(web):
+    login(web)
+    page = web.get("/web/cards").text
+    assert "VOEBB_ALLOW_RENEW" in page  # anna: renewing switched off
+    assert page.count("VOEBB_ALLOW_ORDER") == 2  # ordering off by default
+    assert "Refresh all" in page and 'name="next" value="/web/cards"' in page

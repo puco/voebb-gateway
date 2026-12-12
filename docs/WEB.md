@@ -51,16 +51,26 @@ itself (discovery, token exchange) - not only the browser.
 
 ## Loans
 
-One list for the whole household (each loan tagged with its card) with a "Check renewals…"
-button per card. Card details (validity, pickup code, reservations, refresh) are on the
-**Cards** page (`/web/cards`); Loans only shows a one-line alert when a card expired or could
-not be loaded.
+One list for the whole household (each loan tagged with its card). "Check renewals" asks
+VÖBB for one card (the filtered one, else the first); the renew page switches between cards.
+Card details (validity, counters, pickup code, the renew/order switches, refresh, renew check)
+are on the **Cards** page (`/web/cards`); Loans only shows a one-line alert when a card expired
+or could not be loaded.
 
-- **Sort:** due date (default), title, author - remembered for the browser session.
-- **Filter:** card, branch, media type (URL parameters `card`, `branch`, `media`).
-- **Views:** compact list or cards - a full-width "bookcase" of large covers with a due-date
-  badge (red overdue, orange within 3 days) and icons for branch (with distance), media type,
-  renewals and card. Phones show two cards per row. `/web/?view=list|cards`, remembered.
+- **Sort:** due date (default; then the list is grouped Overdue / This week / Later), title,
+  author - remembered for the browser session.
+- **Filter:** chips for the card and for "overdue", "this week" (7 days) and "in the bag"
+  (`card`, `due=overdue|week|bag`), selects for branch and media type (`branch`, `media`).
+- **Status stamps:** In the bag / Stays home (link to the trip), Can't renew, Read before
+  (someone in the household borrowed or marked it; never for games), else "renewed n×".
+- **Views:** compact list or cards - covers with a due-date badge (red overdue, orange within
+  3 days) and a console badge on games (`platform_of`). Phones show two cards per row.
+  `/web/?view=list|cards`, remembered. Games have no ✓ Read button.
+
+**Renewing:** `POST /web/renew/check` asks VÖBB (dry run) and lists every loan with VÖBB's
+answer; ticked ones are renewed with `POST /web/renew`, which stores the outcome (cache key
+`renewed:<card>`, 1 hour) and redirects to `GET /web/renew?account=<card>`: renewed (old and new
+due date) and "Pack these" (with VÖBB's reason), plus "Next card". A reload never renews again.
 
 ## Your libraries vs. the rest of VÖBB
 
@@ -115,20 +125,31 @@ Titles never checked, and titles without a copy at this site, are counted below 
 
 Apart from that, the poller checks every wish once a day (`VOEBB_WISHLIST_RECHECK_HOURS=24`).
 
-**Pick up:** only the cards with something waiting ("Bereitstellungen") plus their pickup
-codes; otherwise one line "Nothing is waiting for pickup". Which titles and where is not read
-yet: `VoebbClient.reservations` is still a stub. Trace the page the next time something is
-ready.
+**Pick up:** one sheet per card with something waiting ("Bereitstellungen"): its pickup
+code (VÖBB gives one per card) and how many items are ready. Below, "Ordered · on the way":
+Magazin orders placed here through the gateway in the last 10 days (the `ordered` events, title
+and cover from the cached item page). Otherwise an empty state that points to the Magazin titles
+in Find. Which titles are ready and where is not read yet: `VoebbClient.reservations` is still
+a stub (so there is no per-title tick-off). Trace the page the next time something is ready.
+
+**Choosing a library** (`/web/trip` without a branch): one card per site with loans or a
+favourite library - today's hours, the service desk, how many loans to return there (and how
+many are overdue) and how many wishes are on its shelves (cached item pages, no request).
+
+**Ordering from Find:** "Order · free" opens the confirm sheet as a dialog (htmx loads
+`/web/order`, which renders only its `sheet` block for `HX-Request`); without JS it is a page.
 
 ## Loans refresh
 
-Loans shows "As of 14:02 (12 minutes ago)" for the oldest card and a ↻ Refresh button
-(`POST /web/loans/refresh`):
+Loans shows "Refreshed 14:02" (the oldest card) on its refresh button
+(`POST /web/loans/refresh`; the Cards page has "Refresh all", which comes back to `next`):
 
 - It reads every card again in the background, about 9 requests per card.
-- The page polls `GET /web/loans/refresh` and reloads when done.
-- It then lists what disappeared since the last read as "Returned and registered", so you can
-  check the library booked the returns. New loans are listed too.
+- The page polls `GET /web/loans/refresh`, shows the cards read so far ("Anna ✓ · Ben …") with a
+  meter, and reloads when done (`static/js/loans.js`).
+- A "Loans refreshed" sheet then lists what disappeared since the last read as "Returned and
+  registered", so you can check the library booked the returns, the new loans, and the cards
+  that could not be read (with "Try again"). Closing it is remembered for that result.
 - A refresh within 2 minutes of the last read returns the cache (`MIN_REFRESH_SECONDS`).
 
 ## Service desk hours
@@ -163,12 +184,13 @@ hours and the notice, with the week, special weeks, return box and phone in the 
 
 ![Trip page (demo data): service-desk notice, still to find with shelf marks, the bag](screenshots/desktop-trip.png)
 
-`/web/trip` (🎒 on Loans, "Trip" on Libraries): pick the branch you are going to. "Still to find"
-shows every household loan borrowed there as cover cards with the **shelf mark** as a spine label,
-sorted by shelf mark (natural order: 1.2 < 1.10 < Mus …), title, author, due date or card. Tap a
-card to pack it: it moves into the bag (View Transitions animation; a side panel on desktop, a
-bottom bar on phones that opens into the list). Tap the cover for the lightbox instead. Every
-move shows a toast with **Undo**; ↩ in the bag takes an item out again. The bag is kept on the
+`/web/trip` ("Visit" in the nav): pick the branch you are going to. "Still to pack"
+lists every household loan borrowed there with its **shelf mark** as a spine label, sorted by
+shelf mark (natural order: 1.2 < 1.10 < Mus …), title, author, due date or card. The ✓ on a row
+packs it: it moves into "In the bag" (right column on desktop, below on phones; View Transitions
+animation). Tap the cover for the lightbox. Every move shows a toast with **Undo** (also in the
+bag's header); the filled ✓ in the bag takes an item out again. Ticks made offline are queued
+(`offline.js`) and counted in the bag bar ("1 waiting to sync"). The bag is kept on the
 server for 3 days (cache key `trip:<branch>`), so packing on one phone and checking on another
 works. Below: loans from other libraries, which can be added too - with the notice that VÖBB
 charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per item returned at a
@@ -176,20 +198,20 @@ library it does not belong to; the bag adds those fees up. `POST /web/trip/bag` 
 `put=in|out` (idempotent, used by the JS and Undo); without JS the forms post and redirect.
 Packing costs no VÖBB requests.
 
-On phones "Stays home" and the Renew-all button sit inside the bag panel; the bag bar
-shows "🏠 2 stay home · not renewed yet" until they are renewed.
+The bag bar on top shows "5 of 9 in the bag · 2 stay home" with a meter, the return fees and
+"Empty the bag".
 
-**Keep at home.** "🏠 Keep (renew)" on a card (not shown when VÖBB already says it cannot be
+**Keep at home.** The ⌂ button on a row (not shown when VÖBB already says it cannot be
 renewed) moves it out of "Still to find" and the bag into **Stays home**; it no longer counts
 towards the bag total. One button, "Renew all *n* items", renews them: one real VÖBB renewal per
 card (`service.renew(dry_run=False)`, never retried, respects `VOEBB_ACCOUNT_<NAME>_ALLOW_RENEW`).
-Renewed ones show "✓ Renewed - due <new date>" and stay home; the others go back to "Still to
-find" with "Not renewed - pack it." and VÖBB's reason. Already renewed items are not sent again.
+Renewed ones get a "Renewed · <new date>" stamp and stay home; the others go back to "Still to
+pack" with "Not renewed - pack it." and VÖBB's reason. Already renewed items are not sent again.
 State: cache key `keeptrip:<branch>` (`{"keep": [...], "results": {...}}`, 3 days).
 `POST /web/trip/keep` (`put=in|out`), `POST /web/trip/renew`.
 
-The Loans page (list and cards) tags loans that are packed for a trip (🎒 In the bag, links to
-that trip) or stay home (🏠 Stays home).
+The Loans page (list and cards) stamps loans that are packed for a trip (In the bag, links to
+that trip) or stay home (Stays home).
 
 ## Libraries page
 

@@ -151,10 +151,21 @@ TEMPLATES.env.globals["asset_v"] = hashlib.sha256(
     )
 ).hexdigest()[:10]
 TEMPLATES.env.filters["money"] = money
+# a game's console ("Nintendo Switch") from its title, "" for anything else (cover badges)
+TEMPLATES.env.globals["platform_of"] = lambda title: platform_label(split_platform(title or "")[1])
 TEMPLATES.env.filters["branch"] = _branch
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
 LOAN_VIEWS = ("list", "cards")
+LOAN_DUE = ("overdue", "week", "bag")
+RENEW_RESULT_TTL = 3600  # the renew result page stays this long  # Loans quick filters
+WEEK_DAYS = 7  # "due this week": within this many days
+
+
+def _due_group(loan: Any) -> str:
+    """Loans list sections: overdue / week (due within WEEK_DAYS) / later."""
+    d = loan.days_left
+    return "later" if d is None or d > WEEK_DAYS else "overdue" if d < 0 else "week"
 
 
 def _text_key(text: str) -> tuple[bool, str]:
@@ -566,6 +577,7 @@ async def _people(service: VoebbService) -> list[dict[str, Any]]:
             valid = account.summary.card_valid_until
             entry.update(
                 as_of=fetched.describe(),
+                as_of_short=_as_of(fetched.fetched_at.timestamp()).split(" (")[0],
                 fetched_ts=fetched.fetched_at.timestamp(),
                 stale=fetched.source == "stale",
                 summary=account.summary,
@@ -581,6 +593,11 @@ async def _people(service: VoebbService) -> list[dict[str, Any]]:
 
 def _day_names() -> list[str]:
     return [_("Mon"), _("Tue"), _("Wed"), _("Thu"), _("Fri"), _("Sat"), _("Sun")]
+
+
+def _day_date(d: date) -> str:
+    """'Sat 13.12.'"""
+    return f"{_day_names()[d.weekday()]} {d:%d.%m.}"
 
 
 def _hours_status(state: hours.Status | None, weekday: int) -> str:
@@ -889,6 +906,33 @@ async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
     out["to_check"] = [
         w["item_id"] for k in ("shelf", "magazin", "lent", "unknown") for w in out[k]
     ]
+    return out
+
+
+ORDER_SHOW_DAYS = 10  # Pick up tab: orders placed through the gateway, this many days back
+
+
+async def _recent_orders(service: VoebbService, branch: str) -> list[dict[str, Any]]:
+    """Magazin orders placed here recently (the 'ordered' events, no VÖBB request), newest
+    first, with title / media / ISBN from the cached item page. VÖBB lists no titles for
+    what is ready, so these may already wait on the pickup shelf."""
+    since = time.time() - ORDER_SHOW_DAYS * 86400
+    out = []
+    for e in await service.store.recent_events(200):
+        if e["ts"] < since:
+            break
+        if e["kind"] != "ordered" or not same_site(e.get("pickup", ""), branch):
+            continue
+        detail = await service.peek_item(e.get("item_id", ""))
+        out.append(
+            {
+                **e,
+                "title": detail.title if detail else e.get("item_id", ""),
+                "media": detail.media_type if detail else "",
+                "isbn": (detail.isbn or "") if detail else "",
+                "when": datetime.fromtimestamp(e["ts"], hours.BERLIN),
+            }
+        )
     return out
 
 
@@ -1220,8 +1264,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         card: str = "",
         branch: str = "",
         media: str = "",
+        due: str = "",
     ) -> Response:
-        """All cards' loans in one list: sort (due/title/author), filter (card/branch/media)."""
+        """All cards' loans in one list: sort (due/title/author), filter (card/branch/media,
+        due = overdue / due this week / in a trip bag), grouped by due date when sorted so."""
         if view in LOAN_VIEWS:
             request.session["loans_view"] = view  # remembered for this browser session
         if sort in LOAN_SORTS:
@@ -1236,21 +1282,44 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             if len(covers) < len([loan for loan in loans if loan.barcode]):
                 cover_service.kick(loans)  # metadata only, never VÖBB; shows on next load
         everything = [(p, loan) for p in people for loan in p.get("loans", [])]
+        in_bag, staying = await _packing(service, [loan for _p, loan in everything])
+        due = due if due in LOAN_DUE else ""
         rows = [
             (p, loan)
             for p, loan in everything
             if (not card or p["name"] == card)
             and (not branch or loan.library == branch)
             and (not media or loan.media_type == media)
+            and (
+                not due
+                or (due == "bag" and _loan_key(loan) in in_bag)
+                or (due != "bag" and _due_group(loan) == due)
+            )
         ]
         rows.sort(key=LOAN_SORTS[sort])
-        in_bag, staying = await _packing(service, [loan for _p, loan in everything])
+        groups: list[tuple[str, list]] = []
+        if sort == "due":
+            for key in ("overdue", "week", "later"):
+                if part := [r for r in rows if _due_group(r[1]) == key]:
+                    groups.append((key, part))
+        else:
+            groups = [("", rows)] if rows else []
+        dues = [loan.due_date for _p, loan in everything if loan.due_date]
         return render(
             request,
             "dashboard.html",
             people=people,
             in_bag=in_bag,
             staying=staying,
+            groups=groups,
+            due=due,
+            counts={
+                "overdue": sum(_due_group(loan) == "overdue" for _p, loan in everything),
+                "week": sum(_due_group(loan) == "week" for _p, loan in everything),
+                "bag": sum(_loan_key(loan) in in_bag for _p, loan in everything),
+            },
+            next_due=_day_date(min(dues)) if dues else "",
+            card_names=[service.display_name(n) for n in service.account_names],  # refresh order
             loans_job=_job_view(_jobs(request).get("loans")),
             loans_as_of=_as_of(
                 min((p["fetched_ts"] for p in people if p.get("fetched_ts")), default=0)
@@ -1272,7 +1341,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.post("/loans/refresh", dependencies=[CSRF])
     @friendly
-    async def loans_refresh(request: Request, user: User, service: Service) -> Response:
+    async def loans_refresh(
+        request: Request,
+        user: User,
+        service: Service,
+        next: Annotated[str, Form()] = "/web/",
+    ) -> Response:
         """Read every card's loans from VÖBB again, in the background (~9 requests per
         card). The result lists what disappeared since the last read - returned and
         registered by the library - and what is new."""
@@ -1313,7 +1387,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         job = _jobs(request).start("loans", work, total=len(service.account_names))
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse(_job_view(job))
-        return RedirectResponse("/web/", 303)
+        return RedirectResponse(_safe_next(next), 303)
 
     @router.get("/loans/refresh")
     async def loans_refresh_status(request: Request, user: User) -> Response:
@@ -1322,8 +1396,18 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/cards", response_class=HTMLResponse)
     @friendly
     async def cards(request: Request, user: User, service: Service) -> Response:
-        """Library cards: validity, pickup code, reservations, refresh."""
-        return render(request, "cards.html", people=await _people(service))
+        """Library cards: validity, pickup code, counters, the renew/order switches, refresh."""
+        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        return render(
+            request,
+            "cards.html",
+            people=await _people(service),
+            allow_renew=service.settings.allow_renew_for,
+            allow_order=service.settings.allow_order_for,
+            orders_today=await service.store.count_events("ordered", since),
+            max_orders=service.settings.max_orders_per_day,
+            loans_job=_job_view(_jobs(request).get("loans")),
+        )
 
     # ------------------------------------------------------ trip to a library
 
@@ -1360,11 +1444,41 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             for name in places.branches:  # the favourite libraries, even without loans
                 if prefs and is_preferred(name, prefs):
                     sites.setdefault(site_of(name), {"branch": name, "n": 0})
-            choices = sorted(
-                ((site, v["branch"], v["n"]) for site, v in sites.items()),
-                key=lambda c: (places.km(c[1]) is None, places.km(c[1]) or 0, c[0]),
+            now = datetime.now(hours.BERLIN)
+            choices = []
+            for site, v in sorted(
+                sites.items(),
+                key=lambda c: (places.km(c[1]["branch"]) is None, places.km(c[1]["branch"]) or 0),
+            ):
+                b = v["branch"]
+                place = places.branch(b) or {}
+                week, staffed = _weeks(place, now)
+                state = hours.status(week, now) if week else None
+                desk = hours.status(staffed, now) if staffed else None
+                here = [loan for _p, loan in loans if same_site(loan.library, b)]
+                choices.append(
+                    {
+                        "site": site,
+                        "branch": b,
+                        "n": len(here),
+                        "overdue": sum(_due_group(loan) == "overdue" for loan in here),
+                        "shelf": len((await _wishes_at(service, b))["shelf"]),
+                        "open_state": _hours_status(state, now.weekday()) if state else "",
+                        "open_now": bool(state and state.open_now),
+                        "week": week,
+                        "staffed": staffed,
+                        "service": _service_text(desk, now.weekday()) if desk else "",
+                    }
+                )
+            return render(
+                request,
+                "trip.html",
+                branch="",
+                choices=choices,
+                people=people,
+                weekday=now.weekday(),
+                fee=service.settings.fee_return_transport,
             )
-            return render(request, "trip.html", branch="", choices=choices, people=people)
         if tab in ("return", "find", "pickup"):
             request.session["visit_tab"] = tab
         tab = request.session.get("visit_tab", "return")
@@ -1461,6 +1575,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             if (here or extra)
             else 0,
             ready=[p for p in people if p.get("summary") and p["summary"].ready_for_pickup],
+            ordered=await _recent_orders(service, branch),
             waiting_reservations=sum(
                 (p["summary"].reservations or 0) for p in people if p.get("summary")
             ),
@@ -1656,6 +1771,30 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         return RedirectResponse(_safe_next(next), 303)
 
+    async def renew_context(request: Request, service: VoebbService, name: str) -> dict:
+        """Loans of the card (cover, author, media by barcode) and the household's cards
+        for the switcher on the renew pages - cached data only."""
+        people = await _people(service)
+        loans = {
+            loan.barcode: loan
+            for p in people
+            if p["name"] == name
+            for loan in p.get("loans", [])
+            if loan.barcode
+        }
+        covers: dict[str, str] = {}
+        if service.settings.covers_enabled and (cover_service := _covers(request)):
+            covers = await cover_service.isbns_for(list(loans.values()))
+        return {
+            "account": name,
+            "display_name": service.display_name(name),
+            "person": next((p for p in people if p["name"] == name), {}),
+            "loans": loans,
+            "covers": covers,
+            "cards": [p for p in people if p.get("loans")],
+            "allowed": service.settings.allow_renew_for(name),
+        }
+
     @router.post("/renew/check", dependencies=[CSRF])
     @friendly
     async def renew_check(
@@ -1664,12 +1803,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         name = service.resolve(account)
         results = await service.renew(None, name, dry_run=True)
         return render(
-            request,
-            "renew.html",
-            account=name,
-            display_name=service.display_name(name),
-            results=results,
-            allowed=service.settings.allow_renew_for(name),
+            request, "renew.html", results=results, **await renew_context(request, service, name)
         )
 
     @router.post("/renew", dependencies=[CSRF])
@@ -1685,20 +1819,56 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         if not barcodes:
             flash(request, _("Nothing selected - no loans were renewed."), "warn")
             return RedirectResponse("/web/", 303)
+        before = {loan.barcode: loan.due_date for loan in (await service.account(name)).data.loans}
         results = await service.renew(barcodes, name, dry_run=False)
         ok = sum(r.success for r in results)
         log.info("web renew by %s for %s: %d/%d", user.get("sub"), name, ok, len(results))
-        flash(
-            request,
-            _(
-                "{name}: {ok} of {total} renewed.",
-                name=service.display_name(name),
-                ok=ok,
-                total=len(results),
-            ),
-            "ok" if ok == len(results) else "warn",
+        rows = [
+            {
+                "barcode": r.barcode,
+                "title": r.title,
+                "old": before[r.barcode].isoformat() if before.get(r.barcode) else "",
+                "due": r.due_date.isoformat() if r.due_date else "",
+                "ok": r.success,
+                "message": r.message[:200],
+            }
+            for r in results
+        ]
+        # shown by GET /web/renew (POST, then redirect: a reload never renews again)
+        await service.store.cache_put(
+            f"renewed:{name}", {"at": time.time(), "rows": rows}, RENEW_RESULT_TTL
         )
-        return RedirectResponse("/web/", 303)
+        return RedirectResponse(f"/web/renew?{urlencode({'account': name})}", 303)
+
+    @router.get("/renew", response_class=HTMLResponse)
+    @friendly
+    async def renew_result(
+        request: Request, user: User, service: Service, account: str = ""
+    ) -> Response:
+        """What the last renewal of this card did: renewed (new due date) / must go back."""
+        name = service.resolve(account)
+        entry = await service.store.cache_get(f"renewed:{name}")
+        if entry is None or not entry.fresh or not isinstance(entry.value, dict):
+            return RedirectResponse("/web/", 303)
+        rows = [
+            {
+                **row,
+                "old": date.fromisoformat(row["old"]) if row.get("old") else None,
+                "due": date.fromisoformat(row["due"]) if row.get("due") else None,
+            }
+            for row in entry.value.get("rows", [])
+        ]
+        context = await renew_context(request, service, name)
+        names = [p["name"] for p in context["cards"]]
+        later = names[names.index(name) + 1 :] if name in names else names
+        return render(
+            request,
+            "renew.html",
+            done=rows,
+            done_at=datetime.fromtimestamp(entry.value.get("at", 0), hours.BERLIN),
+            next_card=later[0] if later else "",
+            **context,
+        )
 
     @router.get("/search", response_class=HTMLResponse)
     @friendly
@@ -1985,11 +2155,19 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         except ActionNotAllowed as err:
             flash(request, translate_generated(str(err)), "warn")
             return RedirectResponse(_safe_next(next), 303)
+        wishers = [e.account for e in await service.wishlist("all") if e.item_id == item_id]
         return render(
             request,
             "order.html",
+            # opened from the Find tab as a dialog (htmx): only the sheet
+            block="sheet" if request.headers.get("HX-Request") else None,
             plan=plan,
-            cards=[(n, service.display_name(n)) for n in service.account_names],
+            detail=await service.peek_item(item_id),
+            wishers=list(dict.fromkeys(wishers)),
+            cards=[
+                (n, service.display_name(n), service.settings.allow_order_for(n))
+                for n in service.account_names
+            ],
             branch=branch,
             next=_safe_next(next),
             max_orders=service.settings.max_orders_per_day,

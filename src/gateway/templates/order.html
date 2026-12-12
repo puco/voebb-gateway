@@ -1,27 +1,64 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Order from the Magazin") }}{% endblock %}
 {% block content %}
-<section class="card">
-  <h2>📦 {{ _("Order from the Magazin") }}</h2>
-  <p><b>{{ plan.title }}</b></p>
-  <ul class="facts">
-    <li>{{ _("Copy") }}: {% if plan.item_copy.shelf_mark %}<span class="shelf">{{ plan.item_copy.shelf_mark }}</span> {% endif %}{{ plan.item_copy.branch|branch_short }}{% if plan.item_copy.location %} · {{ plan.item_copy.location }}{% endif %}</li>
-    <li>{{ _("Waits on the pickup shelf at: {place}", place=plan.pickup|branch_short) }}</li>
-    <li>{{ _("Expected fee: {fee} (pickup in the copy's own library, no express order)", fee=plan.expected_fee|money) }}</li>
-  </ul>
-  {% if not plan.allowed %}
-  <p class="notice warn">⚠ {{ _("Ordering is switched off for this card. Set VOEBB_ALLOW_ORDER=true (or per card) to allow it.") }}</p>
-  {% elif plan.orders_today >= max_orders %}
-  <p class="notice warn">⚠ {{ _("The daily limit of {n} orders is reached.", n=max_orders) }}</p>
-  {% endif %}
+<div class="order-page">{% block sheet %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp, cover %}
+{% set c = plan.item_copy %}
+{% set limit = plan.orders_today >= max_orders %}
+<section class="sheet order-sheet">
+  <div class="os-head">{{ icon("package", 20, "brand") }}<h2>{{ _("Order from the Magazin") }}</h2>
+    {% if plan.expected_fee == 0 %}{{ stamp(_("Free"), "brand", plan.item_id) }}{% endif %}
+    <a class="button ghost icon-only" href="{{ next }}" data-close aria-label="{{ _('Cancel') }}">{{ icon("x", 18) }}</a></div>
+  <div class="os-item">
+    {{ cover("/web/cover/" ~ detail.isbn if detail and detail.isbn else "", "m", detail.media_type if detail else "") }}
+    <div class="t">
+      <b class="title">{{ media_icon(detail.media_type if detail else "") }}<span>{{ plan.title }}</span></b>
+      <span class="muted small">{% if detail and detail.author %}{{ detail.author }}{% endif %}{% if wishers %}{% set names %}{% for w in wishers %}{{ display_name(w) }}{{ ', ' if not loop.last }}{% endfor %}{% endset %}{{ ' · ' if detail and detail.author }}{{ _("on the wishlist of {names}", names=names) }}{% endif %}</span>
+      <span class="os-copy">{% if c.shelf_mark %}<span class="shelf big">{{ c.shelf_mark }}</span>{% endif %}<span class="muted small">{{ c.branch|branch_short }}{% if c.location %} · {{ c.location }}{% endif %}</span></span>
+    </div>
+  </div>
+  <dl class="os-facts">
+    <dt>{{ icon("map-pin", 14) }} {{ _("Waits on the pickup shelf at") }}</dt><dd>{{ plan.pickup|branch_short }}</dd>
+    <dt>{{ icon("info", 14) }} {{ _("Expected fee") }}</dt><dd>{{ plan.expected_fee|money }} · {{ _("own library, no express order") }}</dd>
+  </dl>
   <form method="post" action="/web/order" class="order-form">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ plan.item_id }}">
     <input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="next" value="{{ next }}">
-    <label>{{ _("On the card of") }}
-      <select name="account">{% for n, label in cards %}<option value="{{ n }}" {{ 'selected' if n == plan.account }}>{{ label }}</option>{% endfor %}</select></label>
+    <fieldset class="os-cards">
+      <legend class="sec-label">{{ _("On the card of") }}</legend>
+      {% for n, label, allowed in cards %}
+      <label class="os-card {{ 'off' if not allowed or limit }}">
+        <input type="radio" name="account" value="{{ n }}" {{ 'checked' if n == plan.account }} data-ok="{{ 'true' if allowed and not limit else 'false' }}">
+        <b>{{ label }}</b>
+        <span class="small {{ 'muted' if not allowed else 'bad' if limit else 'ok' }}">{{ _("ordering switched off for this card") if not allowed else _("daily limit reached") if limit else _("{n} of {max} orders today", n=plan.orders_today, max=max_orders) }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p class="notice bad os-guard" {{ 'hidden' if plan.allowed and not limit }}>{{ icon("ban", 15) }}
+      <span data-off {{ 'hidden' if plan.allowed }}>{{ _("Ordering is switched off for this card. Set VOEBB_ALLOW_ORDER=true (or per card) to allow it.") }}</span>
+      {% if limit %}<span>{{ _("The daily limit of {n} orders is reached.", n=max_orders) }}</span>{% endif %}</p>
     <p class="muted small">{{ _("This places a real order at VÖBB (about 12 requests). It is sent once and never repeated automatically.") }}</p>
-    <button class="primary" {{ 'disabled' if not plan.allowed or plan.orders_today >= max_orders }}>📦 {{ _("Order") }}</button>
-    <a class="button" href="{{ next }}">{{ _("Cancel") }}</a>
+    <div class="os-actions">
+      <a class="button" href="{{ next }}" data-close>{{ _("Cancel") }}</a>
+      <button class="primary" {{ 'disabled' if not plan.allowed or limit }}>{{ icon("package", 16) }} {{ _("Order") }}</button>
+    </div>
   </form>
+  <script>
+  (() => {  // the Order button follows the chosen card's switch (the server checks again)
+    const form = document.currentScript?.closest(".order-sheet")?.querySelector(".order-form")
+      || document.querySelector(".order-form");
+    if (!form || form.dataset.wired) return;
+    form.dataset.wired = "1";
+    form.addEventListener("change", () => {
+      const r = form.querySelector('input[name="account"]:checked');
+      const ok = r?.dataset.ok === "true";
+      form.querySelector("button.primary").disabled = !ok;
+      form.querySelector(".os-guard").hidden = ok;
+      const off = form.querySelector("[data-off]"); if (off) off.hidden = ok;
+    });
+  })();
+  </script>
 </section>
+{% endblock %}</div>
 {% endblock %}
