@@ -528,7 +528,9 @@ def test_wishlist_from_discover_finds_the_voebb_record(web):
     # the background lookup swaps the placeholder for the VÖBB record and checks it
     for _ in range(200):  # background task; generous for slow CI
         page = web.get("/web/wishlist").text
-        if "/web/item/AK03318824?account=anna" in page:
+        # the record shows first, the availability check (item page) right after it
+        found = "/web/item/AK03318824?account=anna" in page
+        if found and web.fakes["martin"].calls.get("item"):
             break
         time.sleep(0.05)
     assert "/web/item/AK03318824?account=anna" in page
