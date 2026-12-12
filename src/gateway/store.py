@@ -438,6 +438,12 @@ class Store:
 
     # ------------------------------------------------------------ loan history
 
+    # games are played, not read: never asked "who read it?" (same rule as readlog.is_game)
+    _GAME_SQL = (
+        "(lower(media_type) LIKE '%konsole%' OR "
+        "(lower(media_type) LIKE '%spiel%' AND lower(media_type) NOT LIKE '%hörspiel%'))"
+    )
+
     async def history_record(self, account: str, loans: list[dict[str, str]]) -> None:
         """Upsert the currently borrowed items; mark vanished ones as returned."""
         now = time.time()
@@ -466,7 +472,8 @@ class Store:
         marks = ",".join("?" * len(keys)) or "''"
         await self.db.execute(
             "UPDATE loan_history SET returned_at = ?, "
-            "review = CASE WHEN review IS NULL THEN 'pending' ELSE review END "
+            f"review = CASE WHEN review IS NOT NULL THEN review WHEN {self._GAME_SQL} THEN 'skip' "
+            "ELSE 'pending' END "
             f"WHERE account = ? AND returned_at IS NULL AND key NOT IN ({marks})",
             (now, account, *keys),
         )
@@ -490,7 +497,8 @@ class Store:
     async def returned_pending(self, limit: int = 30) -> list[dict[str, Any]]:
         """Returned loans nobody has said "who read it?" for yet, newest first."""
         async with self.db.execute(
-            "SELECT * FROM loan_history WHERE review = 'pending' ORDER BY returned_at DESC LIMIT ?",
+            f"SELECT * FROM loan_history WHERE review = 'pending' AND NOT {self._GAME_SQL} "
+            "ORDER BY returned_at DESC LIMIT ?",
             (limit,),
         ) as cur:
             return [dict(row) for row in await cur.fetchall()]

@@ -67,7 +67,7 @@ from .places import (
     site_key,
     site_of,
 )
-from .readlog import ReadLog, borrowed_before, is_game, mark_key
+from .readlog import ReadLog, borrowed_before, mark_key
 from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
@@ -2295,10 +2295,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         """Returned loans waiting for "who read it?", and what each reader read."""
         shown = service.resolve_reader(reader) if reader else _who(request, service)
         pending = []
-        for row in await service.store.returned_pending():
-            if is_game(row.get("media_type", "")):  # played, not read: never asked about
-                await service.store.history_review(row["account"], row["key"], "skip")
-                continue
+        for row in await service.store.returned_pending():  # games are left out there
             pending.append(row)
             readers = service.card_readers(row["account"])
             row["readers"] = readers or [_who(request, service)]
