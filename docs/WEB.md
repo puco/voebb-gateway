@@ -194,6 +194,8 @@ puts the exact catalogue record on the wishlist of the person picked in "Wishlis
 only for that person's libraries; no extra request) and turns into ♥ once it is there. List or
 Cards view, remembered for the browser session (`?view=cards`). Cards show the cover, or the
 title on a tile when there is none (`/web/cover/<isbn>?missing=404` lets the image drop out).
+The Wishlist page has the same List/Cards switch (covers from the placeholder's ISBN or a cached
+item page - no request).
 
 ## Traffic
 

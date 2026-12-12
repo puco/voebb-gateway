@@ -62,6 +62,7 @@ log = logging.getLogger(__name__)
 
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
+TEMPLATES.env.filters["branch_short"] = short_name
 TEMPLATES.env.filters["ddmm"] = lambda d: d.strftime("%d.%m.") if d else ""
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
 TEMPLATES.env.globals.update(
@@ -1153,14 +1154,30 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.get("/wishlist", response_class=HTMLResponse)
     @friendly
-    async def wishlist(request: Request, user: User, service: Service) -> Response:
+    async def wishlist(request: Request, user: User, service: Service, view: str = "") -> Response:
+        if view in ("list", "cards"):
+            request.session["wishlist_view"] = view  # remembered for this browser session
+        view = request.session.get("wishlist_view", "list")
         entries = await service.wishlist("all")
         by_person = [
             (n, service.display_name(n), [e for e in entries if e.account == n])
             for n in service.account_names
         ]
         preferred = {n: service.settings.branches_for(n) for n in service.account_names}
-        return render(request, "wishlist.html", by_person=by_person, preferred=preferred)
+        covers = {}  # item_id -> ISBN: the placeholder's, or a cached item page's (no request)
+        for e in entries if view == "cards" else []:
+            if e.pending_isbn:
+                covers[e.item_id] = e.pending_isbn
+            elif not e.pending and (item := await service.peek_item(e.item_id)) and item.isbn:
+                covers[e.item_id] = item.isbn
+        return render(
+            request,
+            "wishlist.html",
+            by_person=by_person,
+            preferred=preferred,
+            view=view,
+            covers=covers,
+        )
 
     @router.post("/wishlist", dependencies=[CSRF])
     @friendly

@@ -1,30 +1,71 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
+{% from "_icons.html" import icon %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
+{% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
+{% macro link(e, name) -%}
+  {%- if e.pending %}/web/book?{{ {'isbn': e.pending_isbn, 'title': e.title, 'author': e.author}|urlencode }}{% else %}/web/item/{{ e.item_id }}?account={{ name }}{% endif -%}
+{%- endmacro %}
+{% macro status(e, name) -%}
+  {% if e.pending %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
+  {% elif e.available %}{{ where(split(e.available_branches, preferred[name])) }}
+  {% elif e.available is none %}<span class="muted">{{ _("not checked yet") }}</span>
+  {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
+  {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}
+{%- endmacro %}
+{% macro remove(e, name) -%}
+  <form class="inline remove" method="post" action="/web/wishlist/remove">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
+    <input type="hidden" name="account" value="{{ name }}"><button>{{ _("Remove") }}</button></form>
+{%- endmacro %}
 {% block content %}
+<section class="card">
+  <div class="row games-head">
+    <h2>{{ _("Wishlist") }}</h2>
+    <nav class="views" aria-label="{{ _('View') }}">
+      {% for key, label in [("list", "☰ " ~ _("List")), ("cards", "▦ " ~ _("Cards"))] %}
+      <a href="?view={{ key }}" class="{{ 'on' if view == key }}" {{ 'aria-current=true' if view == key }}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</section>
 {% for name, display_name, entries in by_person %}
 <section class="card">
   <h2>{{ display_name }}</h2>
-  {% if entries %}
+  {% if not entries %}<p class="empty">♡ {{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") }}</p>
+  {% elif view == 'cards' %}
+  <div class="loan-grid">
+    {% for e in entries %}
+    <article class="loan hit {{ 'is-off' if not e.available }}">
+      <a class="cover-wrap" href="{{ link(e, name) }}" tabindex="-1" aria-hidden="true">
+        <div class="nocover big"><span>{{ (e.title or e.item_id)[:60] }}</span></div>
+        {% if e.item_id in covers %}<img src="/web/cover/{{ covers[e.item_id] }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+      </a>
+      <div class="body">
+        <b><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a></b>
+        {% if e.author %}<span class="muted author">{{ e.author }}</span>{% endif %}
+        <ul class="facts">
+          <li class="{{ 'ok' if e.available else 'muted' }}">{{ icon("library") }}<span>{{ status(e, name) }}</span></li>
+          {% if e.branches %}<li class="muted" title="{{ e.branches|join(', ') }}">♡<span>{{ _("only: {branches}", branches=e.branches|map('branch_short')|join(', ')) }}</span></li>{% endif %}
+        </ul>
+        {{ remove(e, name) }}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
   <div class="table-wrap"><table class="cards">
     <tr><th>{{ _("Title") }}</th><th>{{ _("Status") }}</th><th></th></tr>
     {% for e in entries %}
     <tr>
-      <td class="main">{% if e.pending %}<a href="/web/book?{{ {'isbn': e.pending_isbn, 'title': e.title, 'author': e.author}|urlencode }}">{{ e.title or e.pending_isbn }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
-        {% else %}<a href="/web/item/{{ e.item_id }}?account={{ name }}">{{ e.title or e.item_id }}</a>{% endif %}
+      <td class="main"><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
         {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}</td>
-      <td>{% if e.pending %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
-          {% elif e.available %}{{ where(split(e.available_branches, preferred[name])) }}
-          {% elif e.available is none %}<span class="muted">{{ _("not checked yet") }}</span>
-          {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
-          {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}</td>
-      <td class="action"><form class="inline" method="post" action="/web/wishlist/remove">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
-        <input type="hidden" name="account" value="{{ name }}"><button>{{ _("Remove") }}</button></form></td>
+      <td>{{ status(e, name) }}</td>
+      <td class="action">{{ remove(e, name) }}</td>
     </tr>
     {% endfor %}
   </table></div>
-  {% else %}<p class="empty">♡ {{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") }}</p>{% endif %}
+  {% endif %}
 </section>
 {% endfor %}
 {% endblock %}

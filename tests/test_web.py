@@ -254,6 +254,9 @@ def test_search_item_and_wishlist(web):
     assert r.status_code == 303
     page = web.get("/web/wishlist").text
     assert "Die Verwandlung" in page
+    page = web.get("/web/wishlist", params={"view": "cards"}).text
+    assert 'class="loan hit' in page and "Die Verwandlung" in page and "Remove" in page
+    assert 'class="loan hit' in web.get("/web/wishlist").text  # remembered
 
 
 def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
