@@ -13,11 +13,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import json
 import socket
 import tempfile
 import threading
 import time
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -44,9 +46,12 @@ def build_app(data_dir: Path, port: int):
         data_dir=data_dir,
         poller_enabled=False,
         web_no_login=True,
+        home_coords="52.52186,13.41322",  # a public square, no address lookup
+        preferred_branches="Pankow: Bibliothek am Wasserturm,ZLB: Amerika-Gedenkbibliothek",
         web_public_url=f"http://127.0.0.1:{port}",
         web_session_secret="p" * 40,
     )
+    seed_traffic(settings.throttle_state_path)
     throttle = Throttle(daily_budget=300, state_file=settings.throttle_state_path)
     fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
@@ -143,6 +148,19 @@ async def seed(db_path: Path) -> None:
         await store.game_scan_finished(branch, hits=len(rows), complete=True)
     await store.wishlist_add("martin", "PG1", title="Mario Kart 8 Deluxe")
     await store.close()
+
+
+def seed_traffic(path: Path) -> None:
+    """A fortnight of made-up request counts, so the Status chart has something to show."""
+    today = date.today()
+    history = [
+        [(today - timedelta(days=back)).isoformat(), used, bg]
+        for back, used, bg in [(13, 60, 12), (12, 52, 10), (11, 84, 16), (10, 40, 9), (9, 101, 14),
+                               (8, 70, 12), (7, 44, 11), (6, 61, 13), (5, 128, 15), (4, 76, 12),
+                               (3, 49, 10), (2, 68, 13), (1, 58, 12)]
+    ]  # fmt: skip
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"day": today.isoformat(), "used": 0, "history": history}))
 
 
 def free_port() -> int:

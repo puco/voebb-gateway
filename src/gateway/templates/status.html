@@ -1,51 +1,108 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
 {% block title %}{{ _("Status") }}{% endblock %}
+{% set s = view.stats %}
+{% set c = gateway.canary %}
 {% block content %}
-<style>
-  table.traffic { width:100%; border-collapse:collapse; font-size:.85rem; }
-  table.traffic th { text-align:left; font-weight:500; text-transform:none; letter-spacing:0; font-size:.85rem; color:inherit; white-space:nowrap; padding:.1rem .6rem .1rem 0; width:6.5rem; }
-  table.traffic td { padding:.1rem 0; border:0; }
-  td.bars { width:100%; } td.bars span, span.key { display:inline-block; height:.7rem; vertical-align:middle; }
-  span.fg { background:var(--accent, #2f5bd3); } span.bg { background:var(--muted); opacity:.55; }
-  span.key { width:.7rem; }
-  table.traffic td.num { padding-left:.6rem; text-align:right; }
-</style>
-<section class="card">
-  <h2 style="margin-top:0">Gateway</h2>
-  <p>{{ _("Version") }}: <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
-  <p>{{ _("Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})", used=gateway.requests_today, budget=gateway.daily_budget, left=gateway.remaining, background=gateway.background_limit) }}</p>
-  {% set days = [{'day': _('Today'), 'requests': gateway.requests_today, 'background': gateway.background_today}] + gateway.requests_by_day[:13] %}
-  <p style="margin-bottom:.3rem"><b>{{ _("Requests per day") }}</b></p>
-  <table class="traffic">
-    {% for d in days %}{% set fg = d.requests - d.background %}
-    <tr><th>{{ d.day }}</th>
-      <td class="bars" title="{{ _('{n} interactive, {m} background', n=fg, m=d.background) }}"><span class="fg" style="width:{{ (100 * fg / gateway.daily_budget)|round(1) }}%"></span><span class="bg" style="width:{{ (100 * d.background / gateway.daily_budget)|round(1) }}%"></span></td>
-      <td class="num">{{ d.requests }}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="muted small"><span class="key fg"></span> {{ _("interactive") }} · <span class="key bg"></span> {{ _("background (poller)") }} · {{ _("full width = daily budget") }}</p>
-  {% if gateway.circuit_open %}<p class="warn">{{ _("Live lookups are paused after errors.") }}</p>{% endif %}
-  {% set c = gateway.canary %}
-  <form method="post" action="/web/status/canary" class="row canary">
+<header class="page-head status-head">
+  <h1>{{ _("Status") }} {{ stamp(view.headline[0], view.headline[1], "status") }}</h1>
+  <form method="post" action="/web/status/canary">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span>{{ _("Daily check of the VÖBB pages:") }}
-    {% if not c %}<span class="muted">{{ _("not run yet") }}</span>
-    {% elif c.ok %}<b class="ok">✓ {{ _("OK") }}</b> <span class="muted">{{ c.at|when }}</span>
-    {% elif c.skipped %}<span class="muted">{{ _("skipped") }} ({{ c.error }}) {{ c.at|when }}</span>
-    {% else %}<b class="bad">✗ {{ c.error }}</b> <span class="muted">{{ c.at|when }}</span>{% endif %}</span>
-    <button class="small" title="{{ _('One search and one item page, about 5 requests') }}">{{ _("Check now") }}</button>
+    <button title="{{ _('One search and one item page, about 5 requests') }}" aria-label="{{ _('Check VÖBB pages now') }}">{{ icon("refresh-cw", 16) }}<span class="lbl-long">{{ _("Check VÖBB pages now") }}</span></button>
   </form>
-  <p class="muted">{{ _("Cache age per card (minutes):") }} {% for n, age in gateway.accounts.items() %}{{ n }} {{ age if age is not none else '–' }}{{ ', ' if not loop.last }}{% endfor %}
-    · {{ _('notifications on') if gateway.notifications else _('notifications off') }}</p>
-</section>
-<section class="card">
-  <h2 style="margin-top:0">{{ _("Recent events") }}</h2>
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("When") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Details") }}</th></tr>
-    {% for e in gateway.recent_events %}
-    <tr><td class="muted" style="white-space:nowrap">{{ e.ts|when }}</td><td>{{ e.kind }}</td>
-      <td class="muted">{{ e.account or '' }} {{ e.error or e.item_id or '' }}</td></tr>
-    {% else %}<tr><td colspan="3" class="muted">{{ _("None yet.") }}</td></tr>{% endfor %}
-  </table></div>
-</section>
+  <p class="sub">{{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
+</header>
+
+<div class="status-grid">
+  <section class="sheet st-requests">
+    {% set r = 15.9 %}{% set circ = 99.9 %}
+    {% set fg = (circ * view.interactive / s.budget) if s.budget else 0 %}
+    {% set bg = (circ * s.background_used / s.budget) if s.budget else 0 %}
+    <svg class="donut" viewBox="0 0 36 36" aria-hidden="true">
+      <circle class="track" cx="18" cy="18" r="{{ r }}"/>
+      <circle class="seg-bg" cx="18" cy="18" r="{{ r }}" stroke-dasharray="{{ bg|round(2) }} {{ circ }}" stroke-dashoffset="{{ (-fg)|round(2) }}"/>
+      <circle class="seg-fg" cx="18" cy="18" r="{{ r }}" stroke-dasharray="{{ fg|round(2) }} {{ circ }}"/>
+    </svg>
+    <div class="donut-num" aria-hidden="true"><b>{{ s.used }}</b><small>{{ _("of {budget}", budget=s.budget) }}</small></div>
+    <div class="req-text">
+      <h2>{{ _("Requests to voebb.de today") }}</h2>
+      <p class="big-line"><b>{{ s.used }}</b> {{ _("of {budget} requests today", budget=s.budget) }} <span class="left {{ 'bad' if s.remaining <= 0 else 'warn' if s.remaining < s.budget * 0.15 else 'ok' }}">{{ _("{n} left", n=s.remaining) }}</span></p>
+      <div class="req-meter" aria-hidden="true">
+        <span class="fg" style="width:{{ (100 * view.interactive / s.budget)|round(1) if s.budget else 0 }}%"></span><span class="bg" style="width:{{ (100 * s.background_used / s.budget)|round(1) if s.budget else 0 }}%"></span>
+        <i class="limit" style="left:{{ (100 * s.background_limit / s.budget)|round(1) if s.budget else 0 }}%" title="{{ _('background limit') }}"></i>
+      </div>
+      <ul class="legend">
+        <li><span class="key fg"></span>{{ _("{n} interactive (web, Claude, HA)", n=view.interactive) }}</li>
+        <li><span class="key bg"></span>{{ _("{n} background (poller) · limit {limit}", n=s.background_used, limit=s.background_limit) }}</li>
+        <li class="left-line"><span class="key rest"></span>{{ _("{n} left until midnight", n=s.remaining) }}</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sheet st-live">
+    <h2>{{ icon("shield-check", 16) }}{{ _("Live lookups") }}</h2>
+    {% if s.circuit_open %}{{ stamp(_("Paused"), "bad", "live") }}{% else %}{{ stamp(_("Running"), "ok", "live") }}{% endif %}
+    <p class="muted">
+      {%- if s.circuit_open and gateway.paused_until %}{{ _("Paused until {time} after errors - pages show saved data.", time=gateway.paused_until.strftime('%H:%M')) }} {% endif -%}
+      <span class="long">{{ ngettext("{n} error in a row right now.", "{n} errors in a row right now.", view.breaker.failures) }} {{ _("After {limit} errors in a row live lookups pause for {pause} min (doubling up to {max} h) and pages show saved data.", limit=view.breaker.threshold, pause=view.breaker.pause_min, max=view.breaker.max_h) }}</span>
+      <span class="short">{{ ngettext("{n} error in a row", "{n} errors in a row", view.breaker.failures) }}</span>
+    </p>
+  </section>
+
+  <section class="sheet st-voebb">
+    <h2>{{ icon("globe", 16) }}voebb.de</h2>
+    <span class="phone-stamp">{% if c and not c.ok and not c.skipped %}{{ stamp(_("Check failed"), "bad", "voebb") }}{% elif s.circuit_open %}{{ stamp(_("Paused"), "warn", "voebb") }}{% else %}{{ stamp(_("Reachable"), "ok", "voebb") }}{% endif %}</span>
+    <dl class="kv">
+      <dt>{{ _("Last request") }}</dt><dd>{{ s.last_request_at|when if s.last_request_at else "–" }}</dd>
+      <dt>{{ _("Daily page check") }}</dt><dd>
+        {%- if not c %}<span class="muted">{{ _("not run yet") }}</span>
+        {%- elif c.ok %}<span class="ok">{{ _("OK") }}</span> · {{ c.at|when }}
+        {%- elif c.skipped %}<span class="muted">{{ _("skipped") }} ({{ c.error }})</span> · {{ c.at|when }}
+        {%- else %}<span class="bad">{{ c.error }}</span> · {{ c.at|when }}{% endif -%}
+      </dd>
+      <dt>{{ _("Cards cached") }}</dt><dd>{% for n, age in gateway.accounts.items() %}{{ display_name(n) }} {{ _("{n} min", n=age) if age is not none else '–' }}{{ ' · ' if not loop.last }}{% endfor %}</dd>
+    </dl>
+  </section>
+
+  <section class="sheet st-chart">
+    <h2>{{ _("Requests per day") }} <span class="muted">{{ _("last 14 days · full height = daily budget") }}</span></h2>
+    <div class="bars" role="img" aria-label="{{ _('Requests per day') }}">
+      {% for d in view.days %}
+      <div class="bar{{ ' today' if loop.last }}" title="{{ d.date }}: {{ _('{n} interactive, {m} background', n=d.requests - d.background, m=d.background) }}">
+        <div class="col"><span class="bg" style="height:{{ d.bg_pct }}%"></span><span class="fg" style="height:{{ d.fg_pct }}%"></span></div>
+        <small>{{ d.label }}</small>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted small legend-row"><span class="key fg"></span> {{ _("interactive") }} · <span class="key bg"></span> {{ _("background (poller)") }}</p>
+  </section>
+
+  <section class="sheet st-jobs">
+    <h2>{{ _("Background work") }}</h2>
+    {% if view.jobs %}
+    <ul class="jobs">
+      {% for j in view.jobs %}<li><span class="dot {{ j.tone }}"></span><b>{{ j.name }}</b><span class="when">{{ j.when }}{% if j.last %} · {{ j.last }}{% endif %}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">{{ _("Background work is switched off.") }}</p>{% endif %}
+    <p class="muted small">{{ _("notifications on") if gateway.notifications else _("notifications off") }}{% if view.jobs %} · {{ _("background limit {n} requests a day", n=s.background_limit) }}{% endif %}</p>
+  </section>
+
+  <section class="sheet st-events">
+    <h2>{{ _("Recent events") }}</h2>
+    {% if gateway.recent_events %}
+    <table class="events">
+      <thead><tr><th>{{ _("When") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Details") }}</th></tr></thead>
+      <tbody>
+      {% for e in gateway.recent_events %}{% set k = e.kind %}
+      <tr><td class="when">{{ e.ts|when }}</td>
+        <td><span class="kind {{ 'bad' if 'error' in k or 'failed' in k else 'ok' if k in ('renewed', 'ordered', 'wishlist_available') else 'brand' if k.startswith('wishlist') or k == 'new_releases' else 'muted' }}">{{ k|replace('_', ' ') }}</span></td>
+        <td class="details">{{ display_name(e.account) if e.account else '' }}{{ ' · ' if e.account and (e.error or e.item_id) }}{{ e.error or e.item_id or '' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ _("None yet.") }}</p>{% endif %}
+  </section>
+</div>
+<p class="muted small status-foot">{{ _("Version") }} {{ build.label }}{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
 {% endblock %}

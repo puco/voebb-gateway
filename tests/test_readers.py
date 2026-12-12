@@ -16,7 +16,7 @@ def test_cards_seed_readers_and_a_login_gets_its_own(web):  # noqa: F811
     assert found["martin"].cards == ("martin",) and found["anna"].cards == ("anna",)
     assert found["mama"].sub == "u1" and found["mama"].cards == ()
     page = web.get("/web/readers").text
-    assert "Mama" in page and ">you<" in page
+    assert "Mama" in page and "(you)" in page and "stamp brand me-long" in page  # THIS IS ME
     login(web)  # again: same reader, no duplicate
     assert len(readers(web)) == 3
 
