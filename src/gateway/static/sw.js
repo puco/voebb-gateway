@@ -6,7 +6,7 @@
  * Never cached: anything but GET, login/logout/auth, language switch, JSON endpoints, /api, /mcp.
  * Logout clears every cache (the logged-out page posts "clear").
  */
-const VERSION = "v1";
+const VERSION = "v2";  // v2: redesign (new icons, css/, fonts/)
 const PAGES = "pages-" + VERSION, ASSETS = "assets-" + VERSION;
 const MAX_PAGES = 60, MAX_ASSETS = 400, TIMEOUT_MS = 4000;
 const OFFLINE_URL = "/web/offline";

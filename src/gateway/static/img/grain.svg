@@ -1,0 +1,6 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'>
+<filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .16  0 0 0 0 .14  0 0 0 0 .11  0 0 0 .9 -.32'/></filter>
+<filter id='f' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.012 .55' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .16  0 0 0 0 .14  0 0 0 0 .11  0 0 0 1.25 -.78'/></filter>
+<filter id='m' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .16  0 0 0 0 .14  0 0 0 0 .11  0 0 0 .5 -.18'/></filter>
+<rect width='320' height='320' filter='url(#m)'/><rect width='320' height='320' filter='url(#f)'/><rect width='320' height='320' filter='url(#n)'/>
+</svg>

@@ -18,6 +18,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -46,15 +47,8 @@ from .web import install_web
 
 log = logging.getLogger(__name__)
 
-# Tab icon: an open book in the web app's accent colour (served as SVG, also at /favicon.ico).
-ICON = (
-    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-    b'<rect width="64" height="64" rx="14" fill="#2f5bd3"/>'
-    b'<path d="M32 19c-5-4-12-5-19-4v30c7-1 14 0 19 4 5-4 12-5 19-4V15c-7-1-14 0-19 4z" '
-    b'fill="#fff"/><path d="M32 19v30" stroke="#2f5bd3" stroke-width="2.5"/>'
-    b'<path d="M18 24h9M18 30h9M37 24h9M37 30h9M37 36h6" stroke="#2f5bd3" stroke-width="2" '
-    b'stroke-linecap="round" opacity=".55"/></svg>'
-)
+# Tab icon: books on a shelf with a bookmark (static/icon.svg, also served at /favicon.ico).
+ICON = (Path(__file__).parent / "static" / "icon.svg").read_bytes()
 
 
 def build_service(

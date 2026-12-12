@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8f7f"/><stop offset="1" stop-color="#065a50"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#g)"/>
+  <!-- shelf -->
+  <rect x="92" y="368" width="328" height="20" rx="6" fill="#fffcf5"/>
+  <!-- books -->
+  <rect x="120" y="164" width="52" height="204" rx="8" fill="#fffcf5"/>
+  <rect x="184" y="134" width="60" height="234" rx="8" fill="#f4efe4"/>
+  <rect x="198" y="300" width="32" height="8" rx="4" fill="#065a50" opacity=".45"/>
+  <rect x="198" y="316" width="32" height="8" rx="4" fill="#065a50" opacity=".45"/>
+  <rect x="256" y="178" width="48" height="190" rx="8" fill="#e6ddcc"/>
+  <!-- leaning book -->
+  <rect x="318" y="168" width="54" height="206" rx="8" fill="#fffcf5" transform="rotate(14 345 371)"/>
+  <!-- bookmark -->
+  <path d="M206 134 h18 v84 l-9 -12 l-9 12 z" fill="#f5a524"/>
+</svg>

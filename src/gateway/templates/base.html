@@ -2,456 +2,36 @@
 <html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  // before paint: saved theme and rail state (static/app.js changes them)
+  (() => { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t;
+           if (localStorage.getItem("rail") === "min") document.documentElement.classList.add("rail-min"); })();
+</script>
 <link rel="icon" href="/favicon.ico" type="image/svg+xml">
-<meta name="theme-color" content="#2f5bd3">
+<meta name="theme-color" content="#f4efe4">
+<meta name="color-scheme" content="light dark">
 <link rel="manifest" href="/web/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/web/static/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VÖBB">
-<script src="/web/static/offline.js" defer></script>
-<title>{% block title %}VÖBB{% endblock %} · voebb-gateway</title>
-<style>
-  :root { --fg:#1d2433; --muted:#667085; --line:#e4e7ec; --bg:#f4f6f9; --card:#fff; --soft:#eef2fb;
-          --accent:#2f5bd3; --accent-fg:#fff; --ok:#1a7f37; --warn:#b54708; --bad:#b42318;
-          --radius:12px; --ctl:2.25rem;
-          --shadow:0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
-          --shadow-up:0 6px 16px rgba(16,24,40,.10); }
-  @media (prefers-color-scheme: dark) {
-    :root { --fg:#e6e8ee; --muted:#98a2b3; --line:#2b3240; --bg:#0f1218; --card:#181d26; --soft:#1f2635;
-            --accent:#7aa2ff; --accent-fg:#0f1218; --ok:#4ac26b; --warn:#f5a524; --bad:#f97066;
-            --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-up:0 6px 16px rgba(0,0,0,.45); }
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg);
-         -webkit-font-smoothing:antialiased; }
-  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
-  h2 { font-size:1.15rem; margin:0 0 .75rem; letter-spacing:-.01em; }
-  p { margin:.5rem 0; }
-
-  /* ---- header ---- */
-  header { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center;
-           padding:.55rem 1.25rem; background:color-mix(in srgb, var(--card) 92%, transparent);
-           backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
-  header .brand { margin-right:auto; display:flex; gap:.45rem; align-items:center; font-weight:700; letter-spacing:.01em; color:var(--fg); }
-  header .brand img { width:24px; height:24px; }
-  header nav { display:flex; gap:.2rem; }
-  header nav a { padding:.35rem .75rem; border-radius:999px; color:var(--muted); font-weight:500; }
-  header nav a:hover { background:var(--soft); color:var(--fg); text-decoration:none; }
-  header nav a.on { background:var(--soft); color:var(--accent); }
-  header .user { color:var(--muted); font-size:.88rem; }
-  .langs { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
-  .langs a { padding:.2rem .55rem; font-size:.8rem; color:var(--muted); }
-  .langs a:hover { background:var(--soft); text-decoration:none; }
-  .langs a.current { background:var(--fg); color:var(--card); font-weight:700; }
-
-  /* ---- layout & cards ---- */
-  main { max-width:1100px; margin:0 auto; padding:1.25rem; }
-  main.wide { max-width:none; padding:1.25rem 1.75rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:1.1rem 1.25rem;
-          margin-bottom:1rem; box-shadow:var(--shadow); }
-  .row { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; }
-  .row h2 { margin:0 auto 0 0; }
-  .bar { display:flex; justify-content:flex-end; margin-bottom:.75rem; }
-  .muted { color:var(--muted); font-size:.88rem; }
-  .small { font-size:.82rem; }
-  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
-  .empty { color:var(--muted); text-align:center; padding:1.25rem .5rem; margin:0; border:1px dashed var(--line); border-radius:10px; }
-  .flash { padding:.7rem 1rem; border-radius:10px; margin-bottom:1rem; border:1px solid var(--line);
-           border-left-width:4px; background:var(--card); box-shadow:var(--shadow); }
-  .flash.ok { border-left-color:var(--ok); } .flash.warn { border-left-color:var(--warn); }
-
-  /* ---- controls: one height for all ---- */
-  button, input, select, a.button { font:inherit; height:var(--ctl); padding:0 .75rem; border-radius:8px;
-           border:1px solid var(--line); background:var(--card); color:var(--fg); }
-  select { padding-right:.4rem; }
-  button, a.button { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
-           font-weight:500; white-space:nowrap; transition:background .12s, border-color .12s; }
-  button:hover, a.button:hover { background:var(--soft); text-decoration:none; }
-  button.primary { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
-  button.primary:hover { filter:brightness(1.08); background:var(--accent); }
-  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
-           outline:2px solid var(--accent); outline-offset:1px; }
-  input[type=checkbox] { height:auto; }
-  label { display:inline-flex; gap:.45rem; align-items:center; }
-  form.inline { display:inline; }
-
-  /* ---- tables ---- */
-  .table-wrap { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-size:.92rem; }
-  th, td { text-align:left; padding:.55rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
-  tr:last-child td { border-bottom:0; }
-  th { color:var(--muted); font-weight:600; font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; padding-top:.2rem; }
-  tbody tr:has(td):hover { background:color-mix(in srgb, var(--soft) 55%, transparent); }
-  .num { text-align:right; white-space:nowrap; }
-  td.zero { color:var(--muted); }
-  td.cover, th.cover { width:52px; padding-right:0; }
-  td.cover img, .nocover { display:block; width:44px; height:66px; object-fit:cover; border-radius:4px;
-           background:var(--line); box-shadow:0 1px 2px rgba(0,0,0,.12); }
-  td.due, td.action { white-space:nowrap; }
-  td.action { text-align:right; }
-  td.main { width:100%; }
-  td.action .stack { display:flex; flex-direction:column; gap:.35rem; width:9.5rem; margin-left:auto; }
-  td.action .stack form, td.action .stack button, td.action .stack .button { width:100%; }
-  th.branch, td.branch { min-width:11rem; white-space:nowrap; }
-
-  /* ---- Wishlist-for picker ---- */
-  form.who label { color:var(--muted); font-size:.9rem; white-space:nowrap; }
-  form.who select { min-width:9rem; }
-  .search-foot { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between;
-                 margin-top:.85rem; padding-top:.75rem; border-top:1px solid var(--line); }
-  .search-foot p { margin:0; flex:1 1 24rem; }
-
-  /* ---- book page ---- */
-  .book-head { display:flex; gap:1.25rem; align-items:flex-start; }
-  .book-head img { border-radius:6px; flex:none; box-shadow:var(--shadow-up); }
-
-  /* ---- Loans ---- */
-  .people { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap:0 1rem; }
-  .people .card h2 { font-size:1.05rem; }
-  .people .card p { margin:.25rem 0; }
-  .count { display:inline-block; min-width:1.6rem; padding:0 .45rem; border-radius:999px; background:var(--soft);
-           color:var(--accent); font-size:.8rem; text-align:center; vertical-align:2px; }
-  form.loan-tools { gap:.5rem; margin-bottom:.75rem; }
-  .renew-row { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:-.25rem 0 .9rem; }
-  button.renew-check { height:auto; min-height:2rem; padding:.2rem .7rem; font-size:.88rem; gap:.35rem; display:inline-flex; align-items:center; }
-  button.renew-check svg { width:15px; height:15px; }
-  /* desktop: the filter dialog is just inline fields */
-  .filter-open { display:none; }
-  dialog.filter-fields:not([open]) { display:contents; }
-  dialog.filter-fields .filter-head { display:none; }
-  .filter-close { border:0; background:transparent; font-size:1.5rem; line-height:1; padding:0 .3rem; }
-  form.loan-tools h2 { margin:0 .5rem 0 0; }
-  form.loan-tools .total { margin-right:auto; }
-  form.loan-tools select { max-width:17rem; }
-  nav.views { display:inline-flex; border:1px solid var(--line); border-radius:9px; padding:2px; gap:2px; }
-  nav.views button { height:calc(var(--ctl) - 6px); border:0; border-radius:7px; color:var(--muted); background:transparent; }
-  nav.views button.on { background:var(--accent); color:var(--accent-fg); }
-  nav.views a { display:inline-flex; align-items:center; height:calc(var(--ctl) - 6px); padding:0 .75rem; border-radius:7px;
-                color:var(--muted); font-weight:500; }
-  nav.views a:hover { background:var(--soft); text-decoration:none; }
-  nav.views a.on { background:var(--accent); color:var(--accent-fg); }
-  a.button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
-  dialog#lightbox { padding:0; border:0; background:transparent; max-width:92vw; max-height:92vh; cursor:zoom-out; }
-  dialog#lightbox::backdrop { background:rgba(10,12,18,.8); backdrop-filter:blur(3px); }
-  dialog#lightbox img { display:block; max-width:92vw; max-height:92vh; border-radius:8px; box-shadow:0 10px 40px rgba(0,0,0,.5); }
-  a.zoom { cursor:zoom-in; }
-  .trip-grid .loan { cursor:pointer; user-select:none; }
-  table.series td.num { width:2.2rem; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; color:var(--muted); }
-  table.series tr.st-on_loan { opacity:.6; }
-  table.series .status { font-size:.9rem; }
-  table.series .vol-no { display:none; font-weight:700; color:var(--muted); margin-right:.3rem; }
-  table.series .ok { color:var(--ok, #157f3b); }
-  .ready-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(13rem, 1fr)); gap:.7rem; margin:.6rem 0; }
-  .ready { display:flex; flex-direction:column; gap:.1rem; padding:.8rem 1rem; border:1px solid var(--line); border-radius:10px; }
-  .ready.has { border-color:var(--ok); background:color-mix(in srgb, var(--ok) 7%, transparent); }
-  .ready-top { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; }
-  .ready .big { font-size:1.6rem; font-weight:700; line-height:1.1; } .ready.has .big { color:var(--ok); }
-  .ready:not(.has) .big { color:var(--muted); }
-  .pickup-branch { border-top:1px solid var(--line); padding:.7rem 0; }
-  .pickup-head { display:flex; flex-wrap:wrap; gap:.3rem .8rem; align-items:center; }
-  .pickup-head h3 { margin:0; font-size:1.05rem; } .pickup-head .button { margin-left:auto; }
-  .pickup-items { margin:.4rem 0 0; padding-left:1.2rem; }
-  .pickup-items li { margin:.2rem 0; }
-  /* ---- trip ---- */
-  .trip-choices { display:grid; grid-template-columns:repeat(auto-fill, minmax(16rem, 1fr)); gap:.6rem; margin:.75rem 0; }
-  .trip-choice { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.8rem 1rem;
-                 border:1px solid var(--line); border-radius:10px; color:var(--fg); background:var(--card); }
-  .trip-choice:hover { border-color:var(--accent); text-decoration:none; box-shadow:var(--shadow-up); }
-  .trip-head h2 { font-size:1.35rem; }
-  .loan-actions { margin-top:.6rem; } .loan-actions form, .loan-actions button { width:100%; }
-  .loan-actions { display:flex; flex-direction:column; gap:.35rem; }
-  /* visit page: tabs, Find rows */
-  .visit-tabs { display:flex; gap:.3rem; margin:.2rem 0 .8rem; position:sticky; top:3.6rem; z-index:5; background:var(--bg, #f5f6f8); padding:.25rem 0; }
-  .visit-tabs a { flex:1; text-align:center; padding:.55rem .4rem; border-radius:10px; border:1px solid var(--line); background:var(--card, #fff); color:var(--fg); font-weight:600; }
-  .visit-tabs a.on { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
-  .visit-tabs a:hover { text-decoration:none; }
-  .visit-tabs .count { font-size:.8rem; }
-  .find-status { justify-content:space-between; align-items:center; gap:.6rem; margin-bottom:.4rem; }
-  .find-status p { margin:0; }
-  .find-meter { height:4px; background:var(--soft); border-radius:2px; margin-bottom:.6rem; overflow:hidden; }
-  .find-meter span { display:block; height:100%; background:var(--accent); transition:width .3s; }
-  .wish-rows { list-style:none; padding:0; margin:.3rem 0 0; }
-  .wish-row { display:grid; grid-template-columns:44px 7.5rem minmax(0, 1fr); gap:.7rem; align-items:start; padding:.55rem 0; border-bottom:1px solid var(--line); }
-  .wish-row .cover { position:relative; width:44px; height:66px; display:block; }
-  .wish-row .cover img { position:absolute; inset:0; width:44px; height:66px; object-fit:cover; border-radius:3px; z-index:1; }
-  .wish-row .cover .nocover { width:44px; height:66px; display:block; }
-  .wish-row .where { display:flex; flex-direction:column; gap:.2rem; align-items:flex-start; }
-  .wish-row .what { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
-  .shelf.big { font-size:1rem; padding:.15rem .45rem; }
-  .section-tag { font-size:.75rem; font-weight:700; padding:.05rem .4rem; border-radius:4px; background:#e8eefc; color:#2a4aa8; }
-  .wish-row.is-lent { opacity:.75; }
-  .keep-home { border-top:1px solid var(--line); margin-top:.6rem; padding-top:.5rem; }
-  .keep-home h3 { margin:.2rem 0 .3rem; font-size:1rem; }
-  .bag-text .stays { display:block; }
-  .loans-refresh { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.2rem 0 .6rem; }
-  .loans-refresh .done { flex-basis:100%; }
-  @media (max-width: 640px) {
-    .wish-row { grid-template-columns:44px minmax(0, 1fr); row-gap:.25rem; }
-    .wish-row .cover { grid-row:span 2; }
-    .wish-row .where { grid-column:2; flex-direction:row; flex-wrap:wrap; align-items:center; }
-    .wish-row .what { grid-column:2; }
-    .visit-tabs { top:0; }
-  }
-  .pack-tag { display:inline-block; margin-top:.25rem; padding:.1rem .5rem; border-radius:999px; font-size:.85rem; background:#fdf0e3; color:#8a4b0f; text-decoration:none; }
-  .pack-tag.home { background:#e6f4ea; color:#1e6b34; }
-  .keep-items { list-style:none; padding:0; margin:.5rem 0 .8rem; }
-  .keep-items li { display:flex; align-items:center; gap:.7rem; padding:.45rem 0; border-bottom:1px solid var(--line, #eee); }
-  .keep-items li .t { flex:1; min-width:0; }
-  .keep-items li .nocover { width:36px; height:54px; }
-  .keep-items li.renewed b { color:#1e6b34; }
-  .renew-failed { margin:0; }
-  button.renew-all { width:100%; }
-  button.bag.in { background:var(--ok); border-color:var(--ok); color:#fff; }
-  /* shelf mark, styled like the label on a book spine */
-  .shelf { display:inline-block; align-self:flex-start; font:600 .78rem/1.3 ui-monospace, "SF Mono", Menlo, monospace;
-           padding:.05rem .4rem; border-radius:4px; background:#fff6cc; color:#4a3b00; border:1px solid #e8d27a; white-space:nowrap; }
-  @media (prefers-color-scheme: dark) { .shelf { background:#3a3315; color:#f5e7a8; border-color:#6b5d22; } }
-  .loan .body .shelf { margin-bottom:.3rem; font-size:.85rem; }
-  .trip-layout { display:grid; grid-template-columns:minmax(0, 1fr) 19rem; gap:1.1rem; align-items:start; }
-  .trip-main > .card:first-child { margin-top:0; }
-  .find-head { justify-content:space-between; } .find-head h2 { margin:0; }
-  .trip-card[hidden] { display:none; }
-  .bag-panel { position:sticky; top:4.5rem; display:flex; flex-direction:column; max-height:calc(100vh - 6rem);
-               background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
-  .bag-summary { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:auto 1fr auto; gap:.15rem .6rem;
-                 align-items:center; padding:.8rem 1rem .7rem; width:100%; }
-  .bag-summary .bag-icon { font-size:1.6rem; grid-row:1 / 3; grid-column:1; }
-  .bag-summary .bag-text { display:flex; flex-direction:column; line-height:1.25; } .bag-summary .bag-fees { font-size:.85rem; }
-  .bag-summary .meter { grid-column:2 / -1; grid-row:2; height:.4rem; border-radius:999px; background:var(--soft); overflow:hidden; }
-  .bag-summary .meter span { display:block; height:100%; background:var(--ok); border-radius:999px; transition:width .3s; }
-  .bag-summary .bag-text { grid-column:2; grid-row:1; }
-  .bag-summary .chev { grid-column:3; grid-row:1; color:var(--muted); transition:transform .2s; display:none; }
-  .bag-summary.bump .bag-icon { animation:bump .45s; }
-  @keyframes bump { 30% { transform:scale(1.35) rotate(-8deg); } 60% { transform:scale(.95); } }
-  .bag-list { overflow:auto; padding:0 1rem .8rem; border-top:1px solid var(--line); }
-  .bag-list ul { list-style:none; margin:0; padding:0; }
-  .bag-list li { display:grid; grid-template-columns:34px minmax(0, 1fr) auto; gap:.6rem; align-items:center; padding:.45rem 0; border-bottom:1px solid var(--line); }
-  .bag-list li[hidden] { display:none; }
-  .bag-list li img, .bag-list li .nocover { width:34px; height:50px; object-fit:cover; border-radius:3px; }
-  .bag-list .t { display:flex; flex-direction:column; min-width:0; }
-  .bag-list .title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:500; }
-  .bag-list button.out { padding:0 .6rem; }
-  .bag-list .bag-empty { margin:.8rem 0 0; } .bag-list form.clear { display:block; margin-top:.7rem; }
-  .bag-list form.clear[hidden] { display:none; }
-  .toast { position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); z-index:30; display:flex; gap:1rem; align-items:center;
-           max-width:min(92vw, 30rem); padding:.6rem .6rem .6rem 1rem; border-radius:10px; background:#1d2433; color:#fff; box-shadow:var(--shadow-up);
-           animation:toast-in .2s ease-out; }
-  .toast[hidden] { display:none; }
-  .toast .msg { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .toast .undo { background:transparent; color:#9ec1ff; border:0; font-weight:700; }
-  @keyframes toast-in { from { opacity:0; transform:translate(-50%, .6rem); } }
-  ::view-transition-group(*) { animation-duration:.38s; animation-timing-function:cubic-bezier(.2,.8,.2,1); }
-  @media (max-width: 900px) {
-    .trip-layout { grid-template-columns:minmax(0, 1fr); }
-    .bag-panel { position:fixed; left:0; right:0; bottom:0; top:auto; z-index:20; max-height:72vh; border-radius:16px 16px 0 0;
-                 border-bottom:0; box-shadow:0 -6px 24px rgba(16,24,40,.18); padding-bottom:env(safe-area-inset-bottom); }
-    .js .bag-panel:not(.open) .bag-list { display:none; }
-    .bag-summary .chev { display:block; } .bag-panel.open .chev { transform:rotate(180deg); }
-    .trip-layout { padding-bottom:5.5rem; }  /* room for the bag bar */
-    .bag-panel { bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index:1050; max-height:calc(72vh - var(--tabbar-h)); }
-    .toast { z-index:1200; bottom:calc(5.6rem + var(--tabbar-h)); left:.75rem; right:.75rem; transform:none; max-width:none; }
-    @keyframes toast-in { from { opacity:0; transform:translateY(.6rem); } }
-  }
-  tr.packed td { background:color-mix(in srgb, var(--ok) 8%, transparent); }
-  table.libs td.main { width:auto; }
-  table.libs td:nth-child(2) { min-width:15rem; }
-  table.libs td:nth-child(3) { min-width:11rem; }
-  .lib-tools { margin-bottom:.25rem; } .lib-tools h2 { margin-right:auto; }
-  .open-pill, .closed-pill { display:inline-block; padding:0 .5rem; border-radius:999px; font-size:.8rem; font-weight:600; }
-  .open-pill { background:color-mix(in srgb, var(--ok) 15%, transparent); color:var(--ok); }
-  .closed-pill { background:var(--soft); color:var(--muted); }
-  details.week summary { cursor:pointer; font-size:.9rem; }
-  table.libs td { vertical-align:top; padding-top:.45rem; padding-bottom:.45rem; }
-  table.libs td.num { white-space:nowrap; }
-  table.week { width:auto; margin:.3rem 0; font-size:.85rem; }
-  table.week th, table.week td { border:0; padding:.05rem .9rem .05rem 0; text-transform:none; letter-spacing:0; font-size:.85rem; }
-  table.week tr.today { font-weight:700; }
-  .notice { margin:.35rem 0 0; padding:.35rem .6rem; border-radius:8px; background:color-mix(in srgb, var(--warn) 10%, transparent); color:var(--fg); }
-  .map { height:calc(100vh - 15rem); min-height:22rem; border-radius:10px; border:1px solid var(--line); margin:.5rem 0; }
-  .leaflet-popup-content { font:14px/1.4 system-ui, sans-serif; } .leaflet-popup-content .muted { font-size:.82rem; }
-  .who-tag { display:inline-block; padding:.05rem .55rem; border-radius:999px; background:var(--soft); color:var(--fg);
-             font-size:.8rem; width:fit-content; }
-  .due-pill { display:inline-block; font-weight:700; font-variant-numeric:tabular-nums; }
-  .due-pill.bad, .due-pill.warn { color:#fff; padding:0 .45rem; border-radius:6px; }
-  .due-pill.bad { background:var(--bad); } .due-pill.warn { background:var(--warn); }
-  .due-rel { display:block; font-size:.8rem; }
-  svg.ico { vertical-align:-2px; flex:none; }
-  .bname { cursor:help; } .bname .km { color:var(--muted); white-space:nowrap; } .bname .fav { color:inherit; font-family:inherit; }
-
-  .loan-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:1.1rem; }
-  .loan { display:flex; flex-direction:column; height:100%; background:var(--card); border:1px solid var(--line);
-          border-radius:10px; overflow:hidden; box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s; }
-  .loan:hover { transform:translateY(-2px); box-shadow:var(--shadow-up); }
-  .loan.is-bad { border-color:var(--bad); box-shadow:0 0 0 1px var(--bad); }
-  .loan.is-warn { border-color:var(--warn); }
-  .cover-wrap { position:relative; }
-  .loan img, .loan .nocover.big { display:block; width:100%; aspect-ratio:2 / 3; height:auto; object-fit:cover;
-           border-radius:0; box-shadow:none; }
-  .loan .nocover.big { display:flex; align-items:center; justify-content:center; padding:1rem; text-align:center;
-           font-weight:600; color:var(--muted); background:linear-gradient(160deg, var(--soft), var(--line)); }
-  .due-badge { position:absolute; left:.5rem; right:.5rem; bottom:.5rem; display:flex; flex-direction:column; align-items:center;
-               padding:.3rem .4rem; border-radius:8px; color:#fff; background:rgba(20,26,38,.86); line-height:1.15;
-               backdrop-filter:blur(2px); box-shadow:0 2px 8px rgba(0,0,0,.25); }
-  .due-badge .date { font-size:1.3rem; font-weight:700; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
-  .due-badge .date svg { vertical-align:0; }
-  .due-badge .rel { font-size:.78rem; font-weight:600; opacity:.95; }
-  .due-badge.bad { background:var(--bad); } .due-badge.warn { background:var(--warn); }
-  .loan .body { flex:1; display:flex; flex-direction:column; gap:.2rem; padding:.65rem .75rem .75rem; font-size:.9rem; }
-  .loan .body b { font-size:.97rem; line-height:1.25; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  .loan .author { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  ul.facts { list-style:none; margin:auto 0 0; padding:.55rem 0 0; display:flex; flex-direction:column; gap:.3rem;
-             border-top:1px solid var(--line); }
-  .loan .author + ul.facts, .loan b + ul.facts { margin-top:auto; }
-  .loan .body > ul.facts { margin-top:auto; }
-  .loan .body > :nth-last-child(2):not(ul) { margin-bottom:.55rem; }
-  ul.facts li { display:flex; gap:.45rem; align-items:flex-start; line-height:1.3; }
-  ul.facts li svg { margin-top:.1rem; }
-
-  /* ---- games (/web/games) ---- */
-  .games-head { justify-content:space-between; align-items:center; gap:.6rem; }
-  .games-head h2 { margin:0; }
-  .game .cover-wrap img { aspect-ratio:5 / 6; object-fit:contain; background:var(--soft); }
-  .game .nocover.big { aspect-ratio:auto; height:3.4rem; padding:0 .9rem; justify-content:flex-end; }
-  .game.is-off .cover-wrap { opacity:.55; filter:grayscale(.6); }
-  .platform-tag { position:absolute; left:.45rem; top:.45rem; padding:.1rem .45rem; border-radius:6px; font-size:.72rem;
-                  font-weight:700; color:#fff; background:#e60012; }
-  .game ul.facts li.ok { color:var(--ok); font-weight:600; }
-  .game form.wish, .hit form.wish, .hit form.remove { margin-top:.55rem; }
-  .game form.wish button, .hit form.wish button, .hit form.remove button { width:100%; }
-  form.wish button.wished { color:var(--accent); }
-  .hit.is-off .cover-wrap { opacity:.6; } .hit .cover-wrap { display:block; }
-  .hit .cover-wrap img { position:absolute; inset:0; height:100%; } .hit ul.facts li.ok { color:var(--ok); font-weight:600; }
-  td.wish-cell { width:1%; text-align:right; }
-  form.returned { flex-wrap:wrap; justify-content:flex-end; gap:.35rem; }
-  label.check { display:inline-flex; gap:.3rem; align-items:center; margin-right:.6rem; white-space:nowrap; }
-  table.readers input[name=name] { max-width:14rem; }
-  .read-note { display:block; margin-top:.2rem; font-size:.85rem; color:var(--accent); line-height:1.3; }
-  .read-note.marked { color:var(--ok); }
-  form.read button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
-  .hit-actions { display:flex; gap:.4rem; margin-top:.55rem; }
-  .hit-actions form.wish { flex:1; margin-top:0; } .hit-actions form.read button { height:100%; }
-  .results-head { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; }
-  .results-head > p { margin:0; }
-  .bulk-bar { position:sticky; top:4rem; z-index:5; display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center;
-              padding:.35rem .5rem; border-radius:10px; background:var(--card); }
-  .bulk-bar label.pick-all { display:flex; gap:.35rem; align-items:center; cursor:pointer; }
-  .bulk-bar button:disabled { opacity:.5; cursor:default; }
-  label.pick { display:inline-flex; align-items:center; justify-content:center; min-width:2.2rem; min-height:2.2rem; cursor:pointer; }
-  label.pick input, .bulk-bar input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:var(--accent); }
-  .wish-pick { display:flex; gap:.3rem; align-items:center; justify-content:flex-end; }
-  .hit { position:relative; }
-  .hit > label.pick { position:absolute; top:.4rem; left:.4rem; z-index:2; border-radius:8px; background:rgba(255,255,255,.9);
-                      box-shadow:0 1px 4px rgba(0,0,0,.25); }
-  ul.game-branches { list-style:none; padding:0; margin:.4rem 0; display:flex; flex-direction:column; gap:.45rem; }
-
-  /* ---- phone tab bar (hidden on wider screens) ---- */
-  :root { --tabbar-h:0px; }
-  nav.tabbar { display:none; }
-  /* ---- phones: rows become cards (cover left, details stacked), bigger tap targets ---- */
-  @media (max-width: 640px) {
-    :root { --ctl:2.6rem; }
-    body { font-size:16px; }
-    header { padding:.5rem .75rem; }
-    header nav.top, header > form, header > .user, header > .langs { display:none; }
-    header { position:static; }
-    :root { --tabbar-h:3.75rem; }
-    body { padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
-    nav.tabbar { display:grid; grid-template-columns:repeat(5, 1fr); position:fixed; left:0; right:0; bottom:0; z-index:1100;
-                 height:calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom);
-                 background:color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter:blur(10px);
-                 border-top:1px solid var(--line); box-shadow:0 -2px 10px rgba(16,24,40,.06); }
-    nav.tabbar > a, nav.tabbar summary { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem;
-                 height:var(--tabbar-h); color:var(--muted); font-size:.7rem; font-weight:600; line-height:1.1; text-align:center;
-                 cursor:pointer; list-style:none; -webkit-tap-highlight-color:transparent; padding:0 .15rem; }
-    nav.tabbar summary::-webkit-details-marker { display:none; }
-    nav.tabbar > a:hover { text-decoration:none; }
-    nav.tabbar > a.on, nav.tabbar summary.on, details.more[open] summary { color:var(--accent); }
-    nav.tabbar > a.on svg, nav.tabbar summary.on svg { stroke-width:2.4; }
-    nav.tabbar span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    details.more .more-sheet { position:fixed; left:.5rem; right:.5rem; bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .5rem);
-                 display:grid; grid-template-columns:1fr 1fr; gap:.4rem; padding:.75rem; border-radius:14px;
-                 background:var(--card); border:1px solid var(--line); box-shadow:0 10px 40px rgba(16,24,40,.25);
-                 animation:sheet-in .18s ease-out; }
-    details.more .more-sheet > a { display:flex; align-items:center; gap:.6rem; min-height:2.9rem; padding:0 .8rem;
-                 border-radius:10px; color:var(--fg); background:var(--bg); font-weight:500; }
-    details.more .more-sheet > a.on { color:var(--accent); background:var(--soft); }
-    details.more .more-sheet > a:hover { text-decoration:none; }
-    .more-foot { grid-column:1 / -1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem;
-                 padding-top:.6rem; margin-top:.2rem; border-top:1px solid var(--line); }
-    .more-foot .langs a { padding:.45rem .8rem; font-size:.9rem; }
-    @keyframes sheet-in { from { opacity:0; transform:translateY(.75rem); } }
-    .bag-panel { padding-bottom:0; }
-    main, main.wide { padding:.6rem; }
-    .card { padding:.8rem; border-radius:10px; margin-bottom:.75rem; }
-    .row h2 { width:100%; }
-    form.row input, form.row select { flex:1 1 100% !important; min-width:0 !important; }
-    form.row button { flex:1 1 auto; }
-    .table-wrap { overflow-x:visible; }
-    table.cards, table.cards tbody { display:block; }
-    table.cards > tbody > tr:first-child:has(th) { display:none; }
-    table.cards > tbody > tr { display:grid; grid-template-columns:52px 1fr; column-gap:.75rem; padding:.65rem 0;
-                     border-bottom:1px solid var(--line); }
-    table.cards > tbody > tr:last-child { border-bottom:0; }
-    table.cards:not(:has(td.cover)) > tbody > tr { grid-template-columns:1fr; }
-    table.cards > tbody > tr > td { grid-column:-2; border:0; padding:.05rem 0; text-align:left; }
-    table.cards > tbody > tr > td:empty { display:none; }
-    table.cards > tbody > tr > td.cover { grid-column:1; grid-row:1 / span 6; }
-    table.cards > tbody > tr > td.cover img, table.cards .nocover { width:52px; height:78px; }
-    table.cards > tbody > tr > td.main { order:-1; font-size:1rem; }
-    table.cards > tbody > tr > td.inline-sm { display:inline; }
-    table.cards > tbody > tr > td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); }
-    table.cards > tbody > tr > td.num { font-size:.88rem; }
-    table.cards > tbody > tr > td.zero { display:none; }
-    table.cards > tbody > tr > td.wish-cell { width:auto; }
-    table.cards > tbody > tr > td.wish-cell .wish-pick { justify-content:flex-start; margin-top:.3rem; }
-    table.cards > tbody > tr > td.branch { min-width:0; }
-    table.cards > tbody > tr > td.due .due-rel { display:inline; margin-left:.35rem; }
-    td.action .stack { width:auto; flex-direction:row; margin:.35rem 0 0; }
-    td.action .stack > * { flex:1; }
-    table.cards > tbody > tr > td.branch { white-space:normal; }
-    table.libs td:nth-child(2), table.libs td:nth-child(3) { min-width:0; }
-    table.cards.libs > tbody > tr > td:nth-child(2)::before { content:none; }
-    th.branch { min-width:0; }
-    .loan-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.6rem; }
-    form.loan-tools h2 { width:auto; }
-    /* sort + filters: a modal sheet behind the "Filter" button */
-    .filter-open { display:inline-flex; align-items:center; gap:.35rem; }
-    dialog.filter-fields:not([open]) { display:none; }
-    dialog.filter-fields[open] { display:flex; flex-direction:column; gap:.7rem; margin:auto 0 0; width:100%; max-width:none;
-                 border:0; border-radius:16px 16px 0 0; padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom));
-                 background:var(--card); color:var(--fg); animation:sheet-up .2s ease-out; }
-    dialog.filter-fields::backdrop { background:rgba(10,12,18,.45); }
-    dialog.filter-fields .filter-head { display:flex; justify-content:space-between; align-items:center; align-self:stretch; width:100%; }
-    dialog.filter-fields select, dialog.filter-fields label { width:100%; max-width:none; }
-    dialog.filter-fields label { display:flex; flex-direction:column; align-items:stretch; gap:.25rem; text-align:left; }
-    dialog.filter-fields select { height:2.75rem; min-height:2.75rem; font-size:1rem; }
-    @keyframes sheet-up { from { transform:translateY(30%); opacity:0; } }
-    table.series td.num { display:none; } table.series .vol-no { display:inline; }
-    .renew-row > a.button:first-child:nth-last-child(odd) { grid-column:1 / -1; }
-    nav.views { margin-left:auto; }
-    .due-badge .date { font-size:1.12rem; }
-    .search-foot { flex-direction:column; align-items:stretch; }
-    .search-foot p { flex:none; }
-    form.who label { width:100%; } form.who select { flex:1; }
-    table.renew tr { grid-template-columns:2rem 1fr; }
-    table.renew td.check { grid-column:1; grid-row:1 / span 4; }
-    table.renew td.check input { width:1.4rem; height:1.4rem; min-height:0; }
-    .book-head img { width:84px; }
-  }
-  .desk { color:var(--muted); font-size:.92em; }
-  .desk.warn { color:var(--warn); }
-  .notice-text { color:var(--muted); max-width:48rem; }
-  span.feat { margin-left:.3rem; opacity:.8; }
-  footer.site { text-align:center; margin:2rem 0 1rem; }
-  footer.site a { color:inherit; }
-</style>
-<style>
-  .offline-banner { position:sticky; top:0; z-index:1300; padding:.4rem 1rem; text-align:center; font-size:.85rem;
-                    background:#fef0c7; color:#7a2e0e; border-bottom:1px solid #fedf89; }
-  .offline-banner.ok { background:#e6f4ea; color:#1e6b34; border-color:#b7e1c1; }
-</style>
+<meta name="htmx-config" content='{"globalViewTransitions":true,"scrollIntoViewOnBoost":false,"includeIndicatorStyles":false}'>
+<link rel="preload" href="/web/static/fonts/noto-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/static/fonts/fonts.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/web/static/css/legacy.css?v={{ asset_v }}">
+<link rel="stylesheet" href="/web/static/css/app.css?v={{ asset_v }}">
+{% for area in ["loans", "visit", "find", "wishlist", "household"] %}<link rel="stylesheet" href="/web/static/css/{{ area }}.css?v={{ asset_v }}">
+{% endfor %}
+<script src="/web/static/vendor/htmx/htmx.min.js?v={{ asset_v }}" defer></script>
+<script src="/web/static/app.js?v={{ asset_v }}" defer></script>
+<script src="/web/static/offline.js?v={{ asset_v }}" defer></script>
+<title>{% block title %}VÖBB{% endblock %} · VÖBB</title>
+<script type="speculationrules">
+{"prefetch": [{"where": {"href_matches": ["/web/", "/web/trip", "/web/wishlist", "/web/reading", "/web/readers", "/web/cards", "/web/libraries", "/web/status", "/web/games"]}, "eagerness": "conservative"}]}
+</script>
+{% block head %}{% endblock %}
 </head>
 <body>
 <div id="offline-banner" class="offline-banner" hidden role="status"
@@ -459,96 +39,87 @@
   data-queued="{{ _('Bag changes waiting to be sent: {n}') }}" data-sent="{{ _('Back online - bag changes sent.') }}"></div>
 {% from "_icons.html" import icon %}
 {% set path = here.split('?')[0] %}
-{% macro on(href) %}{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) }}{% endmacro %}
-<header>
-  <a class="brand" href="/web/"><img src="/favicon.ico" alt="">VÖBB</a>
-  {% if user %}
-  <nav class="top">
-    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/reading", _("Reading")), ("/web/games", _("Games")), ("/web/cards", _("Cards")), ("/web/readers", _("Household")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
-    <a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
-    {% endfor %}
-  </nav>
-  {% if user.anonymous %}<span class="user">{{ user.name }}</span>{% else %}
-  <form class="inline" method="post" action="/web/logout">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span class="user">{{ user.name }}</span> <button>{{ _("Log out") }}</button>
-  </form>{% endif %}
-  {% endif %}
-  <span class="langs" title="{{ _('Language') }}">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>
-</header>
-<main class="{% block main_class %}{% endblock %}">
-  {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}
-  {% block content %}{% endblock %}
-  <footer class="site muted small">voebb-gateway · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a> · <a href="{{ build.url }}" target="_blank" rel="noopener" title="{{ build.built_text }}">{{ build.label }}</a></footer>
-</main>
+{% macro on(href) %}{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) or (href == '/web/' and path == '/web/renew') }}{% endmacro %}
+{% set nav_today = [("/web/", _("Loans"), "book-open"), ("/web/trip", _("Visit"), "map-pin")] %}
+{% set nav_find = [("/web/search", _("Search"), "search"), ("/web/discover", _("Discover"), "sparkles"), ("/web/wishlist", _("Wishlist"), "heart"), ("/web/games", _("Games"), "gamepad-2"), ("/web/reading", _("Reading"), "book-check")] %}
+{% set nav_home = [("/web/readers", _("Household"), "users"), ("/web/cards", _("Cards"), "id-card"), ("/web/libraries", _("Libraries"), "library")] %}
+{% macro langs() %}<span class="langs" title="{{ _('Language') }}">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>{% endmacro %}
+{% macro theme_btn() %}<button type="button" class="ctl-btn theme-btn" data-theme-toggle title="{{ _('Dark mode') }}" aria-label="{{ _('Dark mode') }}">{{ icon("moon", 16, "i-moon") }}{{ icon("sun", 16, "i-sun") }}</button>{% endmacro %}
+{% macro user_box(cls) %}{% if user %}
+  <div class="{{ cls }}">
+    <span class="avatar" aria-hidden="true">{{ (user.name or "?")[:1]|upper }}</span>
+    <span class="name"><b>{{ user.name }}</b><small>{{ _("Household") }}</small></span>
+    {% if not user.anonymous %}<form method="post" action="/web/logout"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="ctl-btn" title="{{ _('Log out') }}" aria-label="{{ _('Log out') }}">{{ icon("log-out", 16) }}</button></form>{% endif %}
+  </div>{% endif %}{% endmacro %}
+
+<div class="app">
 {% if user %}
-{# phones: four main places + "More" (a <details> sheet - works without JS) #}
-{% set tabs = [("/web/", _("Loans"), "book"), ("/web/trip", _("Trip"), "bag"), ("/web/wishlist", _("Wishlist"), "heart"), ("/web/search", _("Search"), "search")] %}
-{% set more = [("/web/readers", _("Household"), "person"), ("/web/reading", _("Reading"), "book"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/games", _("Games"), "console"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
-<nav class="tabbar" aria-label="{{ _('Main') }}">
-  {% for href, label, ic in tabs %}<a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 22) }}<span>{{ label }}</span></a>{% endfor %}
-  <details class="more">
-    {% set ns = namespace(on="") %}{% for mhref, mlabel, mic in more %}{% if on(mhref)|trim %}{% set ns.on = "on" %}{% endif %}{% endfor %}
-    <summary class="{{ ns.on }}">{{ icon("menu", 22) }}<span>{{ _("More") }}</span></summary>
-    <div class="more-sheet">
-      {% for href, label, ic in more %}<a href="{{ href }}" class="{{ on(href) }}">{{ icon(ic, 20) }}<span>{{ label }}</span></a>{% endfor %}
-      <div class="more-foot">
-        <span class="langs">{% for code, label in languages.items() %}<a href="/web/lang/{{ code }}?{{ {'next': here}|urlencode }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ label }}"{% if code == lang %} class="current" aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</span>
-        {% if user.anonymous %}<span class="muted">{{ user.name }}</span>{% else %}
-        <form class="inline" method="post" action="/web/logout"><input type="hidden" name="csrf" value="{{ csrf }}">
-          <span class="muted">{{ user.name }}</span> <button>{{ _("Log out") }}</button></form>{% endif %}
-      </div>
+<aside class="rail" aria-label="{{ _('Main') }}">
+  <div class="rail-brand">
+    <img src="/web/static/icon.svg" alt="">
+    <span class="name"><b>VÖBB</b><small>{{ _("Household library") }}</small></span>
+    <button type="button" class="ctl-btn collapse-btn" data-rail-toggle title="{{ _('Collapse menu') }}" aria-label="{{ _('Collapse menu') }}">{{ icon("panel-left-close", 16, "i-close") }}{{ icon("panel-left-open", 16, "i-open") }}</button>
+  </div>
+  <button type="button" class="rail-search" data-palette title="{{ _('Search') }} (/)">{{ icon("search", 16) }}<span class="label">{{ _("Search") }}</span><kbd>/</kbd></button>
+  <nav>
+    {% for href, label, ic in nav_today %}<a href="{{ href }}" class="{{ on(href) }}" title="{{ label }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 19) }}<span>{{ label }}</span></a>{% endfor %}
+    <div class="group">{{ _("Find") }}</div>
+    {% for href, label, ic in nav_find %}<a href="{{ href }}" class="{{ on(href) }}" title="{{ label }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 19) }}<span>{{ label }}</span></a>{% endfor %}
+    <div class="group">{{ _("Household") }}</div>
+    {% for href, label, ic in nav_home %}<a href="{{ href }}" class="{{ on(href) }}" title="{{ label }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 19) }}<span>{{ label }}</span></a>{% endfor %}
+  </nav>
+  <div class="rail-foot">
+    <div class="rail-ctl">
+      <span class="ctl-btn net" title="{{ _('Connection') }}">{{ icon("wifi", 16, "i-on") }}{{ icon("wifi-off", 16, "i-off") }}</span>
+      {{ theme_btn() }}
+      {{ langs() }}
     </div>
-  </details>
+    <a class="rail-status" href="/web/status" title="{{ _('Status') }}"><span class="dot {{ 'bad' if traffic.circuit_open else 'warn' if traffic.remaining < traffic.budget * 0.15 else 'ok' }}"></span><span>{{ _("{used} of {budget} requests", used=traffic.used, budget=traffic.budget) }} · {{ build.short or build.label }}</span></a>
+    {{ user_box("rail-user") }}
+  </div>
+</aside>
+{% endif %}
+<main class="main {% block main_class %}{% endblock %}" id="main">
+  {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.message }}</div>{% endif %}
+  {% block content %}{% endblock %}
+  <footer class="site">voebb-gateway · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a> · <a href="{{ build.url }}" target="_blank" rel="noopener" title="{{ build.built_text }}">{{ build.label }}</a></footer>
+</main>
+</div>
+
+{% if user %}
+{# phones: four main places + More (a bottom sheet) #}
+{% set tabs = [("/web/", _("Loans"), "book-open"), ("/web/trip", _("Visit"), "map-pin"), ("/web/wishlist", _("Wishlist"), "heart"), ("/web/search", _("Search"), "search")] %}
+{% set more_items = [("/web/discover", _("Discover"), "sparkles"), ("/web/games", _("Games"), "gamepad-2"), ("/web/reading", _("Reading"), "book-check"), ("/web/series", _("Series"), "library-big")] %}
+{% set ns = namespace(on="") %}{% for h, l, i in more_items + nav_home + [("/web/status", "", "")] %}{% if on(h)|trim %}{% set ns.on = "on" %}{% endif %}{% endfor %}
+<nav class="tabbar" aria-label="{{ _('Main') }}">
+  {% for href, label, ic in tabs %}<a href="{{ href }}" class="{{ on(href) }}" data-tab="{{ loop.index }}" {{ 'aria-current=page' if path == href }}><span class="pill">{{ icon(ic, 21) }}</span><span>{{ label }}</span></a>{% endfor %}
+  <button type="button" class="{{ ns.on }}" data-more aria-haspopup="dialog"><span class="pill">{{ icon("menu", 21) }}</span><span>{{ _("More") }}</span></button>
 </nav>
-<script>
-// "More" sheet: close on outside tap and Esc (it is a <details>, so it works without JS too).
-(() => {
-  const more = document.querySelector("details.more");
-  document.addEventListener("click", (e) => { if (more.open && !more.contains(e.target)) more.open = false; });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") more.open = false; });
-})();
-</script>
+<dialog class="more-sheet" id="more-sheet" aria-label="{{ _('More') }}">
+  <div class="grabber"></div>
+  <div class="group" style="margin-top:0">{{ _("Find") }}</div>
+  <nav>{% for href, label, ic in more_items %}<a href="{{ href }}" class="{{ on(href) }}">{{ icon(ic, 19) }}<span>{{ label }}</span></a>{% endfor %}</nav>
+  <div class="group">{{ _("Household") }}</div>
+  <nav>{% for href, label, ic in nav_home + [("/web/status", _("Status"), "shield-check")] %}<a href="{{ href }}" class="{{ on(href) }}">{{ icon(ic, 19) }}<span>{{ label }}</span></a>{% endfor %}</nav>
+  <div class="ctl">{{ theme_btn() }}<span class="muted">{{ _("{used} of {budget} requests", used=traffic.used, budget=traffic.budget) }}</span>{{ langs() }}</div>
+  {{ user_box("user") }}
+</dialog>
+
+<dialog class="palette" id="palette" aria-label="{{ _('Search') }}">
+  <form action="/web/search" method="get" role="search">
+    {{ icon("search", 18) }}
+    <input name="q" autocomplete="off" enterkeyhint="search" placeholder="{{ _('Search the catalogue or jump to a page') }}" aria-label="{{ _('Search') }}">
+    <kbd>Esc</kbd>
+  </form>
+  <ul role="listbox"></ul>
+  <template data-pages>
+    {% for href, label, ic in nav_today + nav_find + nav_home + [("/web/series", _("Series"), "library-big"), ("/web/status", _("Status"), "shield-check")] %}<a href="{{ href }}">{{ icon(ic, 16) }}<span>{{ label }}</span><span class="hint">{{ _("Go to") }}</span></a>{% endfor %}
+  </template>
+  <template data-search-row><li><a href="/web/search" data-base="/web/search?q=">{{ icon("search", 16) }}<span>{{ _("Search the catalogue for") }} <b data-q></b></span><span class="hint">↵</span></a></li></template>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> {{ _("to select") }}</span><span><kbd>↵</kbd> {{ _("to open") }}</span><span><kbd>/</kbd> {{ _("anywhere") }}</span></div>
+</dialog>
 {% endif %}
 <dialog id="lightbox" aria-label="{{ _('Cover') }}"><img alt=""></dialog>
-<script>
-// Buttons that post and come back to the same page (♡ Wishlist, ✓ Read, bag, bulk bar...)
-// reload it: keep the scroll position instead of jumping to the top.
-(() => {
-  const KEY = "scroll-back", here = location.pathname + location.search;
-  document.addEventListener("submit", (e) => {
-    if (e.defaultPrevented || (e.target.method || "").toLowerCase() !== "post") return;
-    sessionStorage.setItem(KEY, JSON.stringify({ url: here, y: scrollY, t: Date.now() }));
-  });
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    sessionStorage.removeItem(KEY);
-    if (saved && saved.url === here && Date.now() - saved.t < 15000) {
-      history.scrollRestoration = "manual";
-      const go = () => scrollTo(0, saved.y);
-      // the search box's autofocus would scroll back up: drop it, undo any focus scroll
-      document.querySelectorAll("[autofocus]").forEach((el) => el.removeAttribute("autofocus"));
-      const undoFocus = (ev) => { ev.target.blur?.(); go(); };
-      addEventListener("focusin", undoFocus, { once: true });
-      setTimeout(() => removeEventListener("focusin", undoFocus), 1000);  // not the user's taps
-      go(); addEventListener("load", () => { go(); setTimeout(go, 50); }, { once: true });
-    }
-  } catch (_) {}
-})();
-</script>
-<script>
-// Covers open in a lightbox instead of a new tab (links still work without JS).
-(() => {
-  const box = document.getElementById("lightbox"), img = box.querySelector("img");
-  document.addEventListener("click", (e) => {
-    const link = e.target.closest("a.zoom");
-    if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault();
-    img.src = link.href;
-    box.showModal();
-  });
-  box.addEventListener("click", () => box.close());  // click anywhere (or Esc) closes
-})();
-</script>
 </body>
 </html>

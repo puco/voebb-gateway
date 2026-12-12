@@ -25,6 +25,7 @@ import logging
 import re
 import secrets
 import time
+import zlib
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from pathlib import Path
@@ -36,8 +37,8 @@ from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
+from jinja2_fragments.fastapi import Jinja2Blocks
 from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -73,7 +74,14 @@ from .version import build_info
 
 log = logging.getLogger(__name__)
 
-TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+def stamp_tilt(seed: object) -> str:
+    """A rubber stamp's rotation, -4.5..+4.5 degrees, stable per item (docs/DESIGN.pen style guide)."""
+    n = zlib.crc32(str(seed).encode())
+    return f"{(n % 91) / 10 - 4.5:.1f}deg"
+
+
+TEMPLATES = Jinja2Blocks(directory=Path(__file__).parent / "templates")
 TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
 TEMPLATES.env.filters["branch_short"] = short_name
 STATIC = Path(__file__).parent / "static"
@@ -126,6 +134,15 @@ def money(euros: float) -> str:
 
 
 TEMPLATES.env.filters["km"] = km_text
+TEMPLATES.env.filters["tilt"] = stamp_tilt
+# cache-busting for /web/static (the service worker serves static files cache-first)
+TEMPLATES.env.globals["asset_v"] = hashlib.sha256(
+    b"".join(
+        f"{f.relative_to(STATIC)}:{f.stat().st_size}:{f.stat().st_mtime_ns}".encode()
+        for f in sorted(STATIC.rglob("*"))
+        if f.is_file()
+    )
+).hexdigest()[:10]
 TEMPLATES.env.filters["money"] = money
 TEMPLATES.env.filters["branch"] = _branch
 LANG_COOKIE = "voebb_lang"
@@ -316,7 +333,10 @@ async def use_language(request: Request) -> None:
     CURRENT.set(request_language(request))
 
 
-def render(request: Request, template: str, status: int = 200, **context: Any) -> HTMLResponse:
+def render(
+    request: Request, template: str, status: int = 200, *, block: str | None = None, **context: Any
+) -> HTMLResponse:
+    """Render a page; ``block`` renders only that {% block %} (htmx partial updates)."""
     service = _service(request)
     lang = request_language(request)
     CURRENT.set(lang)
@@ -354,9 +374,11 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
                 branches, preferred, _places(request).km
             ),
             "here": request.url.path + (f"?{request.url.query}" if request.url.query else ""),
+            "traffic": service.throttle.stats(),
             **context,
         },
         status_code=status,
+        **({"block_name": block} if block else {}),
     )
 
 
@@ -898,8 +920,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "start_url": "/web/",
             "scope": "/web/",
             "display": "standalone",
-            "background_color": "#f4f6f9",
-            "theme_color": "#2f5bd3",
+            "background_color": "#f4efe4",
+            "theme_color": "#0a7d6f",
             "icons": icons,
         }
         return JSONResponse(body, media_type="application/manifest+json")

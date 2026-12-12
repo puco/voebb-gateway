@@ -20822,7 +20822,7 @@
                               "id": "mC5Jd",
                               "name": "2",
                               "fill": "$brand",
-                              "content": "2",
+                              "content": "4",
                               "fontFamily": "$font-family",
                               "fontSize": 11,
                               "fontWeight": "700"
@@ -20867,190 +20867,208 @@
                       "id": "lxIEH",
                       "name": "Pickup Columns",
                       "width": "fill_container",
-                      "gap": 16,
+                      "layout": "vertical",
+                      "gap": 14,
                       "children": [
                         {
                           "type": "frame",
-                          "id": "hTBaS",
-                          "name": "Ready Col",
+                          "id": "t1F2O",
+                          "name": "Pickup Summary",
                           "width": "fill_container",
-                          "layout": "vertical",
-                          "gap": 12,
+                          "gap": 8,
+                          "padding": [
+                            0,
+                            0,
+                            4,
+                            0
+                          ],
+                          "alignItems": "center",
                           "children": [
                             {
+                              "type": "icon",
+                              "id": "u2vcy",
+                              "name": "Icon package-check",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "package-check",
+                              "library": "lucide",
+                              "fill": "$brand"
+                            },
+                            {
                               "type": "text",
-                              "id": "JUM4y",
-                              "name": "READY FOR PICKUP · 2",
-                              "fill": "$ink-muted",
-                              "content": "READY FOR PICKUP · 2",
+                              "id": "bPVCQ",
+                              "name": "4 to pick up with 2 code",
+                              "fill": "$ink",
+                              "content": "4 to pick up with 2 codes · 1 on the way",
                               "fontFamily": "$font-family",
-                              "fontSize": 11,
-                              "fontWeight": "700",
-                              "letterSpacing": 0.5
+                              "fontSize": 14,
+                              "fontWeight": "700"
                             },
                             {
                               "type": "frame",
-                              "id": "B3935",
-                              "name": "Ticket Die Wilden",
+                              "id": "mNpUn",
+                              "name": "Sp",
                               "width": "fill_container",
-                              "fill": "#00000000",
-                              "layout": "vertical",
+                              "height": 2
+                            },
+                            {
+                              "type": "text",
+                              "id": "E73YC",
+                              "name": "Picked 1 of 4",
+                              "fill": "$brand",
+                              "content": "Picked 1 of 4",
+                              "fontFamily": "$font-family",
+                              "fontSize": 12,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "xGNE9",
+                          "name": "Code Group 4711",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "path",
+                              "id": "vgwsz",
+                              "layoutPosition": "absolute",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Deckled Sheet",
+                              "geometry": "M0 2l4-0.2 4 0.8 4-0.6 4 0 4 0.5 4 0.5 4-2.7 4 2.9 4-0.8 4-1.3 4 2.7 4-0.4 4-0.1 4-2.4 4 2.1 4-1 4 1.4 4 0 4-0.1 4-0.6 4-1.5 4 0.6 4 0.3 4-0.9 4-0.7 4-0.2 4 1.3 4 0.9 4 0.2 4 1 4-2.5 4 1.6 4-2 4 1.2 4-1 4 1.1 4 1.3 4-2.3 4 0.2 4-0.9 4 0.6 4 0.7 4 0.2 4-0.6 4 2.1 4-2.3 4 1.8 4-0.9 4 0.1 4 1.7 4-1.2 4-0.4 4-0.3 4 0.6 4 0.8 4-1.1 4 0.8 4-2.5 4 2.9 4-2.4 4-0.1 4 0.1 4 0.4 4 0.4 4-0.9 4 1 4 0.2 4 0.8 4-0.3 4-1.1 4 1.2 4-2.2 4 1.5 4 1.6 4-2.4 4 2.3 4-3.2 4 0.4 4 0.2 4 1.7 4-1.6 4 1.5 4 1.1 4-0.3 4-1.3 4-1.1 4 1.9 4 0.2 4 0 4-2.5 4 1.8 4-2 4 3 4-2.8 4 0.9 4-0.3 4 0 4-0.3 4 0.1 4 2.7 4-3 4 1.9 4 0.4 4-2.4 4 2.2 4-0.1 4 0 4-1.3 4-0.7 4 1.8 4-2.1 4 1.9 4-1.3 4 2.1 4-0.5 4-1 4 2.3 4-1.8 4-1.7 4 1.3 4-0.3 4 0.5 4-1.1 4-0.2 4 0.4 4 1.4 4 1.4 4-2.4 4-0.7 4 1.1 4-1 4 1.1 4-1.4 4 1.2 4 1.1 4-0.2 4-0.6 4-1.5 4 1 4 1.2 4-2.3 4 3.3 4-1 4-0.3 4 0.5 4 0.9 4-1.1 4-1.9 4 2.7 4-2 4 1.8 4-1.3 4 1.3 4-0.3 4-1 4 0.6 4 1.1 4-1.6 4-1.4 4 2.2 4 0.8 4-1 4-0.2 4-0.6 4 1.6 4 0 4-2.1 4 1.5 4-1.9 4 0.6 4-0.3 4-0.2 4 0.8 4-1.4 4 2.6 4-2.7 4 0.2 4 2.6 4 0.3 4-1.7 4 0 4-1.2 4 0 4 0.2 4 0.1 4-0.4 4 3 4-1.2 4-1 4 0.8 4 1.4 4-2.1 4 1.4 4 0.9 4-1.8 4-1 4-0.4 4-0.2 4 2.3 4-0.3 4-0.7 4-0.9 4 0.3 4 1.5 4-1.4 4 0.6 4 1.8 4-0.7 4-0.2 4-0.6 4-0.3 4 1.5 4-0.4 4 0.9 4-1.3 4-2.1 4 1.7 4-0.7 4 2.4 4-1.9 4-0.3 4 0.1 4 1 4-2.1 4 3.2 4-2.4 4 1 4-0.1 4-1.1 4 2 4-0.2 4-2.2 4 2.7 4-0.3 4-1.1 4 0 4-1.5 4 3.4 4-3.2 4-0.3 4 2.5 4-0.1 4-0.3 4-1.9 0 255.5-4 1.6-4-1-4-2.2-4 1-4-1.2-4 2-4-1.8-4 2.5-4-2.6-4 3.3-4-1.1-4-0.6-4 0.8-4-1.8-4 2.9-4-3.1-4 2.7-4-1.1-4-1.9-4 2.5-4-2.6-4-0.1-4 2.8-4 0.5-4-2.4-4 2.2-4-2.3-4 1.2-4 0.1-4-2-4 1.5-4 1.4-4-1.3-4 0-4-0.4-4-0.4-4 0.2-4 2.5-4-1.8-4-0.7-4 2-4-0.5-4 0.2-4-1-4-1.2-4-0.2-4 0.7-4-0.9-4 3.1-4-1.1-4-2-4-0.2-4 2.7-4-2.4-4 2.1-4-0.2-4 0-4-1.8-4 1.3-4 1.2-4-0.7-4-0.4-4 1.2-4-0.8-4-0.3-4-0.7-4 0.2-4 1-4-1.7-4 1.1-4-0.2-4 1.1-4-1-4 0.7-4 1.1-4-1-4-0.9-4 1.8-4 0-4-2.2-4-1.1-4 3.1-4 0.1-4-0.8-4-1.7-4 1.9-4-0.3-4-1.8-4-0.2-4 2.6-4 0.4-4-2.8-4-0.2-4-0.3-4 3.5-4-0.8-4-1.2-4-0.2-4 2.2-4-2.5-4 0.6-4 0.4-4 1.5-4-0.6-4-2.9-4 0.4-4-0.1-4 1.3-4 0.2-4-0.1-4-1.6-4 0.9-4-0.9-4-0.1-4 1-4-0.3-4-0.5-4 0.9-4 0.3-4-1.4-4 1.4-4 0.9-4-1.3-4-0.5-4-0.1-4 3-4-0.8-4-0.1-4-0.3-4-2-4 0.6-4 0.7-4 0.9-4-0.9-4-0.3-4-0.3-4 0-4-0.4-4 2.4-4-3-4 0.9-4 1.9-4 0-4 0.7-4-1.1-4-0.8-4 0-4 0.2-4-1-4 0.4-4-0.4-4-0.6-4 3.2-4-2.1-4-0.1-4 2.1-4-2.5-4 0.1-4 1.4-4-1.8-4 1.8-4-1.1-4-1.1-4 2.8-4-2.7-4 0.8-4 0.7-4 0.6-4-0.2-4 1.4-4-1.5-4-1.5-4 0.1-4 2.9-4-1.3-4-0.5-4-1.1-4-0.1-4 0.8-4-1.1-4 2.3-4-1.5-4 1.5-4-0.5-4-0.6-4 0.5-4-1.7-4 2.4-4-1.3-4 1.4-4-2.7-4 2.6-4 0.2-4-0.5-4-0.3-4-0.8-4 0.3-4-1.3-4 0.5-4-0.3-4 1.9-4-0.6-4 0.2-4-0.2-4-1.2-4 0.3-4 1.9-4 0.1-4-0.3-4-1.2-4 0-4-0.1-4 2.3-4-2.3-4 1.4-4 0.3-4-2.1-4 0.4-4 1.5-4-2.1-4 2.4-4-2.9-4 0.2-4 1.7-4-1.2-4 0.7-4-1-4 2.8-4-2.3-4-0.7-4-0.1-4 1.1-4-0.2-4 0.7-4 0.4-4-1.2-4 1.9-4-0.8-4 1.1-4-0.7-4-0.4-4 1-4-3-4 1.4z",
+                              "viewBox": [
+                                0,
+                                0,
+                                976,
+                                258
+                              ],
+                              "fill": {
+                                "type": "shader",
+                                "enabled": true,
+                                "url": "shaders/paper.glsl",
+                                "uniforms": {
+                                  "u_color": "$paper-card",
+                                  "u_fibres": 0.3,
+                                  "u_mottle": 0.4,
+                                  "u_scale": 1.2
+                                }
+                              },
+                              "width": 976,
+                              "height": 258,
+                              "effect": [
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d26",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 1
+                                  },
+                                  "blur": 1
+                                },
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d1c",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 6
+                                  },
+                                  "blur": 14
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "XlCEO",
+                              "name": "Code Head",
+                              "width": "fill_container",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 12,
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "path",
-                                  "id": "fmmso",
-                                  "layoutPosition": "absolute",
-                                  "x": 0,
-                                  "y": 0,
-                                  "name": "Deckled Sheet",
-                                  "geometry": "M0 2l4-1.2 4 2.8 4 0.2 4-2 4-0.7 4-0.7 4 2.9 4-1.2 4-1.9 4 1.4 4 1.9 4-3.3 4 0.8 4 1.9 4-0.2 4 1 4-2.9 4 2.6 4-0.1 4-3 4 0.1 4 2.2 4-0.6 4 1.3 4-2.2 4 2.2 4-1.7 4-0.6 4 0.7 4 2.1 4-0.4 4-2.9 4 2.7 4 0.1 4-1.8 4 1.3 4-0.2 4 0.1 4-1.2 4 0.6 4 0.8 4 0.5 4-0.6 4-2 4 0.9 4 0.6 4-1.6 4-0.5 4 0.2 4 2.7 4-0.3 4-0.5 4-1.7 4 3 4-1.6 4-1.5 4 2 4 0.6 4-2 4 1.7 4 0.5 4 0.1 4-2.6 4 1.8 4-0.3 4-0.9 4-0.1 4 1.5 4-1.2 4 1.6 4-2 4 1 4 0.7 4 0.5 4-1.6 4-0.1 4-1.2 4 0.4 4 2 4-1 4-0.1 4-1.5 4 3.2 4-1.8 4 0.5 4-1.5 4 3 4-2.6 4 0.7 4 1.4 4 0.5 4-2.6 4 0.1 4 0.5 4-0.1 4-0.3 4 1.1 4-0.9 4-0.8 4 2.7 4-2.8 4 0.8 4-1.2 4 1.1 4-0.6 4-0.4 4 2.2 4 0.2 4 0.6 4-2 4 2.2 4-0.2 4-0.8 4-2 4 3 4 0.2 4-2.1 4-0.4 4 0.9 4 1.7 0 118.2-4-0.7-4-1.6-4 1-4-0.3-4-1.5-4 0.8-4 1-4-1.6-4 1.1-4 0.9-4-1.2-4-0.5-4 2.1-4-0.5-4-1.7-4-0.5-4 2.5-4-1.6-4 1.4-4-0.9-4 0.1-4-2.1-4 0.1-4 3.5-4-0.8-4 0.5-4-1.5-4-1.2-4 2.4-4-1.4-4 0.6-4-1.1-4 0.5-4-0.9-4 1-4-0.2-4-1.5-4 2.3-4 0.3-4-2.2-4 2.7-4-0.9-4-1.8-4 2.3-4-2-4-0.6-4 0.2-4 0.6-4 0.2-4 2-4-2.6-4 2-4-0.4-4 0.2-4 0.5-4-1.9-4 2.6-4-3.3-4 1.1-4-0.6-4-0.6-4 0.1-4 2.6-4 0-4-0.2-4-1.6-4 1.3-4-1.9-4-0.3-4 1.9-4 0.3-4 0.9-4-1.2-4-1.9-4 0.8-4 2.7-4-2.5-4-1-4 1.8-4 1.3-4-1.8-4 0-4 0.6-4-1.1-4 1.1-4 1-4-0.7-4-0.2-4 1-4-0.4-4 0.5-4-1.2-4-1.4-4 1.2-4-1.5-4 2.5-4-0.3-4-0.6-4-0.3-4-1.4-4 1.5-4-0.4-4-0.8-4-0.2-4 1.3-4 0.5-4-1.2-4-0.1-4 2.8-4-1.4-4-1.4-4 0.7-4-0.2-4 0.2-4 0.2-4 0.5-4-1.3-4 1.5-4 0.6-4-0.4z",
-                                  "viewBox": [
-                                    0,
-                                    0,
-                                    480,
-                                    122
+                                  "type": "frame",
+                                  "id": "CJx8r",
+                                  "name": "Code Box",
+                                  "cornerRadius": 6,
+                                  "stroke": "$ink",
+                                  "strokeWidth": 1.5,
+                                  "strokeDash": [
+                                    4,
+                                    3
                                   ],
-                                  "fill": {
-                                    "type": "shader",
-                                    "enabled": true,
-                                    "url": "shaders/paper.glsl",
-                                    "uniforms": {
-                                      "u_color": "$paper-card",
-                                      "u_fibres": 0.3,
-                                      "u_mottle": 0.4,
-                                      "u_scale": 1.2
-                                    }
-                                  },
-                                  "width": 480,
-                                  "height": 122,
-                                  "effect": [
+                                  "layout": "vertical",
+                                  "padding": [
+                                    4,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d26",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 1
-                                      },
-                                      "blur": 1
+                                      "type": "text",
+                                      "id": "qSauq",
+                                      "name": "CODE",
+                                      "fill": "$ink-muted",
+                                      "content": "CODE",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 9,
+                                      "fontWeight": "700",
+                                      "letterSpacing": 1
                                     },
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d1c",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 6
-                                      },
-                                      "blur": 14
+                                      "type": "text",
+                                      "id": "b4QpZ",
+                                      "name": "4711",
+                                      "fill": "$ink",
+                                      "content": "4711",
+                                      "fontFamily": "JetBrains Mono",
+                                      "fontSize": 26,
+                                      "fontWeight": "700"
                                     }
                                   ]
                                 },
                                 {
                                   "type": "frame",
-                                  "id": "xtBQr",
-                                  "name": "Ticket Body",
+                                  "id": "YvQrw",
+                                  "name": "Code Text",
                                   "width": "fill_container",
-                                  "gap": 14,
-                                  "padding": [
-                                    16,
-                                    18
-                                  ],
-                                  "alignItems": "center",
+                                  "layout": "vertical",
+                                  "gap": 2,
                                   "children": [
                                     {
-                                      "type": "rectangle",
-                                      "cornerRadius": 3,
-                                      "id": "fLWBf",
-                                      "name": "Cover",
-                                      "fill": {
-                                        "type": "image",
-                                        "enabled": true,
-                                        "url": "images/covers/huehner.jpg",
-                                        "mode": "cover"
-                                      },
-                                      "width": 62,
-                                      "height": 90,
-                                      "effect": {
-                                        "type": "shadow",
-                                        "shadowType": "outer",
-                                        "color": "#28241d40",
-                                        "offset": {
-                                          "x": 1,
-                                          "y": 2
-                                        },
-                                        "blur": 3
-                                      }
-                                    },
-                                    {
                                       "type": "frame",
-                                      "id": "bredq",
-                                      "name": "Ticket Text",
-                                      "width": "fill_container",
-                                      "layout": "vertical",
-                                      "gap": 4,
+                                      "id": "tFXoD",
+                                      "name": "L1",
+                                      "gap": 6,
+                                      "alignItems": "center",
                                       "children": [
                                         {
                                           "type": "frame",
-                                          "id": "McE4O",
-                                          "name": "Title Line",
-                                          "gap": 6,
-                                          "alignItems": "center",
+                                          "id": "c0ojO",
+                                          "name": "Who",
+                                          "fill": "$paper-line",
+                                          "cornerRadius": 999,
+                                          "padding": [
+                                            1,
+                                            8
+                                          ],
                                           "children": [
                                             {
-                                              "type": "icon",
-                                              "id": "CdYBw",
-                                              "name": "Icon book-open",
-                                              "width": 14,
-                                              "height": 14,
-                                              "icon": "book-open",
-                                              "library": "lucide",
-                                              "fill": "$ink-muted"
-                                            },
-                                            {
                                               "type": "text",
-                                              "id": "vjiLb",
-                                              "name": "Die Wilden Hühner",
+                                              "id": "jSmD9",
+                                              "name": "Lea",
                                               "fill": "$ink",
-                                              "content": "Die Wilden Hühner",
-                                              "fontFamily": "$font-family",
-                                              "fontSize": 16,
-                                              "fontWeight": "700"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "type": "text",
-                                          "id": "ab7qX",
-                                          "name": "Abholregal AGB · ordered",
-                                          "fill": "$ink-muted",
-                                          "content": "Abholregal AGB · ordered from the Magazin",
-                                          "fontFamily": "$font-family",
-                                          "fontSize": 12
-                                        },
-                                        {
-                                          "type": "frame",
-                                          "id": "SdyRg",
-                                          "name": "Deadline",
-                                          "gap": 6,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "icon",
-                                              "id": "R5FGa",
-                                              "name": "Icon calendar-clock",
-                                              "width": 13,
-                                              "height": 13,
-                                              "icon": "calendar-clock",
-                                              "library": "lucide",
-                                              "fill": "$warn"
-                                            },
-                                            {
-                                              "type": "text",
-                                              "id": "Tqlb2",
-                                              "name": "Pick up by Fri 19.12.",
-                                              "fill": "$warn",
-                                              "content": "Pick up by Fri 19.12.",
+                                              "content": "Lea",
                                               "fontFamily": "$font-family",
                                               "fontSize": 12,
                                               "fontWeight": "600"
@@ -21058,109 +21076,27 @@
                                           ]
                                         },
                                         {
-                                          "type": "frame",
-                                          "id": "s3IF4X",
-                                          "name": "Who Row",
-                                          "gap": 8,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "frame",
-                                              "id": "V6Md1",
-                                              "name": "Chip Lea",
-                                              "fill": "$paper-line",
-                                              "cornerRadius": 999,
-                                              "gap": 4,
-                                              "padding": [
-                                                3,
-                                                9
-                                              ],
-                                              "alignItems": "center",
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "PfHi1",
-                                                  "name": "Lea",
-                                                  "fill": "$ink",
-                                                  "content": "Lea",
-                                                  "fontFamily": "$font-family",
-                                                  "fontSize": 12,
-                                                  "fontWeight": "600"
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "type": "frame",
-                                              "id": "iVxX5",
-                                              "name": "Stamp READY",
-                                              "opacity": 0.87,
-                                              "rotation": -4.5,
-                                              "cornerRadius": 3,
-                                              "stroke": "$brand",
-                                              "strokeWidth": 1.5,
-                                              "padding": [
-                                                1,
-                                                6
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "atr9G",
-                                                  "name": "Stamp Text",
-                                                  "fill": "$brand",
-                                                  "content": "READY",
-                                                  "fontFamily": "$font-stamp",
-                                                  "fontSize": 11,
-                                                  "fontWeight": "700",
-                                                  "letterSpacing": 1.2
-                                                }
-                                              ]
-                                            }
-                                          ]
+                                          "type": "text",
+                                          "id": "L3bn4",
+                                          "name": "3 on the Abholregal AGB",
+                                          "fill": "$ink",
+                                          "content": "3 on the Abholregal AGB",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "700"
                                         }
                                       ]
                                     },
                                     {
-                                      "type": "frame",
-                                      "id": "MEYHH",
-                                      "name": "Code Box",
-                                      "cornerRadius": 8,
-                                      "stroke": "$ink",
-                                      "strokeWidth": 1,
-                                      "strokeDash": [
-                                        4,
-                                        3
-                                      ],
-                                      "layout": "vertical",
-                                      "gap": 2,
-                                      "padding": [
-                                        8,
-                                        12
-                                      ],
-                                      "alignItems": "center",
-                                      "children": [
-                                        {
-                                          "type": "text",
-                                          "id": "LNU6A",
-                                          "name": "PICKUP CODE",
-                                          "fill": "$ink-muted",
-                                          "content": "PICKUP CODE",
-                                          "fontFamily": "$font-family",
-                                          "fontSize": 10,
-                                          "fontWeight": "700",
-                                          "letterSpacing": 0.8
-                                        },
-                                        {
-                                          "type": "text",
-                                          "id": "Z6ogW",
-                                          "name": "4711",
-                                          "fill": "$ink",
-                                          "content": "4711",
-                                          "fontFamily": "JetBrains Mono",
-                                          "fontSize": 20,
-                                          "fontWeight": "700"
-                                        }
-                                      ]
+                                      "type": "text",
+                                      "id": "G6Tz1",
+                                      "name": "first deadline Fri 19.12",
+                                      "fill": "$ink-muted",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "first deadline Fri 19.12. · show this code at the machine or the desk",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 12
                                     }
                                   ]
                                 }
@@ -21168,277 +21104,392 @@
                             },
                             {
                               "type": "frame",
-                              "id": "IFbx7",
-                              "name": "Ticket Die Kängur",
+                              "id": "flNRG",
+                              "name": "Pick Die Wilden H",
                               "width": "fill_container",
-                              "fill": "#00000000",
-                              "layout": "vertical",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 10,
+                              "padding": [
+                                8,
+                                16
+                              ],
+                              "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "path",
-                                  "id": "yXkX8",
-                                  "layoutPosition": "absolute",
-                                  "x": 0,
-                                  "y": 0,
-                                  "name": "Deckled Sheet",
-                                  "geometry": "M0 2l4 1.4 4-2.8 4 1.7 4 0.6 4-2.4 4 0.1 4 0.7 4-0.1 4 1.9 4-0.3 4-1.1 4-0.9 4 2.6 4-1.1 4 1 4-1.1 4-0.6 4 1.1 4-2.2 4 1.4 4-1.6 4 3.4 4-1.3 4 1.2 4-0.8 4-2.1 4-0.2 4 0.7 4 1.4 4-1.6 4 2 4-0.3 4-1.3 4 2.3 4-2 4 0.2 4-1.2 4 2.4 4 0.6 4-2.1 4 1.8 4-2.6 4 2 4-2 4 1.3 4 0.5 4-0.9 4 1 4-0.3 4-1.1 4 1.6 4-2.2 4 0.1 4-0.2 4 0.3 4 1.6 4 0.2 4 1 4-2.1 4-0.1 4 1.4 4 0 4-0.3 4-1 4 1.8 4 0.1 4-1.3 4-1.9 4 0.6 4-0.4 4 2.4 4-2 4 1.4 4 0.4 4-0.6 4 1.5 4-0.5 4-1.5 4 1.2 4-1.7 4 1.6 4-2.3 4 2.9 4-1.5 4 1.7 4-1.5 4-0.1 4 0.2 4-0.7 4 1.7 4-0.8 4-1.2 4 0.7 4-0.7 4-0.9 4 2.1 4-0.9 4 0.4 4-0.1 4 1.2 4-1.4 4-0.7 4-0.2 4 0.7 4 1.6 4-0.4 4 0 4-1.1 4-0.4 4 1.7 4 0.3 4-2.7 4 3.4 4-1.7 4 0.5 4 1.2 4-0.2 4-2.5 4 1.2 4-1.1 0 120.9-4-0.5-4-3-4 0.9-4 0.8-4 1.3-4-0.8-4-2.4-4 3.1-4-3-4 2-4 0.4-4-1.9-4 0.4-4 0.6-4 1.5-4-2.7-4 1.7-4 0.5-4-1.2-4 0.5-4 1.4-4-1.7-4-0.4-4-0.1-4 0.9-4 0.8-4-2.3-4 2.4-4-0.8-4 1.1-4-0.6-4-1.7-4-0.8-4 0.8-4 0.9-4-1.5-4 0.8-4 2.1-4-1.3-4 0.6-4 0.6-4-0.6-4 0.6-4-0.9-4-1.5-4 1.4-4-1.3-4 1.4-4 1-4-2.4-4 0-4 2.7-4-0.7-4 0.4-4-1-4-0.2-4 1.1-4-2.8-4 1.4-4 0.7-4-0.8-4-0.9-4-0.3-4 2-4-1.7-4 0.6-4 0.5-4-0.9-4-0.8-4 0.6-4-0.2-4 2.4-4-1.3-4-1.2-4 1.2-4 1.2-4 0.7-4-2.7-4 1.5-4-2.2-4 1.6-4 0.6-4-2.3-4 1.5-4 0.5-4-0.3-4-0.3-4 2-4-0.8-4 0.1-4-0.5-4 1.1-4 0-4-1.3-4-0.3-4 0.5-4-2.2-4 2.2-4-2.2-4 0.6-4 1.2-4-1.2-4 0.3-4 0.6-4 1.6-4-0.8-4 0.5-4-2.7-4 1.7-4 0.2-4 0.8-4-2.7-4 0.4-4 1.4-4-1.3-4 1.1-4 1.4-4-1.3-4 0.8-4 0.2z",
-                                  "viewBox": [
-                                    0,
-                                    0,
-                                    480,
-                                    122
-                                  ],
+                                  "type": "rectangle",
+                                  "cornerRadius": 2,
+                                  "id": "YMIUr",
+                                  "name": "Cover",
                                   "fill": {
-                                    "type": "shader",
+                                    "type": "image",
                                     "enabled": true,
-                                    "url": "shaders/paper.glsl",
-                                    "uniforms": {
-                                      "u_color": "$paper-card",
-                                      "u_fibres": 0.3,
-                                      "u_mottle": 0.4,
-                                      "u_scale": 1.2
-                                    }
+                                    "url": "images/covers/huehner.jpg",
+                                    "mode": "cover"
                                   },
-                                  "width": 480,
-                                  "height": 122,
-                                  "effect": [
+                                  "width": 30,
+                                  "height": 44
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "EpEIH",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d26",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 1
-                                      },
-                                      "blur": 1
+                                      "type": "frame",
+                                      "id": "ZJGQS",
+                                      "name": "Title Line",
+                                      "gap": 5,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "RtRai",
+                                          "name": "Icon book-open",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "book-open",
+                                          "library": "lucide",
+                                          "fill": "$ink-muted"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "FIQx4",
+                                          "name": "Die Wilden Hühner",
+                                          "fill": "$ink",
+                                          "content": "Die Wilden Hühner",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
                                     },
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d1c",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 6
-                                      },
-                                      "blur": 14
+                                      "type": "frame",
+                                      "id": "B4k5T",
+                                      "name": "Sub",
+                                      "gap": 6,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "Be2i0",
+                                          "name": "by Fri 19.12.",
+                                          "fill": "$warn",
+                                          "content": "by Fri 19.12.",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12,
+                                          "fontWeight": "700"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "l6pWlX",
+                                          "name": "· from the Magazin",
+                                          "fill": "$ink-muted",
+                                          "content": "· from the Magazin",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
+                                        }
+                                      ]
                                     }
                                   ]
                                 },
                                 {
                                   "type": "frame",
-                                  "id": "MV0yg",
-                                  "name": "Ticket Body",
-                                  "width": "fill_container",
-                                  "gap": 14,
+                                  "id": "jUVrF",
+                                  "name": "Stamp PICKED",
+                                  "opacity": 0.9,
+                                  "rotation": -2.5,
+                                  "cornerRadius": 3,
+                                  "stroke": "$brand",
+                                  "strokeWidth": 1.5,
                                   "padding": [
-                                    16,
-                                    18
+                                    1,
+                                    6
                                   ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "zAgIc",
+                                      "name": "PICKED",
+                                      "fill": "$brand",
+                                      "content": "PICKED",
+                                      "fontFamily": "$font-stamp",
+                                      "fontSize": 11,
+                                      "fontWeight": "700",
+                                      "letterSpacing": 1.2
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "zxibC",
+                                  "name": "Pick Tick",
+                                  "width": 32,
+                                  "height": 32,
+                                  "fill": "$brand",
+                                  "cornerRadius": 999,
+                                  "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
                                     {
-                                      "type": "rectangle",
-                                      "cornerRadius": 3,
-                                      "id": "bpJOL",
-                                      "name": "Cover",
-                                      "fill": {
-                                        "type": "image",
-                                        "enabled": true,
-                                        "url": "images/covers/kaenguru.jpg",
-                                        "mode": "cover"
-                                      },
-                                      "width": 62,
-                                      "height": 90,
-                                      "effect": {
-                                        "type": "shadow",
-                                        "shadowType": "outer",
-                                        "color": "#28241d40",
-                                        "offset": {
-                                          "x": 1,
-                                          "y": 2
-                                        },
-                                        "blur": 3
-                                      }
-                                    },
+                                      "type": "icon",
+                                      "id": "ToqVY",
+                                      "name": "Icon check",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$on-brand"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "fbGeK",
+                              "name": "Pick Guck mal, Pi",
+                              "width": "fill_container",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 10,
+                              "padding": [
+                                8,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 2,
+                                  "id": "CevUi",
+                                  "name": "Cover",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "images/covers/pippi.jpg",
+                                    "mode": "cover"
+                                  },
+                                  "width": 30,
+                                  "height": 44
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "MkY4P",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
                                     {
                                       "type": "frame",
-                                      "id": "ikaeH",
-                                      "name": "Ticket Text",
-                                      "width": "fill_container",
-                                      "layout": "vertical",
-                                      "gap": 4,
+                                      "id": "bVWfK",
+                                      "name": "Title Line",
+                                      "gap": 5,
+                                      "alignItems": "center",
                                       "children": [
                                         {
-                                          "type": "frame",
-                                          "id": "Ds3hF",
-                                          "name": "Title Line",
-                                          "gap": 6,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "icon",
-                                              "id": "S4Ym5",
-                                              "name": "Icon headphones",
-                                              "width": 14,
-                                              "height": 14,
-                                              "icon": "headphones",
-                                              "library": "lucide",
-                                              "fill": "$ink-muted"
-                                            },
-                                            {
-                                              "type": "text",
-                                              "id": "ZLQVr",
-                                              "name": "Die Känguru-Chroniken",
-                                              "fill": "$ink",
-                                              "content": "Die Känguru-Chroniken",
-                                              "fontFamily": "$font-family",
-                                              "fontSize": 16,
-                                              "fontWeight": "700"
-                                            }
-                                          ]
+                                          "type": "icon",
+                                          "id": "L1lQ6h",
+                                          "name": "Icon book-open",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "book-open",
+                                          "library": "lucide",
+                                          "fill": "$ink-muted"
                                         },
                                         {
                                           "type": "text",
-                                          "id": "YMVBU",
-                                          "name": "Abholregal AGB · reserva",
-                                          "fill": "$ink-muted",
-                                          "content": "Abholregal AGB · reservation",
+                                          "id": "ZTdd4",
+                                          "name": "Guck mal, Pippi Langstru",
+                                          "fill": "$ink",
+                                          "content": "Guck mal, Pippi Langstrumpf",
                                           "fontFamily": "$font-family",
-                                          "fontSize": 12
-                                        },
-                                        {
-                                          "type": "frame",
-                                          "id": "C7Msz",
-                                          "name": "Deadline",
-                                          "gap": 6,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "icon",
-                                              "id": "c32IDj",
-                                              "name": "Icon calendar-clock",
-                                              "width": 13,
-                                              "height": 13,
-                                              "icon": "calendar-clock",
-                                              "library": "lucide",
-                                              "fill": "$ink-muted"
-                                            },
-                                            {
-                                              "type": "text",
-                                              "id": "scpTQ",
-                                              "name": "Pick up by Tue 23.12.",
-                                              "fill": "$ink-muted",
-                                              "content": "Pick up by Tue 23.12.",
-                                              "fontFamily": "$font-family",
-                                              "fontSize": 12,
-                                              "fontWeight": "600"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "type": "frame",
-                                          "id": "uBbQ7",
-                                          "name": "Who Row",
-                                          "gap": 8,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "frame",
-                                              "id": "k0Q7B0",
-                                              "name": "Chip Anna",
-                                              "fill": "$paper-line",
-                                              "cornerRadius": 999,
-                                              "gap": 4,
-                                              "padding": [
-                                                3,
-                                                9
-                                              ],
-                                              "alignItems": "center",
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "crjl7",
-                                                  "name": "Anna",
-                                                  "fill": "$ink",
-                                                  "content": "Anna",
-                                                  "fontFamily": "$font-family",
-                                                  "fontSize": 12,
-                                                  "fontWeight": "600"
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "type": "frame",
-                                              "id": "Q5cKm",
-                                              "name": "Stamp READY",
-                                              "opacity": 0.85,
-                                              "rotation": 4.4,
-                                              "cornerRadius": 3,
-                                              "stroke": "$brand",
-                                              "strokeWidth": 1.5,
-                                              "padding": [
-                                                1,
-                                                6
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "OaQIR",
-                                                  "name": "Stamp Text",
-                                                  "fill": "$brand",
-                                                  "content": "READY",
-                                                  "fontFamily": "$font-stamp",
-                                                  "fontSize": 11,
-                                                  "fontWeight": "700",
-                                                  "letterSpacing": 1.2
-                                                }
-                                              ]
-                                            }
-                                          ]
+                                          "fontSize": 14,
+                                          "fontWeight": "600"
                                         }
                                       ]
                                     },
                                     {
                                       "type": "frame",
-                                      "id": "aYEew",
-                                      "name": "Code Box",
-                                      "cornerRadius": 8,
-                                      "stroke": "$ink",
-                                      "strokeWidth": 1,
-                                      "strokeDash": [
-                                        4,
-                                        3
-                                      ],
-                                      "layout": "vertical",
-                                      "gap": 2,
-                                      "padding": [
-                                        8,
-                                        12
-                                      ],
+                                      "id": "v5JkiD",
+                                      "name": "Sub",
+                                      "gap": 6,
                                       "alignItems": "center",
                                       "children": [
                                         {
                                           "type": "text",
-                                          "id": "DgM9s",
-                                          "name": "PICKUP CODE",
+                                          "id": "m7v7OL",
+                                          "name": "by Sat 20.12.",
                                           "fill": "$ink-muted",
-                                          "content": "PICKUP CODE",
+                                          "content": "by Sat 20.12.",
                                           "fontFamily": "$font-family",
-                                          "fontSize": 10,
-                                          "fontWeight": "700",
-                                          "letterSpacing": 0.8
+                                          "fontSize": 12
                                         },
                                         {
                                           "type": "text",
-                                          "id": "uSGuM",
-                                          "name": "2093",
-                                          "fill": "$ink",
-                                          "content": "2093",
-                                          "fontFamily": "JetBrains Mono",
-                                          "fontSize": 20,
-                                          "fontWeight": "700"
+                                          "id": "c13iO",
+                                          "name": "· reservation",
+                                          "fill": "$ink-muted",
+                                          "content": "· reservation",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
                                         }
                                       ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "i7K1t9",
+                                  "name": "Pick Tick",
+                                  "width": 32,
+                                  "height": 32,
+                                  "cornerRadius": 999,
+                                  "stroke": "$paper-line",
+                                  "strokeWidth": 1.5,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "wUapc",
+                                      "name": "Icon check",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$paper-line"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uWCms",
+                              "name": "Pick Die kleine H",
+                              "width": "fill_container",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 10,
+                              "padding": [
+                                8,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 2,
+                                  "id": "K0qJ2E",
+                                  "name": "Cover",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "images/covers/hexe.jpg",
+                                    "mode": "cover"
+                                  },
+                                  "width": 30,
+                                  "height": 44
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Lf6ld",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "L4Jwa",
+                                      "name": "Title Line",
+                                      "gap": 5,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "saxZI",
+                                          "name": "Icon book-open",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "book-open",
+                                          "library": "lucide",
+                                          "fill": "$ink-muted"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "VOMrI",
+                                          "name": "Die kleine Hexe",
+                                          "fill": "$ink",
+                                          "content": "Die kleine Hexe",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "CvR2I",
+                                      "name": "Sub",
+                                      "gap": 6,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "fmtd4",
+                                          "name": "by Mon 22.12.",
+                                          "fill": "$ink-muted",
+                                          "content": "by Mon 22.12.",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "cm7tr",
+                                          "name": "· reservation",
+                                          "fill": "$ink-muted",
+                                          "content": "· reservation",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "V8iojb",
+                                  "name": "Pick Tick",
+                                  "width": 32,
+                                  "height": 32,
+                                  "cornerRadius": 999,
+                                  "stroke": "$paper-line",
+                                  "strokeWidth": 1.5,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "kSoRY",
+                                      "name": "Icon check",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$paper-line"
                                     }
                                   ]
                                 }
@@ -21448,186 +21499,150 @@
                         },
                         {
                           "type": "frame",
-                          "id": "F1LBeM",
-                          "name": "Waiting Col",
+                          "id": "W5OqJH",
+                          "name": "Code Group 2093",
                           "width": "fill_container",
                           "layout": "vertical",
-                          "gap": 12,
                           "children": [
                             {
-                              "type": "text",
-                              "id": "r1kzj",
-                              "name": "ON THE WAY · 1",
-                              "fill": "$ink-muted",
-                              "content": "ON THE WAY · 1",
-                              "fontFamily": "$font-family",
-                              "fontSize": 11,
-                              "fontWeight": "700",
-                              "letterSpacing": 0.5
+                              "type": "path",
+                              "id": "PM1tS",
+                              "layoutPosition": "absolute",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Deckled Sheet",
+                              "geometry": "M0 2l4-0.4 4 1.7 4-2.9 4 0.1 4 3.2 4-3.3 4 2.9 4-1 4-1.2 4 2 4 0.4 4-2.1 4 1.3 4 0.4 4 0.6 4-1.7 4-0.6 4 1.8 4-1.6 4 0.2 4 1.9 4-0.1 4-2.8 4 1.3 4 0.2 4-0.9 4 1.5 4-2.6 4 3.2 4-0.8 4-1.8 4 1 4 1.2 4-0.8 4 1 4 0.4 4-0.4 4-3.1 4 3.4 4-0.7 4-2.7 4 2.7 4-1.2 4 1 4 0.2 4 0.1 4-1.5 4-0.9 4 0.9 4 2 4-0.5 4-1 4 0.2 4 0.8 4-0.7 4 0.1 4-0.3 4-1.6 4 0.9 4-0.2 4 1.2 4 0 4-1.4 4-0.4 4 2 4-0.8 4 0.6 4 0.5 4-0.3 4 0.1 4 0 4 0.5 4-2.3 4 1.7 4 0.5 4-0.8 4 0.5 4-0.8 4-1.1 4-0.2 4 2.8 4-3 4 3.3 4-2.5 4-0.8 4 1.9 4 0.9 4-1.5 4-0.5 4 0.5 4 1.4 4-0.8 4-1.4 4 1 4-0.5 4 1.8 4-1.5 4-0.5 4 0.9 4 0.5 4-0.1 4-0.5 4-0.2 4 1.3 4-1.8 4-0.9 4-0.2 4 3.1 4 0.2 4-2.8 4 0.6 4 0.5 4 1 4-2.1 4 0.5 4 1.7 4 0.5 4-0.4 4-1.1 4 0.4 4-1.8 4-0.2 4 1 4-1.1 4 0.8 4 2.4 4-2.7 4 2 4 0.5 4-1.4 4-1.6 4 2.7 4 0.3 4-1.9 4 0.1 4 0.7 4 1.1 4-2.4 4 0.9 4-0.5 4 2.3 4-2.3 4 0.4 4 1.9 4-1.4 4-0.1 4-1.1 4 2 4-1.4 4-0.8 4-0.2 4 0.8 4-1 4 1.1 4 1.6 4-2 4 2.4 4-3.1 4 1.4 4-0.7 4 1.1 4 1.6 4-1.4 4-0.1 4 0.8 4-1.4 4 0.7 4-2 4 1.5 4 0.2 4-0.7 4 2.3 4-1.9 4 1.8 4-1.9 4 0.8 4-2.2 4 0.8 4 2.1 4-1.7 4-0.1 4 1.9 4-2.6 4 0.5 4 0.8 4-0.2 4 1.8 4-0.6 4-1.6 4 1.4 4-1 4-0.2 4-0.2 4 0.4 4 0 4-0.9 4 2.7 4-1.7 4-1.1 4 0 4 1.3 4-1.1 4 0.4 4 1.9 4-1.6 4 0.7 4 0.7 4-2 4 0.7 4 1.2 4-1.6 4-0.2 4 0.7 4 1.5 4-2 4-0.2 4 0.5 4 1.2 4-2 4 1.5 4 0.2 4 1 4-0.7 4-2.7 4 2.7 4-2 4 0.5 4-0.6 4 2 4-2.4 4 0.4 4 1.8 4-1.1 4 1.8 4-0.6 4-1.4 4 1.5 4-1.2 4 2.2 4-2 4 2 4-0.1 4-2 4-0.3 0 134.6-4 0.6-4-1.8-4 1.7-4-1.4-4 0.2-4-0.1-4 1.2-4-2-4 2.2-4 0.9-4-1.2-4 0.6-4 0-4-2.7-4 1.4-4 0.3-4-1.3-4 1.2-4 1-4 0.4-4 0-4-0.7-4 1-4-1.1-4 1.3-4-1.7-4-1.3-4 1.4-4 1.7-4-0.8-4-1.9-4-0.2-4 2.6-4-2.7-4 1.2-4 0.5-4-0.7-4-1.3-4 3.3-4-3.5-4 0-4 1.3-4-0.3-4 2.3-4-2.2-4 2.4-4-2.1-4 0.5-4 1.3-4-2.8-4 1.5-4-0.8-4-0.9-4 0.1-4 2.3-4 0.2-4 0.5-4-1.7-4 0.1-4 0.1-4 0.5-4-0.5-4 0.4-4-1.5-4 0.9-4-0.1-4-0.7-4 1.4-4-2.2-4 0.6-4 2.5-4-1.3-4-1.6-4 2.2-4 0.4-4-2-4 2.4-4-0.1-4-0.5-4-0.8-4 0.6-4-0.3-4 1-4-1.3-4 1.5-4-1.3-4 1.3-4-0.1-4-2.8-4 1.6-4 1-4-0.7-4-0.6-4-1.3-4 2.3-4-2.3-4 0.9-4 0.7-4 0-4-2-4 3-4 0.2-4-2.5-4 1.9-4 0.2-4-2.3-4 0.2-4 0.3-4-0.7-4 1-4 0.9-4-1.5-4 0.1-4-0.4-4 0.1-4 2.4-4-0.5-4-1.6-4-0.7-4 2.4-4-0.4-4-1.6-4-0.2-4 0.9-4 2.2-4-1.1-4 0.4-4-1.1-4 1.2-4-2.9-4 1.9-4-1.7-4 3.3-4-2.7-4 0.4-4 0-4 0.4-4 0-4-1.3-4 3.2-4-2.1-4 0-4 1.9-4-1.5-4-0.6-4 2-4-1-4-1.9-4-0.2-4 2.1-4 1.2-4-1.1-4-1.6-4 0.6-4 1-4-0.5-4 0.3-4-1.1-4-0.7-4 1.2-4-0.3-4-1-4 2.1-4-0.2-4-0.1-4 0.7-4-0.7-4-1.8-4 2.9-4-0.9-4-0.1-4-2-4 1.5-4 0.1-4-0.2-4-0.3-4 0.8-4 0.4-4 0.7-4-0.7-4 1-4-0.6-4-1.8-4 2.1-4-2.5-4 0.8-4 1.3-4-0.3-4 0-4-0.5-4 0.5-4-1.7-4 1.3-4-0.9-4 1.4-4-0.5-4 0.7-4-2-4 0.4-4-0.6-4 2.4-4-1.6-4-1.3-4 0-4 1.3-4-1.1-4 3-4-2.7-4-0.3-4 0.4-4 0.6-4 1.6-4-1.3-4 1.3-4-0.2-4-1.2-4-0.7-4-0.6-4 0.5-4 1-4 1.8-4 0.1-4-1.4-4-0.2-4-1.3-4 2.7-4-1.5-4 1.3-4-2.8-4 3.2-4 0.1-4-3.1-4 1.6-4 1.2-4-0.7-4-1.2-4-0.4-4 1-4 0.4-4-0.9-4 0.6-4-1-4-1-4 0.6z",
+                              "viewBox": [
+                                0,
+                                0,
+                                976,
+                                138
+                              ],
+                              "fill": {
+                                "type": "shader",
+                                "enabled": true,
+                                "url": "shaders/paper.glsl",
+                                "uniforms": {
+                                  "u_color": "$paper-card",
+                                  "u_fibres": 0.3,
+                                  "u_mottle": 0.4,
+                                  "u_scale": 1.2
+                                }
+                              },
+                              "width": 976,
+                              "height": 138,
+                              "effect": [
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d26",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 1
+                                  },
+                                  "blur": 1
+                                },
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d1c",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 6
+                                  },
+                                  "blur": 14
+                                }
+                              ]
                             },
                             {
                               "type": "frame",
-                              "id": "hAJo2",
-                              "name": "Ticket Woodwalker",
+                              "id": "YaHw1",
+                              "name": "Code Head",
                               "width": "fill_container",
-                              "fill": "#00000000",
-                              "layout": "vertical",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 12,
+                              "padding": [
+                                12,
+                                16
+                              ],
+                              "alignItems": "center",
                               "children": [
                                 {
-                                  "type": "path",
-                                  "id": "Egdvh",
-                                  "layoutPosition": "absolute",
-                                  "x": 0,
-                                  "y": 0,
-                                  "name": "Deckled Sheet",
-                                  "geometry": "M0 2l4-0.5 4 1.5 4-2.4 4 2.3 4-0.9 4-1.3 4-0.4 4 1 4-0.6 4 2.3 4-2.1 4-0.6 4 2.4 4-0.7 4 1 4-0.4 4-0.8 4 0.6 4-0.2 4 0.7 4-1 4 1.6 4-2.4 4 1.7 4-1.3 4-0.1 4 0.3 4-0.2 4 1.4 4-1.4 4 1.4 4-0.7 4-1.8 4-0.1 4 3 4-3.1 4 0.4 4 1.6 4-2 4 0 4 1 4-0.6 4 1.1 4-0.2 4 1.9 4-1.6 4 1.3 4-2.5 4 1 4 0 4-0.6 4 0 4 2.6 4 0.1 4-0.5 4-0.2 4-1.9 4 0.1 4 0.9 4 1.2 4-1.4 4 0.3 4-1.2 4 0.4 4 0.9 4 0.3 4 1.1 4-1.6 4-0.7 4 0.4 4 0.8 4-0.2 4 0 4-0.4 4 1.4 4-2.4 4 2.4 4 0.3 4-0.8 4-1.5 4-1 4 0.1 4 1.9 4-1.7 4 2.9 4-2.6 4 1.1 4-1.4 4 1.7 4-1.4 4 1 4-1.1 4 0.6 4 0.2 4 1.6 4-2.8 4 2.2 4-0.8 4-0.9 4 1.2 4-1.1 4 2.5 4-1.9 4-0.1 4-0.1 4 0.6 4-0.8 4 1.7 4-2.1 4 0.4 4-0.5 4 0 4-0.3 4 2.4 4 0.7 4-1.9 4-1.2 4 1.4 4-1.4 4-0.2 0 121.7-4-1.2-4 0.6-4-0.3-4-0.5-4 0-4-0.4-4 0.9-4-1.8-4-0.3-4 1.2-4-1-4 0.7-4-1.2-4 1.3-4 1.1-4-2.8-4 0.7-4 0.9-4 0.5-4-1.7-4 1.9-4-0.6-4 1.1-4-2.3-4 0.8-4-0.4-4 0.5-4 1.6-4-1.9-4 1.2-4-0.9-4 0.8-4 0.7-4-1.4-4 0.9-4 0.3-4-1.7-4-0.8-4 1.5-4 1.1-4 0.5-4-3.3-4 3-4-0.1-4-0.9-4-0.8-4 0.1-4-1.4-4 1.5-4 0.8-4 1.2-4-0.1-4-1.4-4-1.1-4 1.7-4-1.3-4 0.8-4-0.3-4 1.8-4-3.1-4 2.7-4-2.1-4 1.4-4-0.9-4 0.8-4-2.3-4 2.8-4-0.1-4 0.5-4-1.7-4 0.3-4 1.2-4-1.3-4-1.3-4 0.5-4-0.1-4 1.9-4-1.4-4-0.4-4 2.2-4-1.7-4 1.4-4 0.1-4-2.9-4 1-4-0.6-4 2.6-4-2.2-4 2-4-0.7-4-0.4-4-0.4-4 1.3-4 0.5-4-3.2-4 1.8-4 1.3-4 0.1-4-2.7-4 2.4-4 0-4 0-4 0-4-2.4-4 2.2-4-1.3-4-1.4-4 2.1-4-1.7-4-0.3-4 0.5-4 0.4-4-0.2-4-0.6-4 1.7-4-1.4-4 0.3-4 1.9-4-2.1-4 0.5z",
-                                  "viewBox": [
-                                    0,
-                                    0,
-                                    480,
-                                    122
+                                  "type": "frame",
+                                  "id": "wrDos",
+                                  "name": "Code Box",
+                                  "cornerRadius": 6,
+                                  "stroke": "$ink",
+                                  "strokeWidth": 1.5,
+                                  "strokeDash": [
+                                    4,
+                                    3
                                   ],
-                                  "fill": {
-                                    "type": "shader",
-                                    "enabled": true,
-                                    "url": "shaders/paper.glsl",
-                                    "uniforms": {
-                                      "u_color": "$paper-card",
-                                      "u_fibres": 0.3,
-                                      "u_mottle": 0.4,
-                                      "u_scale": 1.2
-                                    }
-                                  },
-                                  "width": 480,
-                                  "height": 122,
-                                  "effect": [
+                                  "layout": "vertical",
+                                  "padding": [
+                                    4,
+                                    12
+                                  ],
+                                  "alignItems": "center",
+                                  "children": [
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d26",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 1
-                                      },
-                                      "blur": 1
+                                      "type": "text",
+                                      "id": "kgOOw",
+                                      "name": "CODE",
+                                      "fill": "$ink-muted",
+                                      "content": "CODE",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 9,
+                                      "fontWeight": "700",
+                                      "letterSpacing": 1
                                     },
                                     {
-                                      "type": "shadow",
-                                      "shadowType": "outer",
-                                      "color": "#28241d1c",
-                                      "offset": {
-                                        "x": 0,
-                                        "y": 6
-                                      },
-                                      "blur": 14
+                                      "type": "text",
+                                      "id": "W4lMev",
+                                      "name": "2093",
+                                      "fill": "$ink",
+                                      "content": "2093",
+                                      "fontFamily": "JetBrains Mono",
+                                      "fontSize": 26,
+                                      "fontWeight": "700"
                                     }
                                   ]
                                 },
                                 {
                                   "type": "frame",
-                                  "id": "MZcmk",
-                                  "name": "Ticket Body",
+                                  "id": "yiQTu",
+                                  "name": "Code Text",
                                   "width": "fill_container",
-                                  "gap": 14,
-                                  "padding": [
-                                    16,
-                                    18
-                                  ],
-                                  "alignItems": "center",
+                                  "layout": "vertical",
+                                  "gap": 2,
                                   "children": [
                                     {
-                                      "type": "rectangle",
-                                      "cornerRadius": 3,
-                                      "id": "x7cpf",
-                                      "name": "Cover",
-                                      "fill": {
-                                        "type": "image",
-                                        "enabled": true,
-                                        "url": "images/covers/woodwalkers.jpg",
-                                        "mode": "cover"
-                                      },
-                                      "width": 62,
-                                      "height": 90,
-                                      "effect": {
-                                        "type": "shadow",
-                                        "shadowType": "outer",
-                                        "color": "#28241d40",
-                                        "offset": {
-                                          "x": 1,
-                                          "y": 2
-                                        },
-                                        "blur": 3
-                                      }
-                                    },
-                                    {
                                       "type": "frame",
-                                      "id": "q0hSmJ",
-                                      "name": "Ticket Text",
-                                      "width": "fill_container",
-                                      "layout": "vertical",
-                                      "gap": 4,
+                                      "id": "rGUJJ",
+                                      "name": "L1",
+                                      "gap": 6,
+                                      "alignItems": "center",
                                       "children": [
                                         {
                                           "type": "frame",
-                                          "id": "vSnqK",
-                                          "name": "Title Line",
-                                          "gap": 6,
-                                          "alignItems": "center",
+                                          "id": "ppica",
+                                          "name": "Who",
+                                          "fill": "$paper-line",
+                                          "cornerRadius": 999,
+                                          "padding": [
+                                            1,
+                                            8
+                                          ],
                                           "children": [
                                             {
-                                              "type": "icon",
-                                              "id": "AlFWU",
-                                              "name": "Icon book-open",
-                                              "width": 14,
-                                              "height": 14,
-                                              "icon": "book-open",
-                                              "library": "lucide",
-                                              "fill": "$ink-muted"
-                                            },
-                                            {
                                               "type": "text",
-                                              "id": "WSS2H",
-                                              "name": "Woodwalkers 2",
+                                              "id": "vx0bY",
+                                              "name": "Anna",
                                               "fill": "$ink",
-                                              "content": "Woodwalkers 2",
-                                              "fontFamily": "$font-family",
-                                              "fontSize": 16,
-                                              "fontWeight": "700"
-                                            }
-                                          ]
-                                        },
-                                        {
-                                          "type": "text",
-                                          "id": "BfHjK",
-                                          "name": "Ordered today 14:10 · fr",
-                                          "fill": "$ink-muted",
-                                          "content": "Ordered today 14:10 · usually 1–2 days",
-                                          "fontFamily": "$font-family",
-                                          "fontSize": 12
-                                        },
-                                        {
-                                          "type": "frame",
-                                          "id": "Qa6hk",
-                                          "name": "Deadline",
-                                          "gap": 6,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "icon",
-                                              "id": "OsZaZ",
-                                              "name": "Icon calendar-clock",
-                                              "width": 13,
-                                              "height": 13,
-                                              "icon": "calendar-clock",
-                                              "library": "lucide",
-                                              "fill": "$ink-muted"
-                                            },
-                                            {
-                                              "type": "text",
-                                              "id": "r1nrC",
-                                              "name": "No code yet",
-                                              "fill": "$ink-muted",
-                                              "content": "No code yet",
+                                              "content": "Anna",
                                               "fontFamily": "$font-family",
                                               "fontSize": 12,
                                               "fontWeight": "600"
@@ -21635,109 +21650,27 @@
                                           ]
                                         },
                                         {
-                                          "type": "frame",
-                                          "id": "O9cdP",
-                                          "name": "Who Row",
-                                          "gap": 8,
-                                          "alignItems": "center",
-                                          "children": [
-                                            {
-                                              "type": "frame",
-                                              "id": "fVsVv",
-                                              "name": "Chip Ben",
-                                              "fill": "$paper-line",
-                                              "cornerRadius": 999,
-                                              "gap": 4,
-                                              "padding": [
-                                                3,
-                                                9
-                                              ],
-                                              "alignItems": "center",
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "PmbKv",
-                                                  "name": "Ben",
-                                                  "fill": "$ink",
-                                                  "content": "Ben",
-                                                  "fontFamily": "$font-family",
-                                                  "fontSize": 12,
-                                                  "fontWeight": "600"
-                                                }
-                                              ]
-                                            },
-                                            {
-                                              "type": "frame",
-                                              "id": "vAXaM",
-                                              "name": "Stamp ORDERED",
-                                              "opacity": 0.92,
-                                              "rotation": 2.6,
-                                              "cornerRadius": 3,
-                                              "stroke": "$ink-muted",
-                                              "strokeWidth": 1.5,
-                                              "padding": [
-                                                1,
-                                                6
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "id": "O5WEj",
-                                                  "name": "Stamp Text",
-                                                  "fill": "$ink-muted",
-                                                  "content": "ORDERED",
-                                                  "fontFamily": "$font-stamp",
-                                                  "fontSize": 11,
-                                                  "fontWeight": "700",
-                                                  "letterSpacing": 1.2
-                                                }
-                                              ]
-                                            }
-                                          ]
+                                          "type": "text",
+                                          "id": "haFNk",
+                                          "name": "1 on the Abholregal AGB",
+                                          "fill": "$ink",
+                                          "content": "1 on the Abholregal AGB",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "700"
                                         }
                                       ]
                                     },
                                     {
-                                      "type": "frame",
-                                      "id": "Kps2o",
-                                      "name": "Code Box",
-                                      "cornerRadius": 8,
-                                      "stroke": "$ink",
-                                      "strokeWidth": 1,
-                                      "strokeDash": [
-                                        4,
-                                        3
-                                      ],
-                                      "layout": "vertical",
-                                      "gap": 2,
-                                      "padding": [
-                                        8,
-                                        12
-                                      ],
-                                      "alignItems": "center",
-                                      "children": [
-                                        {
-                                          "type": "text",
-                                          "id": "xewSh",
-                                          "name": "PICKUP CODE",
-                                          "fill": "$ink-muted",
-                                          "content": "PICKUP CODE",
-                                          "fontFamily": "$font-family",
-                                          "fontSize": 10,
-                                          "fontWeight": "700",
-                                          "letterSpacing": 0.8
-                                        },
-                                        {
-                                          "type": "text",
-                                          "id": "mDotV",
-                                          "name": "—",
-                                          "fill": "$ink",
-                                          "content": "—",
-                                          "fontFamily": "JetBrains Mono",
-                                          "fontSize": 20,
-                                          "fontWeight": "700"
-                                        }
-                                      ]
+                                      "type": "text",
+                                      "id": "YvFNf",
+                                      "name": "deadline Tue 23.12. · sh",
+                                      "fill": "$ink-muted",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "deadline Tue 23.12. · show this code at the machine or the desk",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 12
                                     }
                                   ]
                                 }
@@ -21745,38 +21678,326 @@
                             },
                             {
                               "type": "frame",
-                              "id": "SLpW4",
-                              "name": "Card Note",
+                              "id": "o3EjlD",
+                              "name": "Pick Die Känguru-",
                               "width": "fill_container",
-                              "fill": "#b4231812",
-                              "cornerRadius": 8,
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
+                              "gap": 10,
+                              "padding": [
+                                8,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 2,
+                                  "id": "yWEAS",
+                                  "name": "Cover",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "images/covers/kaenguru.jpg",
+                                    "mode": "cover"
+                                  },
+                                  "width": 30,
+                                  "height": 44
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Bttnv",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "HnzvZ",
+                                      "name": "Title Line",
+                                      "gap": 5,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "SpNxT",
+                                          "name": "Icon headphones",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "headphones",
+                                          "library": "lucide",
+                                          "fill": "$ink-muted"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "LzJyf",
+                                          "name": "Die Känguru-Chroniken",
+                                          "fill": "$ink",
+                                          "content": "Die Känguru-Chroniken",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "frame",
+                                      "id": "xqox8",
+                                      "name": "Sub",
+                                      "gap": 6,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "id": "xsvX7",
+                                          "name": "by Tue 23.12.",
+                                          "fill": "$ink-muted",
+                                          "content": "by Tue 23.12.",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "N3E2G",
+                                          "name": "· reservation",
+                                          "fill": "$ink-muted",
+                                          "content": "· reservation",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 12
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "L3rIF",
+                                  "name": "Pick Tick",
+                                  "width": 32,
+                                  "height": 32,
+                                  "cornerRadius": 999,
+                                  "stroke": "$paper-line",
+                                  "strokeWidth": 1.5,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "UEbdB",
+                                      "name": "Icon check",
+                                      "width": 16,
+                                      "height": 16,
+                                      "icon": "check",
+                                      "library": "lucide",
+                                      "fill": "$paper-line"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "v7j6Ok",
+                          "name": "On The Way",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "path",
+                              "id": "P7uoTA",
+                              "layoutPosition": "absolute",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Deckled Sheet",
+                              "geometry": "M0 2l4-0.2 4-0.2 4 0.9 4-1.7 4 2.4 4 0.4 4-0.5 4 0.7 4-2.5 4-0.9 4 0.7 4 1.9 4 0.8 4-2.3 4 1.1 4-1.2 4-0.3 4 0.5 4 1.3 4 0.6 4-2 4 0.4 4 1 4-0.8 4-0.2 4 1.4 4-0.9 4-2 4 0.3 4 0.3 4 2.6 4-0.6 4-2.6 4 1.6 4-1.2 4 1.9 4 0.1 4-1.6 4 0.4 4-1.3 4 1.4 4 0.6 4 0.6 4-1.5 4 1.8 4-1.7 4 2 4-3.3 4 2.2 4-0.5 4-0.7 4 1.8 4-2.5 4 2.1 4-2.3 4 2.6 4-1.2 4 0.5 4 1.2 4-1.9 4 1.9 4-1.1 4-0.4 4-0.9 4 1.9 4-0.5 4-0.3 4-1.5 4 1.7 4 0.3 4-2.4 4 2.9 4-0.1 4-2.4 4 2.1 4-1.3 4-1 4 1.1 4-0.5 4-0.3 4 2.8 4 0.3 4-0.4 4 0.2 4-2.7 4 2.2 4-0.4 4-0.2 4-0.6 4 0.8 4 0.3 4-1 4-0.6 4 2.4 4-0.7 4-0.3 4 0.1 4-2.6 4 2.6 4 0.6 4-1.2 4 0.3 4-1.8 4 1 4 0.5 4 1.1 4-1.1 4-1.4 4 1.9 4-2.6 4 2.9 4-0.6 4-0.4 4-1.4 4 2.7 4-0.1 4 0.5 4-1.5 4 0.5 4 1 4-2.6 4 0.9 4-1.7 4 0.6 4 0.8 4 1.5 4 0.4 4-1.8 4 1 4-0.6 4-0.8 4-1.3 4 3.1 4-2.1 4 0.3 4 1 4 0 4 0.8 4-0.3 4-1 4 1.5 4-1.9 4 1.8 4-2.9 4 2.6 4-1.6 4 1.7 4-0.3 4-2.3 4-0.2 4 2.1 4-0.7 4 0.3 4-0.9 4 1.3 4-0.3 4-0.3 4-1.2 4 2.9 4-1.9 4-0.8 4 2.5 4-0.2 4-1 4-0.8 4-0.1 4 2.2 4-1.8 4-1.2 4-0.1 4 2.5 4 0.1 4-1.5 4-0.1 4 0.8 4 0.7 4 0.7 4-1.6 4-1.4 4-0.2 4-0.2 4 2 4-1.6 4 1 4 2 4-1.1 4-0.9 4 0 4-1 4 3 4-2 4-0.1 4-0.5 4 1.8 4-0.8 4-1.5 4 1.6 4 0.8 4-1.4 4 1.3 4-0.6 4-1.5 4 0.3 4-0.1 4-0.5 4 1.9 4 0.2 4-0.6 4 1.9 4-2 4-1.1 4 2.1 4 0.5 4-2.6 4 1.4 4 0.8 4-0.9 4-0.9 4 2.7 4-2.8 4 2.3 4-1 4-0.9 4 0.1 4 0.8 4-1.8 4-0.1 4 1.4 4 1.4 4-0.8 4 0.2 4-2.3 4-0.1 4 3.5 4-0.7 4-2.6 4 2.8 4-1.7 4 0.7 4 0.7 4-1.8 4 0.8 4-1.4 4 0.5 0 92-4 0.2-4-0.5-4 2.1-4-0.7-4-2.8-4 1.3-4 1.3-4-1.7-4-0.5-4 0.9-4-0.3-4 1.9-4-1-4-1-4 2.1-4-3-4 0.6-4 0.9-4 0.4-4 0.7-4 0.2-4-2-4 0.2-4 2.1-4-0.8-4-2.1-4 2.5-4-1.9-4 1.4-4-0.2-4 0.8-4-0.6-4-1.7-4-0.3-4 1.6-4-0.4-4-1.5-4 0.6-4 3-4-2.2-4 1.9-4-2.2-4 1.3-4-1.8-4 0.9-4 0.2-4 1.8-4-0.8-4-0.4-4 0.5-4-0.1-4-1-4-1.3-4 3.1-4-1-4-1.2-4 1.8-4-2-4 1.7-4-2.3-4 2.4-4-0.6-4 1.3-4-0.9-4 0.6-4-2.9-4 2-4-0.4-4-0.3-4 1.3-4 0.5-4-2.2-4 1.8-4-0.3-4 0.3-4-0.9-4-0.4-4-1.5-4 1.6-4 0.7-4 0.3-4-2.8-4 1-4 1.6-4-1.4-4 0.4-4-0.6-4-0.5-4 1.7-4-1.1-4 1.5-4 0.1-4-1.1-4 0.9-4-0.8-4 1.5-4-1.1-4 1.3-4-0.4-4-1.1-4-0.8-4-1.1-4 0.1-4 1-4 2-4-3.1-4 0.7-4 0.2-4 0.2-4 0.1-4-1.3-4 3-4 0-4-1.5-4-0.8-4 2.8-4-2.7-4-0.4-4 2.3-4-1.7-4-0.7-4 1.6-4 1.6-4-0.7-4-1-4 0.8-4 0-4 0.7-4-3.1-4 0.5-4 0.2-4 2.2-4-2.6-4 2.9-4-1.5-4 1.4-4-1.8-4-0.3-4 0.7-4-1-4 0.1-4 2.5-4-1.5-4-1-4 0.4-4 1.8-4-2.8-4-0.4-4 0.9-4 0.6-4 0-4 1.5-4-0.1-4-0.4-4 0.8-4-1.6-4 0.9-4 0.2-4-1.4-4 1.3-4 0.4-4-0.8-4 0.5-4-0.1-4 0.4-4-0.5-4-1-4 0.5-4 0.4-4-0.4-4 1.4-4 0.1-4-3.2-4 1.6-4 1.3-4-0.5-4-2.7-4 2.5-4 0.2-4-2.2-4 2.3-4-2.3-4 2.7-4-2.4-4 1.7-4-2.6-4 1.1-4 1.3-4-1.5-4 2.2-4-2-4 0.2-4 1.6-4-0.7-4-0.2-4-1.6-4 1.8-4-0.6-4-1.5-4 2.3-4-1.4-4 1.1-4-0.9-4 0.3-4 0.4-4 0.5-4-0.6-4 0.4-4-1.4-4 0.4-4-0.6-4 0.1-4 1.3-4-1.1-4-0.5-4 2.5-4-2.2-4 1.6-4-0.7-4 0.2-4-1.6-4-0.1-4 0.8-4-0.5-4 0.5-4 1.3-4-0.4-4 1.3-4-1.1-4 1.4-4-2.6-4 0.9-4-0.5-4 2.4-4-3.3-4 2.4-4-0.7-4-1.5-4-0.1-4 0.9-4-0.3-4-0.8-4 2.8-4-0.2z",
+                              "viewBox": [
+                                0,
+                                0,
+                                976,
+                                95
+                              ],
+                              "fill": {
+                                "type": "shader",
+                                "enabled": true,
+                                "url": "shaders/paper.glsl",
+                                "uniforms": {
+                                  "u_color": "$paper-card",
+                                  "u_fibres": 0.3,
+                                  "u_mottle": 0.4,
+                                  "u_scale": 1.2
+                                }
+                              },
+                              "width": 976,
+                              "height": 95,
+                              "effect": [
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d26",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 1
+                                  },
+                                  "blur": 1
+                                },
+                                {
+                                  "type": "shadow",
+                                  "shadowType": "outer",
+                                  "color": "#28241d1c",
+                                  "offset": {
+                                    "x": 0,
+                                    "y": 6
+                                  },
+                                  "blur": 14
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uAP7k",
+                              "name": "Way Head",
+                              "width": "fill_container",
+                              "stroke": "$paper-line",
+                              "strokeWidth": {
+                                "bottom": 1
+                              },
                               "gap": 8,
                               "padding": [
                                 10,
-                                12
+                                16
                               ],
+                              "alignItems": "center",
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "vqL83",
-                                  "name": "Icon id-card",
+                                  "id": "VzaNd",
+                                  "name": "Icon hourglass",
                                   "width": 14,
                                   "height": 14,
-                                  "icon": "id-card",
+                                  "icon": "hourglass",
                                   "library": "lucide",
-                                  "fill": "$bad"
+                                  "fill": "$ink-muted"
                                 },
                                 {
                                   "type": "text",
-                                  "id": "w6lwU",
-                                  "name": "Lea's card expired on 30",
-                                  "fill": "$bad",
-                                  "textGrowth": "fixed-width",
-                                  "width": "fill_container",
-                                  "content": "Lea's card expired on 30.11. - pickup still works, but renew the card at the desk.",
+                                  "id": "HBVCF",
+                                  "name": "ON THE WAY · NO CODE YET",
+                                  "fill": "$ink-muted",
+                                  "content": "ON THE WAY · NO CODE YET",
                                   "fontFamily": "$font-family",
-                                  "fontSize": 12,
-                                  "fontWeight": "600"
+                                  "fontSize": 11,
+                                  "fontWeight": "700",
+                                  "letterSpacing": 0.6
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "yVsUi",
+                              "name": "Way Row",
+                              "width": "fill_container",
+                              "gap": 10,
+                              "padding": [
+                                8,
+                                16
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "rectangle",
+                                  "cornerRadius": 2,
+                                  "id": "S0ebVv",
+                                  "name": "Cover",
+                                  "fill": {
+                                    "type": "image",
+                                    "enabled": true,
+                                    "url": "images/covers/woodwalkers.jpg",
+                                    "mode": "cover"
+                                  },
+                                  "width": 30,
+                                  "height": 44
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "r6eiK",
+                                  "name": "Text",
+                                  "width": "fill_container",
+                                  "layout": "vertical",
+                                  "gap": 1,
+                                  "children": [
+                                    {
+                                      "type": "frame",
+                                      "id": "PSEzC",
+                                      "name": "Title Line",
+                                      "gap": 5,
+                                      "alignItems": "center",
+                                      "children": [
+                                        {
+                                          "type": "icon",
+                                          "id": "vXCVF",
+                                          "name": "Icon book-open",
+                                          "width": 13,
+                                          "height": 13,
+                                          "icon": "book-open",
+                                          "library": "lucide",
+                                          "fill": "$ink-muted"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "id": "RzVdI",
+                                          "name": "Woodwalkers 2",
+                                          "fill": "$ink",
+                                          "content": "Woodwalkers 2",
+                                          "fontFamily": "$font-family",
+                                          "fontSize": 14,
+                                          "fontWeight": "600"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "o9iB5V",
+                                      "name": "Ben · ordered today 14:1",
+                                      "fill": "$ink-muted",
+                                      "textGrowth": "fixed-width",
+                                      "width": "fill_container",
+                                      "content": "Ben · ordered today 14:10 from the Magazin · usually 1–2 days",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 12
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "pRhIL",
+                                  "name": "Stamp ORDERED",
+                                  "opacity": 0.9,
+                                  "rotation": 2,
+                                  "cornerRadius": 3,
+                                  "stroke": "$ink-muted",
+                                  "strokeWidth": 1.5,
+                                  "padding": [
+                                    1,
+                                    6
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "l5V8H",
+                                      "name": "ORDERED",
+                                      "fill": "$ink-muted",
+                                      "content": "ORDERED",
+                                      "fontFamily": "$font-stamp",
+                                      "fontSize": 11,
+                                      "fontWeight": "700",
+                                      "letterSpacing": 1.2
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -22005,7 +22226,7 @@
                           "id": "U4o3f",
                           "name": "1",
                           "fill": "$brand",
-                          "content": "2",
+                          "content": "4",
                           "fontFamily": "$font-family",
                           "fontSize": 11,
                           "fontWeight": "700"
@@ -22025,31 +22246,85 @@
               "layout": "vertical",
               "gap": 10,
               "padding": [
-                4,
-                10
+                0,
+                0,
+                8,
+                0
               ],
               "children": [
                 {
                   "type": "frame",
-                  "id": "YU8H4",
-                  "name": "Ticket Die Wilden",
+                  "id": "fFuTH",
+                  "name": "Pickup Summary",
                   "width": "fill_container",
-                  "fill": "#00000000",
+                  "gap": 8,
+                  "padding": [
+                    2,
+                    14,
+                    6,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "u139z",
+                      "name": "Icon package-check",
+                      "width": 16,
+                      "height": 16,
+                      "icon": "package-check",
+                      "library": "lucide",
+                      "fill": "$brand"
+                    },
+                    {
+                      "type": "text",
+                      "id": "XQg3U",
+                      "name": "4 to pick up with 2 code",
+                      "fill": "$ink",
+                      "content": "4 to pick up with 2 codes · 1 on the way",
+                      "fontFamily": "$font-family",
+                      "fontSize": 13,
+                      "fontWeight": "700"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Kn1V4",
+                      "name": "Sp",
+                      "width": "fill_container",
+                      "height": 2
+                    },
+                    {
+                      "type": "text",
+                      "id": "PA5mP",
+                      "name": "Picked 1 of 4",
+                      "fill": "$brand",
+                      "content": "Picked 1 of 4",
+                      "fontFamily": "$font-family",
+                      "fontSize": 12,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "LLsnW",
+                  "name": "Code Group 4711",
+                  "width": "fill_container",
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "path",
-                      "id": "vX1qr",
+                      "id": "ZkKoK",
                       "layoutPosition": "absolute",
                       "x": 0,
                       "y": 0,
                       "name": "Deckled Sheet",
-                      "geometry": "M0 2l4-0.6 4 1.3 4-2 4 1.3 4 1.5 4-0.3 4-2.4 4 0.4 4 1.1 4-0.1 4-1 4 1.1 4-1.8 4 0.3 4 2.4 4 0 4 0.4 4-2.1 4 1 4-0.1 4-1.9 4 1.5 4 0.1 4 0.9 4-1.4 4-1 4 1.6 4-1.9 4 0.5 4-0.2 4 0.9 4-1 4 2.6 4-2.4 4 2.8 4-2.4 4 0.3 4 0 4-0.2 4-0.7 4 1.8 4-0.2 4 1.7 4-1.3 4-1.4 4 0.7 4-1.1 4 1.1 4-0.7 4 2.4 4-1.3 4 0 4-0.8 4 1.9 4-0.3 4-0.8 4-2 4 1.2 4 0.2 4 1.8 4-0.7 4-0.4 4-0.5 4-1.4 4 3 4-1.9 4 2.3 4-3.2 4 0.4 4 0.7 4 1.6 4-2 4 2.2 4-0.1 4 0.3 4-2.2 4 1.8 4-2.7 4-0.3 4 3.4 4-3 4 0.9 4-0.4 4 2 4-1.7 4-0.7 4 0 4 1.4 4-1.9 4 0.5 4-0.3 4 2.5 2 85-4-3.5-4 1.9-4 0.1-4-0.9-4 1.1-4-0.7-4-1.6-4 2.6-4-2-4 0.8-4-1.3-4 2.3-4 0.3-4-1.3-4-1.2-4-0.1-4 3.1-4-3.2-4 2.6-4-0.7-4 0.9-4-2.4-4 0.2-4 2.2-4-1.7-4-0.4-4-0.8-4 1.6-4 0.3-4-1.8-4 0.5-4 1.6-4-1.1-4 0.2-4-1.2-4 1.4-4-1.5-4 0.6-4 0.4-4-0.6-4 1-4 0.4-4-0.5-4 0.3-4-0.9-4-0.2-4 0.1-4 2.7-4 0.1-4-0.9-4-1.1-4 0-4 0.9-4 0.2-4-0.1-4-1.7-4-0.5-4 1.9-4-1.3-4 0.9-4 1.1-4-1.5-4 0.2-4 1.1-4-1.8-4 0.4-4 2.1-4-3.3-4 0.8-4 2.2-4-0.5-4-0.1-4-0.8-4 0.7-4-0.8-4 1.5-4-3-4 2.8-4 0.2-4 0.4-4-2.8-4 0.6-4 2-4-2.5-4 2.4-4 0-4-0.6-4-0.3-4-2.2-4 2.3-4-2-4 1.8z",
+                      "geometry": "M0 2l4-1.8 4 1.4 4 2.1 4-0.6 4 0.1 4 0.5 4-0.2 4-0.3 4 0.1 4-1.9 4 1.4 4-1.5 4-0.8 4 1.2 4-0.8 4 1.9 4-0.7 4-0.8 4 1.5 4 0.1 4-2.3 4 0.2 4-0.1 4 0 4 2 4-0.3 4 0.6 4 0.1 4-2.7 4 2.5 4-1.5 4-0.3 4 1.8 4 0.7 4-2.8 4 1 4 1.8 4-3.4 4 2.3 4 1.2 4-3 4 0.5 4 1.3 4 0.9 4-0.6 4 0.9 4-0.3 4-2.2 4-0.3 4 2.5 4-1.7 4 0.6 4 0.6 4-1.7 4 1.6 4 0.4 4 0.4 4-0.5 4-1.9 4 0.7 4-1.4 4 2.2 4-1.9 4-0.3 4 1.3 4-0.7 4 2.4 4-0.7 4 0.5 4-3 4 1.8 4 0.8 4-1.4 4 0.4 4 0.9 4-2.4 4 1.9 4-1.9 4 0.6 4 1.3 4 1.3 4-2.9 4 1.8 4-1.5 4 1.4 4 0.7 4-2.2 4 2 4 0.8 4-1.9 4 0.4 4 0 4-0.6 4-1.2 4 0.6 4 1.7 4 0.7 2 234.6-4 0-4-1.6-4-0.1-4 0-4 0.6-4 2.1-4-1.7-4 0-4 0.5-4 1.6-4-1.9-4 2-4-1.7-4-1-4 1.8-4 0.3-4-0.8-4 0.3-4-0.3-4 0.1-4 0.6-4-1.5-4 0.2-4 1.3-4-1.7-4-0.5-4 3.1-4-3.1-4 0-4 1.2-4 1.4-4-1.5-4-1.4-4 1.2-4 1.3-4-2-4 2.8-4-0.5-4 0.3-4-1.4-4-1.6-4 0.1-4 2.1-4-1.7-4-0.1-4 2.3-4-2.6-4 0.8-4 1.6-4 0.2-4-2.3-4 0.6-4-1.1-4 0-4 1.4-4-0.9-4 0.1-4-0.4-4 2.6-4-2.2-4 1.8-4-0.7-4 1.5-4-2.7-4 1.3-4 1.6-4-2.3-4-0.6-4 2.9-4-1.7-4 1.2-4 0-4 0-4-1.6-4-0.3-4 1.7-4-0.5-4 1-4 0.2-4-2.1-4 0.5-4-1.5-4 2-4-1.2-4 0.8-4-1.4-4 0.1-4 1.9-4 0.4-4 0.1-4-2.1-4-0.1-4 0.2-4 0.1-4 1.5-4-0.5-4-0.3z",
                       "viewBox": [
                         0,
                         0,
-                        370,
-                        88
+                        390,
+                        240
                       ],
                       "fill": {
                         "type": "shader",
@@ -22062,8 +22337,8 @@
                           "u_scale": 1.2
                         }
                       },
-                      "width": 370,
-                      "height": 88,
+                      "width": 390,
+                      "height": 240,
                       "effect": [
                         {
                           "type": "shadow",
@@ -22089,17 +22364,146 @@
                     },
                     {
                       "type": "frame",
-                      "id": "VaYiQ",
-                      "name": "Ticket Body",
+                      "id": "ZG9Vf",
+                      "name": "Code Head",
                       "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 12,
+                      "padding": [
+                        10,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "dVILI",
+                          "name": "Code Box",
+                          "cornerRadius": 6,
+                          "stroke": "$ink",
+                          "strokeWidth": 1.5,
+                          "strokeDash": [
+                            4,
+                            3
+                          ],
+                          "layout": "vertical",
+                          "padding": [
+                            4,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "R4fS3y",
+                              "name": "CODE",
+                              "fill": "$ink-muted",
+                              "content": "CODE",
+                              "fontFamily": "$font-family",
+                              "fontSize": 9,
+                              "fontWeight": "700",
+                              "letterSpacing": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "ZcBKE",
+                              "name": "4711",
+                              "fill": "$ink",
+                              "content": "4711",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 22,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f1Zl18",
+                          "name": "Code Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "x362Y",
+                              "name": "L1",
+                              "gap": 6,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "HiAFU",
+                                  "name": "Who",
+                                  "fill": "$paper-line",
+                                  "cornerRadius": 999,
+                                  "padding": [
+                                    1,
+                                    8
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "m3KST",
+                                      "name": "Lea",
+                                      "fill": "$ink",
+                                      "content": "Lea",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 12,
+                                      "fontWeight": "600"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "TDqDD",
+                                  "name": "3 on the Abholregal AGB",
+                                  "fill": "$ink",
+                                  "content": "3 on the Abholregal AGB",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "DTUJR",
+                              "name": "first deadline Fri 19.12",
+                              "fill": "$ink-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "first deadline Fri 19.12. · show this code at the machine or the desk",
+                              "fontFamily": "$font-family",
+                              "fontSize": 12
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "WOH9P",
+                      "name": "Pick Die Wilden H",
+                      "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
                       "gap": 10,
-                      "padding": 12,
+                      "padding": [
+                        6,
+                        14
+                      ],
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "rectangle",
                           "cornerRadius": 2,
-                          "id": "syfc8",
+                          "id": "uZvSn",
                           "name": "Cover",
                           "fill": {
                             "type": "image",
@@ -22107,28 +22511,27 @@
                             "url": "images/covers/huehner.jpg",
                             "mode": "cover"
                           },
-                          "width": 44,
-                          "height": 64
+                          "width": 30,
+                          "height": 44
                         },
                         {
                           "type": "frame",
-                          "id": "CeM82",
-                          "name": "Ticket Text",
+                          "id": "a9qqUW",
+                          "name": "Text",
                           "width": "fill_container",
                           "layout": "vertical",
-                          "gap": 3,
+                          "gap": 1,
                           "children": [
                             {
                               "type": "frame",
-                              "id": "ZKj6a",
+                              "id": "K0BG4",
                               "name": "Title Line",
-                              "width": "fill_container",
                               "gap": 5,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "U81f1",
+                                  "id": "iEDY3",
                                   "name": "Icon book-open",
                                   "width": 13,
                                   "height": 13,
@@ -22138,70 +22541,41 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "iOh1k",
+                                  "id": "nrWul",
                                   "name": "Die Wilden Hühner",
                                   "fill": "$ink",
-                                  "textGrowth": "fixed-width",
-                                  "width": "fill_container",
                                   "content": "Die Wilden Hühner",
                                   "fontFamily": "$font-family",
-                                  "fontSize": 15,
-                                  "fontWeight": "700"
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
                                 }
                               ]
                             },
                             {
-                              "type": "text",
-                              "id": "creJL",
-                              "name": "Lea · Abholregal AGB",
-                              "fill": "$ink-muted",
-                              "content": "Lea · Abholregal AGB",
-                              "fontFamily": "$font-family",
-                              "fontSize": 12
-                            },
-                            {
                               "type": "frame",
-                              "id": "pBHOk",
-                              "name": "Deadline",
+                              "id": "W9ZsE",
+                              "name": "Sub",
                               "gap": 6,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "wMsAF",
+                                  "id": "Xw898",
                                   "name": "by Fri 19.12.",
                                   "fill": "$warn",
                                   "content": "by Fri 19.12.",
                                   "fontFamily": "$font-family",
                                   "fontSize": 12,
-                                  "fontWeight": "600"
+                                  "fontWeight": "700"
                                 },
                                 {
-                                  "type": "frame",
-                                  "id": "b8Vut",
-                                  "name": "Stamp READY",
-                                  "opacity": 0.93,
-                                  "rotation": -1,
-                                  "cornerRadius": 3,
-                                  "stroke": "$brand",
-                                  "strokeWidth": 1.5,
-                                  "padding": [
-                                    1,
-                                    6
-                                  ],
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "lL97J",
-                                      "name": "Stamp Text",
-                                      "fill": "$brand",
-                                      "content": "READY",
-                                      "fontFamily": "$font-stamp",
-                                      "fontSize": 10,
-                                      "fontWeight": "700",
-                                      "letterSpacing": 1.2
-                                    }
-                                  ]
+                                  "type": "text",
+                                  "id": "k57yYx",
+                                  "name": "· from the Magazin",
+                                  "fill": "$ink-muted",
+                                  "content": "· from the Magazin",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
                                 }
                               ]
                             }
@@ -22209,41 +22583,295 @@
                         },
                         {
                           "type": "frame",
-                          "id": "sgYeH",
-                          "name": "Code Box",
-                          "cornerRadius": 8,
-                          "stroke": "$ink",
-                          "strokeWidth": 1,
-                          "strokeDash": [
-                            4,
-                            3
-                          ],
-                          "layout": "vertical",
+                          "id": "BLs4s",
+                          "name": "Stamp PICKED",
+                          "opacity": 0.9,
+                          "rotation": -2.5,
+                          "cornerRadius": 3,
+                          "stroke": "$brand",
+                          "strokeWidth": 1.5,
                           "padding": [
-                            6,
-                            8
+                            1,
+                            6
                           ],
-                          "alignItems": "center",
                           "children": [
                             {
                               "type": "text",
-                              "id": "gmBlA",
-                              "name": "CODE",
-                              "fill": "$ink-muted",
-                              "content": "CODE",
-                              "fontFamily": "$font-family",
-                              "fontSize": 9,
-                              "fontWeight": "700"
+                              "id": "RgTb9",
+                              "name": "PICKED",
+                              "fill": "$brand",
+                              "content": "PICKED",
+                              "fontFamily": "$font-stamp",
+                              "fontSize": 11,
+                              "fontWeight": "700",
+                              "letterSpacing": 1.2
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CJ5Qw",
+                          "name": "Pick Tick",
+                          "width": 32,
+                          "height": 32,
+                          "fill": "$brand",
+                          "cornerRadius": 999,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "AWV2T",
+                              "name": "Icon check",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "$on-brand"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Y1C1bq",
+                      "name": "Pick Guck mal, Pi",
+                      "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 10,
+                      "padding": [
+                        6,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "WjM9K",
+                          "name": "Cover",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/covers/pippi.jpg",
+                            "mode": "cover"
+                          },
+                          "width": 30,
+                          "height": 44
+                        },
+                        {
+                          "type": "frame",
+                          "id": "HIOIn",
+                          "name": "Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "TxKjP",
+                              "name": "Title Line",
+                              "gap": 5,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "g78ys",
+                                  "name": "Icon book-open",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "book-open",
+                                  "library": "lucide",
+                                  "fill": "$ink-muted"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "wfK8x",
+                                  "name": "Guck mal, Pippi Langstru",
+                                  "fill": "$ink",
+                                  "content": "Guck mal, Pippi Langstrumpf",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                }
+                              ]
                             },
                             {
-                              "type": "text",
-                              "id": "LW2Ik",
-                              "name": "4711",
-                              "fill": "$ink",
-                              "content": "4711",
-                              "fontFamily": "JetBrains Mono",
-                              "fontSize": 17,
-                              "fontWeight": "700"
+                              "type": "frame",
+                              "id": "JtUDQ",
+                              "name": "Sub",
+                              "gap": 6,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vUyJQ",
+                                  "name": "by Sat 20.12.",
+                                  "fill": "$ink-muted",
+                                  "content": "by Sat 20.12.",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "mmj1c",
+                                  "name": "· reservation",
+                                  "fill": "$ink-muted",
+                                  "content": "· reservation",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "FNxaO",
+                          "name": "Pick Tick",
+                          "width": 32,
+                          "height": 32,
+                          "cornerRadius": 999,
+                          "stroke": "$paper-line",
+                          "strokeWidth": 1.5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "rc5P1",
+                              "name": "Icon check",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "$paper-line"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Z2QZ6",
+                      "name": "Pick Die kleine H",
+                      "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 10,
+                      "padding": [
+                        6,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": 2,
+                          "id": "XSwLa",
+                          "name": "Cover",
+                          "fill": {
+                            "type": "image",
+                            "enabled": true,
+                            "url": "images/covers/hexe.jpg",
+                            "mode": "cover"
+                          },
+                          "width": 30,
+                          "height": 44
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Zqygf",
+                          "name": "Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 1,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "m6mUV",
+                              "name": "Title Line",
+                              "gap": 5,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "wMK84",
+                                  "name": "Icon book-open",
+                                  "width": 13,
+                                  "height": 13,
+                                  "icon": "book-open",
+                                  "library": "lucide",
+                                  "fill": "$ink-muted"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "H0nOrV",
+                                  "name": "Die kleine Hexe",
+                                  "fill": "$ink",
+                                  "content": "Die kleine Hexe",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "yrKVo",
+                              "name": "Sub",
+                              "gap": 6,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "eOPJb",
+                                  "name": "by Mon 22.12.",
+                                  "fill": "$ink-muted",
+                                  "content": "by Mon 22.12.",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "YcFct",
+                                  "name": "· reservation",
+                                  "fill": "$ink-muted",
+                                  "content": "· reservation",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "obgTh",
+                          "name": "Pick Tick",
+                          "width": 32,
+                          "height": 32,
+                          "cornerRadius": 999,
+                          "stroke": "$paper-line",
+                          "strokeWidth": 1.5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "brFnM",
+                              "name": "Icon check",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "$paper-line"
                             }
                           ]
                         }
@@ -22253,25 +22881,24 @@
                 },
                 {
                   "type": "frame",
-                  "id": "zsVjn",
-                  "name": "Ticket Die Kängur",
+                  "id": "hiBh1",
+                  "name": "Code Group 2093",
                   "width": "fill_container",
-                  "fill": "#00000000",
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "path",
-                      "id": "mZGVA",
+                      "id": "R0eOHV",
                       "layoutPosition": "absolute",
                       "x": 0,
                       "y": 0,
                       "name": "Deckled Sheet",
-                      "geometry": "M0 2l4-1.4 4 0.3 4 0.4 4-0.6 4 0.9 4-1.4 4 1.3 4 0.2 4-1.4 4 0.8 4 0.9 4-1.3 4 1.2 4 1.2 4-1.3 4-1.6 4 1.5 4-0.7 4 0.3 4 0.3 4 1.9 4 0 4-1.3 4 0.4 4-0.5 4-1.3 4 2.7 4-2 4 2.2 4-2.1 4 1.3 4 0.3 4-1.7 4-0.5 4 0.4 4 1.2 4-1.5 4 1.7 4-2 4 1.6 4-1.2 4-0.8 4-0.1 4 0.6 4-0.1 4 1.9 4-1.9 4 0 4-0.1 4 0.5 4 1.3 4-0.6 4 0.9 4-0.8 4 1 4-0.9 4 0 4-0.8 4 0.2 4 1.1 4-1.2 4 0.4 4 0.9 4-1.6 4 1.9 4-2.6 4-0.2 4 1.3 4 1.8 4 0.3 4-2.5 4 0 4 1.5 4-1.1 4 0.5 4 0.2 4-1.7 4 1.9 4 1.1 4-2.5 4-0.2 4 2.3 4 0.1 4 0.1 4-1.9 4-0.6 4 1.2 4-0.5 4-0.7 4 1.9 4-1.2 4 0.6 2 85.9-4-0.5-4-1-4 0.8-4 0.4-4-2.4-4-0.6-4 1-4-1-4-0.5-4 2-4-0.7-4 0.7-4-1.1-4-0.1-4-0.7-4 0-4 2-4 0.2-4-0.5-4 1.3-4-1.2-4 0.3-4 1.3-4-3.1-4-0.3-4 1.8-4-1.9-4 3-4-1.8-4 0.6-4 1.2-4-0.9-4-0.9-4 2.1-4-2.6-4 1.5-4-1.8-4 2.1-4-2.2-4-0.3-4 3.2-4-1.5-4 0.6-4 1.1-4-2.4-4 0.7-4 1.6-4-1.5-4 0.4-4 0.6-4-2.7-4 0.3-4 3.1-4-0.2-4-3.2-4 2.6-4 0.6-4-2.7-4 2.9-4-1.7-4-0.7-4 1.2-4-1-4 1.1-4-1.4-4 2.1-4-0.1-4-2.4-4 0.9-4 1.7-4-1.9-4-0.7-4 2.8-4-0.4-4-0.7-4-1.3-4-0.5-4 0.3-4 0.3-4-0.7-4-0.4-4 2.1-4-1.2-4-0.3-4 0.5-4 2.3-4-3.3-4 0.4-4 2.7-4-0.4-4-1.8-4 1.3z",
+                      "geometry": "M0 2l4 1.8 4-0.2 4-3.4 4 3.4 4-3.4 4 2.9 4-2 4 1.9 4-1.1 4-1.2 4 2.7 4-0.1 4-3 4 0.2 4 0.6 4 2.6 4-1.2 4 1.1 4-3.3 4 3.2 4-1 4-1.1 4 1.8 4 0.5 4-2 4 1.3 4-1.6 4 0.7 4 1.7 4-1.2 4-1.5 4-0.7 4 1.1 4 2.2 4-2.8 4 1.4 4-0.3 4 0 4-0.7 4 1.4 4-0.8 4 0.3 4 1 4-2 4 2.4 4-3 4 0.1 4-0.4 4 0.5 4-0.3 4 3.2 4-1.1 4 1.1 4-2.4 4 2 4-2.1 4-0.9 4 0 4 2.4 4 0.5 4-2.7 4 0.2 4 3 4-0.2 4-1.8 4-0.4 4-0.9 4 3.3 4-0.3 4-1.9 4-0.1 4 1.7 4-0.1 4-0.1 4-1.5 4 2.2 4-3.3 4 3 4 0.4 4-3.4 4 1.3 4 0.9 4 0.8 4-2.6 4 0.7 4 0.8 4 1.4 4-1.7 4 1.4 4-2 4-1.1 4 2.2 4-0.1 4-0.9 4 1.1 4-1.4 4 2.6 2 122.3-4-0.1-4 0.1-4 0.2-4 0.1-4-1.5-4 3-4-3.5-4 1.8-4 0.2-4-0.1-4 1.1-4-1.5-4 1.9-4-2.4-4 0.8-4-0.8-4-0.8-4 2.2-4 0.4-4-1.9-4 1.1-4 0.5-4-2.2-4 1.5-4 1.1-4 0.1-4-0.8-4 0.9-4-2.2-4 0.2-4 1.8-4-1.9-4 2.3-4-1.4-4 0.4-4 0.3-4-2.3-4 0.5-4 1.5-4-0.2-4-1.6-4-0.2-4 0.8-4 0.6-4 1.4-4-1.6-4-0.8-4-0.2-4 0.9-4 0.5-4 0.6-4-2.3-4 2.8-4-1.1-4 0.6-4 0.6-4-1.2-4-1.3-4 2.5-4-2.5-4-0.3-4 1.3-4 1.3-4-1.4-4-1-4 1.1-4-1.4-4 0.5-4 0.8-4 2-4-1.4-4-1.3-4 0.4-4 0.1-4 0.9-4 1.1-4-0.6-4-2.4-4 1.8-4-0.6-4 0.9-4-0.7-4 1.5-4-1.2-4 1.4-4-3.4-4 3.1-4 0-4-0.2-4-0.6-4-0.5-4-0.2-4 1.6-4-3.2-4 0.5-4 0.6-4-0.2z",
                       "viewBox": [
                         0,
                         0,
-                        370,
-                        88
+                        390,
+                        128
                       ],
                       "fill": {
                         "type": "shader",
@@ -22284,8 +22911,8 @@
                           "u_scale": 1.2
                         }
                       },
-                      "width": 370,
-                      "height": 88,
+                      "width": 390,
+                      "height": 128,
                       "effect": [
                         {
                           "type": "shadow",
@@ -22311,17 +22938,146 @@
                     },
                     {
                       "type": "frame",
-                      "id": "XtBsc",
-                      "name": "Ticket Body",
+                      "id": "eH1AE",
+                      "name": "Code Head",
                       "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 12,
+                      "padding": [
+                        10,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "AEZOH",
+                          "name": "Code Box",
+                          "cornerRadius": 6,
+                          "stroke": "$ink",
+                          "strokeWidth": 1.5,
+                          "strokeDash": [
+                            4,
+                            3
+                          ],
+                          "layout": "vertical",
+                          "padding": [
+                            4,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "lBWSN",
+                              "name": "CODE",
+                              "fill": "$ink-muted",
+                              "content": "CODE",
+                              "fontFamily": "$font-family",
+                              "fontSize": 9,
+                              "fontWeight": "700",
+                              "letterSpacing": 1
+                            },
+                            {
+                              "type": "text",
+                              "id": "q2EgF",
+                              "name": "2093",
+                              "fill": "$ink",
+                              "content": "2093",
+                              "fontFamily": "JetBrains Mono",
+                              "fontSize": 22,
+                              "fontWeight": "700"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "lSKtf",
+                          "name": "Code Text",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "gap": 2,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "bmS0I",
+                              "name": "L1",
+                              "gap": 6,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "MR2qq",
+                                  "name": "Who",
+                                  "fill": "$paper-line",
+                                  "cornerRadius": 999,
+                                  "padding": [
+                                    1,
+                                    8
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "x9DVHy",
+                                      "name": "Anna",
+                                      "fill": "$ink",
+                                      "content": "Anna",
+                                      "fontFamily": "$font-family",
+                                      "fontSize": 12,
+                                      "fontWeight": "600"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "BL42j",
+                                  "name": "1 on the Abholregal AGB",
+                                  "fill": "$ink",
+                                  "content": "1 on the Abholregal AGB",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 13,
+                                  "fontWeight": "700"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "pmXTs",
+                              "name": "deadline Tue 23.12. · sh",
+                              "fill": "$ink-muted",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "deadline Tue 23.12. · show this code at the machine or the desk",
+                              "fontFamily": "$font-family",
+                              "fontSize": 12
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "N7LAWg",
+                      "name": "Pick Die Känguru-",
+                      "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
                       "gap": 10,
-                      "padding": 12,
+                      "padding": [
+                        6,
+                        14
+                      ],
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "rectangle",
                           "cornerRadius": 2,
-                          "id": "ZBFlf",
+                          "id": "EnNGD",
                           "name": "Cover",
                           "fill": {
                             "type": "image",
@@ -22329,28 +23085,27 @@
                             "url": "images/covers/kaenguru.jpg",
                             "mode": "cover"
                           },
-                          "width": 44,
-                          "height": 64
+                          "width": 30,
+                          "height": 44
                         },
                         {
                           "type": "frame",
-                          "id": "Fq1vB",
-                          "name": "Ticket Text",
+                          "id": "zbmei",
+                          "name": "Text",
                           "width": "fill_container",
                           "layout": "vertical",
-                          "gap": 3,
+                          "gap": 1,
                           "children": [
                             {
                               "type": "frame",
-                              "id": "SEkY2",
+                              "id": "Qj3Yk",
                               "name": "Title Line",
-                              "width": "fill_container",
                               "gap": 5,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "wKi4v",
+                                  "id": "lpCPy",
                                   "name": "Icon headphones",
                                   "width": 13,
                                   "height": 13,
@@ -22360,70 +23115,40 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "hX4Hm",
+                                  "id": "rJkDo",
                                   "name": "Die Känguru-Chroniken",
                                   "fill": "$ink",
-                                  "textGrowth": "fixed-width",
-                                  "width": "fill_container",
                                   "content": "Die Känguru-Chroniken",
                                   "fontFamily": "$font-family",
-                                  "fontSize": 15,
-                                  "fontWeight": "700"
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
                                 }
                               ]
                             },
                             {
-                              "type": "text",
-                              "id": "u1Gkm",
-                              "name": "Anna · Abholregal AGB",
-                              "fill": "$ink-muted",
-                              "content": "Anna · Abholregal AGB",
-                              "fontFamily": "$font-family",
-                              "fontSize": 12
-                            },
-                            {
                               "type": "frame",
-                              "id": "EAgZF",
-                              "name": "Deadline",
+                              "id": "idzVM",
+                              "name": "Sub",
                               "gap": 6,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "s2far",
+                                  "id": "x4qLxj",
                                   "name": "by Tue 23.12.",
                                   "fill": "$ink-muted",
                                   "content": "by Tue 23.12.",
                                   "fontFamily": "$font-family",
-                                  "fontSize": 12,
-                                  "fontWeight": "600"
+                                  "fontSize": 12
                                 },
                                 {
-                                  "type": "frame",
-                                  "id": "RERZW",
-                                  "name": "Stamp READY",
-                                  "opacity": 0.85,
-                                  "rotation": 3.2,
-                                  "cornerRadius": 3,
-                                  "stroke": "$brand",
-                                  "strokeWidth": 1.5,
-                                  "padding": [
-                                    1,
-                                    6
-                                  ],
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "o2lBQ",
-                                      "name": "Stamp Text",
-                                      "fill": "$brand",
-                                      "content": "READY",
-                                      "fontFamily": "$font-stamp",
-                                      "fontSize": 10,
-                                      "fontWeight": "700",
-                                      "letterSpacing": 1.2
-                                    }
-                                  ]
+                                  "type": "text",
+                                  "id": "Y11r3c",
+                                  "name": "· reservation",
+                                  "fill": "$ink-muted",
+                                  "content": "· reservation",
+                                  "fontFamily": "$font-family",
+                                  "fontSize": 12
                                 }
                               ]
                             }
@@ -22431,41 +23156,25 @@
                         },
                         {
                           "type": "frame",
-                          "id": "PSRc8",
-                          "name": "Code Box",
-                          "cornerRadius": 8,
-                          "stroke": "$ink",
-                          "strokeWidth": 1,
-                          "strokeDash": [
-                            4,
-                            3
-                          ],
-                          "layout": "vertical",
-                          "padding": [
-                            6,
-                            8
-                          ],
+                          "id": "z2T29r",
+                          "name": "Pick Tick",
+                          "width": 32,
+                          "height": 32,
+                          "cornerRadius": 999,
+                          "stroke": "$paper-line",
+                          "strokeWidth": 1.5,
+                          "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
                             {
-                              "type": "text",
-                              "id": "WCwho",
-                              "name": "CODE",
-                              "fill": "$ink-muted",
-                              "content": "CODE",
-                              "fontFamily": "$font-family",
-                              "fontSize": 9,
-                              "fontWeight": "700"
-                            },
-                            {
-                              "type": "text",
-                              "id": "Fs8ay",
-                              "name": "2093",
-                              "fill": "$ink",
-                              "content": "2093",
-                              "fontFamily": "JetBrains Mono",
-                              "fontSize": 17,
-                              "fontWeight": "700"
+                              "type": "icon",
+                              "id": "m26DI",
+                              "name": "Icon check",
+                              "width": 16,
+                              "height": 16,
+                              "icon": "check",
+                              "library": "lucide",
+                              "fill": "$paper-line"
                             }
                           ]
                         }
@@ -22475,25 +23184,24 @@
                 },
                 {
                   "type": "frame",
-                  "id": "n5Tt0",
-                  "name": "Ticket Woodwalker",
+                  "id": "r3vVP",
+                  "name": "On The Way",
                   "width": "fill_container",
-                  "fill": "#00000000",
                   "layout": "vertical",
                   "children": [
                     {
                       "type": "path",
-                      "id": "Tzww4",
+                      "id": "TckFa",
                       "layoutPosition": "absolute",
                       "x": 0,
                       "y": 0,
                       "name": "Deckled Sheet",
-                      "geometry": "M0 2l4-0.8 4 1.7 4-1.9 4 2.7 4-1.1 4-1.4 4 2.2 4-1.1 4 0.9 4-2 4-1 4 2 4 0.5 4-1.5 4 2.5 4-0.5 4-1.8 4 1.5 4 0.5 4 0 4-2.7 4 2.6 4-0.5 4-2.5 4-0.1 4 3.1 4-2.1 4 1.3 4-2 4 2.5 4-1.2 4 0.8 4 0.9 4 0 4 0.1 4-1.1 4-0.6 4-0.3 4 2.1 4-3.5 4 0.9 4 1.8 4-1.6 4-0.8 4 0.3 4 0.8 4-0.2 4 1.6 4 0.4 4-1.2 4 0.3 4 1.1 4 0.2 4-0.1 4 0.1 4-2.1 4 0.1 4-1.2 4 1.6 4 1.3 4-0.8 4-0.4 4 0.1 4-2 4 0.5 4-0.6 4 0.5 4 2.1 4 0.5 4-1.7 4-1.4 4 1.8 4 0.4 4 0.3 4-2.6 4 0.6 4 2.8 4-2.6 4 1.7 4-0.7 4 1.6 4-1.7 4-0.6 4 0.7 4 0.2 4-0.9 4 0 4-0.7 4 0.3 4 2 4 0.4 4-1 2 85.7-4-1.4-4 0.9-4 0.2-4-0.8-4 0.9-4-1.1-4 1-4-0.3-4-0.7-4-0.7-4 1.6-4-0.5-4-1.8-4 0.7-4 1.2-4-2.9-4 0.7-4 0.7-4-0.9-4 0-4 0-4 1.8-4-0.3-4 1.2-4-2.2-4-0.4-4 2.6-4-2.4-4-0.4-4 2.5-4-2.3-4 1.7-4 0-4-1.6-4 2.6-4-2.4-4 0.2-4 0.9-4 1.5-4-0.6-4-1.3-4 1-4-0.3-4-0.9-4 1.9-4-1.9-4-0.4-4-0.3-4-0.3-4 0.9-4 0-4 1.5-4 0.1-4-2.9-4 2.6-4-2.4-4 1-4-0.8-4 2-4-0.7-4-1.1-4 0-4 0.2-4 1.3-4-0.5-4-1.3-4 1.5-4 0-4-1.9-4 2.8-4-2.4-4 2.9-4-0.2-4-1.9-4 0.1-4 0.9-4 1.1-4-2.6-4 1.4-4 0.8-4 0.1-4-0.1-4-2.4-4 2.9-4-3.2-4 0.8-4 1-4 0.2-4 1.2-4-3.1-4 2.6-4-2z",
+                      "geometry": "M0 2l4 0.7 4-2.4 4 0.3 4 1.8 4 1 4-2.3 4 2.6 4-2.6 4 1.8 4-1.6 4 2.4 4-0.4 4-0.2 4-0.4 4-2.4 4 0.2 4 0 4 1.5 4-0.2 4-0.7 4-0.4 4 2.1 4-1.2 4-0.5 4 0.4 4 1.6 4-2.7 4 0.8 4 2.2 4-1.1 4 0.3 4-1.8 4-0.3 4 1.8 4 0.6 4-1.5 4-0.1 4-0.5 4 2 4-1.9 4 1.2 4 0.6 4 0.8 4-1.2 4-0.8 4 0.4 4-0.8 4-0.7 4 0.2 4 0.3 4 1 4-1.4 4 1.9 4-1.1 4 2 4 0.5 4-1.9 4-1.6 4 3.2 4-0.7 4-1.1 4-0.9 4 2.7 4-2.7 4 1.8 4-2 4 1.9 4-1 4 2.1 4-1.2 4-1.1 4 0.3 4-0.2 4 1.7 4-2.8 4 0.6 4 1.1 4 0.1 4 1 4-1.9 4 1.8 4-0.7 4 0.3 4-0.9 4-0.6 4-0.1 4 1.3 4 0.4 4-1.1 4-0.7 4 0.7 4-0.4 4-0.8 4 3.1 4-2.5 4 0.3 4-0.1 2 91.8-4 0.2-4-0.9-4-0.2-4 1.8-4-0.8-4-0.1-4 0.8-4-0.6-4 1.4-4-3.3-4 1.7-4-0.2-4-1.3-4-0.1-4 2.5-4-1.7-4-0.2-4 0-4 1.3-4 0.7-4 0.1-4-1.1-4 0.2-4 1.4-4-2.9-4-0.1-4 2.9-4-0.2-4-1.4-4 0-4 0.9-4-1.4-4 0.9-4-0.8-4-0.6-4-0.3-4 0.6-4 1.3-4 0.1-4-1.8-4-0.4-4 0.4-4 1.2-4-0.8-4 0.7-4-0.2-4-1.4-4 0.9-4 0.9-4 0.1-4-0.4-4 1.6-4-2.9-4 1.8-4-0.1-4-1.2-4 0.3-4 0.7-4-1.4-4 1-4 0.1-4-0.6-4 1.4-4 0.4-4-2.4-4 0.8-4 1.4-4 0.9-4-2.2-4 1.8-4 0-4-2.6-4 2-4-0.7-4 1.4-4-1.6-4-0.5-4 0.3-4 1.9-4-2.1-4 2-4 0.1-4-0.9-4-0.8-4 0-4 2.1-4-3-4 2.3-4-0.4-4-1.3-4 1.9-4-1.1-4 0.2-4-1.7-4 0-4 2.8-4-2.4z",
                       "viewBox": [
                         0,
                         0,
-                        370,
-                        88
+                        390,
+                        95
                       ],
                       "fill": {
                         "type": "shader",
@@ -22506,8 +23214,8 @@
                           "u_scale": 1.2
                         }
                       },
-                      "width": 370,
-                      "height": 88,
+                      "width": 390,
+                      "height": 95,
                       "effect": [
                         {
                           "type": "shadow",
@@ -22533,17 +23241,59 @@
                     },
                     {
                       "type": "frame",
-                      "id": "bbp4V",
-                      "name": "Ticket Body",
+                      "id": "fZnCr",
+                      "name": "Way Head",
+                      "width": "fill_container",
+                      "stroke": "$paper-line",
+                      "strokeWidth": {
+                        "bottom": 1
+                      },
+                      "gap": 8,
+                      "padding": [
+                        8,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "rl60h",
+                          "name": "Icon hourglass",
+                          "width": 14,
+                          "height": 14,
+                          "icon": "hourglass",
+                          "library": "lucide",
+                          "fill": "$ink-muted"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Brjs6",
+                          "name": "ON THE WAY · NO CODE YET",
+                          "fill": "$ink-muted",
+                          "content": "ON THE WAY · NO CODE YET",
+                          "fontFamily": "$font-family",
+                          "fontSize": 11,
+                          "fontWeight": "700",
+                          "letterSpacing": 0.6
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DXYEh",
+                      "name": "Way Row",
                       "width": "fill_container",
                       "gap": 10,
-                      "padding": 12,
+                      "padding": [
+                        6,
+                        14
+                      ],
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "rectangle",
                           "cornerRadius": 2,
-                          "id": "iH63U",
+                          "id": "nkrK7",
                           "name": "Cover",
                           "fill": {
                             "type": "image",
@@ -22551,28 +23301,27 @@
                             "url": "images/covers/woodwalkers.jpg",
                             "mode": "cover"
                           },
-                          "width": 44,
-                          "height": 64
+                          "width": 30,
+                          "height": 44
                         },
                         {
                           "type": "frame",
-                          "id": "a0u9WK",
-                          "name": "Ticket Text",
+                          "id": "tMTUg",
+                          "name": "Text",
                           "width": "fill_container",
                           "layout": "vertical",
-                          "gap": 3,
+                          "gap": 1,
                           "children": [
                             {
                               "type": "frame",
-                              "id": "P5DFb",
+                              "id": "D0Mtvk",
                               "name": "Title Line",
-                              "width": "fill_container",
                               "gap": 5,
                               "alignItems": "center",
                               "children": [
                                 {
                                   "type": "icon",
-                                  "id": "IrNJS",
+                                  "id": "PTr8D",
                                   "name": "Icon book-open",
                                   "width": 13,
                                   "height": 13,
@@ -22582,130 +23331,59 @@
                                 },
                                 {
                                   "type": "text",
-                                  "id": "N6XAcV",
+                                  "id": "gn9Ps",
                                   "name": "Woodwalkers 2",
                                   "fill": "$ink",
-                                  "textGrowth": "fixed-width",
-                                  "width": "fill_container",
                                   "content": "Woodwalkers 2",
                                   "fontFamily": "$font-family",
-                                  "fontSize": 15,
-                                  "fontWeight": "700"
+                                  "fontSize": 14,
+                                  "fontWeight": "600"
                                 }
                               ]
                             },
                             {
                               "type": "text",
-                              "id": "efYnh",
-                              "name": "Ben · from the Magazin",
+                              "id": "Y7keYI",
+                              "name": "Ben · ordered today 14:1",
                               "fill": "$ink-muted",
-                              "content": "Ben · from the Magazin",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "content": "Ben · ordered today 14:10 from the Magazin · usually 1–2 days",
                               "fontFamily": "$font-family",
                               "fontSize": 12
-                            },
-                            {
-                              "type": "frame",
-                              "id": "dPJiy",
-                              "name": "Deadline",
-                              "gap": 6,
-                              "alignItems": "center",
-                              "children": [
-                                {
-                                  "type": "text",
-                                  "id": "KTCO6",
-                                  "name": "1–2 days",
-                                  "fill": "$ink-muted",
-                                  "content": "1–2 days",
-                                  "fontFamily": "$font-family",
-                                  "fontSize": 12,
-                                  "fontWeight": "600"
-                                },
-                                {
-                                  "type": "frame",
-                                  "id": "zXD7z",
-                                  "name": "Stamp ORDERED",
-                                  "opacity": 0.87,
-                                  "rotation": 4.3,
-                                  "cornerRadius": 3,
-                                  "stroke": "$ink-muted",
-                                  "strokeWidth": 1.5,
-                                  "padding": [
-                                    1,
-                                    6
-                                  ],
-                                  "children": [
-                                    {
-                                      "type": "text",
-                                      "id": "CmWg8",
-                                      "name": "Stamp Text",
-                                      "fill": "$ink-muted",
-                                      "content": "ORDERED",
-                                      "fontFamily": "$font-stamp",
-                                      "fontSize": 10,
-                                      "fontWeight": "700",
-                                      "letterSpacing": 1.2
-                                    }
-                                  ]
-                                }
-                              ]
                             }
                           ]
                         },
                         {
                           "type": "frame",
-                          "id": "gOxHP",
-                          "name": "Code Box",
-                          "cornerRadius": 8,
-                          "stroke": "$ink",
-                          "strokeWidth": 1,
-                          "strokeDash": [
-                            4,
-                            3
-                          ],
-                          "layout": "vertical",
+                          "id": "qWaTG",
+                          "name": "Stamp ORDERED",
+                          "opacity": 0.9,
+                          "rotation": 2,
+                          "cornerRadius": 3,
+                          "stroke": "$ink-muted",
+                          "strokeWidth": 1.5,
                           "padding": [
-                            6,
-                            8
+                            1,
+                            6
                           ],
-                          "alignItems": "center",
                           "children": [
                             {
                               "type": "text",
-                              "id": "FuSBJ",
-                              "name": "CODE",
+                              "id": "yvMZV",
+                              "name": "ORDERED",
                               "fill": "$ink-muted",
-                              "content": "CODE",
-                              "fontFamily": "$font-family",
-                              "fontSize": 9,
-                              "fontWeight": "700"
-                            },
-                            {
-                              "type": "text",
-                              "id": "T1POV",
-                              "name": "—",
-                              "fill": "$ink",
-                              "content": "—",
-                              "fontFamily": "JetBrains Mono",
-                              "fontSize": 17,
-                              "fontWeight": "700"
+                              "content": "ORDERED",
+                              "fontFamily": "$font-stamp",
+                              "fontSize": 11,
+                              "fontWeight": "700",
+                              "letterSpacing": 1.2
                             }
                           ]
                         }
                       ]
                     }
                   ]
-                },
-                {
-                  "type": "text",
-                  "id": "rMmIB",
-                  "name": "Show the code at the mac",
-                  "fill": "$ink-muted",
-                  "textGrowth": "fixed-width",
-                  "width": "fill_container",
-                  "content": "Show the code at the machine or the desk.",
-                  "textAlign": "center",
-                  "fontFamily": "$font-family",
-                  "fontSize": 12
                 }
               ]
             },
