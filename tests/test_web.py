@@ -951,3 +951,12 @@ def test_loans_page_shows_what_is_in_the_bag(web):
     web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
     assert "🎒 In the bag" in web.get("/web/", params={"view": "list"}).text
     assert "🎒 In the bag" in web.get("/web/", params={"view": "cards"}).text
+
+
+def test_version_in_footer_and_on_status(web):
+    from gateway.version import build_info
+
+    login(web)
+    label = build_info()["label"]
+    assert label in web.get("/web/").text
+    assert "Version" in web.get("/web/status").text

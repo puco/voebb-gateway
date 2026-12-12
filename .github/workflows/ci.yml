@@ -50,6 +50,8 @@ jobs:
         with:
           context: .
           load: true
+          build-args: |
+            VOEBB_BUILD_COMMIT=${{ github.sha }}
           tags: voebb-gateway:smoke
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -63,6 +65,7 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:8080/healthz
+          curl -sf http://127.0.0.1:8080/version | grep -q "${{ github.sha }}"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/status)" = 401
           docker logs smoke
           docker rm -f smoke
@@ -89,6 +92,9 @@ jobs:
         with:
           context: .
           push: true
+          build-args: |
+            VOEBB_BUILD_COMMIT=${{ github.sha }}
+            VOEBB_BUILD_TIME=${{ github.event.head_commit.timestamp }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

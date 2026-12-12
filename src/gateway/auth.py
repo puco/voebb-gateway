@@ -21,7 +21,7 @@ from collections.abc import Iterable
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-OPEN_PATHS = frozenset({"/healthz", "/", "/favicon.ico"})
+OPEN_PATHS = frozenset({"/healthz", "/version", "/", "/favicon.ico"})
 SESSION_PREFIX = "/web"  # session-authenticated in gateway.web, not here
 
 

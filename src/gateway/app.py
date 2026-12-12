@@ -41,6 +41,7 @@ from .places import Places
 from .poller import Poller
 from .service import VoebbService
 from .store import Store
+from .version import build_info
 from .web import install_web
 
 log = logging.getLogger(__name__)
@@ -221,7 +222,18 @@ def create_app(
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict:
         stats = service.throttle.stats()
-        return {"ok": True, "circuit_open": stats.circuit_open, "requests_today": stats.used}
+        return {
+            "ok": True,
+            "circuit_open": stats.circuit_open,
+            "requests_today": stats.used,
+            "commit": build_info()["short"],
+        }
+
+    @app.get("/version", include_in_schema=False)
+    async def version() -> dict:
+        """Which build is running (open, like /healthz: the code is public anyway)."""
+        info = build_info()
+        return {k: info[k] for k in ("version", "commit", "built", "url")}
 
     app.include_router(router)
     install_error_handlers(app)

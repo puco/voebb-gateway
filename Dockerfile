@@ -25,6 +25,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     VOEBB_DATA_DIR=/data \
     VOEBB_PORT=8080
+# Which build this is (/version, Status page); CI passes the commit and its time.
+ARG VOEBB_BUILD_COMMIT=""
+ARG VOEBB_BUILD_TIME=""
+ENV VOEBB_BUILD_COMMIT=$VOEBB_BUILD_COMMIT VOEBB_BUILD_TIME=$VOEBB_BUILD_TIME
 USER gateway
 VOLUME ["/data"]
 EXPOSE 8080

@@ -343,3 +343,19 @@ async def test_canary_skips_on_traffic_limits(service, fake):
     result = await service.canary()
     assert result.get("skipped") and not result["ok"]
     assert not [e for e in await service.store.recent_events(5) if e["kind"] == "canary_failed"]
+
+
+def test_version_is_open_and_names_the_build(http, monkeypatch):
+    from gateway.version import build_info
+
+    build_info.cache_clear()
+    monkeypatch.setenv("VOEBB_BUILD_COMMIT", "0123456789abcdef")
+    monkeypatch.setenv("VOEBB_BUILD_TIME", "2026-12-12T16:19:03Z")
+    try:
+        body = http.get("/version").json()  # no token needed
+        assert body["commit"] == "0123456789abcdef" and body["version"]
+        assert body["url"].endswith("/commit/0123456789abcdef")
+        assert http.get("/healthz").json()["commit"] == "0123456"
+        assert build_info()["built_text"] == "12.12.2026 17:19"  # Berlin time
+    finally:
+        build_info.cache_clear()

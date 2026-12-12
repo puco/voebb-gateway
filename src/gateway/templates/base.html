@@ -433,7 +433,7 @@
 <main class="{% block main_class %}{% endblock %}">
   {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.message }}</div>{% endif %}
   {% block content %}{% endblock %}
-  <footer class="site muted small">voebb-gateway · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a></footer>
+  <footer class="site muted small">voebb-gateway · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a> · <a href="{{ build.url }}" target="_blank" rel="noopener" title="{{ build.built_text }}">{{ build.label }}</a></footer>
 </main>
 {% if user %}
 {# phones: four main places + "More" (a <details> sheet - works without JS) #}

@@ -12,6 +12,7 @@
 </style>
 <section class="card">
   <h2 style="margin-top:0">Gateway</h2>
+  <p>{{ _("Version") }}: <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
   <p>{{ _("Requests to voebb.de today: {used} of {budget} ({left} left; background limit {background})", used=gateway.requests_today, budget=gateway.daily_budget, left=gateway.remaining, background=gateway.background_limit) }}</p>
   {% set days = [{'day': _('Today'), 'requests': gateway.requests_today, 'background': gateway.background_today}] + gateway.requests_by_day[:13] %}
   <p style="margin-bottom:.3rem"><b>{{ _("Requests per day") }}</b></p>

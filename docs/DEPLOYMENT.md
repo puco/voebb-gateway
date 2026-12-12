@@ -11,6 +11,7 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 | Process | one ASGI server (uvicorn) as uid **10001**, non-root, `python -m gateway` |
 | Port | **8080/tcp** HTTP (change with `VOEBB_PORT`). No TLS inside - terminate TLS in the tunnel / reverse proxy. |
 | Health | `GET /healthz` → 200 `{"ok":true,...}`, no auth. Built-in Docker `HEALTHCHECK` every 60 s. |
+| Version | `GET /version` → `{"version","commit","built","url"}`, no auth (CI bakes the commit into the image). Also in `/healthz` (`commit`), the web footer and the Status page. |
 | State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`, `covers/` image cache, `mcp-oauth/` encrypted OAuth state when MCP OAuth is on - a few MB). Must be writable by uid 10001. Back it up. |
 | Replicas | **exactly 1.** Never scale out or run blue/green side by side: the request budget towards voebb.de and the SQLite file are per instance - two instances double the traffic to the library and race on the database. |
 | Resources | ~115 MiB RAM idle, negligible CPU. 256 MiB limit is plenty. |
@@ -18,7 +19,7 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 | Restarts | safe at any time (cache, wishlist and budget state are on `/data`). |
 | Config | environment variables only (`env_file`), see §3. Secrets: VÖBB card passwords, `VOEBB_API_TOKEN`, OIDC client secrets, web session secret, MCP OAuth signing key. |
 | Outbound | HTTPS to `www.voebb.de` (rate-limited by the app itself), `services.dnb.de`, `portal.dnb.de` (covers), `openlibrary.org`, `covers.openlibrary.org`, `nominatim.openstreetmap.org` (once, only with `VOEBB_HOME_ADDRESS`), optionally `www.googleapis.com`, the Pocket ID issuer URL (must be reachable **from the container**), and the HA webhook / ntfy URL if set. |
-| Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token or OAuth), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`. With MCP OAuth also `/.well-known/oauth-*`, `/register`, `/authorize`, `/token`, `/revoke`, `/consent`, `/auth/callback` (§6). |
+| Inbound | one public HTTPS hostname (Cloudflare Tunnel or reverse proxy) → `http://<container>:8080`. Paths: `/mcp` (Claude, bearer token or OAuth), `/api/v1/*` (Home Assistant, bearer token), `/web/*` (browser, Pocket ID login), `/` (redirect), `/healthz`, `/version`. With MCP OAuth also `/.well-known/oauth-*`, `/register`, `/authorize`, `/token`, `/revoke`, `/consent`, `/auth/callback` (§6). |
 | Auth in front | **No** interactive SSO (e.g. Cloudflare Access) in front of `/mcp` or `/api` - Claude's servers and HA cannot complete it; the bearer token (or the gateway's own OAuth, §6) is the gate there. `/web` has its own OIDC login. |
 | Clock / TZ | none needed; schedules use Europe/Berlin internally. |
 
@@ -38,6 +39,7 @@ Verify (all must pass):
 
 ```bash
 curl -fsS localhost:8080/healthz                                          # {"ok":true,...}
+curl -fsS localhost:8080/version                                          # which commit runs
 curl -fsS -H "Authorization: Bearer $VOEBB_API_TOKEN" localhost:8080/api/v1/accounts
 curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/api/v1/status     # 401 without token
 curl -s -o /dev/null -w '%{http_code}\n' https://voebb.<domain>/web/      # 303 -> login (web on)

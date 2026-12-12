@@ -59,6 +59,7 @@ from .places import Places, needs_service, same_branch, short_name
 from .readlog import ReadLog, mark_key
 from .service import ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
+from .version import build_info
 
 log = logging.getLogger(__name__)
 
@@ -328,6 +329,7 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
                 else service.reader_branches(name)
             ),
             "flash": request.session.pop("flash", None),
+            "build": build_info(),
             "today": date.today(),
             "lang": lang,
             "who": _who(request, service),
