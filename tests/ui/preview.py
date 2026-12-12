@@ -181,7 +181,12 @@ def serve(port: int = 0) -> Iterator[str]:
         thread.start()
         while not server.started:
             time.sleep(0.05)
-        asyncio.run(seed(app.state.service.settings.db_path))
+        # own thread: the caller may already run an event loop (Playwright's sync API does)
+        seeder = threading.Thread(
+            target=asyncio.run, args=(seed(app.state.service.settings.db_path),)
+        )
+        seeder.start()
+        seeder.join()
         try:
             yield f"http://127.0.0.1:{port}"
         finally:

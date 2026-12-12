@@ -318,18 +318,21 @@ kbd { font: 600 .72rem/1 var(--font-mono); padding: .2rem .38rem; border-radius:
 }
 .net .i-off { display: none; } html.is-offline .net .i-on { display: none; } html.is-offline .net .i-off { display: block; color: var(--warn); }
 
-/* collapsed rail: icons only (tooltips via title) */
-html.rail-min .rail { padding-inline: .6rem; align-items: center; }
-html.rail-min .rail .name, html.rail-min .rail .group, html.rail-min .rail nav a > span, html.rail-min .rail nav a .count,
+/* collapsed rail: icons only, centred; group labels become short dividers (tooltips via title) */
+html.rail-min .rail { padding: .9rem .55rem .75rem; align-items: center; }
+html.rail-min .rail .name, html.rail-min .rail nav a > span, html.rail-min .rail nav a .count,
 html.rail-min .rail-search .label, html.rail-min .rail-search kbd, html.rail-min .rail-ctl .langs,
-html.rail-min .rail-status span, html.rail-min .rail-user .name { display: none; }
-html.rail-min .rail nav a { justify-content: center; padding: 0; width: 2.6rem; }
-html.rail-min .rail .group { display: block; height: .6rem; padding: 0; }
-html.rail-min .rail-search { width: 2.6rem; justify-content: center; padding: 0; }
-html.rail-min .rail-brand { flex-direction: column; padding-inline: 0; }
+html.rail-min .rail-status span:last-child, html.rail-min .rail-user .name, html.rail-min .rail-ctl .net { display: none; }
+html.rail-min .rail-brand { flex-direction: column; gap: .6rem; padding: 0 0 .6rem; }
+html.rail-min .rail-search { width: 2.6rem; height: 2.6rem; justify-content: center; padding: 0; }
+html.rail-min .rail nav { align-items: center; width: 100%; }
+html.rail-min .rail nav a { justify-content: center; width: 2.6rem; height: 2.6rem; padding: 0; gap: 0; }
+html.rail-min .rail .group { font-size: 0; line-height: 0; height: 1px; width: 1.6rem; padding: 0; margin: .6rem auto; background: var(--paper-line); }
+html.rail-min .rail nav a.on::before { left: -.55rem; }
+html.rail-min .rail-foot { align-items: center; width: 100%; }
 html.rail-min .rail-ctl { flex-direction: column; }
-html.rail-min .rail-user { flex-direction: column; background: none; padding: 0; }
-html.rail-min .rail nav a.on::before { left: -.6rem; }
+html.rail-min .rail-status { justify-content: center; padding: .2rem 0; }
+html.rail-min .rail-user { flex-direction: column; background: none; padding: 0; gap: .4rem; }
 .collapse-btn .i-open { display: none; } html.rail-min .collapse-btn .i-open { display: block; } html.rail-min .collapse-btn .i-close { display: none; }
 
 /* phone tab bar + More sheet */

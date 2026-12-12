@@ -165,3 +165,25 @@ def test_shell_is_translated(browser, base_url, lang):
         assert "Wishlist" not in rail and "Household library" not in rail
     finally:
         ctx.close()
+
+
+def test_collapsed_rail_stays_inside_its_width(browser, base_url):
+    ctx, page, _ = open_page(browser, base_url, "desktop", "light")
+    try:
+        page.goto(base_url + "/web/wishlist")
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-rail-toggle]").click()
+        page.wait_for_function("document.querySelector('.rail').getBoundingClientRect().width < 80")
+        rail = page.locator(".rail").bounding_box()
+        assert rail and rail["width"] < 80
+        sticking_out = page.evaluate(
+            """() => { const r = document.querySelector('.rail').getBoundingClientRect();
+                 return [...document.querySelectorAll('.rail *')].filter(el => {
+                   const b = el.getBoundingClientRect();
+                   return b.width && (b.left < r.left - 1 || b.right > r.right + 1); }).length; }"""
+        )
+        assert sticking_out == 0
+        page.reload()  # remembered
+        assert page.evaluate("document.documentElement.classList.contains('rail-min')")
+    finally:
+        ctx.close()
