@@ -520,6 +520,9 @@ def _register_games(mcp: FastMCP, games: GamesService) -> None:
         branch: Annotated[
             str, Field(description="Only this branch (name or part of it); '' = all indexed")
         ] = "",
+        query: Annotated[
+            str, Field(description="Only titles containing these words (accents ignored)")
+        ] = "",
         limit: Annotated[int, Field(ge=1, le=200)] = 60,
     ) -> dict:
         """Console games (Nintendo Switch by default) at the household's preferred
@@ -527,7 +530,9 @@ def _register_games(mcp: FastMCP, games: GamesService) -> None:
         it is on the shelf. No live request - the index is rescanned weekly in the
         background; say how old it is (as_of). Games are lent for 4 weeks at the service
         desk; most can be ordered to another branch (plan_pickup)."""
-        index = await games.list_games(platform, available_only=available_only, branch=branch)
+        index = await games.list_games(
+            platform, available_only=available_only, branch=branch, query=query
+        )
         items = [
             {
                 "item_id": g["item_id"],

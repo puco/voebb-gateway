@@ -51,6 +51,8 @@ class Volume:
     earliest_due: date | None = None  # when all copies are lent
     on_loan_by: str = ""  # account holding it now
     note: str = ""
+    # every VÖBB version found (book, audiobook CD, eBook ...), printed first
+    editions: list[dict] = field(default_factory=list)
 
 
 def series_key(text: str) -> str:

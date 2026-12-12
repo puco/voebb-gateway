@@ -231,6 +231,18 @@ library refreshes it now (at most once a day). Without covers (docs/GAMES.md) a 
 console tile. The title opens the item page (2 requests) with copies everywhere and the
 pickup plan – most games can be ordered to another branch.
 
+**Search:** the box filters the index by title (case and accents ignored: "pokemon" finds
+"Pokémon"), together with library, platform and on the shelf / All - still 0 requests. When
+nothing matches, "Search VÖBB for '…'" runs one live catalogue search for console games
+(cached) and opens the item pages of the first 3 hits (2 requests each, cached) to show where
+they stand.
+
+**One card per game, every place:** VÖBB often has the same game as several records (one per
+library or section). Records with the same title and platform become one card listing every
+place; with a cached item page (any age - places do not move) each copy shows its section
+(Freihand / Magazin) and shelf mark. Places of another record link to that record. ♡ watches
+the record that is on a shelf.
+
 ## Read before
 
 Search (list and cards), Discover and the book page show who in the household already has a
@@ -262,6 +274,21 @@ a background task looks it up right away (one catalogue search, background budge
 with the VÖBB record and checks availability (one item page). If VÖBB does not have the book
 yet, the entry says so and the poller's wishlist rotation tries again later - so it also works
 as "tell me when the library gets it".
+
+**The book, not the audiobook.** The lookup ranks VÖBB's hits like the Series page: a scanned
+edition first, then **printed books**, then the work's ISBNs, then what is on the shelf
+(`discovery.rank_matches`). A free audiobook CD no longer beats a lent printed copy; another
+format is taken only when VÖBB has no printed edition. The versions found are cached
+(`meta:editions:<item_id>`, 30 days). On the wishlist a wish that points to a CD, eBook, DVD …
+shows its format and **Other editions** (media icon, link); with a printed one known,
+"Switch to the book" (`POST /web/wishlist/switch`) moves the wish there and keeps the person,
+note and libraries - never silently. Older wishes whose editions were never looked up get
+"Look for the book" (`POST /web/wishlist/editions`, one catalogue search). The format comes
+from the cached item page (0 requests).
+
+**All versions on the book page.** `/web/book` lists every VÖBB record of the work grouped
+"Books" / "Other formats" with media icons and a ♡ per version (watch the CD on purpose).
+The Series page adds "Also at VÖBB: 🎧 CD ✓ …" under a checked volume, from the same search.
 
 Ticked Discover results go in one go too (`kind=book`), at most 20 per click
 (`BULK_DISCOVER_MAX`; each placeholder costs one background catalogue search). They are looked

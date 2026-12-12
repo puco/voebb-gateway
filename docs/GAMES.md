@@ -127,6 +127,14 @@ worst case before starting (`10` pages → 23). 2 branches weekly ≈ 35 request
 **Wishlist:** the ♡ on `/web/games` is the normal wishlist (`POST /web/wishlist`, branches =
 the person's preferred branches), so "tell me when Mario Kart is back" alerts as usual.
 
+**Search and places (2026-12-12):** `list_games(query=…)` filters titles accent-insensitively
+(`games.fold`; MCP `list_games` has the same `query`). The web page groups records with the same
+title + platform (`group_titles`) and adds each place's copies - section, shelf mark - from
+cached item pages (`add_copies`, `in_scope` maps a copy's branch to the search scope, e.g.
+"ZLB: Amerika-Gedenkbibliothek" → "ZLB Zentral- und Landesbibliothek"). No new table: the
+copies come from the item cache. Nothing found → an optional live search (`Format.CONSOLE_GAME`,
+~3 requests + 2 per opened item page, max 3).
+
 ### Still open
 
 - Live end-of-list page (disabled "nächster") not captured; detection is tested on a patched

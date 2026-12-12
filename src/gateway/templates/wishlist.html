@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, media_icon %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
 {% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
 {% macro link(e, name) -%}
@@ -13,12 +13,40 @@
   {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
   {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}
 {%- endmacro %}
+{% macro editions(e, name) -%}
+{# the wish's format and the work's other VÖBB versions (docs/WEB.md "Wishlist") #}
+{% set f = formats.get(e.item_id) %}
+{% if f %}
+<div class="editions small">
+  {% if not f.print %}<span class="warn">{{ media_icon(f.media) }} {{ f.media or _("not a book") }}</span>{% endif %}
+  {% set others = f.others or [] %}
+  {% if others %}{{ _("Other editions:") }}
+    {% for o in others %}<a href="/web/item/{{ o.item_id }}?account={{ name }}" title="{{ o.title }}">{{ media_icon(o.media_type) }} {{ o.media_type or _("Book") }}</a>{{ ',' if not loop.last }}{% endfor %}
+  {% endif %}
+  {% set book = others|selectattr('print')|first %}
+  {% if not f.print and book %}
+  <form class="inline" method="post" action="/web/wishlist/switch">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}">
+    <input type="hidden" name="item_id" value="{{ e.item_id }}"><input type="hidden" name="to" value="{{ book.item_id }}">
+    <button class="small">{{ media_icon(book.media_type) }} {{ _("Switch to the book") }}</button>
+  </form>
+  {% elif not f.print and f.others is none %}
+  <form class="inline" method="post" action="/web/wishlist/editions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}">
+    <input type="hidden" name="item_id" value="{{ e.item_id }}">
+    <button class="small" title="{{ _('One catalogue search (about 3 VÖBB requests)') }}">{{ _("Look for the book") }}</button>
+  </form>
+  {% elif not f.print %}<span class="muted">{{ _("No printed edition at VÖBB.") }}</span>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
 {% macro remove(e, name) -%}
   <form class="inline remove" method="post" action="/web/wishlist/remove">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
     <input type="hidden" name="account" value="{{ name }}"><button>{{ _("Remove") }}</button></form>
 {%- endmacro %}
 {% block content %}
+<style>.editions { margin-top:.25rem; } .editions a { white-space:nowrap; } .editions svg, table.versions td svg { width:14px; height:14px; vertical-align:-2px; } .editions form { display:inline; } table.versions tr.group th { padding-top:.8rem; text-transform:none; font-size:.85rem; }</style>
 <section class="card">
   <div class="row games-head">
     <h2>{{ _("Wishlist") }}</h2>
@@ -44,6 +72,7 @@
       <div class="body">
         <b><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a></b>
         {% if e.author %}<span class="muted author">{{ e.author }}</span>{% endif %}
+        {{ editions(e, name) }}
         <ul class="facts">
           <li class="{{ 'ok' if e.available else 'muted' }}">{{ icon("library") }}<span>{{ status(e, name) }}</span></li>
           {% if e.branches %}<li class="muted" title="{{ e.branches|join(', ') }}">♡<span>{{ _("only: {branches}", branches=e.branches|map('branch_short')|join(', ')) }}</span></li>{% endif %}
@@ -59,7 +88,8 @@
     {% for e in entries %}
     <tr>
       <td class="main"><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
-        {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}</td>
+        {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}
+        {{ editions(e, name) }}</td>
       <td>{{ status(e, name) }}</td>
       <td class="action">{{ remove(e, name) }}</td>
     </tr>

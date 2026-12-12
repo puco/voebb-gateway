@@ -26,7 +26,7 @@ from voebb import SearchResult, TrafficLimited, VoebbError
 from .config import Settings
 from .pickup import is_preferred
 from .series import NOT_PRINT, Volume, group_volumes, in_series, loan_matches
-from .service import Fetched, VoebbService
+from .service import ITEM, Fetched, VoebbService
 from .store import WishlistEntry
 
 log = logging.getLogger(__name__)
@@ -80,6 +80,55 @@ def match_results(book: BookInfo, results: list[SearchResult]) -> list[SearchRes
             matched.append(result)
     # exact ISBN hits first, then available ones
     return sorted(matched, key=lambda r: (r.isbn not in isbns, r.available is not True))
+
+
+def is_print(result: SearchResult) -> bool:
+    """A printed edition (not an audiobook CD, eBook, film ...) by media type and title."""
+    return not NOT_PRINT.search(f"{result.media_type} {result.title}")
+
+
+def rank_matches(
+    matches: list[SearchResult], isbns: set[str] | None = None, edition: str = ""
+) -> list[SearchResult]:
+    """Best record first: the exact edition asked for (a scanned ISBN), then printed books,
+    then the work's ISBNs, then what is on the shelf. A household reading books wants the
+    book: a free audiobook CD must not beat a lent printed copy (it did for Woodwalkers)."""
+    isbns = isbns or set()
+    return sorted(
+        matches,
+        key=lambda m: (
+            bool(edition) and m.isbn != edition,
+            not is_print(m),
+            m.isbn not in isbns,
+            m.available is not True,
+        ),
+    )
+
+
+def editions_of(matches: list[SearchResult]) -> list[dict[str, Any]]:
+    """VÖBB's versions of one work for the UI: printed first, then by media type."""
+    seen: set[str] = set()
+    out = []
+    for m in sorted(matches, key=lambda m: (not is_print(m), m.media_type.casefold())):
+        if not m.item_id or m.item_id in seen:
+            continue
+        seen.add(m.item_id)
+        out.append(
+            {
+                "item_id": m.item_id,
+                "title": m.title,
+                "media_type": m.media_type,
+                "print": is_print(m),
+                "available": m.available,
+                "availability": m.availability,
+                "year": m.year,
+            }
+        )
+    return out
+
+
+def _editions_key(item_id: str) -> str:
+    return f"meta:editions:{item_id}"
 
 
 @dataclass
@@ -259,9 +308,12 @@ class DiscoveryService:
                 error="not in the VÖBB catalogue yet",
             )
             return after
-        best = next((m for m in found.voebb.matches if m.item_id), None)
+        isbns = set(found.book.isbns) | ({found.book.isbn} if found.book.isbn else set())
+        ranked = rank_matches(found.voebb.matches, isbns, entry.pending_isbn)
+        best = next((m for m in ranked if m.item_id), None)
         if best is None:
             return entry
+        await self.remember_editions(best.item_id, found.voebb.matches)
         real = await store.wishlist_add(
             entry.account,
             best.item_id,
@@ -275,6 +327,50 @@ class DiscoveryService:
             "wishlist_found", account=entry.account, item_id=best.item_id, title=real.title
         )
         return await self.voebb.wishlist_check(real)
+
+    async def remember_editions(self, item_id: str, matches: list[SearchResult]) -> None:
+        """Keep the other versions of a wish's work (from the search just made) so the
+        wishlist can offer them without asking VÖBB again."""
+        await self.store.cache_put(
+            _editions_key(item_id), editions_of(matches), self.settings.ttl_metadata
+        )
+
+    async def editions(self, item_id: str) -> list[dict[str, Any]] | None:
+        """Cached versions of the work behind ``item_id`` (None = never looked up). 0 requests."""
+        entry = await self.store.cache_get(_editions_key(item_id))
+        return list(entry.value) if entry and isinstance(entry.value, list) else None
+
+    async def record_media(self, item_id: str) -> tuple[str, bool] | None:
+        """(media type, printed?) of a VÖBB record from any cached item page, even an old
+        one - the format does not change. None when never opened. 0 requests."""
+        entry = await self.store.cache_get(f"item:{item_id}")
+        if not entry:
+            return None
+        try:
+            item = ITEM.validate_python(entry.value)
+        except ValueError:
+            return None
+        return item.media_type, not NOT_PRINT.search(f"{item.media_type} {item.title}")
+
+    async def find_editions(self, entry: WishlistEntry) -> list[dict[str, Any]]:
+        """One catalogue search for a wish's title/author: all VÖBB versions of it."""
+        found = await self.find_in_voebb(title=entry.title, author=entry.author)
+        if found is None or not found.voebb.checked:
+            raise VoebbError(found.voebb.note if found else "VÖBB not checked")
+        matches = list(found.voebb.matches)
+        if not any(m.item_id == entry.item_id for m in matches):
+            # keep the wish's own record in the list, even if this search missed it
+            item = await self.voebb.peek_item(entry.item_id)
+            matches.append(
+                SearchResult(
+                    0,
+                    entry.title,
+                    item_id=entry.item_id,
+                    media_type=item.media_type if item else "",
+                )
+            )
+        await self.remember_editions(entry.item_id, matches)
+        return editions_of(matches)
 
     # ------------------------------------------------------------------- series
 
@@ -382,15 +478,8 @@ class DiscoveryService:
             volume.status = "not_in_voebb"
             return
         isbns = set(volume.book.isbns) | ({volume.book.isbn} if volume.book.isbn else set())
-        best = min(
-            (m for m in avail.matches if m.item_id),
-            key=lambda m: (
-                m.isbn not in isbns,
-                bool(NOT_PRINT.search(f"{m.media_type} {m.title}")),
-                m.available is not True,
-            ),
-            default=None,
-        )
+        best = next((m for m in rank_matches(avail.matches, isbns) if m.item_id), None)
+        volume.editions = editions_of(avail.matches)
         if best is None:
             volume.status = "not_in_voebb"
             return

@@ -43,7 +43,7 @@ are shared.
 | `series_overview(series?, volumes?, author?, reader?, branches?, max_checks=12)` | read-only | ~5 per checked volume (cached) | each volume: `on_loan` / `at_your_libraries` / `elsewhere` / `all_lent` / `not_in_voebb`; loans cost 0; pass `volumes` (number + title) when known |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
-| `list_games(platform?, available_only=true, branch?, limit=60)` | read-only, local | 0 | games index of the household's branches (docs/GAMES.md); `platform`: `switch` (default setting), `switch2`, `all`, …; `as_of` = oldest branch scan |
+| `list_games(platform?, available_only=true, branch?, query?, limit=60)` | read-only, local | 0 | games index of the household's branches (docs/GAMES.md); `query` filters titles (accents ignored); `platform`: `switch` (default setting), `switch2`, `all`, …; `as_of` = oldest branch scan |
 | `refresh_games(branch?)` | open-world, not destructive | ~5–25 | rescan one branch (default: the stalest), at most once a day per branch |
 
 ## Example conversations this enables

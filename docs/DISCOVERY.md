@@ -116,6 +116,15 @@ household's interests (followed authors, series, subjects) - cheap but VÖBB-wid
 saved extended searches per favourite branch (e.g. subject "Kinderbuch" + Jahr von = this year,
 or Medienart Konsolenspiel) diffed week to week - branch-specific, ~5 requests each.
 
+## Editions (book vs. audiobook)
+
+`rank_matches(matches, isbns, edition)` orders VÖBB hits for one work: the scanned edition,
+then printed books (`is_print`: not `NOT_PRINT` by media type/title), then the work's ISBNs,
+then available. `resolve_wishlist` and the Series check both use it, so wishes from Discover /
+Series get the book. `editions_of()` lists every version printed first; the wishlist keeps them
+under `meta:editions:<item_id>` (`remember_editions`, `editions`, `find_editions`). See WEB.md
+"Wishlist from Discover".
+
 ## In the web app
 
 `/web/discover` (docs/WEB.md): the same metadata search, a book page (`/web/book`) that runs

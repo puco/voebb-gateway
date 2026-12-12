@@ -144,12 +144,32 @@ CATALOGUE += [
     for n, title in enumerate(SERIES_TITLES, 1)
 ]
 
+CATALOGUE += [
+    # an audiobook edition next to the book: the wishlist offers "Switch to the book"
+    ("AK90000304", f"{SERIES}. - 4. Sturm über der Insel [Tonträger]", "Clara Sonnberg", "2024",
+     "CD", 14, [(KIJUBI, "CD Kind SONN", True, None)]),
+    # one game, two records: KiJuBi (Freihand + Magazin copy) and the AGB
+    ("AK90000401", "Kosmo-Kart : Rennen im All [Nintendo Switch]", "", "2024", "Konsolenspiel",
+     30, [(KIJUBI, "Kon Switch KOSM", True, None, "Freihand"),
+          (KIJUBI, "Kon Switch KOSM", True, None, "Magazin")]),
+    ("AK90000402", "Kosmo-Kart : Rennen im All [Nintendo Switch]", "", "2024", "Konsolenspiel",
+     30, [(AGB, "Kon Switch KOSM", False, 5, "Freihand")]),
+    ("AK90000403", "Robo-Rallye : Das Spiel [Nintendo Switch]", "", "2023", "Konsolenspiel",
+     31, [(KIJUBI, "Kon Switch ROBO", False, 8, "Freihand")]),
+]
+GAMES = [  # (scope as in the search dropdown, item id, on the shelf there)
+    ("ZLB Kinder- und Jugendbibliothek", "AK90000401", True),
+    ("ZLB Kinder- und Jugendbibliothek", "AK90000403", False),
+    ("ZLB Zentral- und Landesbibliothek", "AK90000402", False),
+]
+
 WISHES = [  # (person, item id, available branches the poller last saw)
     ("anna", "AK90000101", [WASSERTURM]),
     ("anna", "AK90000103", [BOELL]),
     ("anna", "AK90000105", []),
     ("ben", "AK90000203", [WASSERTURM, KIJUBI]),
     ("ben", "AK90000205", []),
+    ("ben", "AK90000304", [KIJUBI]),  # the audiobook CD, not the book
     ("lea", "AK90000104", [TUCHOLSKY]),
 ]
 # fmt: on
@@ -243,10 +263,10 @@ class DemoClient:
                     available=free,
                     status="verfügbar" if free else f"entliehen bis {days(due):%d.%m.%Y}",
                     due_date=None if free else days(due),
-                    location="Freihand",
+                    location=where[0] if where else "Freihand",
                     order_info="4 Wochen - Vormerkung möglich",
                 )
-                for branch, shelf, free, due in copies
+                for branch, shelf, free, due, *where in copies
             ),
         )
 
@@ -498,6 +518,27 @@ async def seed(settings: Settings) -> None:
                 person, item_id, available=bool(available), branches=available
             )
             await service.item(item_id)  # item page cached: search shows "at your libraries"
+        started = time.time()  # games index: what the background scan would have found
+        for scope in sorted({g[0] for g in GAMES}):
+            rows = []
+            for _scope, item_id, free in (g for g in GAMES if g[0] == scope):
+                _id, title, _a, year, _m, _isbn, _c = _record(item_id)
+                name, _, _platform = title.rpartition(" [")
+                rows.append(
+                    {
+                        "item_id": item_id,
+                        "title": name,
+                        "platform": "switch",
+                        "year": year,
+                        "ean": "",
+                        "available": free,
+                        "availability": "Verfügbar" if free else "Entliehen",
+                    }
+                )
+                await service.item(item_id)  # sections and shelf marks on the games page
+            await service.store.game_scan_started(scope, started)
+            await service.store.games_upsert(scope, rows, started)
+            await service.store.game_scan_finished(scope, hits=len(rows), complete=True)
         await service.store.author_follow("anna", "Lena Morgenroth")
         await service.store.author_follow("ben", "Clara Sonnberg")
         await service.store.event("wishlist_available", account="anna", item_id="AK90000101")
