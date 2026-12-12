@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import time
 import urllib.parse
@@ -748,3 +749,57 @@ def test_in_the_library_groups_wishes_by_branch(web):
     section = page.split("Wishlist titles on a shelf", 1)[1]
     assert "Die Verwandlung" in section and 'title="Pankow: Janusz-Korczak-Bibliothek"' in section
     assert "Philipp-Schaeffer" not in section  # that copy is lent
+
+
+def _pick(**data) -> str:
+    return json.dumps(data)
+
+
+def test_bulk_wishlist_from_search_skips_already_wished(web):
+    login(web)
+    page = web.get("/web/search", params={"q": "kafka"}).text
+    assert 'id="bulk-wish"' in page and 'form="bulk-wish"' in page
+    token = csrf(web, "/web/search?q=kafka")
+    data = {"csrf": token, "account": "martin", "kind": "item", "next": "/web/search?q=kafka"}
+    first = [("pick", _pick(id="AK03318824", title="Der Process", author="Kafka"))]
+    r = web.post("/web/wishlist/bulk", content=_form(data, first), headers=FORM)
+    assert r.status_code == 303 and r.headers["location"] == "/web/search?q=kafka"
+    picks = [*first, ("pick", _pick(id="AK1", title="Die Verwandlung")), ("pick", "not json")]
+    r = web.post("/web/wishlist/bulk", content=_form(data, picks), headers=FORM)
+    assert r.status_code == 303
+    assert "1 was already on it" in web.get("/web/search?q=kafka").text
+    page = web.get("/web/wishlist").text
+    assert "Der Process" in page and "Die Verwandlung" in page
+    assert web.fakes["martin"].calls.get("item", 0) == 0  # no VÖBB request for adding
+
+
+def test_bulk_wishlist_from_discover_is_capped(web, monkeypatch):
+    from gateway import web as web_module
+
+    monkeypatch.setattr(web_module, "BULK_DISCOVER_MAX", 2)
+    for fake in web.fakes.values():
+        fake.search = _no_results  # type: ignore[method-assign]
+    login(web)
+    page = web.get("/web/discover", params={"author": "Kafka"}).text
+    assert 'name="kind" value="book"' in page and 'form="bulk-wish"' in page
+    token = csrf(web, "/web/discover")
+    data = {"csrf": token, "account": "anna", "kind": "book", "next": "/web/discover"}
+    picks = [("pick", _pick(isbn="", title=f"Buch {i}", author="X Y")) for i in range(4)]
+    r = web.post("/web/wishlist/bulk", content=_form(data, picks), headers=FORM)
+    assert r.status_code == 303
+    flash_page = web.get("/web/discover").text
+    assert "2 titles added" in flash_page and "at most 2 at once" in flash_page
+    page = web.get("/web/wishlist").text
+    assert "Buch 0" in page and "Buch 1" in page and "Buch 2" not in page
+    # ticking the same book again is skipped, not duplicated
+    r = web.post("/web/wishlist/bulk", content=_form(data, picks[:1]), headers=FORM)
+    assert "1 was already on it" in web.get("/web/discover").text
+
+
+FORM = {"content-type": "application/x-www-form-urlencoded"}
+
+
+def _form(data: dict, pairs: list[tuple[str, str]]) -> str:
+    from urllib.parse import urlencode
+
+    return urlencode([*data.items(), *pairs])

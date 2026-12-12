@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_bulk.html" import bulk_bar, pick with context %}
 {% block title %}{{ _("Discover") }}{% endblock %}
 {% block content %}
 <section class="card search">
@@ -21,7 +22,10 @@
 
 {% if results is not none %}
 <section class="card">
-  <p class="muted">{{ ngettext("{n} book", "{n} books", results|length) }}{% if similar %} {{ _("similar to ISBN {isbn}", isbn=similar) }}{% endif %}{% if language %} · {{ book_languages[language] }}{% endif %}</p>
+  <div class="results-head">
+    <p class="muted">{{ ngettext("{n} book", "{n} books", results|length) }}{% if similar %} {{ _("similar to ISBN {isbn}", isbn=similar) }}{% endif %}{% if language %} · {{ book_languages[language] }}{% endif %}</p>
+    {% if results %}{{ bulk_bar("book") }}{% endif %}
+  </div>
   <div class="table-wrap"><table class="cards">
     {% for b in results %}
     {% set link = '/web/book?' ~ ({'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode) %}
@@ -29,14 +33,14 @@
       <td class="cover">{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
       <td class="main"><a href="{{ link }}">{{ b.title }}</a>{% if b.subtitle %} <span class="muted">– {{ b.subtitle }}</span>{% endif %}
         <br><span class="muted">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.publisher %} · {{ b.publisher }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span></td>
-      <td class="action"><div class="stack"><a class="button" href="{{ link }}">{{ _("Check VÖBB") }}</a>
+      <td class="action"><div class="wish-pick">{{ pick("book", {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}, false, b.title) }}<div class="stack"><a class="button" href="{{ link }}">{{ _("Check VÖBB") }}</a>
         {% if people %}<form class="inline wish" method="post" action="/web/wishlist/book">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
           <input type="hidden" name="isbn" value="{{ b.isbn }}"><input type="hidden" name="title" value="{{ b.title }}">
           <input type="hidden" name="author" value="{{ b.authors[0] if b.authors else '' }}">
           <input type="hidden" name="account" value="{{ who }}">
           <button title="{{ _('Alert me when VÖBB has it on the shelf') }}">♡ {{ _("Wishlist") }}</button>
-        </form>{% endif %}</div></td>
+        </form>{% endif %}</div></div></td>
     </tr>
     {% else %}<tr><td class="muted">{{ _("Nothing found.") }}</td></tr>{% endfor %}
   </table></div>

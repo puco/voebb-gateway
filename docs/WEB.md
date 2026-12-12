@@ -187,6 +187,10 @@ with the VÖBB record and checks availability (one item page). If VÖBB does not
 yet, the entry says so and the poller's wishlist rotation tries again later - so it also works
 as "tell me when the library gets it".
 
+Ticked Discover results go in one go too (`kind=book`), at most 20 per click
+(`BULK_DISCOVER_MAX`; each placeholder costs one background catalogue search). They are looked
+up one after the other in a single background task, not all at once.
+
 ## Search
 
 VÖBB catalogue search (3 requests per new query, cached). Each result has a ♡ button that
@@ -194,6 +198,9 @@ puts the exact catalogue record on the wishlist of the person picked in "Wishlis
 only for that person's libraries; no extra request) and turns into ♥ once it is there. List or
 Cards view, remembered for the browser session (`?view=cards`). Cards show the cover, or the
 title on a tile when there is none (`/web/cover/<isbn>?missing=404` lets the image drop out).
+Tick results (or "Select all") and "♡ Add to wishlist (N)" adds them in one go
+(`POST /web/wishlist/bulk`, `kind=item`); titles already on the list are skipped. The checkboxes
+sit outside the per-row ♡ forms and point at the bulk form with `form="bulk-wish"`.
 The Wishlist page has the same List/Cards switch (covers from the placeholder's ISBN or a cached
 item page - no request).
 

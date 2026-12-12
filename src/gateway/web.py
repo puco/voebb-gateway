@@ -20,6 +20,7 @@ import asyncio
 import functools
 import hashlib
 import hmac
+import json
 import logging
 import re
 import secrets
@@ -56,7 +57,7 @@ from .i18n import gettext as _
 from .pickup import is_preferred, split_available
 from .places import Places, needs_service, same_branch, short_name
 from .service import ActionNotAllowed, VoebbService
-from .store import WishlistEntry
+from .store import WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
 
@@ -338,6 +339,15 @@ def _start(coro: Awaitable[Any]) -> None:
     task = asyncio.ensure_future(coro)
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
+
+
+BULK_DISCOVER_MAX = 20  # each placeholder costs one background catalogue search
+
+
+async def _resolve_in_turn(discovery: DiscoveryService, entries: list[Any]) -> None:
+    """Bulk add from Discover: look the placeholders up one after the other, not at once."""
+    for entry in entries:
+        await _resolve_soon(discovery, entry)
 
 
 async def _resolve_soon(discovery: DiscoveryService, entry: Any) -> None:
@@ -1240,6 +1250,84 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             ),
             "ok",
         )
+        return RedirectResponse(_safe_next(next), 303)
+
+    @router.post("/wishlist/bulk", dependencies=[CSRF])
+    @friendly
+    async def wishlist_bulk(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        kind: Annotated[str, Form()] = "item",
+        pick: Annotated[list[str], Form()] = [],  # noqa: B006 - FastAPI default
+        next: Annotated[str, Form()] = "/web/wishlist",
+    ) -> Response:
+        """Ticked results of Search (kind=item: catalogue ids, no request) or Discover
+        (kind=book: placeholders, looked up one by one in the background, capped)."""
+        name = service.resolve(account)
+        branches = service.settings.branches_for(name)
+        have = {e.item_id for e in await service.wishlist(name)}
+        picks = []
+        for raw in pick:
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(data, dict):
+                picks.append({k: str(data.get(k, "")) for k in ("id", "isbn", "title", "author")})
+        added: list[Any] = []
+        skipped = 0
+        capped = 0
+        for p in picks:
+            if kind == "book":
+                key = pending_key(isbn=p["isbn"].strip(), title=p["title"], author=p["author"])
+                if not (p["isbn"] or p["title"]) or key in have:
+                    skipped += 1
+                    continue
+                if len(added) >= BULK_DISCOVER_MAX:
+                    capped += 1
+                    continue
+                entry = await service.wishlist_add_book(
+                    name,
+                    isbn=p["isbn"].strip()[:20],
+                    title=p["title"][:300],
+                    author=p["author"][:200],
+                    branches=branches,
+                )
+            else:
+                item_id = p["id"].strip()
+                if not item_id or item_id in have:
+                    skipped += 1
+                    continue
+                entry = await service.wishlist_add(
+                    item_id,
+                    name,
+                    title=p["title"][:300],
+                    author=p["author"][:200],
+                    branches=branches,
+                )
+            have.add(entry.item_id)
+            added.append(entry)
+        if kind == "book" and added:
+            _start(_resolve_in_turn(_discovery(request), added))
+        person = service.display_name(name)
+        message = ngettext(
+            "{n} title added to {person}'s wishlist.",
+            "{n} titles added to {person}'s wishlist.",
+            len(added),
+            person=person,
+        )
+        if skipped:
+            message += " " + ngettext("{n} was already on it.", "{n} were already on it.", skipped)
+        if capped:
+            message += " " + ngettext(
+                "{n} more left out: at most {max} at once from Discover.",
+                "{n} more left out: at most {max} at once from Discover.",
+                capped,
+                max=BULK_DISCOVER_MAX,
+            )
+        flash(request, message, "ok" if added and not capped else "warn")
         return RedirectResponse(_safe_next(next), 303)
 
     # ------------------------------------------------- games (docs/GAMES.md)

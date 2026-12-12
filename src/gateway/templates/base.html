@@ -276,6 +276,18 @@
   .hit.is-off .cover-wrap { opacity:.6; } .hit .cover-wrap { display:block; }
   .hit .cover-wrap img { position:absolute; inset:0; height:100%; } .hit ul.facts li.ok { color:var(--ok); font-weight:600; }
   td.wish-cell { width:1%; text-align:right; }
+  .results-head { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; }
+  .results-head > p { margin:0; }
+  .bulk-bar { position:sticky; top:4rem; z-index:5; display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center;
+              padding:.35rem .5rem; border-radius:10px; background:var(--card); }
+  .bulk-bar label.pick-all { display:flex; gap:.35rem; align-items:center; cursor:pointer; }
+  .bulk-bar button:disabled { opacity:.5; cursor:default; }
+  label.pick { display:inline-flex; align-items:center; justify-content:center; min-width:2.2rem; min-height:2.2rem; cursor:pointer; }
+  label.pick input, .bulk-bar input[type=checkbox] { width:1.15rem; height:1.15rem; accent-color:var(--accent); }
+  .wish-pick { display:flex; gap:.3rem; align-items:center; justify-content:flex-end; }
+  .hit { position:relative; }
+  .hit > label.pick { position:absolute; top:.4rem; left:.4rem; z-index:2; border-radius:8px; background:rgba(255,255,255,.9);
+                      box-shadow:0 1px 4px rgba(0,0,0,.25); }
   ul.game-branches { list-style:none; padding:0; margin:.4rem 0; display:flex; flex-direction:column; gap:.45rem; }
 
   /* ---- phone tab bar (hidden on wider screens) ---- */

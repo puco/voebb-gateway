@@ -3,6 +3,7 @@
  "+ {fees} return fees": "+ {fees} poplatky za vrátenie",
  "About 2 VÖBB requests per title, at most {n} titles": "Asi 2 požiadavky na VÖBB na titul, najviac {n} titulov",
  "Add to bag": "Pridať do tašky",
+ "Add to wishlist": "Pridať do zoznamu prianí",
  "Address": "Adresa",
  "Alert me when VÖBB has it on the shelf": "Upozorniť, keď to bude vo VÖBB na polici",
  "Alert me when available (wishlist)": "Upozorniť, keď bude dostupné (zoznam želaní)",
@@ -174,6 +175,8 @@
  "Sat": "So",
  "Search": "Hľadať",
  "Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.": "Hľadá v Nemeckej národnej knižnici a Open Library – zadarmo, bez dopytov na VÖBB. „Overiť vo VÖBB“ sa opýta katalógu knižnice na jednu knihu.",
+ "Select": "Vybrať",
+ "Select all": "Vybrať všetko",
  "Series": "Séria",
  "Series, e.g. Die drei !!!": "Séria, napr. Die drei !!!",
  "Series: {series}": "Séria: {series}",
@@ -395,6 +398,11 @@
   "pred {n} minútami",
   "pred {n} minútami"
  ],
+ "{n} more left out: at most {max} at once from Discover.": [
+  "{n} ďalší vynechaný: najviac {max} naraz z Objavovania.",
+  "{n} ďalšie vynechané: najviac {max} naraz z Objavovania.",
+  "{n} ďalších vynechaných: najviac {max} naraz z Objavovania."
+ ],
  "{n} other watched title is not on a shelf (yet).": [
   "{n} ďalší sledovaný titul (zatiaľ) nie je v regáli.",
   "{n} ďalšie sledované tituly (zatiaľ) nie sú v regáli.",
@@ -415,6 +423,16 @@
   "{n} výsledok",
   "{n} výsledky",
   "{n} výsledkov"
+ ],
+ "{n} title added to {person}'s wishlist.": [
+  "{n} titul pridaný do zoznamu prianí: {person}.",
+  "{n} tituly pridané do zoznamu prianí: {person}.",
+  "{n} titulov pridaných do zoznamu prianí: {person}."
+ ],
+ "{n} was already on it.": [
+  "{n} tam už bol.",
+  "{n} tam už boli.",
+  "{n} tam už bolo."
  ],
  "{packed} of {total} in the bag": "{packed} z {total} v taške",
  "{person} no longer follows {author}.": "{person} už nesleduje: {author}.",

@@ -3,6 +3,7 @@
  "+ {fees} return fees": "+ {fees} Rücktransport",
  "About 2 VÖBB requests per title, at most {n} titles": "Etwa 2 VÖBB-Anfragen pro Titel, höchstens {n} Titel",
  "Add to bag": "In die Tasche",
+ "Add to wishlist": "Auf die Wunschliste",
  "Address": "Adresse",
  "Alert me when VÖBB has it on the shelf": "Benachrichtigen, sobald es im VÖBB im Regal steht",
  "Alert me when available (wishlist)": "Benachrichtigen, wenn verfügbar (Merkliste)",
@@ -172,6 +173,8 @@
  "Sat": "Sa",
  "Search": "Suche",
  "Searches the German National Library and Open Library - free, no VÖBB requests. \"Check VÖBB\" asks the library catalogue for one book.": "Sucht in der Deutschen Nationalbibliothek und Open Library – kostenlos, ohne VÖBB-Anfragen. „Im VÖBB prüfen“ fragt den Bibliothekskatalog nach einem Buch.",
+ "Select": "Auswählen",
+ "Select all": "Alle auswählen",
  "Series": "Reihe",
  "Series, e.g. Die drei !!!": "Reihe, z. B. Die drei !!!",
  "Series: {series}": "Reihe: {series}",
@@ -382,6 +385,10 @@
   "vor {n} Minute",
   "vor {n} Minuten"
  ],
+ "{n} more left out: at most {max} at once from Discover.": [
+  "{n} weiterer ausgelassen: höchstens {max} auf einmal aus Entdecken.",
+  "{n} weitere ausgelassen: höchstens {max} auf einmal aus Entdecken."
+ ],
  "{n} other watched title is not on a shelf (yet).": [
   "{n} weiterer beobachteter Titel steht (noch) nicht im Regal.",
   "{n} weitere beobachtete Titel stehen (noch) nicht im Regal."
@@ -398,6 +405,14 @@
  "{n} result": [
   "{n} Treffer",
   "{n} Treffer"
+ ],
+ "{n} title added to {person}'s wishlist.": [
+  "{n} Titel auf {person}s Wunschliste gesetzt.",
+  "{n} Titel auf {person}s Wunschliste gesetzt."
+ ],
+ "{n} was already on it.": [
+  "{n} war schon drauf.",
+  "{n} waren schon drauf."
  ],
  "{packed} of {total} in the bag": "{packed} von {total} in der Tasche",
  "{person} no longer follows {author}.": "{person} folgt {author} nicht mehr.",

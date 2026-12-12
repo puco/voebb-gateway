@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_where.html" import where with context %}
 {% from "_icons.html" import icon, media_icon %}
+{% from "_bulk.html" import bulk_bar, pick with context %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
 {% macro wish(r, full=false) -%}
@@ -34,12 +35,16 @@
 </section>
 {% if results is not none %}
 <section class="card">
-  <p class="muted">{{ ngettext("{n} result", "{n} results", results|length) }} · {{ as_of|tx }}</p>
+  <div class="results-head">
+    <p class="muted">{{ ngettext("{n} result", "{n} results", results|length) }} · {{ as_of|tx }}</p>
+    {% if results %}{{ bulk_bar("item") }}{% endif %}
+  </div>
   {% if not results %}<p class="muted">{{ _("Nothing found.") }}</p>
   {% elif view == 'cards' %}
   <div class="loan-grid">
     {% for r in results %}
     <article class="loan hit {{ 'is-off' if r.available is false }}">
+      {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
       <a class="cover-wrap" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">
         <div class="nocover big"><span>{{ r.title[:60] }}</span></div>
         {% if r.isbn %}<img src="/web/cover/{{ r.isbn }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
@@ -65,7 +70,7 @@
       <td class="main"><a href="/web/item/{{ r.item_id }}">{{ r.title }}</a><br><span class="muted">{{ r.author }}</span></td>
       <td class="inline-sm muted">{{ r.year }}</td><td class="inline-sm muted">{{ r.media_type }}</td>
       <td>{% if r.item_id in splits_by_item %}{{ where(splits_by_item[r.item_id], short=true) }}{% else %}<span class="{{ 'ok' if r.available else 'muted' }}">{{ r.availability }}</span>{% endif %}</td>
-      <td class="wish-cell">{{ wish(r) }}</td>
+      <td class="wish-cell"><div class="wish-pick">{% if r.item_id %}{{ pick("item", {'id': r.item_id, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}{{ wish(r) }}</div></td>
     </tr>
     {% endfor %}
   </table></div>
