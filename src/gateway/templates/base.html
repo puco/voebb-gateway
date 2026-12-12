@@ -276,6 +276,9 @@
   .hit.is-off .cover-wrap { opacity:.6; } .hit .cover-wrap { display:block; }
   .hit .cover-wrap img { position:absolute; inset:0; height:100%; } .hit ul.facts li.ok { color:var(--ok); font-weight:600; }
   td.wish-cell { width:1%; text-align:right; }
+  form.returned { flex-wrap:wrap; justify-content:flex-end; gap:.35rem; }
+  label.check { display:inline-flex; gap:.3rem; align-items:center; margin-right:.6rem; white-space:nowrap; }
+  table.readers input[name=name] { max-width:14rem; }
   .read-note { display:block; margin-top:.2rem; font-size:.85rem; color:var(--accent); line-height:1.3; }
   .read-note.marked { color:var(--ok); }
   form.read button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
@@ -405,7 +408,7 @@
   <a class="brand" href="/web/"><img src="/favicon.ico" alt="">VÖBB</a>
   {% if user %}
   <nav class="top">
-    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/games", _("Games")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
+    {% for href, label in [("/web/", _("Loans")), ("/web/trip", _("Trip")), ("/web/search", _("Search")), ("/web/discover", _("Discover")), ("/web/wishlist", _("Wishlist")), ("/web/reading", _("Reading")), ("/web/games", _("Games")), ("/web/pickup", _("In the library")), ("/web/cards", _("Cards")), ("/web/libraries", _("Libraries")), ("/web/status", _("Status"))] %}
     <a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ label }}</a>
     {% endfor %}
   </nav>
@@ -425,7 +428,7 @@
 {% if user %}
 {# phones: four main places + "More" (a <details> sheet - works without JS) #}
 {% set tabs = [("/web/", _("Loans"), "book"), ("/web/trip", _("Trip"), "bag"), ("/web/pickup", _("In the library"), "pickup"), ("/web/search", _("Search"), "search")] %}
-{% set more = [("/web/wishlist", _("Wishlist"), "heart"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/games", _("Games"), "console"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
+{% set more = [("/web/wishlist", _("Wishlist"), "heart"), ("/web/reading", _("Reading"), "book"), ("/web/discover", _("Discover"), "book"), ("/web/series", _("Series"), "book"), ("/web/games", _("Games"), "console"), ("/web/cards", _("Cards"), "person"), ("/web/libraries", _("Libraries"), "library"), ("/web/status", _("Status"), "renew")] %}
 <nav class="tabbar" aria-label="{{ _('Main') }}">
   {% for href, label, ic in tabs %}<a href="{{ href }}" class="{{ on(href) }}" {{ 'aria-current=page' if path == href }}>{{ icon(ic, 22) }}<span>{{ label }}</span></a>{% endfor %}
   <details class="more">

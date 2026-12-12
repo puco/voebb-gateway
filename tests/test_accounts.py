@@ -284,12 +284,19 @@ async def test_mcp_mark_read_shows_up_in_reading_history(fam):
 
     _, service, _ = fam
     await service.store.open()
+    await service.load_readers()
     try:
         async with Client(build_mcp(service)) as client:
-            args = {"title": "Momo", "author": "Michael Ende", "account": "anna"}
+            args = {"title": "Momo", "author": "Michael Ende", "reader": "Anna"}  # by name
             assert (await client.call_tool("mark_read", args)).data["marked"] is True
-            history = (await client.call_tool("reading_history", {"account": "anna"})).data
+            history = (await client.call_tool("reading_history", {"reader": "anna"})).data
             assert [m["title"] for m in history["marked_read"]] == ["Momo"]
+            assert history["reader"] == "anna" and "anna" in history["borrowed_on_their_cards"]
+            readers = (await client.call_tool("list_accounts", {})).data["readers"]
+            assert [(r["id"], r["cards"]) for r in readers] == [
+                ("martin", ["martin"]),
+                ("anna", ["anna"]),
+            ]
             undone = await client.call_tool("mark_read", {**args, "undo": True})
             assert undone.data["unmarked"] is True
         assert await service.store.read_marks() == []

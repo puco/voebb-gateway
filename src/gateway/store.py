@@ -15,7 +15,7 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
-SCHEMA_VERSION = 5  # v5: read marks + catalogue ids on the loan history (docs/WEB.md)
+SCHEMA_VERSION = 6  # v6: readers; wishlist + read marks belong to readers (docs/READERS.md)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -57,6 +57,21 @@ CREATE TABLE IF NOT EXISTS game_scans (
     hits         INTEGER NOT NULL DEFAULT 0,
     complete     INTEGER NOT NULL DEFAULT 0,     -- all result pages read
     error        TEXT
+);
+"""
+
+# Readers (v6, docs/READERS.md): the people whose reading and wishes are tracked. Not the
+# same as cards (VÖBB accounts) or logins (Pocket ID): a reader may have no login (a child),
+# no card of their own, or share one. Seeded with one reader per card, id = the card name,
+# so existing wishlist / read-mark rows (keyed by card) belong to them unchanged.
+READER_TABLES = """
+CREATE TABLE IF NOT EXISTS readers (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    sub         TEXT UNIQUE,                    -- Pocket ID subject of the linked login
+    login_name  TEXT NOT NULL DEFAULT '',       -- that login's name, for the household page
+    cards       TEXT NOT NULL DEFAULT '[]',     -- cards they borrow with, first = alerts/branches
+    created_at  REAL NOT NULL
 );
 """
 
@@ -224,16 +239,23 @@ class Store:
         for ddl in ACCOUNT_TABLES.values():
             await db.execute(ddl)
         await db.executescript(GAME_TABLES)  # v3 -> v4: new tables only
-        await db.executescript(READ_TABLES)  # v4 -> v5: a new table ...
-        async with db.execute("PRAGMA table_info(loan_history)") as cur:
-            columns = {r["name"] for r in await cur.fetchall()}
-        for column in ("isbn", "item_id"):  # ... and two columns
-            if column not in columns:
-                await db.execute(
-                    f"ALTER TABLE loan_history ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
-                )
+        await db.executescript(READ_TABLES)  # v4 -> v5: a new table and two columns
+        await self._add_columns(
+            "loan_history",
+            {"isbn": "TEXT NOT NULL DEFAULT ''", "item_id": "TEXT NOT NULL DEFAULT ''"},
+        )
+        await db.executescript(READER_TABLES)  # v5 -> v6: readers, who marked, return review
+        await self._add_columns("read_marks", {"marked_by": "TEXT NOT NULL DEFAULT ''"})
+        await self._add_columns("loan_history", {"review": "TEXT"})  # pending | read | skip
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
+
+    async def _add_columns(self, table: str, columns: dict[str, str]) -> None:
+        async with self.db.execute(f"PRAGMA table_info({table})") as cur:
+            have = {r["name"] for r in await cur.fetchall()}
+        for name, ddl in columns.items():
+            if name not in have:
+                await self.db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
     async def _migrate_v2_to_v3(self) -> None:
         """Add the account column (part of each primary key): rebuild the three per-person
@@ -426,7 +448,8 @@ class Store:
                      (account, key, title, author, media_type, library, first_seen, last_seen)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(account, key) DO UPDATE SET
-                     last_seen = excluded.last_seen, returned_at = NULL""",
+                     last_seen = excluded.last_seen, returned_at = NULL,
+                     review = CASE WHEN review = 'pending' THEN NULL ELSE review END""",
                 (
                     account,
                     key,
@@ -440,7 +463,8 @@ class Store:
             )
         marks = ",".join("?" * len(keys)) or "''"
         await self.db.execute(
-            "UPDATE loan_history SET returned_at = ? "
+            "UPDATE loan_history SET returned_at = ?, "
+            "review = CASE WHEN review IS NULL THEN 'pending' ELSE review END "
             f"WHERE account = ? AND returned_at IS NULL AND key NOT IN ({marks})",
             (now, account, *keys),
         )
@@ -461,6 +485,80 @@ class Store:
         async with self.db.execute("SELECT * FROM loan_history") as cur:
             return [dict(row) for row in await cur.fetchall()]
 
+    async def returned_pending(self, limit: int = 30) -> list[dict[str, Any]]:
+        """Returned loans nobody has said "who read it?" for yet, newest first."""
+        async with self.db.execute(
+            "SELECT * FROM loan_history WHERE review = 'pending' ORDER BY returned_at DESC LIMIT ?",
+            (limit,),
+        ) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+    async def history_row(self, account: str, key: str) -> dict[str, Any] | None:
+        async with self.db.execute(
+            "SELECT * FROM loan_history WHERE account = ? AND key = ?", (account, key)
+        ) as cur:
+            row = await cur.fetchone()
+        return dict(row) if row else None
+
+    async def history_review(self, account: str, key: str, review: str | None) -> None:
+        await self.db.execute(
+            "UPDATE loan_history SET review = ? WHERE account = ? AND key = ?",
+            (review, account, key),
+        )
+        await self.db.commit()
+
+    # ----------------------------------------------------------------- readers
+
+    async def readers(self) -> list[dict[str, Any]]:
+        async with self.db.execute("SELECT * FROM readers ORDER BY created_at, id") as cur:
+            rows = [dict(row) for row in await cur.fetchall()]
+        for row in rows:
+            row["cards"] = json.loads(row["cards"] or "[]")
+        return rows
+
+    async def reader_put(
+        self,
+        reader_id: str,
+        name: str,
+        *,
+        cards: list[str] | None = None,
+        sub: str | None = None,
+        login_name: str = "",
+        only_new: bool = False,
+    ) -> None:
+        """Create a reader, or (``only_new=False``) update name and cards."""
+        verb = "INSERT OR IGNORE" if only_new else "INSERT"
+        tail = (
+            ""
+            if only_new
+            else (" ON CONFLICT(id) DO UPDATE SET name = excluded.name, cards = excluded.cards")
+        )
+        await self.db.execute(
+            f"{verb} INTO readers (id, name, sub, login_name, cards, created_at) "
+            f"VALUES (?, ?, ?, ?, ?, ?){tail}",
+            (reader_id, name, sub, login_name, json.dumps(cards or []), time.time()),
+        )
+        await self.db.commit()
+
+    async def reader_link(self, reader_id: str, sub: str | None, login_name: str = "") -> None:
+        """Tie a login to a reader (one reader per login: unlinked elsewhere first)."""
+        if sub:
+            await self.db.execute(
+                "UPDATE readers SET sub = NULL, login_name = '' WHERE sub = ?", (sub,)
+            )
+        await self.db.execute(
+            "UPDATE readers SET sub = ?, login_name = ? WHERE id = ?",
+            (sub, login_name if sub else "", reader_id),
+        )
+        await self.db.commit()
+
+    async def reader_delete(self, reader_id: str) -> None:
+        """Remove a reader with everything that is theirs (wishes, read marks)."""
+        for table in ("readers", "wishlist", "read_marks"):
+            column = "id" if table == "readers" else "account"
+            await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
+        await self.db.commit()
+
     # -------------------------------------------------------------- read marks
 
     async def read_marks(self, account: str | None = None) -> list[dict[str, Any]]:
@@ -474,7 +572,7 @@ class Store:
         """Mark as read; False if it already was."""
         cur = await self.db.execute(
             "INSERT OR IGNORE INTO read_marks (account, key, isbn, item_id, title, author, "
-            "marked_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "marked_at, marked_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 account,
                 key,
@@ -483,6 +581,7 @@ class Store:
                 fields.get("title", ""),
                 fields.get("author", ""),
                 time.time(),
+                fields.get("marked_by", ""),
             ),
         )
         await self.db.commit()

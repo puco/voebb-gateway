@@ -71,6 +71,9 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 - MCP tools: return `as_of`, accept `refresh`, set `ToolAnnotations`; writes default to dry-run.
   Checklist in `docs/MCP_TOOLS.md`.
 - Tests: `respx` for HTTP, fixtures for HTML, `FakeClient` (tests/test_gateway.py) for the service.
+- Readers vs cards (docs/READERS.md): wishlist, read marks and followed authors belong to
+  readers (`service.resolve_reader()`, ids = card names for the seeded ones, branches via
+  `service.reader_branches()`); loans, renewals and orders belong to cards.
 - Accounts (docs/MULTI_ACCOUNT.md): per-person service methods take `account=""` (= default
   card) and call `service.resolve()`; per-person cache keys are `<kind>:<account>`; per-person
   tables key on `account`. Catalogue data (search, items) is shared. All cards share one Throttle.

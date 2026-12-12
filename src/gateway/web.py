@@ -314,16 +314,21 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
         {
             "user": viewer(request),
             "csrf": _csrf_token(request),
-            "people": [(n, service.display_name(n)) for n in service.settings.account_configs],
+            "people": [(r.id, r.name) for r in service.readers],
+            # a card's branches (loans), else the reader's (the "For" person)
+            "preferred_for": lambda name: (
+                service.settings.branches_for(name)
+                if name in service.settings.account_configs
+                else service.reader_branches(name)
+            ),
             "flash": request.session.pop("flash", None),
             "today": date.today(),
             "lang": lang,
             "who": _who(request, service),
             "km": _places(request).km,
-            "preferred_for": service.settings.branches_for,
             "display_name": service.display_name,
             "is_fav": lambda name: is_preferred(
-                name, service.settings.branches_for(_who(request, service))
+                name, service.reader_branches(_who(request, service))
             ),
             "short": short_name,
             "split": lambda branches, preferred: split_available(
@@ -361,9 +366,10 @@ async def _readlog(service: VoebbService) -> ReadLog:
     return ReadLog(history, await store.read_marks())
 
 
-async def _mark_read(service: VoebbService, account: str, **book: str) -> int:
+async def _mark_read(service: VoebbService, reader: str, marked_by: str = "", **book: str) -> int:
     book = {k: v.strip()[:300] for k, v in book.items()}
-    return int(await service.store.read_mark(account, mark_key(**book), **book))
+    key = mark_key(**book)
+    return int(await service.store.read_mark(reader, key, marked_by=marked_by, **book))
 
 
 BULK_DISCOVER_MAX = 20  # each placeholder costs one background catalogue search
@@ -386,18 +392,27 @@ async def _resolve_soon(discovery: DiscoveryService, entry: Any) -> None:
 
 
 def _who(request: Request, service: VoebbService) -> str:
-    """Whose wishlist the ♡ buttons add to (picker on Discover / book page)."""
+    """The reader the ♡ / ✓ buttons act for: picked in the "For" picker, else the logged-in
+    person's own reader, else the default one (docs/READERS.md). Everyone may act for
+    everyone."""
     chosen = request.session.get("who", "")
-    return (
-        chosen if chosen in service.settings.account_configs else service.settings.default_account
-    )
+    if chosen in service.readers_by_id:
+        return chosen
+    user = request.session.get("user") or {}
+    return service.reader_for_sub(user.get("sub")) or service.resolve_reader("")
+
+
+def _me(request: Request) -> str:
+    """Who did it, for 'marked by' (the login's name; the LAN household has none)."""
+    user = viewer(request) or {}
+    return "" if user.get("anonymous") else str(user.get("name") or "")
 
 
 async def _cached_splits(
     service: VoebbService, results: list[Any], who: str, km: Any = None
 ) -> dict[str, Any]:
     """item_id -> BranchSplit for results whose item page is cached (no VÖBB request)."""
-    preferred = service.settings.branches_for(who)
+    preferred = service.reader_branches(who)
     splits = {}
     for result in results:
         if (
@@ -641,6 +656,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "exp": time.time() + settings.web_session_hours * 3600,
         }
         log.info("web login: %s", claims.get("preferred_username") or claims.get("sub"))
+        if claims.get("sub"):  # the login's own reader: linked, same name, or new
+            await _service(request).reader_login(
+                str(claims["sub"]),
+                str(request.session["user"]["name"] or ""),
+                str(claims.get("preferred_username") or claims.get("email") or ""),
+            )
         return RedirectResponse(next_url, 303)
 
     @router.post("/logout", dependencies=[CSRF])
@@ -689,6 +710,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             request,
             "dashboard.html",
             people=people,
+            returned=len(await service.store.returned_pending()),
             covers=covers,
             view=view,
             rows=rows,
@@ -818,9 +840,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 groups.setdefault(branch, []).append(entry)
 
         def fav(branch: str, items: list[WishlistEntry]) -> bool:
-            return any(
-                is_preferred(branch, service.settings.branches_for(e.account)) for e in items
-            )
+            return any(is_preferred(branch, service.reader_branches(e.account)) for e in items)
 
         branches = []
         for branch, items in groups.items():
@@ -1058,9 +1078,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             results = await discovery.search_books(
                 query=q, author=author, subject=subject, language=language, limit=20
             )
-        followed = [
-            (n, service.display_name(n), await discovery.followed(n)) for n in service.account_names
-        ]
+        followed = [(r.id, r.name, await discovery.followed(r.id)) for r in service.readers]
         return render(
             request,
             "discover.html",
@@ -1094,7 +1112,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         if found is None:
             raise ValueError(_("No such book found."))
         service = _service(request)
-        preferred = service.settings.branches_for(_who(request, service))
+        preferred = service.reader_branches(_who(request, service))
         where: dict[str, Any] = {}
         for match in [m for m in found.voebb.matches if m.available and m.item_id][
             :BOOK_ITEM_CHECKS
@@ -1162,7 +1180,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         name = " ".join(name.split())[:120]
         if not name:
             raise ValueError(_("Give an author's name."))
-        account = service.resolve(account)
+        account = service.resolve_reader(account)
         await _discovery(request).follow(name, account)
         flash(
             request,
@@ -1184,7 +1202,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         account: Annotated[str, Form()],
         name: Annotated[str, Form()],
     ) -> Response:
-        account = service.resolve(account)
+        account = service.resolve_reader(account)
         await _discovery(request).unfollow(name, account)
         flash(
             request,
@@ -1204,10 +1222,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         view = request.session.get("wishlist_view", "list")
         entries = await service.wishlist("all")
         by_person = [
-            (n, service.display_name(n), [e for e in entries if e.account == n])
-            for n in service.account_names
+            (r.id, r.name, [e for e in entries if e.account == r.id]) for r in service.readers
         ]
-        preferred = {n: service.settings.branches_for(n) for n in service.account_names}
+        preferred = {r.id: service.reader_branches(r.id) for r in service.readers}
         covers = {}  # item_id -> ISBN: the placeholder's, or a cached item page's (no request)
         for e in entries if view == "cards" else []:
             if e.pending_isbn:
@@ -1235,9 +1252,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         author: Annotated[str, Form()] = "",
         next: Annotated[str, Form()] = "",
     ) -> Response:
-        name = service.resolve(account)
+        name = service.resolve_reader(account)
         await service.wishlist_add(  # alert only for the person's own libraries
-            item_id, name, title=title, author=author, branches=service.settings.branches_for(name)
+            item_id, name, title=title, author=author, branches=service.reader_branches(name)
         )
         flash(
             request,
@@ -1266,13 +1283,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """Wish for a book straight from Discover: its VÖBB record is looked up in the
         background right away (one catalogue search, background budget)."""
-        name = service.resolve(account)
+        name = service.resolve_reader(account)
         entry = await service.wishlist_add_book(
             name,
             isbn=isbn.strip()[:20],
             title=title[:300],
             author=author[:200],
-            branches=service.settings.branches_for(name),
+            branches=service.reader_branches(name),
         )
         _start(_resolve_soon(_discovery(request), entry))
         flash(
@@ -1302,13 +1319,15 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """✓ Read: mark a book as read by this person (Search, Discover, book page), or
         undo the mark. Shown as a notice wherever the book turns up again."""
-        name = service.resolve(account)
+        name = service.resolve_reader(account)
         person = service.display_name(name)
         if undo:
             await service.store.read_unmark(name, undo)
             flash(request, _("'{title}' is no longer marked as read.", title=title or isbn))
         else:
-            await _mark_read(service, name, item_id=item_id, isbn=isbn, title=title, author=author)
+            await _mark_read(
+                service, name, _me(request), item_id=item_id, isbn=isbn, title=title, author=author
+            )
             flash(
                 request,
                 _("'{title}' marked as read for {person}.", title=title or isbn, person=person),
@@ -1330,8 +1349,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """Ticked results of Search (kind=item: catalogue ids, no request) or Discover
         (kind=book: placeholders, looked up one by one in the background, capped)."""
-        name = service.resolve(account)
-        branches = service.settings.branches_for(name)
+        name = service.resolve_reader(account)
+        branches = service.reader_branches(name)
         have = {e.item_id for e in await service.wishlist(name)}
         picks = []
         for raw in pick:
@@ -1348,6 +1367,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     marked += await _mark_read(
                         service,
                         name,
+                        _me(request),
                         item_id=p["id"],
                         isbn=p["isbn"],
                         title=p["title"],
@@ -1494,7 +1514,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             request.session["libraries_view"] = view
         view = request.session.get("libraries_view", "list")
         who = _who(request, service)
-        preferred = service.settings.branches_for(who)
+        preferred = service.reader_branches(who)
         now = datetime.now(hours.BERLIN)
         rows = []
         for name, place, d in _places(request).all_by_distance():
@@ -1564,7 +1584,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         request: Request, user: User, service: Service, account: str, next: str = "/web/discover"
     ) -> Response:
         """The person picker: remember whose wishlist the ♡ buttons add to."""
-        request.session["who"] = service.resolve(account)
+        request.session["who"] = service.resolve_reader(account)
         return RedirectResponse(_safe_next(next), 303)
 
     @router.post("/wishlist/remove", dependencies=[CSRF])
@@ -1578,6 +1598,114 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         await service.wishlist_remove(item_id, account)
         return RedirectResponse("/web/wishlist", 303)
+
+    # ------------------------------------------- reading + readers (docs/READERS.md)
+
+    @router.get("/reading", response_class=HTMLResponse)
+    @friendly
+    async def reading(request: Request, user: User, service: Service, reader: str = "") -> Response:
+        """Returned loans waiting for "who read it?", and what each reader read."""
+        shown = service.resolve_reader(reader) if reader else _who(request, service)
+        pending = await service.store.returned_pending()
+        for row in pending:
+            readers = service.card_readers(row["account"])
+            row["readers"] = readers or [_who(request, service)]
+        return render(
+            request,
+            "reading.html",
+            pending=pending,
+            shown=shown,
+            marks=await service.store.read_marks(shown),
+        )
+
+    @router.post("/returned", dependencies=[CSRF])
+    @friendly
+    async def returned_review(
+        request: Request,
+        user: User,
+        service: Service,
+        card: Annotated[str, Form()],
+        key: Annotated[str, Form()],
+        reader: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/reading",
+    ) -> Response:
+        """A returned loan: who read it (marks it as read for them), or nobody."""
+        row = await service.store.history_row(card, key)
+        if row is None:
+            raise ValueError(_("No such book found."))
+        if reader:
+            name = service.resolve_reader(reader)
+            await _mark_read(
+                service,
+                name,
+                _me(request),
+                item_id=row.get("item_id") or "",
+                isbn=row.get("isbn") or "",
+                title=row["title"],
+                author=row.get("author") or "",
+            )
+            await service.store.history_review(card, key, "read")
+            flash(
+                request,
+                _(
+                    "'{title}' marked as read for {person}.",
+                    title=row["title"],
+                    person=service.display_name(name),
+                ),
+                "ok",
+            )
+        else:
+            await service.store.history_review(card, key, "skip")
+        return RedirectResponse(_safe_next(next), 303)
+
+    @router.post("/returned/skip-all", dependencies=[CSRF])
+    @friendly
+    async def returned_skip_all(request: Request, user: User, service: Service) -> Response:
+        for row in await service.store.returned_pending(limit=1000):
+            await service.store.history_review(row["account"], row["key"], "skip")
+        return RedirectResponse("/web/reading", 303)
+
+    @router.get("/readers", response_class=HTMLResponse)
+    @friendly
+    async def readers_page(request: Request, user: User, service: Service) -> Response:
+        """The household: readers, the cards they borrow with, linked logins."""
+        return render(
+            request,
+            "readers.html",
+            readers=service.readers,
+            cards=[(n, service.display_name(n)) for n in service.account_names],
+            my_reader=service.reader_for_sub(user.get("sub")),
+        )
+
+    @router.post("/readers", dependencies=[CSRF])
+    @friendly
+    async def readers_change(
+        request: Request,
+        user: User,
+        service: Service,
+        do: Annotated[str, Form()],
+        reader: Annotated[str, Form()] = "",
+        name: Annotated[str, Form()] = "",
+        cards: Annotated[list[str], Form()] = [],  # noqa: B006 - FastAPI default
+    ) -> Response:
+        """add / save (name + cards) / me (link my login) / unlink / delete."""
+        if do == "add":
+            if not name.strip():
+                raise ValueError(_("Give a name."))
+            await service.reader_create(name, cards)
+            flash(request, _("{person} added.", person=name.strip()), "ok")
+        elif do == "save":
+            await service.reader_update(reader, name, cards)
+        elif do == "me":
+            if user.get("anonymous") or not user.get("sub"):
+                raise ValueError(_("Log in to link a reader to your login."))
+            await service.reader_link(reader, str(user["sub"]), str(user.get("name") or ""))
+            request.session.pop("who", None)  # the picker follows the login again
+        elif do == "unlink":
+            await service.reader_link(reader, None)
+        elif do == "delete":
+            await service.reader_delete(reader)
+        return RedirectResponse("/web/readers", 303)
 
     @router.get("/status", response_class=HTMLResponse)
     @friendly

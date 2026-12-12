@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -83,6 +85,17 @@ class UnknownAccount(ValueError):
     """An account name that is not configured (VOEBB_ACCOUNTS)."""
 
 
+@dataclass(frozen=True)
+class Reader:
+    """Someone whose reading and wishes are tracked (docs/READERS.md)."""
+
+    id: str
+    name: str
+    cards: tuple[str, ...] = ()
+    sub: str | None = None  # linked Pocket ID login
+    login_name: str = ""
+
+
 @dataclass
 class VoebbService:
     """``client`` serves the catalogue (no login needed); ``clients`` holds one client per
@@ -96,6 +109,7 @@ class VoebbService:
     clients: dict[str, VoebbClient] = field(default_factory=dict)
     _flights: dict[str, asyncio.Lock] = field(default_factory=dict)
     _alerted: set[str] = field(default_factory=set)
+    _readers: dict[str, Reader] | None = None  # load_readers(); until then: one per card
 
     # ================================================================ accounts
 
@@ -113,8 +127,115 @@ class VoebbService:
         return name
 
     def display_name(self, account: str) -> str:
+        """A card's or a reader's display name."""
         cfg = self.settings.account_configs.get(account)
-        return cfg.display_name if cfg else account
+        if cfg:
+            return cfg.display_name
+        reader = self.readers_by_id.get(account)
+        return reader.name if reader else account
+
+    # ================================================================= readers
+
+    @property
+    def readers_by_id(self) -> dict[str, Reader]:
+        if self._readers is None:  # not loaded (tests, CLI): one reader per card
+            configs = self.settings.account_configs
+            return {
+                n: Reader(n, configs[n].display_name if n in configs else n, (n,))
+                for n in self.account_names
+            }
+        return self._readers
+
+    @property
+    def readers(self) -> list[Reader]:
+        return list(self.readers_by_id.values())
+
+    async def load_readers(self) -> None:
+        """Seed one reader per card (id = card name; existing per-card wishes and read marks
+        stay theirs) and load everyone. Call after store.open() and after every change."""
+        for name in self.account_names:
+            await self.store.reader_put(name, self.display_name(name), cards=[name], only_new=True)
+        self._readers = {
+            r["id"]: Reader(r["id"], r["name"], tuple(r["cards"]), r["sub"], r["login_name"])
+            for r in await self.store.readers()
+        }
+
+    def resolve_reader(self, reader: str = "") -> str:
+        """'' -> the default reader (the default card's); else an id or a name."""
+        want = (reader or "").strip().casefold()
+        readers = self.readers_by_id
+        if not want:
+            default = self.settings.default_account
+            return default if default in readers else next(iter(readers), default)
+        if want in readers:
+            return want
+        for r in readers.values():
+            if r.name.casefold() == want:
+                return r.id
+        raise UnknownAccount(f"unknown reader {reader!r}; known: {', '.join(readers) or 'none'}")
+
+    def reader_for_sub(self, sub: str | None) -> str:
+        """The reader linked to a login, or ''."""
+        if not sub:
+            return ""
+        return next((r.id for r in self.readers if r.sub == sub), "")
+
+    def reader_card(self, reader: str) -> str:
+        """The card a reader borrows with (alerts, branches); the default card if none."""
+        found = self.readers_by_id.get(reader)
+        cards = [c for c in (found.cards if found else ()) if c in self.account_names]
+        return cards[0] if cards else self.settings.default_account
+
+    def reader_branches(self, reader: str) -> list[str]:
+        return self.settings.branches_for(self.reader_card(reader))
+
+    def card_readers(self, card: str) -> list[str]:
+        """Readers who borrow with this card."""
+        return [r.id for r in self.readers if card in r.cards]
+
+    async def reader_login(self, sub: str, name: str, login_name: str = "") -> str:
+        """The reader of a login: already linked, else an unlinked reader with the same name,
+        else a new one. Returns the reader id."""
+        if found := self.reader_for_sub(sub):
+            return found
+        for r in self.readers:
+            if not r.sub and name and r.name.casefold() == name.casefold():
+                await self.store.reader_link(r.id, sub, login_name)
+                await self.load_readers()
+                return r.id
+        reader_id = await self.reader_create(name or login_name or "Reader")
+        await self.store.reader_link(reader_id, sub, login_name)
+        await self.load_readers()
+        return reader_id
+
+    async def reader_create(self, name: str, cards: list[str] | None = None) -> str:
+        base = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", name.casefold()))
+        base = base.encode("ascii", "ignore").decode().strip("-") or "reader"
+        taken = set(self.readers_by_id) | set(self.account_names)
+        reader_id, n = base, 2
+        while reader_id in taken:
+            reader_id, n = f"{base}-{n}", n + 1
+        cards = [c for c in cards or [] if c in self.account_names]
+        await self.store.reader_put(reader_id, name.strip()[:60], cards=cards)
+        await self.load_readers()
+        return reader_id
+
+    async def reader_update(self, reader: str, name: str, cards: list[str]) -> None:
+        reader = self.resolve_reader(reader)
+        cards = [c for c in cards if c in self.account_names]
+        await self.store.reader_put(reader, name.strip()[:60] or reader, cards=cards)
+        await self.load_readers()
+
+    async def reader_link(self, reader: str, sub: str | None, login_name: str = "") -> None:
+        await self.store.reader_link(self.resolve_reader(reader), sub, login_name)
+        await self.load_readers()
+
+    async def reader_delete(self, reader: str) -> None:
+        reader = self.resolve_reader(reader)
+        if reader in self.account_names:
+            raise ValueError("a card's own reader stays (rename it instead)")
+        await self.store.reader_delete(reader)
+        await self.load_readers()
 
     def client_for(self, account: str) -> VoebbClient:
         """The logged-in client of a configured card (AuthError when there is none)."""
@@ -464,7 +585,7 @@ class VoebbService:
         """One person's wishlist; ``account="all"`` = everyone's."""
         if account.strip().casefold() == "all":
             return await self.store.wishlist_all(None)
-        return await self.store.wishlist_all(self.resolve(account))
+        return await self.store.wishlist_all(self.resolve_reader(account))
 
     async def wishlist_add(
         self,
@@ -477,7 +598,7 @@ class VoebbService:
         branches: list[str] | None = None,
     ) -> WishlistEntry:
         return await self.store.wishlist_add(
-            self.resolve(account),
+            self.resolve_reader(account),
             item_id.strip(),
             title=title,
             author=author,
@@ -501,11 +622,16 @@ class VoebbService:
             raise ValueError("Give an ISBN or a title.")
         key = pending_key(isbn=isbn, title=title, author=author)
         return await self.store.wishlist_add(
-            self.resolve(account), key, title=title, author=author, note=note, branches=branches
+            self.resolve_reader(account),
+            key,
+            title=title,
+            author=author,
+            note=note,
+            branches=branches,
         )
 
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
-        return await self.store.wishlist_remove(self.resolve(account), item_id.strip())
+        return await self.store.wishlist_remove(self.resolve_reader(account), item_id.strip())
 
     async def wishlist_check(self, entry: WishlistEntry) -> WishlistEntry | None:
         """Check one wishlist item live (or from a fresh cache) and alert on
@@ -547,7 +673,7 @@ class VoebbService:
 
     def title_suffix(self, account: str) -> str:
         """' for Anna' in notification titles - only when several people share the gateway."""
-        if len(self.settings.account_configs) > 1:
+        if len(self.readers_by_id) > 1:
             return f" for {self.display_name(account)}"
         return ""
 

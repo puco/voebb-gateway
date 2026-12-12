@@ -153,6 +153,19 @@ def _discovered(d: Discovered) -> dict:
     }
 
 
+def _login_sub() -> str:
+    """Pocket ID subject of the signed-in connector (MCP OAuth), or "" (static token)."""
+    try:
+        from fastmcp.server.dependencies import get_access_token
+
+        token = get_access_token()
+    except Exception:
+        return ""
+    claims = (token.claims if token else None) or {}
+    upstream = claims.get("upstream_claims") or {}
+    return str(upstream.get("sub") or claims.get("sub") or "")
+
+
 def build_mcp(
     service: VoebbService,
     discovery: DiscoveryService | None = None,
@@ -172,6 +185,23 @@ def build_mcp(
             description=f"Whose card: {', '.join(names)}, or 'all' for everyone. Empty = {default}."
         ),
     ]
+
+    # Readers (docs/READERS.md) can be added at runtime, so they are plain strings.
+    Reader = Annotated[
+        str,
+        Field(
+            description="Whose (a reader id or name from list_accounts -> readers). Empty = "
+            "you when the connector is signed in, else the default reader."
+        ),
+    ]
+
+    def reader_of(value: str) -> str:
+        """A reader id: the given one, the signed-in user's, or the default ('all' stays)."""
+        if value.strip().casefold() == "all":
+            return "all"
+        if value.strip():
+            return service.resolve_reader(value)
+        return service.reader_for_sub(_login_sub()) or service.resolve_reader("")
 
     def _account_view(fetched) -> dict:
         account = fetched.data
@@ -220,9 +250,19 @@ def build_mcp(
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     async def list_accounts() -> dict:
-        """The library cards (people) this gateway knows, with display names and what the
-        cache knows about each (loan count, next due date, card validity). No live request."""
-        return {"accounts": _dump(await service.accounts_info())}
+        """The library cards this gateway knows, with display names and what the cache
+        knows about each (loan count, next due date, card validity), and the readers: the
+        people whose wishes and reading are tracked (`reader` in the wishlist, reading and
+        author tools), with the cards they borrow with and `you` for the signed-in user.
+        No live request."""
+        me = service.reader_for_sub(_login_sub())
+        return {
+            "accounts": _dump(await service.accounts_info()),
+            "readers": [
+                {"id": r.id, "name": r.name, "cards": list(r.cards), "you": r.id == me}
+                for r in service.readers
+            ],
+        }
 
     @mcp.tool(annotations=READ)
     @_friendly
@@ -284,11 +324,11 @@ def build_mcp(
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
-    async def wishlist_list(account: AccountOrAll = "") -> dict:
+    async def wishlist_list(reader: Reader = "") -> dict:
         """Titles a person wants to be alerted about when they become available, with the
-        last known availability per entry (account="all": everyone's, each entry names its
-        account). Checked in the background; no live request."""
-        return {"wishlist": _dump(await service.wishlist(account))}
+        last known availability per entry (reader="all": everyone's, each entry names its
+        reader in `account`). Checked in the background; no live request."""
+        return {"wishlist": _dump(await service.wishlist(reader_of(reader)))}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
@@ -308,12 +348,15 @@ def build_mcp(
                 description="Only alert for these branches (substring match, e.g. 'Pankow'). Omit = any."
             ),
         ] = None,
-        account: Account = "",
+        reader: Reader = "",
     ) -> dict:
         """Watch a title for a person; the gateway checks it in the background during
         opening hours and notifies them (Home Assistant / push) when a copy is available.
         Without item_id (book not in VÖBB yet, or not looked up) give isbn and/or title: the
         VÖBB record is found in the background."""
+        account = reader_of(reader)
+        if branches is None:  # alert for the reader's own libraries, like the web app
+            branches = service.reader_branches(account)
         if not item_id:
             if not (isbn or title):
                 raise ValueError("give an item_id, or an isbn / title")
@@ -328,9 +371,9 @@ def build_mcp(
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def wishlist_remove(item_id: str, account: Account = "") -> dict:
+    async def wishlist_remove(item_id: str, reader: Reader = "") -> dict:
         """Stop watching a title."""
-        return {"removed": await service.wishlist_remove(item_id, account)}
+        return {"removed": await service.wishlist_remove(item_id, reader_of(reader))}
 
     # ---------------------------------------------------------- pickup & orders
 
@@ -389,18 +432,23 @@ def build_mcp(
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
     async def reading_history(
-        limit: Annotated[int, Field(ge=1, le=300)] = 50, account: Account = ""
+        limit: Annotated[int, Field(ge=1, le=300)] = 50, reader: Reader = ""
     ) -> dict:
-        """Everything the gateway has seen a person borrow (recorded since the gateway runs),
-        newest first, plus books they marked as read (read anywhere). Use it to ground
-        recommendations in their taste and to avoid suggesting what they already read."""
-        name = service.resolve(account)
+        """What a person read: books marked as read (read anywhere, or confirmed after a
+        loan was returned) plus everything borrowed on their cards (recorded since the
+        gateway runs; a shared card's loans may be someone else's). Newest first. Use it to
+        ground recommendations in their taste and to avoid suggesting what they read."""
+        name = reader_of(reader)
+        cards = service.readers_by_id[name].cards
         return {
-            "history": await service.reading_history(limit, name),
+            "reader": name,
             "marked_read": [
                 {k: m[k] for k in ("title", "author", "isbn", "item_id", "marked_at")}
                 for m in (await service.store.read_marks(name))[:limit]
             ],
+            "borrowed_on_their_cards": {
+                card: await service.reading_history(limit, card) for card in cards
+            },
         }
 
     @mcp.tool(annotations=LOCAL_WRITE)
@@ -411,24 +459,25 @@ def build_mcp(
         isbn: str = "",
         item_id: Annotated[str, Field(description="VÖBB catalogue id, if known")] = "",
         undo: bool = False,
-        account: Account = "",
+        reader: Reader = "",
     ) -> dict:
         """Mark a book as read by a person (read anywhere, not only borrowed), or undo it.
         The web app then shows "<person> read it" wherever the book turns up. No VÖBB
         request. Give an ISBN when known; title + author also match other editions."""
         if not (title or isbn or item_id):
             raise ValueError("give a title, isbn or item_id")
-        name = service.resolve(account)
+        name = reader_of(reader)
         book = {"title": title[:300], "author": author[:200], "isbn": isbn, "item_id": item_id}
         key = mark_key(**book)
         if undo:
-            return {"account": name, "unmarked": await service.store.read_unmark(name, key)}
-        return {"account": name, "marked": await service.store.read_mark(name, key, **book)}
+            return {"reader": name, "unmarked": await service.store.read_unmark(name, key)}
+        marked = await service.store.read_mark(name, key, marked_by="Claude", **book)
+        return {"reader": name, "marked": marked}
 
     # ---------------------------------------------------------------- discovery
 
     if discovery is not None:
-        _register_discovery(mcp, discovery, Account)
+        _register_discovery(mcp, discovery, Reader, reader_of)
 
     # -------------------------------------------------------------------- games
 
@@ -514,7 +563,9 @@ def _register_games(mcp: FastMCP, games: GamesService) -> None:
         return await games.refresh(branch)
 
 
-def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any) -> None:
+def _register_discovery(
+    mcp: FastMCP, discovery: DiscoveryService, Reader: Any, reader_of: Callable[[str], str]
+) -> None:
     @mcp.tool(annotations=READ)
     @_friendly
     async def book_info(isbn: str = "", title: str = "", author: str = "") -> dict:
@@ -582,7 +633,7 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
             ),
         ] = None,
         author: str = "",
-        account: Account = "",
+        reader: Reader = "",
         branches: Annotated[
             list[str] | None,
             Field(description="Branches that count as 'yours'. Omit = the person's favourites"),
@@ -597,7 +648,7 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
             series=series,
             author=author,
             volumes=volumes,
-            account=account,
+            account=reader_of(reader),
             branches=branches,
             max_checks=max_checks,
         )
@@ -636,19 +687,19 @@ def _register_discovery(mcp: FastMCP, discovery: DiscoveryService, Account: Any)
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def follow_author(name: str, account: Account = "") -> dict:
+    async def follow_author(name: str, reader: Reader = "") -> dict:
         """Get a weekly alert when a new book by this author appears (and whether VÖBB has it)."""
-        await discovery.follow(name, account)
-        return {"following": [a["name"] for a in await discovery.followed(account)]}
+        await discovery.follow(name, reader_of(reader))
+        return {"following": [a["name"] for a in await discovery.followed(reader_of(reader))]}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly
-    async def unfollow_author(name: str, account: Account = "") -> dict:
+    async def unfollow_author(name: str, reader: Reader = "") -> dict:
         """Stop new-release alerts for an author."""
-        return {"removed": await discovery.unfollow(name, account)}
+        return {"removed": await discovery.unfollow(name, reader_of(reader))}
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     @_friendly
-    async def list_followed_authors(account: Account = "") -> dict:
+    async def list_followed_authors(reader: Reader = "") -> dict:
         """Authors with new-release alerts and when they were last checked."""
-        return {"authors": await discovery.followed(account)}
+        return {"authors": await discovery.followed(reader_of(reader))}

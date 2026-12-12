@@ -16,6 +16,7 @@
 
 {% set troubled = people|selectattr('error')|list + people|selectattr('card_expired')|list %}
 {% if troubled %}<p class="flash warn">{% for p in troubled %}{{ p.display_name }}: {{ _("could not be loaded") if p.error else _("library card expired") }}{{ ' · ' if not loop.last }}{% endfor %} – <a href="/web/cards">{{ _("Cards") }}</a></p>{% endif %}
+{% if returned %}<p class="flash"><a href="/web/reading">📖 {{ ngettext("{n} returned book: who read it?", "{n} returned books: who read them?", returned) }} →</a></p>{% endif %}
 {% if not people %}<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>{% endif %}
 
 {# ---- all loans together ---- #}

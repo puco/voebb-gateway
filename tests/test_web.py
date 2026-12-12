@@ -264,6 +264,7 @@ def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
     login(web)
     r = web.get("/web/search", params={"q": "kafka"})
     assert 'name="item_id" value="AK03318824"' in r.text and "♡" in r.text
+    web.get("/web/who", params={"account": "martin", "next": "/web/search?q=kafka"})
     token = csrf(web, "/web/search?q=kafka")
     r = web.post(
         "/web/wishlist",
@@ -561,7 +562,7 @@ def test_wishlist_person_is_picked_once_at_the_top(web):
     login(web)
     page = web.get("/web/discover", params={"author": "Kafka"}).text
     assert page.count('action="/web/who"') == 1  # one picker, not one per result
-    assert 'name="account" value="martin"' in page  # default card
+    assert 'name="account" value="mama"' in page  # the login's own reader (created at login)
     r = web.get("/web/who", params={"account": "anna", "next": "/web/discover?author=Kafka"})
     assert r.headers["location"] == "/web/discover?author=Kafka"
     page = web.get("/web/discover", params={"author": "Kafka"}).text

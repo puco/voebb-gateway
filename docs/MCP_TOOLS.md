@@ -14,13 +14,16 @@ Server instructions (sent on `initialize`) tell the
 model about caching, the refresh rule and dry-run-first renewals - see `INSTRUCTIONS` in
 `src/gateway/mcp_server.py`.
 
-Several cards: every account-scoped tool takes `account` (an enum of the configured names,
-empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also accept
-`account="all"` (results grouped by person). Catalogue tools are shared.
+Several cards: every card-scoped tool takes `account` (an enum of the configured names,
+empty = the default card). `get_account` and `renew_loans` also accept `account="all"`
+(results grouped by person). Wishes, reading and followed authors belong to **readers**
+(docs/READERS.md): those tools take `reader` (id or name; empty = the signed-in user with
+OAuth, else the default reader; `wishlist_list(reader="all")` for everyone). Catalogue tools
+are shared.
 
 | Tool | Annotations | Live cost | Notes |
 |---|---|---|---|
-| `list_accounts()` | read-only, local | 0 | names, display names, cached loan count / next due |
+| `list_accounts()` | read-only, local | 0 | cards (names, cached loan count / next due) and readers (cards, `you`) |
 | `search_catalog(query, formats?, limit=10, refresh=false)` | read-only | 2–5 on cache miss | formats: `book`, `e_book`, `e_audio`, `cd`, `dvd`, `blu_ray`, `console_game`, … |
 | `get_item(item_id, refresh=false)` | read-only | 2 on miss | per-branch copies |
 | `get_account(account?, refresh=false)` | read-only | 4–9 on miss (per card) | loans with `days_left`, `renewal_blocked`, summary |
@@ -32,12 +35,12 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 | `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |
 | `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
 | `list_reservations()` | read-only | 4–9 on miss | parser stubbed until M4 |
-| `reading_history(limit)` | read-only, local | 0 | loans seen by the poller + books marked as read |
-| `mark_read(title, author, isbn, item_id, undo)` | write, local | 0 | "Laura read Momo": shown as a notice in the web app |
+| `reading_history(limit, reader?)` | read-only, local | 0 | the reader's read marks + loans seen on their cards |
+| `mark_read(title, author, isbn, item_id, undo, reader?)` | write, local | 0 | "Laura read Momo": shown as a notice in the web app |
 | `book_info(isbn \| title, author)` | read-only | 0 VÖBB | DNB / Open Library metadata, cached 30 d |
 | `find_in_voebb(isbn \| title, author)` | read-only | 2–3 on miss | all editions, one VÖBB search |
 | `discover_books(query \| author \| subject \| similar_to_isbn, language)` | read-only | ≤ 3×3 | VÖBB check for the top 3 only; `language` = ISO 639-2 (`ger`, `eng`, `slo`, …) |
-| `series_overview(series?, volumes?, author?, account?, branches?, max_checks=12)` | read-only | ~5 per checked volume (cached) | each volume: `on_loan` / `at_your_libraries` / `elsewhere` / `all_lent` / `not_in_voebb`; loans cost 0; pass `volumes` (number + title) when known |
+| `series_overview(series?, volumes?, author?, reader?, branches?, max_checks=12)` | read-only | ~5 per checked volume (cached) | each volume: `on_loan` / `at_your_libraries` / `elsewhere` / `all_lent` / `not_in_voebb`; loans cost 0; pass `volumes` (number + title) when known |
 | `new_releases(author, years_back)` | read-only | 0 VÖBB | recent titles from national library data |
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 | `list_games(platform?, available_only=true, branch?, limit=60)` | read-only, local | 0 | games index of the household's branches (docs/GAMES.md); `platform`: `switch` (default setting), `switch2`, `all`, …; `as_of` = oldest branch scan |
@@ -52,8 +55,8 @@ empty = the default card). `get_account`, `renew_loans` and `wishlist_list` also
 - "Something like Unterleuten I can pick up today?" → `reading_history` + Claude's taste →
   `discover_books(similar_to_isbn=…)` / `find_in_voebb` → `plan_pickup`.
 - *(photo of 6 books)* "Which of the rest of this series are at KiJuBi? Put them on Laura's list."
-  → Claude reads the photo, lists the volumes it knows → `series_overview(volumes=[…], account="laura")`
-  → `wishlist_add(item_id, account="laura")` for the missing ones (`branches` default to
+  → Claude reads the photo, lists the volumes it knows → `series_overview(volumes=[…], reader="laura")`
+  → `wishlist_add(item_id, reader="laura")` for the missing ones (`branches` default to
   none in MCP - pass the person's libraries to alert only there).
 - "Which Switch games can we borrow at Wasserturm right now?" → `list_games(branch="Wasserturm")`
   → "keep an eye on Mario Kart" → `wishlist_add(item_id)`.

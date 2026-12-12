@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Household") }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>{{ _("Household") }}</h2>
+  <p class="muted">{{ _("Readers are the people whose wishes and reading are tracked. A reader can borrow with one or more cards (the first one sets their libraries and alerts), and can be linked to a login - then the pages start with that person. Everyone can act for everyone.") }}</p>
+  <div class="table-wrap"><table class="cards readers">
+    <tr><th>{{ _("Name") }}</th><th>{{ _("Cards") }}</th><th>{{ _("Login") }}</th><th></th></tr>
+    {% for r in readers %}
+    <tr>
+      <td class="main"><input form="r-{{ r.id }}" name="name" value="{{ r.name }}" aria-label="{{ _('Name') }}" required maxlength="60">
+        {% if r.id == my_reader %}<span class="who-tag">{{ _("you") }}</span>{% endif %}</td>
+      <td data-label="{{ _('Cards') }}">{% for n, d in cards %}<label class="check"><input form="r-{{ r.id }}" type="checkbox" name="cards" value="{{ n }}" {{ 'checked' if n in r.cards }}> {{ d }}</label>{% endfor %}</td>
+      <td class="muted" data-label="{{ _('Login') }}">{{ r.login_name or ('✓' if r.sub else '–') }}</td>
+      <td class="action"><form id="r-{{ r.id }}" class="row inline" method="post" action="/web/readers">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reader" value="{{ r.id }}">
+        <button name="do" value="save">{{ _("Save") }}</button>
+        {% if not user.anonymous and r.id != my_reader %}<button name="do" value="me" title="{{ _('Link this reader to your login') }}">{{ _("This is me") }}</button>{% endif %}
+        {% if r.sub %}<button name="do" value="unlink">{{ _("Unlink login") }}</button>{% endif %}
+        {% if r.id not in cards|map(attribute=0)|list %}<button name="do" value="delete" title="{{ _('Removes their wishlist and read marks too') }}">{{ _("Delete") }}</button>{% endif %}
+      </form></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</section>
+<section class="card">
+  <h2>{{ _("Add a reader") }}</h2>
+  <form class="row" method="post" action="/web/readers">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add">
+    <input name="name" placeholder="{{ _('Name') }}" required maxlength="60">
+    {% for n, d in cards %}<label class="check"><input type="checkbox" name="cards" value="{{ n }}"> {{ d }}</label>{% endfor %}
+    <button class="primary">{{ _("Add") }}</button>
+  </form>
+</section>
+{% endblock %}

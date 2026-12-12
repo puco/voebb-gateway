@@ -22,6 +22,7 @@ Start with the [project README](../README.md) for what the gateway does. Working
 | [MCP_TOOLS.md](MCP_TOOLS.md) | MCP tool catalogue for Claude, costs per tool, rules for new tools |
 | [HOME_ASSISTANT.md](HOME_ASSISTANT.md) | RESTful sensors and `rest_command` (ready-made package), gateway → HA alerts, barcode scan, Assist via the MCP Client integration |
 | [MULTI_ACCOUNT.md](MULTI_ACCOUNT.md) | several family cards: settings, per-card overrides, storage, as built |
+| [READERS.md](READERS.md) | readers vs cards vs logins: wishes and reading per person, Household and Reading pages |
 
 **How it works**
 

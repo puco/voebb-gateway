@@ -313,7 +313,7 @@ class DiscoveryService:
         photo of the books plus the assistant's own knowledge. Without it the volumes come
         from DNB / Open Library by series name (best effort: spin-offs and special editions
         are filtered, numbering can have gaps)."""
-        name = self.voebb.resolve(account)
+        name = self.voebb.reader_card(self.voebb.resolve_reader(account))  # its card's branches
         preferred = branches if branches is not None else self.settings.branches_for(name)
         cap = self.settings.series_voebb_checks if max_checks is None else max_checks
         if volumes:
@@ -414,13 +414,15 @@ class DiscoveryService:
     # ---------------------------------------------------------- followed authors
 
     async def follow(self, name: str, account: str = "") -> None:
-        await self.store.author_follow(self.voebb.resolve(account), " ".join(name.split()))
+        await self.store.author_follow(self.voebb.resolve_reader(account), " ".join(name.split()))
 
     async def unfollow(self, name: str, account: str = "") -> bool:
-        return await self.store.author_unfollow(self.voebb.resolve(account), " ".join(name.split()))
+        return await self.store.author_unfollow(
+            self.voebb.resolve_reader(account), " ".join(name.split())
+        )
 
     async def followed(self, account: str = "") -> list[dict[str, Any]]:
-        return await self.store.authors(self.voebb.resolve(account))
+        return await self.store.authors(self.voebb.resolve_reader(account))
 
     async def recent_titles(self, author: str, *, years_back: int = 1) -> list[BookInfo]:
         year_from = datetime.now().year - years_back

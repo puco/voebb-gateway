@@ -172,6 +172,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await service.store.open()
+        await service.load_readers()  # one per card on first start (docs/READERS.md)
         await places.locate_home()
         if cached := await service.cached_branch_directory():  # no request: last read copy
             entries, fetched_at = cached

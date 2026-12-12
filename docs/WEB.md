@@ -188,9 +188,13 @@ sources, both local (`gateway/readlog.py`, no request):
   Loans carry no ISBN or record id; the cover lookup's match (ISBN, exact VÖBB record) is
   copied onto the history row (`Store.history_link`, older rows from the cover cache on first
   use), so returned books are recognised after the cover cache is gone.
-- **Read marks** (`read_marks`): "✓ Read" on a result marks it for the person in the picker
+- **Read marks** (`read_marks`, per reader - docs/READERS.md): "✓ Read" on a result marks it
+  for the reader in the "For" picker
   (pressed = marked, press again to undo); "✓ Mark as read" in the bulk bar marks every ticked
   result. For books read anywhere - own copy, a friend's. MCP: `mark_read`.
+
+Returned loans ask "who read it?" (Loans page prompt, Reading page) - the answer becomes a
+read mark. Readers, the Household page and the Reading page: docs/READERS.md.
 
 Matching: VÖBB record id, then ISBN, then normalised title + author surname - the last one
 also finds other editions and says "other edition?" for loans. One notice per person, the
