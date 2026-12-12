@@ -36,7 +36,8 @@ Three different things, deliberately not tied 1:1:
 ## Reading
 
 - **Read marks:** ✓ Read on Search / Discover / book page, "Mark as read" for ticked results,
-  `mark_read` in MCP. Stored per reader with who marked it (`marked_by`: login name, or
+  `mark_read` in MCP. On Loans (list and cards) and Trip cards the ✓ is for the loan's card's
+  reader when the card has exactly one, else for the "For" person. Stored per reader with who marked it (`marked_by`: login name, or
   "Claude").
 - **Returned loans:** when a loan leaves a card, the history row gets `review = pending`. The
   Loans page shows "N returned books: who read them?"; the Reading page lists them with a

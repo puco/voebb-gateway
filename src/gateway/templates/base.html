@@ -155,6 +155,7 @@
   .trip-choice:hover { border-color:var(--accent); text-decoration:none; box-shadow:var(--shadow-up); }
   .trip-head h2 { font-size:1.35rem; }
   .loan-actions { margin-top:.6rem; } .loan-actions form, .loan-actions button { width:100%; }
+  .loan-actions { display:flex; flex-direction:column; gap:.35rem; }
   button.bag.in { background:var(--ok); border-color:var(--ok); color:#fff; }
   /* shelf mark, styled like the label on a book spine */
   .shelf { display:inline-block; align-self:flex-start; font:600 .78rem/1.3 ui-monospace, "SF Mono", Menlo, monospace;
@@ -455,6 +456,31 @@
 </script>
 {% endif %}
 <dialog id="lightbox" aria-label="{{ _('Cover') }}"><img alt=""></dialog>
+<script>
+// Buttons that post and come back to the same page (♡ Wishlist, ✓ Read, bag, bulk bar...)
+// reload it: keep the scroll position instead of jumping to the top.
+(() => {
+  const KEY = "scroll-back", here = location.pathname + location.search;
+  document.addEventListener("submit", (e) => {
+    if ((e.target.method || "").toLowerCase() !== "post") return;
+    sessionStorage.setItem(KEY, JSON.stringify({ url: here, y: scrollY, t: Date.now() }));
+  });
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    sessionStorage.removeItem(KEY);
+    if (saved && saved.url === here && Date.now() - saved.t < 15000) {
+      history.scrollRestoration = "manual";
+      const go = () => scrollTo(0, saved.y);
+      // the search box's autofocus would scroll back up: drop it, undo any focus scroll
+      document.querySelectorAll("[autofocus]").forEach((el) => el.removeAttribute("autofocus"));
+      const undoFocus = (ev) => { ev.target.blur?.(); go(); };
+      addEventListener("focusin", undoFocus, { once: true });
+      setTimeout(() => removeEventListener("focusin", undoFocus), 1000);  // not the user's taps
+      go(); addEventListener("load", () => { go(); setTimeout(go, 50); }, { once: true });
+    }
+  } catch (_) {}
+})();
+</script>
 <script>
 // Covers open in a lightbox instead of a new tab (links still work without JS).
 (() => {

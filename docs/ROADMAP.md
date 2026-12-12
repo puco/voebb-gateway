@@ -64,7 +64,7 @@ docs/MULTI_ACCOUNT.md ("As built").
   ✓ Read marks, `mark_read` MCP tool; store schema v5)
 - ✅ Readers apart from cards and logins (docs/READERS.md): wishlists, read marks and followed
   authors per reader, login → own reader, Household page, "who read it?" for returned loans,
-  Reading page, MCP `reader` parameter with OAuth identity (store schema v6)
+  ✓ Read on Loans and Trip, Reading page, MCP `reader` parameter with OAuth identity (store schema v6)
 - ✅ Mobile: bottom tab bar + More sheet, Loans filters in a sheet
 - ✅ Service desk hours: one schedule per branch, staffed hours only where they differ
 - ✅ Hours, service hours, special hours and notices for every branch from VÖBB's directory

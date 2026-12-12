@@ -9,14 +9,16 @@
 {% endfor %}{% endif %}
 {%- endmacro %}
 
-{% macro read_toggle(book, full=false) -%}
-{% if people and readlog %}{% set key = readlog.marked(who, **book) %}
+{% macro read_toggle(book, full=false, reader=none) -%}
+{# reader: whom the ✓ is for (Loans / Trip: the card's reader); default the "For" picker's #}
+{% set rid = reader or who %}
+{% if people and readlog %}{% set key = readlog.marked(rid, **book) %}
 <form class="inline read" method="post" action="/web/read">
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-  <input type="hidden" name="account" value="{{ who }}">
+  <input type="hidden" name="account" value="{{ rid }}">
   {% for k, v in book.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   {% if key %}<input type="hidden" name="undo" value="{{ key }}">
-  <button class="on" aria-pressed="true" title="{{ _('Marked as read - click to undo') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>
-  {% else %}<button title="{{ _('Mark as read') }}" aria-label="{{ _('Mark as read') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>{% endif %}
+  <button class="on" aria-pressed="true" title="{{ _('Marked as read - click to undo') }} · {{ display_name(rid) }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>
+  {% else %}<button title="{{ _('Mark as read') }} · {{ display_name(rid) }}" aria-label="{{ _('Mark as read') }}">✓{% if full %} {{ _("Read") }}{% endif %}</button>{% endif %}
 </form>{% endif %}
 {%- endmacro %}

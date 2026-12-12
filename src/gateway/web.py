@@ -315,6 +315,12 @@ def render(request: Request, template: str, status: int = 200, **context: Any) -
             "user": viewer(request),
             "csrf": _csrf_token(request),
             "people": [(r.id, r.name) for r in service.readers],
+            # Loans / Trip: a card's ✓ Read is for its only reader, else the "For" person
+            "card_reader": lambda card: (
+                readers[0]
+                if len(readers := service.card_readers(card)) == 1
+                else _who(request, service)
+            ),
             # a card's branches (loans), else the reader's (the "For" person)
             "preferred_for": lambda name: (
                 service.settings.branches_for(name)
@@ -710,6 +716,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             request,
             "dashboard.html",
             people=people,
+            readlog=await _readlog(service),
             returned=len(await service.store.returned_pending()),
             covers=covers,
             view=view,
@@ -786,6 +793,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "trip.html",
             branch=branch,
             people=people,
+            readlog=await _readlog(service),
             returns=here,
             other=other,
             bag=bag,

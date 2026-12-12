@@ -5,6 +5,7 @@
 {% from "_hours.html" import day_hours %}
 {% from "_icons.html" import icon, media_icon %}
 {% from "_loan.html" import loan_card with context %}
+{% from "_read.html" import read_toggle with context %}
 {% set many = people|length > 1 %}
 
 {% if not branch %}
@@ -81,6 +82,7 @@
         <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
         <button class="bag">🎒 {{ _("Into the bag") }}</button>
       </form>
+      {{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=true, reader=card_reader(p.name)) }}
     {% endcall %}
     </div>
     {% endfor %}

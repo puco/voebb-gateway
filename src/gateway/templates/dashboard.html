@@ -4,6 +4,8 @@
 {% block content %}
 {% from "_icons.html" import icon, media_icon %}
 {% from "_loan.html" import loan_card with context %}
+{% from "_read.html" import read_toggle with context %}
+{% macro loan_read(p, loan, full=false) %}{{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=full, reader=card_reader(p.name)) }}{% endmacro %}
 {% macro due(loan) -%}
   {%- set d = loan.days_left -%}
   {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
@@ -78,12 +80,12 @@
   {% elif view == 'cards' %}
   <div class="loan-grid">
     {% for p, loan in rows %}
-    {{ loan_card(p, loan, show_person=many and not card) }}
+    {% call loan_card(p, loan, show_person=many and not card) %}{{ loan_read(p, loan, full=true) }}{% endcall %}
     {% endfor %}
   </div>
   {% else %}
   <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th>{% if many and not card %}<th>{{ _("Card") }}</th>{% endif %}<th class="branch">{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th></tr>
+    <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th>{% if many and not card %}<th>{{ _("Card") }}</th>{% endif %}<th class="branch">{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th><th></th></tr>
     {% for p, loan in rows %}
     <tr>
       <td class="due"><span class="due-pill {{ due_class(loan) or 'fine' }}">{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
@@ -97,6 +99,7 @@
       {% if many and not card %}<td data-label="{{ _('Card') }}"><span class="who-tag">{{ p.display_name }}</span></td>{% endif %}
       <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
       <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals or '–' }}</td>
+      <td class="action">{{ loan_read(p, loan) }}</td>
     </tr>
     {% endfor %}
   </table></div>

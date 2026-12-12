@@ -88,3 +88,20 @@ def test_returned_loans_ask_who_read_them(web):  # noqa: F811
     assert first["title"] in web.get("/web/reading", params={"reader": "anna"}).text
     web.post("/web/returned/skip-all", data={"csrf": token})
     assert asyncio.run(store.returned_pending()) == []
+
+
+def test_loans_and_trip_have_read_buttons_for_the_cards_reader(web):  # noqa: F811
+    login(web)
+    page = web.get("/web/", params={"view": "list"}).text
+    assert 'action="/web/read"' in page and 'name="account" value="anna"' in page
+    page = web.get("/web/", params={"view": "cards"}).text
+    assert page.count('action="/web/read"') >= 2
+    token = csrf(web, "/web/")
+    import asyncio
+    import re
+
+    title = re.search(r'action="/web/read">.*?name="title" value="([^"]+)"', page, re.S).group(1)
+    web.post("/web/read", data={"csrf": token, "account": "anna", "title": title, "next": "/web/"})
+    marks = asyncio.run(web.app.state.service.store.read_marks("anna"))
+    assert [m["title"] for m in marks] == [title]
+    assert 'name="undo"' in web.get("/web/").text  # pressed now
