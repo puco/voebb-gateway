@@ -7,6 +7,9 @@ script prints how many requests it used.
     uv run python scripts/trace.py search "Kafka Verwandlung" --out /tmp/trace
     uv run python scripts/trace.py item AK03318824 --out /tmp/trace
     VOEBB_CARD_NUMBER=... VOEBB_PASSWORD=... uv run python scripts/trace.py account --out /tmp/trace
+    # order flow up to (never through) the final confirmation; --click names each next step
+    VOEBB_CARD_NUMBER=... VOEBB_PASSWORD=... uv run python scripts/trace.py order AK03318824 \
+        --click Bestellen/Vormerken --select '$Select=...' --click Weiter --out /tmp/trace
 
 Account pages contain personal data. Anonymise them (see
 tests/fixtures/adis/README.md) before copying anything into the repo.
@@ -17,6 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -51,11 +55,59 @@ def dump(session: AdisSession, out: Path, step: str) -> None:
         print(f"  table id={table.get('id')!r} class={table.get('class')} headers={heads}")
 
 
+# Labels that may place the order. The trace never clicks them: it stops in front of them.
+FINAL = re.compile(r"(?i)bestätig|abschicken|absenden|verbindlich|kostenpflichtig|^ok$|^ja$")
+
+
+def _credentials() -> tuple[str, str]:
+    card, password = os.environ.get("VOEBB_CARD_NUMBER"), os.environ.get("VOEBB_PASSWORD")
+    if not card or not password:
+        raise SystemExit("set VOEBB_CARD_NUMBER and VOEBB_PASSWORD")
+    return card, password
+
+
+async def trace_order(session: AdisSession, args: argparse.Namespace) -> None:
+    """Item page -> the clicks given with --click (login when asked) -> stop. Never clicks a
+    control that looks like the final confirmation (FINAL); without --click it only opens
+    the item page."""
+    if not args.arg:
+        raise SystemExit("order needs an item id")
+    await session.get(item_url(args.arg))
+    dump(session, args.out, "01-item")
+    selects = [s.split("=", 1) for s in args.select]
+    for step, label in enumerate(args.click, start=2):
+        page = session.page
+        assert page is not None
+        if FINAL.search(label):
+            raise SystemExit(f"refusing to click {label!r}: it may place the order")
+        if selects and session.form is not None:
+            for name, value in selects:
+                session.form.fields[name] = value
+            selects = []
+        if button := page.find_submit(label):
+            await session.submit({attr(button, "name"): label}, idempotent=False)
+        elif link := page.find_link(label):
+            await session.submit(page.action_for(link), idempotent=False)
+        else:
+            raise SystemExit(f"no link or button {label!r} on this page")
+        dump(session, args.out, f"{step:02d}-{label[:20].replace(' ', '_').replace('/', '_')}")
+        if session.page is not None and session.page.has_login_form:
+            card, password = _credentials()
+            await session.submit(
+                {"L#AUSW": card, "LPASSW": password, "LLOGIN": "Anmelden"}, idempotent=False
+            )
+            dump(session, args.out, f"{step:02d}b-after-login")
+    page = session.page
+    if page is not None:
+        left = [attr(b, "value") for b in page.soup.select("input[type=submit]")]
+        print("\nstopped here. buttons on this page:", left)
+
+
 async def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("flow", choices=["search", "item", "account", "browse"])
+    parser.add_argument("flow", choices=["search", "item", "account", "browse", "order"])
     parser.add_argument("arg", nargs="?", default="")
     parser.add_argument("--out", type=Path, default=Path("trace"))
     parser.add_argument(
@@ -65,7 +117,13 @@ async def main() -> int:
         "--click",
         action="append",
         default=[],
-        help="browse: link text or button label to click, in order (repeatable)",
+        help="browse/order: link text or button label to click, in order (repeatable)",
+    )
+    parser.add_argument(
+        "--select",
+        action="append",
+        default=[],
+        help="order: NAME=VALUE set on the form before the next --click (repeatable)",
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -96,6 +154,8 @@ async def main() -> int:
                 else:
                     raise SystemExit(f"no link or button {label!r} on this page")
                 dump(session, args.out, f"{step:02d}-{label[:20].replace(' ', '_')}")
+        elif args.flow == "order":
+            await trace_order(session, args)
         elif args.flow == "item":
             if not args.arg:
                 raise SystemExit("item needs an id, e.g. AK03318824 (see search results)")

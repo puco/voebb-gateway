@@ -26,6 +26,7 @@ from .models import (
     HoursBlock,
     ItemDetail,
     Loan,
+    OrderForm,
     SearchResult,
 )
 from .session import attr
@@ -567,3 +568,84 @@ def parse_branch_directory(soup: BeautifulSoup) -> list[BranchInfo]:
     if not branches:
         raise ParseError("branch directory: no entries found")
     return branches
+
+
+# ------------------------------------------------------------------------- orders
+
+ORDER_SCREEN = "Bestellvorgang"
+_ORDER_SUCCESS = re.compile(
+    r"(?i)erfolgreich|wurde(?:n)? (?:\w+ )?(?:bestellt|vorgemerkt|ausgeführt|angenommen|"
+    r"durchgeführt|gespeichert)|ihre (?:bestellung|vormerkung) (?:wurde|ist)"
+)
+
+
+def _labelled(soup: BeautifulSoup, label: str) -> Tag | None:
+    """The form control a <label> with this text points to (for=id)."""
+    for lab in soup.find_all("label"):
+        if _text(lab).casefold() == label.casefold() and (target := attr(lab, "for")):
+            found = soup.find(id=target)
+            return found if isinstance(found, Tag) else None
+    return None
+
+
+def parse_order_form(soup: BeautifulSoup) -> OrderForm:
+    """Parse the 'Bestellvorgang' screen. Label-driven: the controls are found by their
+    <label> text, the button by its value. ParseError when the pickup dropdown or the
+    'Weiter' button is missing (screen changed) - never guess a field name."""
+    pickup = _labelled(soup, "Ausgabeort")
+    if pickup is None or pickup.name != "select" or not attr(pickup, "name"):
+        raise ParseError("order form: no 'Ausgabeort' dropdown")
+    options = tuple(
+        value
+        for option in pickup.find_all("option")
+        if (value := (attr(option, "value") or _text(option)).strip())
+    )
+    if not options:
+        raise ParseError("order form: the 'Ausgabeort' dropdown is empty")
+    button = soup.find("input", attrs={"type": "submit", "value": "Weiter"})
+    if not isinstance(button, Tag) or not attr(button, "name"):
+        raise ParseError("order form: no 'Weiter' button")
+    heading = soup.find(lambda t: t.name in ("h2", "h3") and _text(t).startswith("Titel:"))
+    hint = ""
+    for p in soup.find_all("p"):
+        if "Bereitstellung" in _text(p) or "Expressbestellung" in _text(p):
+            hint = " ".join(_text(q) for q in p.parent.find_all("p")) if p.parent else _text(p)
+            break
+    names = {
+        key: attr(_labelled(soup, label), "name")
+        for key, label in (
+            ("notify", "Benachrichtigung bei Bereitstellung"),
+            ("express", "Expressbestellung"),
+            ("reading_room", "Auch Lesesaalbestellung"),
+        )
+    }
+    return OrderForm(
+        title=_text(heading).removeprefix("Titel:").strip() if heading else "",
+        pickup_field=attr(pickup, "name"),
+        pickup_options=options,
+        next_button=attr(button, "name"),
+        notify_field=names["notify"],
+        express_field=names["express"],
+        reading_room_field=names["reading_room"],
+        hint=" ".join(hint.split()),
+    )
+
+
+def order_outcome(soup: BeautifulSoup) -> tuple[bool, str]:
+    """(looks placed, VÖBB's message) for the page after the order was sent.
+
+    Not yet seen live (ROADMAP M4): success is judged by wording, so callers must also
+    check the account counters (orders / reservations / Bereitstellungen)."""
+    error = ""
+    for el in soup.select(".fehler, .error, [role=alert], .meldung, .message"):
+        if text := _text(el):
+            error = text
+            break
+    main = soup.find("main") or soup.body or soup
+    text = " ".join(_text(main).split()) if isinstance(main, Tag) else ""
+    sentence = next(
+        (s.strip() for s in re.split(r"(?<=[.!])\s+", text) if _ORDER_SUCCESS.search(s)), ""
+    )
+    if error and not sentence:
+        return False, error
+    return bool(sentence), sentence or error

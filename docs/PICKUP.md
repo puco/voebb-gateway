@@ -42,11 +42,28 @@ Guards enforced in `VoebbService.order_item` (not just in prompts):
 6. Never triggered by the poller. From HA only via an explicit user action (e.g. an
    actionable notification button).
 
+## Live flow (captured 2026-12-12, details in ADISWEB.md "Order / reserve")
+
+`VoebbClient.order(item_id, pickup_branch, confirm=False)`: item page → `Bestellen/Vormerken`
+→ password again (OIDC `prompt=login`) → `Bestellvorgang` form: Ausgabeort, notification,
+Expressbestellung, Lesesaal, `Weiter`. The dry run returns `OrderPreview` (title, the matched
+pickup place, every offered place, VÖBB's hint). **VÖBB shows no fee on the form**, so the
+fee stays our planner's estimate: a Magazin copy of the pickup library itself (e.g. ZLB
+Magazin/Außenmagazin → pickup `ZLB: Amerika-Gedenkbibliothek (AGB)`, which also serves the
+KiJuBi in the same building) without "Expressbestellung" needs no transport; a pickup place
+without a copy always costs transport. `confirm=True` never ticks Expressbestellung, sends
+`Weiter` once (never retried) and returns `placed`, VÖBB's message and the account counters
+(`summary`) read right after. Raises `UnknownPickup` (place not offered / ambiguous),
+`OrderRefused` (form came back), `AdisError` (an unknown further step - nothing more clicked).
+
+Still open: the page after `Weiter` and the reservation/order list pages (`reservations()`
+is still `NotSupportedYet`) - capture both with the first real order.
+
 ## To capture from the live site (ROADMAP M4)
 
 `scripts/trace.py` extension, logged in:
-1. Item page → "Bestellen/Vormerken" button → pickup ("Ausgabeort") dropdown → next step.
-   **Stop before the final confirmation.** Save each page (anonymise account parts).
+1. ~~Item page → "Bestellen/Vormerken" button → pickup ("Ausgabeort") dropdown~~ done
+   (`tests/fixtures/adis/order_form.html`); the page after `Weiter` is still missing.
 2. Account overview → "Vormerkungen" / "Bestellungen" list (for `parse_reservations`).
 3. Account overview → "Ausgabeort" (default pickup branch setting).
 4. If there is **no** confirmation step before the order is placed, the dry run can only show

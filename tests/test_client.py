@@ -8,7 +8,17 @@ import httpx
 import pytest
 import respx
 
-from voebb import AuthError, Credentials, Format, NetworkError, UnknownScope, VoebbClient
+from voebb import (
+    AdisError,
+    AuthError,
+    Credentials,
+    Format,
+    NetworkError,
+    OrderRefused,
+    UnknownPickup,
+    UnknownScope,
+    VoebbClient,
+)
 from voebb.session import START_URL
 
 from .conftest import APP_URL, BASE, html
@@ -212,3 +222,118 @@ async def test_branch_directory_clicks_kontakt(throttle):
     branches = await client.branch_directory()
     assert len(branches) > 80 and posts.call_count == 1
     assert throttle.stats().used == 2  # start + click (redirect not mocked)
+
+
+# ------------------------------------------------------------------------- orders
+
+ITEM = "AK03318824"
+AGB = "ZLB: Amerika-Gedenkbibliothek (AGB)"
+
+
+def step_page(heading: str, body: str, buttons: tuple[str, ...] = ()) -> httpx.Response:
+    """A minimal aDIS page for steps not captured live yet (after 'Weiter')."""
+    inputs = "".join(
+        f'<input type="submit" name="$Button${i}" value="{b}">' for i, b in enumerate(buttons)
+    )
+    return httpx.Response(
+        200,
+        html=f"""<html><head><title>Katalog</title></head><body><main>
+        <form name="Form0" method="post" action="/aDISWeb/_testsessiontoken0000000000000000/app">
+        <input type="hidden" name="identity" value="x"><input type="hidden" name="requestCount" value="9">
+        <h1><span class="invisible">Aktuelle Seite: </span>{heading}</h1>{body}{inputs}
+        <input type="submit" name="$Button" value="Suchen">
+        <input type="button" name="SUO1_AUTHFU_1" value="Abmelden">
+        </form></main></body></html>""",
+    )
+
+
+def mock_order_form(app_posts_after: list[httpx.Response]) -> tuple[respx.Route, respx.Route]:
+    """item page -> 'Bestellen/Vormerken' -> OIDC login -> 'Bestellvorgang' (as seen live)."""
+    from voebb.session import item_url
+
+    respx.get(item_url(ITEM)).mock(return_value=page("item.html"))
+    app_posts = respx.post(APP_URL).mock(
+        side_effect=[httpx.Response(302, headers={"Location": AUTHORIZE}), *app_posts_after]
+    )
+    respx.get(AUTHORIZE).mock(return_value=page("login.html"))
+    login = respx.post(LOGINCHECK).mock(
+        return_value=httpx.Response(303, headers={"Location": AFTER_LOGIN})
+    )
+    respx.get(AFTER_LOGIN).mock(return_value=page("order_form.html"))
+    return app_posts, login
+
+
+@respx.mock
+async def test_order_dry_run_stops_on_the_form(client, throttle):
+    app_posts, login = mock_order_form([])
+
+    preview = await client.order(ITEM, "amerika-gedenkbibliothek", confirm=False)
+
+    assert preview.placed is False and preview.title == "Franz Kafka, Die Verwandlung"
+    assert preview.pickup_branch == AGB and AGB in preview.pickup_options
+    assert "Bereitstellung" in preview.message
+    assert app_posts.call_count == 1  # only 'Bestellen/Vormerken' - never 'Weiter'
+    assert ("$Button$1", "Bestellen/Vormerken") in form_of(app_posts.calls[0].request)
+    assert login.call_count == 1
+    # item, click(+redirect to OIDC), login(+redirect) -> form; live 8 (the permalink and the
+    # OIDC callback redirect once more)
+    assert throttle.stats().used == 5
+
+
+@respx.mock
+async def test_order_confirm_sends_weiter_once_without_express(client):
+    app_posts, _ = mock_order_form(
+        [
+            step_page("Bestellung", "<p>Ihre Bestellung wurde erfolgreich ausgeführt.</p>"),
+            page("account_with_loans.html"),  # *SBK: counters
+        ]
+    )
+
+    placed = await client.order(ITEM, AGB, confirm=True)
+
+    assert placed.placed is True and "erfolgreich" in placed.message
+    assert placed.summary is not None and placed.summary.loans == 5
+    sent = form_of(app_posts.calls[1].request)
+    assert (("$Select", AGB) in sent) and (("$Button", "Weiter") in sent)
+    assert ("$Select$0", "Ja") in sent  # notification stays on
+    assert not any(k.startswith("$Checkbox") for k, _ in sent)  # never express
+    assert app_posts.call_count == 3
+
+
+@respx.mock
+async def test_order_post_is_never_retried(client):
+    app_posts, _ = mock_order_form([httpx.Response(503)])
+
+    with pytest.raises(NetworkError):
+        await client.order(ITEM, AGB, confirm=True)
+    assert app_posts.call_count == 2  # the click + ONE 'Weiter'
+
+
+@respx.mock
+async def test_order_unknown_further_step_clicks_nothing_more(client):
+    app_posts, _ = mock_order_form(
+        [step_page("Bestellvorgang", "<p>Bitte bestätigen Sie.</p>", ("Bestellen", "Zurück"))]
+    )
+
+    with pytest.raises(AdisError, match="further order step"):
+        await client.order(ITEM, AGB, confirm=True)
+    assert app_posts.call_count == 2
+
+
+@respx.mock
+async def test_order_form_again_is_a_refusal(client):
+    mock_order_form([page("order_form.html")])
+
+    with pytest.raises(OrderRefused):
+        await client.order(ITEM, AGB, confirm=True)
+
+
+@respx.mock
+async def test_order_unknown_pickup_is_refused_before_weiter(client):
+    app_posts, _ = mock_order_form([httpx.Response(302, headers={"Location": AUTHORIZE})])
+
+    with pytest.raises(UnknownPickup):
+        await client.order(ITEM, "Kinder- und Jugendbibliothek", confirm=True)
+    with pytest.raises(UnknownPickup, match="several"):
+        await client.order(ITEM, "Pankow", confirm=False)
+    assert all(("$Button", "Weiter") not in form_of(call.request) for call in app_posts.calls)

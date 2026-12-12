@@ -62,5 +62,13 @@ class CircuitOpen(TrafficLimited):
     """Too many consecutive failures; live requests are paused for a while."""
 
 
+class UnknownPickup(VoebbError):
+    """The pickup place is not in the order form's 'Ausgabeort' dropdown."""
+
+
+class OrderRefused(VoebbError):
+    """VÖBB did not accept an order (the form came back with a message). Nothing was placed."""
+
+
 class NotSupportedYet(VoebbError):
     """A flow whose aDIS pages have not been captured/implemented yet (see ROADMAP)."""

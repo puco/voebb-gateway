@@ -261,3 +261,36 @@ def test_branch_directory():
     assert special.starts == date(2026, 12, 21) and special.days[3] == "(geschlossen)"
     assert back.starts == date(2026, 12, 28) and "regulären" in back.heading
     assert "24-Stunden-Rückgabe" in neruda.features
+
+
+class TestOrderForm:
+    """'Bestellvorgang' (captured 2026-12-12 with scripts/trace.py order, anonymised)."""
+
+    def test_reads_the_form_by_its_labels(self):
+        from voebb.parsers import parse_order_form
+
+        form = parse_order_form(soup("order_form.html"))
+        assert form.title == "Franz Kafka, Die Verwandlung"
+        assert form.pickup_field == "$Select" and form.next_button == "$Button"
+        assert "ZLB: Amerika-Gedenkbibliothek (AGB)" in form.pickup_options
+        assert "Pankow: Bibliothek am Wasserturm" in form.pickup_options
+        assert "" not in form.pickup_options and form.home_delivery
+        assert form.notify_field == "$Select$0"
+        assert (form.express_field, form.reading_room_field) == ("$Checkbox", "$Checkbox$0")
+        assert form.hint.startswith("Bitte beachten Sie") and "Transport" in form.hint
+
+    def test_other_screens_are_a_parse_error(self):
+        from voebb.parsers import parse_order_form
+
+        with pytest.raises(ParseError):
+            parse_order_form(soup("item.html"))
+
+    def test_outcome_by_wording(self):
+        from voebb.parsers import order_outcome
+
+        ok = BeautifulSoup("<main><p>Ihre Bestellung wurde ausgeführt. Danke.</p></main>", "lxml")
+        assert order_outcome(ok) == (True, "Ihre Bestellung wurde ausgeführt.")
+        bad = BeautifulSoup('<main><p class="fehler">Exemplar nicht bestellbar</p></main>', "lxml")
+        assert order_outcome(bad) == (False, "Exemplar nicht bestellbar")
+        neither = BeautifulSoup("<main><p>Mein Konto</p></main>", "lxml")
+        assert order_outcome(neither) == (False, "")

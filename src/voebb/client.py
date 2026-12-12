@@ -21,6 +21,9 @@ Opening a session costs 1, every form step 2 (POST + its redirect); measured wit
     account, fresh login      9 (m)  (start, *SBK, login POST, *SZA - each with redirects)
     account, reused session   4      (*SBK, *SZA)
     renew                     account + 2
+    order, dry run            8 (m)  (item permalink, Bestellen/Vormerken -> OIDC login form,
+                                     login POST + redirects back to 'Bestellvorgang')
+    order, placed             dry run + 2 ('Weiter') + 2 (*SBK to read the counters)
 """
 
 from __future__ import annotations
@@ -30,7 +33,7 @@ import contextlib
 import logging
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import httpx
 from bs4 import Tag
@@ -39,8 +42,10 @@ from .errors import (
     AdisError,
     AuthError,
     NotSupportedYet,
+    OrderRefused,
     SessionExpired,
     UnknownItem,
+    UnknownPickup,
     UnknownScope,
 )
 from .models import (
@@ -49,19 +54,23 @@ from .models import (
     Format,
     ItemDetail,
     Loan,
+    OrderForm,
     OrderPreview,
     RenewResult,
     Reservation,
     SearchResult,
 )
 from .parsers import (
+    ORDER_SCREEN,
     format_checkbox_ids,
     next_page_control,
+    order_outcome,
     parse_account_summary,
     parse_branch_directory,
     parse_hit_count,
     parse_item_detail,
     parse_loans,
+    parse_order_form,
     parse_scope_options,
     parse_search_results,
 )
@@ -72,6 +81,7 @@ log = logging.getLogger(__name__)
 
 RENEW_BUTTON = "Markierte Medien verlängern"
 CHECK_BUTTON = "Markierte Medien verlängerbar?"
+ORDER_BUTTON = "Bestellen/Vormerken"  # on every item page ('Weg zum Medium')
 SCOPE_ALL = "Überall suchen"  # the search box's default scope
 
 DEFAULT_USER_AGENT = "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
@@ -372,19 +382,95 @@ class VoebbClient:
     async def order(
         self, item_id: str, pickup_branch: str, *, confirm: bool = False
     ) -> OrderPreview:
-        """Order/reserve a title for pickup at ``pickup_branch``.
+        """Order/reserve a title for pickup at ``pickup_branch`` (an 'Ausgabeort' entry;
+        exact, else the one entry containing it, case-insensitive).
 
-        Intended flow (to be verified with scripts/trace.py, ROADMAP M4):
-          1. GET item permalink -> click 'Bestellen/Vormerken' (login if asked)
-          2. choose Ausgabeort = pickup_branch in the dropdown -> 'weiter'
-          3. confirmation page: parse fee + pickup -> return OrderPreview (confirm=False stops HERE)
-          4. confirm=True: submit the final button ONCE with idempotent=False, then verify via
-             reservations(); never retry - a duplicate order is a duplicate fee.
+        Live flow [2026-12-12]: item page -> 'Bestellen/Vormerken' -> OIDC login (always
+        asked, ``prompt=login``) -> 'Bestellvorgang': Ausgabeort dropdown, notification
+        (Ja), 'Expressbestellung', 'Auch Lesesaalbestellung', 'Weiter' / 'Zurück'. The form
+        shows **no fee**. One form per title: VÖBB picks the copy. ZLB pickup places are
+        'ZLB: Amerika-Gedenkbibliothek (AGB)', 'ZLB: Berlin-Sammlungen', 'ZLB: Berliner
+        Stadtbibliothek (BStB)' - there is no separate KiJuBi entry.
+
+        ``confirm=False`` (dry run) stops on that form and returns what it offers.
+        ``confirm=True`` picks the pickup place, never ticks 'Expressbestellung' (it can
+        cause transport fees), clicks 'Weiter' ONCE (``idempotent=False``, never retried)
+        and reads the account counters. What 'Weiter' leads to has not been seen yet
+        (ROADMAP M4): if VÖBB shows a further step instead of a result, this raises
+        AdisError and clicks nothing else.
         """
-        raise NotSupportedYet(
-            "placing orders is not implemented yet - the VÖBB order pages still need to be "
-            "captured (ROADMAP M4)"
-        )
+        async with self._account_lock:
+            self.throttle.check(13 if confirm else 9)  # don't start what can't finish
+            page = await self._open_order_form(item_id)
+            form = parse_order_form(page.soup)
+            pickup = _pick_pickup(form, pickup_branch)
+            preview = OrderPreview(
+                item_id=item_id,
+                title=form.title,
+                pickup_branch=pickup,
+                pickup_options=form.pickup_options,
+                message=form.hint,
+            )
+            if not confirm:
+                return preview
+            session = self._account_session
+            if session.form is not None:  # never express / reading room, whatever is preset
+                for name in (form.express_field, form.reading_room_field):
+                    session.form.fields.pop(name, None)
+            page = await session.submit(
+                {form.pickup_field: pickup, form.next_button: "Weiter"}, idempotent=False
+            )
+            self._account_used = time.monotonic()
+            if page.screen_name == ORDER_SCREEN:  # still in the order process
+                if page.soup.find("select", attrs={"name": form.pickup_field}):
+                    raise OrderRefused(page.error_message or "VÖBB showed the order form again")
+                buttons = [
+                    attr(b, "value")
+                    for b in page.soup.select("input[type=submit]")
+                    if attr(b, "value") not in ("Suchen", "Erweiterte Suche")
+                ]
+                raise AdisError(
+                    f"VÖBB showed a further order step (buttons {buttons}); nothing more was "
+                    "clicked - check the account whether an order exists, then capture this "
+                    "step (ROADMAP M4)"
+                )
+            placed, message = order_outcome(page.soup)
+            if not placed and page.error_message:
+                raise OrderRefused(message)
+            overview = await session.navigate(SCREEN_ACCOUNT)
+            summary = parse_account_summary(overview.soup) if overview.is_logged_in else None
+            return replace(preview, placed=placed, message=message, summary=summary)
+
+    async def _open_order_form(self, item_id: str) -> Page:
+        """A fresh account session on the item's 'Bestellvorgang' form (login on the way).
+        Call with _account_lock held; the session stays the account session afterwards."""
+        if self.credentials is None:
+            raise AuthError("no VÖBB credentials configured")
+        await self._drop_account(logout=False)  # VÖBB asks for the password again anyway
+        self._account = session = self._new_session()
+        page = await session.get(item_url(item_id))
+        button = page.find_submit(ORDER_BUTTON)
+        if button is None:
+            raise UnknownItem(f"{item_id}: no '{ORDER_BUTTON}' button on the item page")
+        page = await session.submit({attr(button, "name"): ORDER_BUTTON})
+        if page.has_login_form:
+            page = await session.submit(
+                {
+                    "L#AUSW": self.credentials.card_number,
+                    "LPASSW": self.credentials.password,
+                    "LLOGIN": "Anmelden",
+                },
+                idempotent=False,  # never replay a login: failed logins can lock the card
+            )
+            if page.has_login_form:
+                raise AuthError(
+                    page.error_message or "login rejected - check card number / password"
+                )
+        if page.screen_name != ORDER_SCREEN:
+            raise AdisError(f"expected the order form, got {page.screen_name or page.url!r}")
+        self._logged_in = True
+        self._account_used = time.monotonic()
+        return page
 
     async def logout_if_idle(self, max_idle: float | None = None) -> bool:
         """Politely end an idle account session (call from a periodic task)."""
@@ -473,3 +559,19 @@ class VoebbClient:
         await self._account.aclose()
         self._account = None
         self._logged_in = False
+
+
+def _pick_pickup(form: OrderForm, wanted: str) -> str:
+    """The Ausgabeort entry for ``wanted``: exact, else the single entry containing it."""
+    folded = " ".join(wanted.split()).casefold()
+    if not folded:
+        raise UnknownPickup("no pickup place given")
+    for option in form.pickup_options:
+        if " ".join(option.split()).casefold() == folded:
+            return option
+    hits = [o for o in form.pickup_options if folded in " ".join(o.split()).casefold()]
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise UnknownPickup(f"{wanted!r} matches several pickup places: {', '.join(hits)}")
+    raise UnknownPickup(f"{wanted!r} is not a pickup place VÖBB offers for this title")

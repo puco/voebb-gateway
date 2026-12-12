@@ -93,13 +93,41 @@ $RTable_checkbox[]=<row checkbox value>   (repeated, one per item)
 ```
 Result: the loans page again; success = due date moved (renew) / no blocking note (check).
 
+### Order / reserve ("Bestellen/Vormerken") – 8 requests to the form [2026-12-12]
+1. `GET` the item permalink (+ redirect). Every item page has one submit
+   `Bestellen/Vormerken` (`$Button$1`, section "Weg zum Medium") - per title, not per copy.
+2. Click it → 302 to `/oidcp/authorize?…&prompt=login`: VÖBB **always asks for the password
+   again**, even in a logged-in session. Login as above (`idempotent=False`).
+3. The callback lands on screen **`Bestellvorgang`** (`<h2>Titel: …</h2>`, the reader's name,
+   VÖBB's explanation, then the form). Controls, found by their `<label>`:
+
+| Label | Control | Notes |
+|---|---|---|
+| `Ausgabeort` | `<select>` (`$Select`) | empty default; `Lieferung nach Hause`, then every branch. ZLB: `ZLB: Amerika-Gedenkbibliothek (AGB)`, `ZLB: Berlin-Sammlungen`, `ZLB: Berliner Stadtbibliothek  (BStB)` - **no KiJuBi entry** |
+| `Benachrichtigung bei Bereitstellung` | `<select>` (`$Select$0`) | `Ja` preselected |
+| `Expressbestellung` | checkbox (`$Checkbox`) | copy from another library if the pickup library's is lent - **transport fees** |
+| `Auch Lesesaalbestellung` | checkbox (`$Checkbox$0`) | |
+
+   Buttons: `Weiter` (`$Button`), `Zurück` (`$Button$0`). **The form shows no fee.** VÖBB's
+   text: pick a pickup place that owns a copy and leave "Expressbestellung" off to avoid
+   transport; a pickup place without a copy always triggers a paid transport.
+4. `Weiter` → **not captured yet** (we stopped before it, it may place the order). Whether a
+   further confirmation step follows is unknown; `VoebbClient.order(confirm=True)` clicks
+   `Weiter` once and stops (AdisError) if the screen is still `Bestellvorgang`.
+
+Account overview counters (list items, e.g. `Keine Bestellungen (Magazin)`,
+`Keine Bereitstellungen`, `Keine Vormerkungen`) are links when non-zero; their list pages
+are not captured yet (both test cards had none).
+
 ### Logout
 Click the "Sitzung beenden" link (best effort).
 
 ## Unknown / to verify (feed findings back here)
 
 - Item detail page ("Vollanzeige") structure and holdings table → **ROADMAP M1**.
-- Reservations (`Vormerkungen`), fees (`Gebührenkonto`), placing a reservation and its fee.
+- What `Weiter` on `Bestellvorgang` shows (result or a confirmation step), and the
+  `Vormerkungen` / `Bestellungen (Magazin)` / `Bereitstellungen` list pages - capture with the
+  first real (free) Magazin order. Fees (`Gebührenkonto`).
 - Is there an account wishlist ("Merkliste") we could sync?
 - Session idle timeout length (tune `VOEBB_SESSION_REUSE_SECONDS`).
 - Whether a non-browser User-Agent is accepted long-term.

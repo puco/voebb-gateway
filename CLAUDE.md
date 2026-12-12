@@ -96,8 +96,9 @@ See `docs/ROADMAP.md`. Order of work:
 2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md).
    M7 games index is built (docs/GAMES.md "As built"); game covers still open.
 
-Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.order`,
-`VoebbClient.reservations`.
+Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.reservations`.
+`VoebbClient.order` walks the live order form (fixture `order_form.html`); the page after the
+final "Weiter" is not captured yet, so `placed` is inferred and verified via account counters.
 
 ## Gotchas
 

@@ -157,16 +157,45 @@ class Reservation:
 
 
 @dataclass(frozen=True, slots=True)
+class OrderForm:
+    """The 'Bestellvorgang' screen (Bestellen/Vormerken on an item page, after login).
+
+    Live [2026-12-12]: one form per title (not per copy) with the pickup place, a
+    notification choice, 'Expressbestellung' and 'Auch Lesesaalbestellung' checkboxes and
+    'Weiter' / 'Zurück'. It shows no fee. Field names are the form's own ($Select, ...)."""
+
+    title: str
+    pickup_field: str  # the 'Ausgabeort' <select>
+    pickup_options: tuple[
+        str, ...
+    ]  # its non-empty entries, e.g. "ZLB: Amerika-Gedenkbibliothek (AGB)"
+    next_button: str  # name of the 'Weiter' submit
+    notify_field: str = ""  # 'Benachrichtigung bei Bereitstellung' (Ja/Nein)
+    express_field: str = ""  # 'Expressbestellung' checkbox - may cause transport fees
+    reading_room_field: str = ""  # 'Auch Lesesaalbestellung' checkbox
+    hint: str = ""  # VÖBB's explanation above the form (fees, express, transport)
+
+    @property
+    def home_delivery(self) -> bool:
+        return HOME_DELIVERY in self.pickup_options
+
+
+HOME_DELIVERY = "Lieferung nach Hause"
+
+
+@dataclass(frozen=True, slots=True)
 class OrderPreview:
-    """What VÖBB shows on the order confirmation step, before the final click."""
+    """The order as VÖBB's form offers it (dry run), or the outcome of placing it."""
 
     item_id: str
     title: str
     pickup_branch: str
-    fee_text: str = ""  # raw, as shown by VÖBB
+    fee_text: str = ""  # raw, as shown by VÖBB (the form itself shows none)
     fee: float | None = None
     pickup_options: tuple[str, ...] = ()  # entries of the Ausgabeort dropdown
     placed: bool = False  # True only after the final confirmation was submitted
+    message: str = ""  # VÖBB's text on the page after placing (or the form's hint)
+    summary: AccountSummary | None = None  # account counters read right after placing
 
 
 @dataclass(frozen=True, slots=True)
