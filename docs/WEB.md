@@ -187,6 +187,14 @@ with the VÖBB record and checks availability (one item page). If VÖBB does not
 yet, the entry says so and the poller's wishlist rotation tries again later - so it also works
 as "tell me when the library gets it".
 
+## Search
+
+VÖBB catalogue search (3 requests per new query, cached). Each result has a ♡ button that
+puts the exact catalogue record on the wishlist of the person picked in "Wishlist for" (alerts
+only for that person's libraries; no extra request) and turns into ♥ once it is there. List or
+Cards view, remembered for the browser session (`?view=cards`). Cards show the cover, or the
+title on a tile when there is none (`/web/cover/<isbn>?missing=404` lets the image drop out).
+
 ## Traffic
 
 Discover searches cost no VÖBB requests (metadata providers, cached 30 days). Opening a book

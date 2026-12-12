@@ -270,8 +270,11 @@
   .platform-tag { position:absolute; left:.45rem; top:.45rem; padding:.1rem .45rem; border-radius:6px; font-size:.72rem;
                   font-weight:700; color:#fff; background:#e60012; }
   .game ul.facts li.ok { color:var(--ok); font-weight:600; }
-  .game form.wish { margin-top:.55rem; } .game form.wish button { width:100%; }
-  .game form.wish button.wished { color:var(--accent); }
+  .game form.wish, .hit form.wish { margin-top:.55rem; } .game form.wish button, .hit form.wish button { width:100%; }
+  form.wish button.wished { color:var(--accent); }
+  .hit.is-off .cover-wrap { opacity:.6; } .hit .cover-wrap { display:block; }
+  .hit .cover-wrap img { position:absolute; inset:0; height:100%; } .hit ul.facts li.ok { color:var(--ok); font-weight:600; }
+  td.wish-cell { width:1%; text-align:right; }
   ul.game-branches { list-style:none; padding:0; margin:.4rem 0; display:flex; flex-direction:column; gap:.45rem; }
 
   /* ---- phone tab bar (hidden on wider screens) ---- */

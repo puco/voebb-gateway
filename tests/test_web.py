@@ -256,6 +256,29 @@ def test_search_item_and_wishlist(web):
     assert "Die Verwandlung" in page
 
 
+def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
+    login(web)
+    r = web.get("/web/search", params={"q": "kafka"})
+    assert 'name="item_id" value="AK03318824"' in r.text and "♡" in r.text
+    token = csrf(web, "/web/search?q=kafka")
+    r = web.post(
+        "/web/wishlist",
+        data={
+            "csrf": token,
+            "item_id": "AK03318824",
+            "account": "martin",
+            "title": "Der Process",
+            "next": "/web/search?q=kafka",
+        },
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/web/search?q=kafka"
+    r = web.get("/web/search", params={"q": "kafka", "view": "cards"})
+    assert 'class="loan hit' in r.text and "♥ Watching" in r.text
+    r = web.get("/web/search", params={"q": "kafka"})  # the view is remembered
+    assert 'class="loan hit' in r.text
+    assert web.get("/web/cover/9780000000002", params={"missing": "404"}).status_code == 404
+
+
 def test_unknown_account_shows_an_error_page(web):
     login(web)
     r = web.get("/web/item/AK1", params={"account": "bob"})

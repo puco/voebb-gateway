@@ -855,9 +855,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}{anchor}", 303)
 
     @router.get("/cover/{isbn}")
-    async def cover(request: Request, user: User, isbn: str) -> Response:
+    async def cover(request: Request, user: User, isbn: str, missing: str = "") -> Response:
+        """A cover image; unknown ones get a placeholder, or 404 with ?missing=404 (cards
+        that show the title instead: the <img> removes itself on error)."""
         found = await cover_service.image(isbn) if (cover_service := _covers(request)) else None
         if found is None:
+            if missing == "404":
+                return Response(status_code=404, headers=NO_COVER_CACHE)
             return Response(PLACEHOLDER, media_type="image/svg+xml", headers=NO_COVER_CACHE)
         data, content_type = found
         return Response(data, media_type=content_type, headers=COVER_CACHE)
@@ -931,7 +935,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         service: Service,
         q: str = "",
         format: str = "",
+        view: str = "",
     ) -> Response:
+        if view in ("list", "cards"):
+            request.session["search_view"] = view  # remembered for this browser session
+        view = request.session.get("search_view", "list")
         results = None
         as_of = None
         if len(q.strip()) >= 2:
@@ -948,6 +956,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             formats=[f.name.lower() for f in Format],
             results=results,
             as_of=as_of,
+            view=view,
+            wished={e.item_id for e in await service.wishlist(_who(request, service))},
             splits_by_item=await _cached_splits(
                 service, results or [], _who(request, service), _places(request).km
             ),
