@@ -93,7 +93,7 @@ def test_games_search_filters_the_index_and_shows_sections(tmp_path):
         before = {k: dict(f.calls) for k, f in web.fakes.items()}  # type: ignore[attr-defined]
         page = web.get("/web/games", params={"q": "pokemon", "all": "1"}).text
         assert {k: dict(f.calls) for k, f in web.fakes.items()} == before  # 0 requests
-        assert "Neva" not in page and page.count('class="loan game') == 1  # one card, two records
+        assert "Neva" not in page and page.count('class="gcard') == 1  # one card, two records
         assert "Freihand" in page and "Magazin" in page and "Kon Switch POKE" in page
         assert 'href="/web/item/AKP1"' in page  # the other record's place links to it
 

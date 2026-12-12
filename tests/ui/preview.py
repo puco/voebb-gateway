@@ -11,6 +11,7 @@ a temporary directory and is gone when the server stops. tests/ui/test_screens.p
 from __future__ import annotations
 
 import argparse
+import asyncio
 import contextlib
 import socket
 import tempfile
@@ -57,6 +58,93 @@ def build_app(data_dir: Path, port: int):
     return create_app(settings, service=service, covers=covers, discovery=discovery_service)
 
 
+WASSERTURM = "Pankow: Bibliothek am Wasserturm"
+AGB = "ZLB: Amerika-Gedenkbibliothek (AGB)"
+KIJUBI = "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum"
+
+
+async def seed(db_path: Path) -> None:
+    """Made-up wishes (with cached item pages), returned loans, read marks and a games index,
+    so the Wishlist, Games and Reading pages have something to show."""
+    from datetime import date, timedelta
+
+    from gateway.store import Store
+    from voebb.models import Copy, ItemDetail
+
+    store = Store(db_path)
+    await store.open()
+    day = 86400
+    now = time.time()
+    shelf = lambda b, m, loc="Freihand": Copy(branch=b, shelf_mark=m, location=loc, available=True)  # noqa: E731
+    lent = lambda b, m, d: Copy(  # noqa: E731
+        branch=b, shelf_mark=m, available=False, due_date=date.today() + timedelta(days=d)
+    )
+    wishes = [  # account, item id, title, author, media, copies, checked
+        ("anna", "PW1", "Woodwalkers 1 : Carags Verwandlung", "Katja Brandis", "Buch",
+         [shelf(WASSERTURM, "Ju 3 Eule"), shelf(AGB, "Ju 3 Eule")], True),
+        ("anna", "PW2", "Woodwalkers 2 : Gefährliche Freundschaft", "Katja Brandis", "CD",
+         [lent(WASSERTURM, "Ju 3 Eule", 10)], True),
+        ("anna", "PW3", "Die Wilden Hühner", "Cornelia Funke", "Buch",
+         [shelf(KIJUBI, "Ki 520 Hoh", "Magazin")], True),
+        ("martin", "PW4", "Der Proceß", "Franz Kafka", "Buch", [shelf(AGB, "Kafk 12")], True),
+        ("martin", "PW5", "Zelda : Tears of the Kingdom [Nintendo Switch]", "", "Konsolenspiel",
+         [shelf(AGB, "Spi 220 Zel")], True),
+        ("martin", "PW6", "Momo", "Michael Ende", "Buch", [lent(AGB, "Ende", 6)], True),
+        ("martin", "PW7", "Tschick", "Wolfgang Herrndorf", "Buch", [], False),
+    ]  # fmt: skip
+    for account, item_id, title, author, media, copies, checked in wishes:
+        branches = [WASSERTURM] if account == "anna" else []
+        await store.wishlist_add(account, item_id, title=title, author=author, branches=branches)
+        if not checked:
+            continue
+        item = ItemDetail(item_id=item_id, title=title, author=author, media_type=media,
+                          copies=tuple(copies))  # fmt: skip
+        await store.cache_put(f"item:{item_id}", item, 30 * day)
+        here = [c.branch for c in copies if c.available and (not branches or c.branch in branches)]
+        await store.wishlist_record_check(account, item_id, available=bool(here), branches=here)
+    loans = [  # account, title, author, media, returned days ago, isbn
+        ("anna", "Momo", "Michael Ende", "Buch", 50, "9783522202107"),
+        ("anna", "Das doppelte Lottchen", "Erich Kästner", "Buch", 7, ""),
+        ("anna", "Die kleine Hexe", "Otfried Preußler", "Buch", 4, ""),
+        ("anna", "Mario Kart 8 Deluxe", "", "Konsolenspiel", 3, ""),
+        ("martin", "Der Vorleser", "Bernhard Schlink", "Buch", 70, ""),
+    ]
+    for account, title, author, media, _ago, _isbn in loans:
+        loan = {"title": title, "author": author, "media_type": media, "barcode": f"P-{title}"}
+        await store.history_record(account, [loan])
+    await store.history_record("anna", [])
+    await store.history_record("martin", [])
+    for _account, title, _author, _media, ago, isbn in loans:
+        await store.db.execute(
+            "UPDATE loan_history SET returned_at = ?, isbn = ?, review = ? WHERE key = ?",
+            (now - ago * day, isbn, "pending" if ago < 10 else "skip", f"P-{title}"),
+        )
+    await store.db.commit()
+    await store.read_mark("anna", "t:pippi", title="Guck mal, Pippi Langstrumpf",
+                          author="Astrid Lindgren", marked_by="Martin")  # fmt: skip
+    await store.read_mark("anna", "t:huehner", title="Die Wilden Hühner", author="Cornelia Funke",
+                          marked_by="Anna")  # fmt: skip
+    games = [  # branch, item id, title, platform, available
+        (AGB, "PG1", "Mario Kart 8 Deluxe", "switch", True),
+        (WASSERTURM, "PG2", "Mario Kart 8 Deluxe", "switch", False),
+        (AGB, "PG3", "Super Mario Bros. Wonder", "switch", True),
+        (AGB, "PG4", "Hogwarts Legacy", "ps5", False),
+        (WASSERTURM, "PG5", "Animal Crossing: New Horizons", "switch", True),
+        (AGB, "PG6", "EA Sports FC 25", "ps5", True),
+    ]
+    for branch in (AGB, WASSERTURM):
+        rows = [
+            {"item_id": i, "title": t, "platform": p, "available": a,
+             "availability": "Verfügbar" if a else "Entliehen"}
+            for b, i, t, p, a in games if b == branch
+        ]  # fmt: skip
+        await store.games_upsert(branch, rows, now)
+        await store.game_scan_started(branch, now)
+        await store.game_scan_finished(branch, hits=len(rows), complete=True)
+    await store.wishlist_add("martin", "PG1", title="Mario Kart 8 Deluxe")
+    await store.close()
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -68,14 +156,14 @@ def serve(port: int = 0) -> Iterator[str]:
     """Run the preview app in a thread; yields its base URL."""
     port = port or free_port()
     with tempfile.TemporaryDirectory() as tmp:
-        config = uvicorn.Config(
-            build_app(Path(tmp), port), host="127.0.0.1", port=port, log_level="warning"
-        )
+        app = build_app(Path(tmp), port)
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
         server = uvicorn.Server(config)
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
         while not server.started:
             time.sleep(0.05)
+        asyncio.run(seed(app.state.service.settings.db_path))
         try:
             yield f"http://127.0.0.1:{port}"
         finally:

@@ -19,9 +19,6 @@
   td.action .stack form, td.action .stack button, td.action .stack .button { width:100%; }
   th.branch, td.branch { min-width:11rem; white-space:nowrap; }
 
-  /* ---- Wishlist-for picker ---- */
-  form.who label { color:var(--muted); font-size:.9rem; white-space:nowrap; }
-  form.who select { min-width:9rem; }
   .search-foot { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between;
                  margin-top:.85rem; padding-top:.75rem; border-top:1px solid var(--line); }
   .search-foot p { margin:0; flex:1 1 24rem; }
@@ -232,22 +229,13 @@
   ul.facts li { display:flex; gap:.45rem; align-items:flex-start; line-height:1.3; }
   ul.facts li svg { margin-top:.1rem; }
 
-  /* ---- games (/web/games) ---- */
-  .games-head { justify-content:space-between; align-items:center; gap:.6rem; }
-  .games-head h2 { margin:0; }
-  .game .cover-wrap img { aspect-ratio:5 / 6; object-fit:contain; background:var(--soft); }
-  .game .nocover.big { aspect-ratio:auto; height:3.4rem; padding:0 .9rem; justify-content:flex-end; }
-  .game.is-off .cover-wrap { opacity:.55; filter:grayscale(.6); }
-  .platform-tag { position:absolute; left:.45rem; top:.45rem; padding:.1rem .45rem; border-radius:6px; font-size:.72rem;
-                  font-weight:700; color:#fff; background:#e60012; }
-  .game ul.facts li.ok { color:var(--ok); font-weight:600; }
-  .game form.wish, .hit form.wish, .hit form.remove { margin-top:.55rem; }
-  .game form.wish button, .hit form.wish button, .hit form.remove button { width:100%; }
+  /* ---- result cards (Search) ---- */
+  .hit form.wish { margin-top:.55rem; }
+  .hit form.wish button { width:100%; }
   form.wish button.wished { color:var(--accent); }
   .hit.is-off .cover-wrap { opacity:.6; } .hit .cover-wrap { display:block; }
   .hit .cover-wrap img { position:absolute; inset:0; height:100%; } .hit ul.facts li.ok { color:var(--ok); font-weight:600; }
   td.wish-cell { width:1%; text-align:right; }
-  form.returned { flex-wrap:wrap; justify-content:flex-end; gap:.35rem; }
   label.check { display:inline-flex; gap:.3rem; align-items:center; margin-right:.6rem; white-space:nowrap; }
   table.readers input[name=name] { max-width:14rem; }
   .read-note { display:block; margin-top:.2rem; font-size:.85rem; color:var(--accent); line-height:1.3; }
@@ -267,7 +255,6 @@
   .hit { position:relative; }
   .hit > label.pick { position:absolute; top:.4rem; left:.4rem; z-index:2; border-radius:8px; background:rgba(255,255,255,.9);
                       box-shadow:0 1px 4px rgba(0,0,0,.25); }
-  ul.game-branches { list-style:none; padding:0; margin:.4rem 0; display:flex; flex-direction:column; gap:.45rem; }
 
 @media (max-width: 760px) {
     .bag-panel { padding-bottom:0; }
@@ -322,7 +309,6 @@
     .due-badge .date { font-size:1.12rem; }
     .search-foot { flex-direction:column; align-items:stretch; }
     .search-foot p { flex:none; }
-    form.who label { width:100%; } form.who select { flex:1; }
     table.renew tr { grid-template-columns:2rem 1fr; }
     table.renew td.check { grid-column:1; grid-row:1 / span 4; }
     table.renew td.check input { width:1.4rem; height:1.4rem; min-height:0; }

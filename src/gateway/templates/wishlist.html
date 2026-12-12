@@ -1,107 +1,146 @@
 {% extends "base.html" %}
-{% from "_where.html" import where with context %}
 {% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp, cover %}
+{% from "_platform.html" import platform_badge %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
 {% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
-{% macro link(e, name) -%}
-  {%- if e.pending %}/web/book?{{ {'isbn': e.pending_isbn, 'title': e.title, 'author': e.author}|urlencode }}{% else %}/web/item/{{ e.item_id }}?account={{ name }}{% endif -%}
+{# docs/WEB.md "Wishlist". Rows come from web._wish_row (cached item pages, no request). #}
+{% macro link(e) -%}
+  {%- if e.pending %}/web/book?{{ {'isbn': e.pending_isbn, 'title': e.title, 'author': e.author}|urlencode }}{% else %}/web/item/{{ e.item_id }}?account={{ e.account }}{% endif -%}
 {%- endmacro %}
-{% macro status(e, name) -%}
-  {% if e.pending %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
-  {% elif e.available %}{{ where(split(e.available_branches, preferred[name])) }}
-  {% elif e.available is none %}<span class="muted">{{ _("not checked yet") }}</span>
-  {% else %}<span class="muted">{{ _("not on the shelf") }}</span>{% endif %}
-  {% if e.last_error and not e.pending %}<br><span class="warn">{{ e.last_error }}</span>{% endif %}
+{% macro url(r=reader, s=filter) -%}
+/web/wishlist?{{ {'reader': r, 'status': s}|urlencode }}
 {%- endmacro %}
-{% macro editions(e, name) -%}
+{% macro state_stamp(row) -%}
+  {%- set e = row.entry -%}
+  {%- if row.status == "shelf" %}{{ stamp(_("On the shelf"), "ok", e.item_id) }}
+  {%- elif row.status == "magazin" %}{{ stamp(_("In the Magazin"), "warn", e.item_id) }}
+  {%- elif row.status == "lent" %}{{ stamp(_("Lent"), "muted", e.item_id) }}
+  {%- elif row.status == "nothere" %}{{ stamp(_("Not here"), "muted", e.item_id) }}
+  {%- elif row.status == "unchecked" %}<i class="muted">{{ _("not checked yet") }}</i>
+  {%- endif -%}
+{%- endmacro %}
+{% macro where(row) -%}
+  {%- set e = row.entry -%}
+  {%- if row.status in ("shelf", "magazin") %}
+    {%- for p in row.places %}<span class="wl-place">{% if p.mark %}<span class="shelf">{{ p.mark }}</span> {% endif %}<span title="{{ p.branch }}">{{ p.branch|branch_short }}</span>{% if row.status == "magazin" %} · {{ _("closed stacks") }}{% endif %}</span>{% endfor %}
+    {%- if row.more %}<span class="muted">+{{ row.more }}</span>{% endif %}
+  {%- elif row.status == "lent" and row.back %}<span class="muted">{{ _("back {date}", date=row.back|ddmm) }}</span>
+  {%- elif row.status == "nothere" %}<span class="muted">{{ _("only: {branches}", branches=e.branches|map('branch_short')|join(', ')) }}</span>
+  {%- elif row.status == "pending" %}<span class="muted">{{ e.last_error|tx if e.last_error else _("looking it up in VÖBB…") }}</span>
+  {%- endif %}
+  {%- if e.last_error and not e.pending %}<span class="warn">{{ e.last_error }}</span>{% endif %}
+{%- endmacro %}
+{% macro editions(e) -%}
 {# the wish's format and the work's other VÖBB versions (docs/WEB.md "Wishlist") #}
 {% set f = formats.get(e.item_id) %}
-{% if f %}
-<div class="editions small">
-  {% if not f.print %}<span class="warn">{{ media_icon(f.media) }} {{ f.media or _("not a book") }}</span>{% endif %}
-  {% set others = f.others or [] %}
-  {% if others %}{{ _("Other editions:") }}
-    {% for o in others %}<a href="/web/item/{{ o.item_id }}?account={{ name }}" title="{{ o.title }}">{{ media_icon(o.media_type) }} {{ o.media_type or _("Book") }}</a>{{ ',' if not loop.last }}{% endfor %}
-  {% endif %}
-  {% set book = others|selectattr('print')|first %}
+{% if f %}{% set others = f.others or [] %}{% set book = others|selectattr('print')|first %}
+<div class="wl-ed">
+  {% if not f.print %}<span class="warn">{{ media_icon(f.media, 13) }} {{ f.media or _("not a book") }}</span>{% endif %}
   {% if not f.print and book %}
-  <form class="inline" method="post" action="/web/wishlist/switch">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}">
+  <form method="post" action="/web/wishlist/switch">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ e.account }}">
     <input type="hidden" name="item_id" value="{{ e.item_id }}"><input type="hidden" name="to" value="{{ book.item_id }}">
-    <button class="small">{{ media_icon(book.media_type) }} {{ _("Switch to the book") }}</button>
+    <button class="wl-pill">{{ media_icon(book.media_type, 13) }} {{ _("Switch to the book") }}</button>
   </form>
   {% elif not f.print and f.others is none %}
-  <form class="inline" method="post" action="/web/wishlist/editions">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ name }}">
+  <form method="post" action="/web/wishlist/editions">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ e.account }}">
     <input type="hidden" name="item_id" value="{{ e.item_id }}">
-    <button class="small" title="{{ _('One catalogue search (about 3 VÖBB requests)') }}">{{ _("Look for the book") }}</button>
+    <button class="wl-pill" title="{{ _('One catalogue search (about 3 VÖBB requests)') }}">{{ icon("search", 13) }} {{ _("Look for the book") }}</button>
   </form>
   {% elif not f.print %}<span class="muted">{{ _("No printed edition at VÖBB.") }}</span>{% endif %}
+  {% if others %}
+  <details class="wl-more"><summary>{{ ngettext("+{n} edition", "+{n} editions", others|length) }}</summary>
+    <div>{{ _("Other editions:") }}
+      {% for o in others %}<a href="/web/item/{{ o.item_id }}?account={{ e.account }}" title="{{ o.title }}">{{ media_icon(o.media_type, 13) }} {{ o.media_type or _("Book") }}</a>{{ ',' if not loop.last }}{% endfor %}</div>
+  </details>
+  {% endif %}
 </div>
 {% endif %}
 {%- endmacro %}
-{% macro order_link(e, name) -%}
-{% set c = magazin.get(e.item_id) %}
-{% if c %}<div class="small order-magazin">📦 {{ _("In the Magazin at {place}", place=c.branch|branch_short) }}
-  <a class="button small" href="/web/order?{{ {'item_id': e.item_id, 'account': name, 'next': '/web/wishlist'}|urlencode }}">{{ _("Order to the pickup shelf") }}</a></div>{% endif %}
+{% macro order(row) -%}
+{% if row.magazin %}{% set e = row.entry %}
+<a class="button small soft wl-order" href="/web/order?{{ {'item_id': e.item_id, 'account': e.account, 'next': '/web/wishlist'}|urlencode }}"
+   title="{{ _('In the Magazin at {place}', place=row.magazin.branch|branch_short) }}">{{ icon("package", 14) }} <span class="o-long">{{ _("Order to the pickup shelf") }}</span><span class="o-short">{{ _("Order") }}</span></a>
+{% endif %}
 {%- endmacro %}
-{% macro remove(e, name) -%}
-  <form class="inline remove" method="post" action="/web/wishlist/remove">
+{% macro remove(e) -%}
+  <form class="wl-remove" method="post" action="/web/wishlist/remove">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
-    <input type="hidden" name="account" value="{{ name }}"><button>{{ _("Remove") }}</button></form>
+    <input type="hidden" name="account" value="{{ e.account }}">
+    <button class="ghost icon-only" title="{{ _('Remove') }}" aria-label="{{ _('Remove') }}">{{ icon("x", 16) }}</button></form>
 {%- endmacro %}
+
 {% block content %}
-<style>.editions { margin-top:.25rem; } .editions a { white-space:nowrap; } .editions svg, table.versions td svg { width:14px; height:14px; vertical-align:-2px; } .editions form { display:inline; } table.versions tr.group th { padding-top:.8rem; text-transform:none; font-size:.85rem; }</style>
-<section class="card">
-  <div class="row games-head">
-    <h2>{{ _("Wishlist") }}</h2>
-    <nav class="views" aria-label="{{ _('View') }}">
-      {% for key, label in [("list", "☰ " ~ _("List")), ("cards", "▦ " ~ _("Cards"))] %}
-      <a href="?view={{ key }}" class="{{ 'on' if view == key }}" {{ 'aria-current=true' if view == key }}>{{ label }}</a>
-      {% endfor %}
-    </nav>
-  </div>
-</section>
-{% for name, display_name, entries in by_person %}
-<section class="card">
-  <h2>{{ display_name }}</h2>
-  {% if not entries %}<p class="empty">♡ {{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") }}</p>
-  {% elif view == 'cards' %}
-  <div class="loan-grid">
-    {% for e in entries %}
-    <article class="loan hit {{ 'is-off' if not e.available }}">
-      <a class="cover-wrap" href="{{ link(e, name) }}" tabindex="-1" aria-hidden="true">
-        <div class="nocover big"><span>{{ (e.title or e.item_id)[:60] }}</span></div>
-        {% if e.item_id in covers %}<img src="/web/cover/{{ covers[e.item_id] }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
-      </a>
-      <div class="body">
-        <b><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a></b>
-        {% if e.author %}<span class="muted author">{{ e.author }}</span>{% endif %}
-        {{ editions(e, name) }}
-        {{ order_link(e, name) }}
-        <ul class="facts">
-          <li class="{{ 'ok' if e.available else 'muted' }}">{{ icon("library") }}<span>{{ status(e, name) }}</span></li>
-          {% if e.branches %}<li class="muted" title="{{ e.branches|join(', ') }}">♡<span>{{ _("only: {branches}", branches=e.branches|map('branch_short')|join(', ')) }}</span></li>{% endif %}
-        </ul>
-        {{ remove(e, name) }}
+<div class="page-head wl-head">
+  <h1>{{ _("Wishlist") }} <span class="count">{{ total }}</span></h1>
+  <nav class="seg" aria-label="{{ _('View') }}">
+    {% for key, ico, label in [("list", "list", _("List")), ("cards", "layout-grid", _("Cards"))] %}
+    <a href="?{{ {'view': key, 'reader': reader, 'status': filter}|urlencode }}" class="{{ 'on' if view == key }}" {{ 'aria-current=true' if view == key }}>{{ icon(ico, 14) }}<span>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+  <p class="sub">{{ ngettext("{n} wish", "{n} wishes", total) }}{% if n_readers > 1 %} · {{ ngettext("for {n} reader", "for {n} readers", n_readers) }}{% endif %}{% if last_check %} · {{ _("last check {when}", when=last_check) }}{% endif %}</p>
+</div>
+
+{% if total %}
+<div class="chips scroll wl-filters">
+  <a class="chip {{ 'on' if not reader }}" href="{{ url('', filter) }}">{{ _("Everyone") }}</a>
+  {% for id, name, _entries in by_person %}{% if people|length > 1 %}
+  <a class="chip {{ 'on' if reader == id }}" href="{{ url(id, filter) }}">{{ name }}</a>{% endif %}{% endfor %}
+  <span class="wl-sep" aria-hidden="true"></span>
+  {% for key, kind, ico, label in [("shelf", "ok", "circle-check", _("on the shelf")), ("magazin", "warn", "package", _("in the Magazin")), ("lent", "muted", "hourglass", _("lent"))] %}
+  {% if counts[key] or filter == key %}<a class="chip st {{ kind }} {{ 'on' if filter == key }}" href="{{ url(reader, '' if filter == key else key) }}">{{ icon(ico, 14) }} <span class="n">{{ counts[key] }}</span> {{ label }}</a>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if not rows %}
+<section class="sheet"><p class="empty">{{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") if not total else _("Nothing found.") }}</p></section>
+{% elif view == 'cards' %}
+<div class="wl-grid">
+  {% for row in rows %}{% set e = row.entry %}
+  <article class="wcard st-{{ row.status }}">
+    <a class="wc-cover" href="{{ link(e) }}" tabindex="-1" aria-hidden="true">
+      <span class="wc-ph">{{ media_icon(row.media, 28) }}<span>{{ row.title[:60] }}</span></span>
+      {% if row.cover %}<img src="/web/cover/{{ row.cover }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+      <span class="wc-tl">{{ platform_badge(row.platform) }}{{ state_stamp(row) }}</span>
+      <span class="wc-media">{{ media_icon(row.media, 14) }}</span>
+      {% if people|length > 1 %}<span class="who-tag">{{ display_name(e.account) }}</span>{% endif %}
+    </a>
+    <div class="wc-body">
+      <a class="wc-title" href="{{ link(e) }}">{{ row.title }}</a>
+      {% if e.author or row.platform %}<span class="muted wc-author">{{ e.author or row.platform }}</span>{% endif %}
+      <div class="wc-where">{{ where(row) }}</div>
+      {{ editions(e) }}
+      <div class="wc-foot">{{ order(row) }}{{ remove(e) }}</div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="sheet flush wl-sheet">
+  <ul class="rows wl-rows">
+  {% for id, name, entries in by_person %}{% if entries %}
+    {% if people|length > 1 %}<li class="wl-group"><span class="avatar">{{ name[:1]|upper }}</span><span class="sec-label">{{ name }} · {{ entries|length }}</span></li>{% endif %}
+    {% for row in entries %}{% set e = row.entry %}
+    <li class="wish st-{{ row.status }}">
+      <a class="wl-cover" href="{{ link(e) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ row.cover if row.cover else "", "s", row.media) }}</a>
+      <div class="t">
+        <a class="title" href="{{ link(e) }}">{{ media_icon(row.media) }}<span>{{ row.title }}</span></a>
+        {% if e.author or row.platform %}<span class="sub wl-author">{{ e.author or row.platform }}</span>{% endif %}
+        {{ editions(e) }}
       </div>
-    </article>
+      <div class="wl-state">
+        <span class="wl-stamp">{{ state_stamp(row) }}</span>
+        <span class="wl-where">{{ where(row) }}{{ order(row) }}</span>
+      </div>
+      <span class="wl-ago">{{ row.ago or "—" }}</span>
+      {{ remove(e) }}
+    </li>
     {% endfor %}
-  </div>
-  {% else %}
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Title") }}</th><th>{{ _("Status") }}</th><th></th></tr>
-    {% for e in entries %}
-    <tr>
-      <td class="main"><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
-        {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}
-        {{ editions(e, name) }}{{ order_link(e, name) }}</td>
-      <td>{{ status(e, name) }}</td>
-      <td class="action">{{ remove(e, name) }}</td>
-    </tr>
-    {% endfor %}
-  </table></div>
-  {% endif %}
+  {% endif %}{% endfor %}
+  </ul>
 </section>
-{% endfor %}
+{% endif %}
 {% endblock %}

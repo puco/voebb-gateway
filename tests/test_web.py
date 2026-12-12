@@ -257,8 +257,8 @@ def test_search_item_and_wishlist(web):
     page = web.get("/web/wishlist").text
     assert "Die Verwandlung" in page
     page = web.get("/web/wishlist", params={"view": "cards"}).text
-    assert 'class="loan hit' in page and "Die Verwandlung" in page and "Remove" in page
-    assert 'class="loan hit' in web.get("/web/wishlist").text  # remembered
+    assert 'class="wcard' in page and "Die Verwandlung" in page and "Remove" in page
+    assert 'class="wcard' in web.get("/web/wishlist").text  # remembered
 
 
 def test_search_results_have_wishlist_buttons_and_a_cards_view(web):
@@ -1079,6 +1079,48 @@ def _order_fake(web, name: str) -> list:
 
     web.fakes[name].order = order
     return calls
+
+
+def test_wishlist_stamps_shelf_marks_and_filters(web):
+    login(web)
+    _site_items(web)
+    service = web.app.state.service
+    for item_id, who in (("AK1", "anna"), ("AK3", "anna"), ("AK2", "martin"), ("AK2", "anna")):
+        web.portal.call(service.store.wishlist_add, who, item_id)  # any library
+    for e in asyncio.run(service.wishlist("all")):
+        if (e.account, e.item_id) != ("martin", "AK2"):  # stays unchecked
+            asyncio.run(service.wishlist_check(e))
+    asyncio.run(  # anna's AK2 only at Wasserturm: on the shelf elsewhere = not here
+        service.store.wishlist_record_check("anna", "AK2", available=False, branches=[])
+    )
+    calls = dict(web.fakes["martin"].calls)
+    page = web.get("/web/wishlist").text
+    assert web.fakes["martin"].calls == calls  # cached item pages only
+    assert ">On the shelf</span>" in page and '<span class="shelf">Kaf 2</span>' in page
+    assert (
+        ">In the Magazin</span>" in page and "closed stacks" in page and ">Not here</span>" in page
+    )
+    assert "Order to the pickup shelf" in page and "not checked yet" in page
+    page = web.get("/web/wishlist", params={"status": "magazin"}).text
+    assert "/web/item/AK3?" in page and "/web/item/AK1?" not in page
+    page = web.get("/web/wishlist", params={"reader": "martin", "status": ""}).text
+    assert "/web/item/AK2?account=martin" in page and "/web/item/AK3?" not in page
+    page = web.get("/web/wishlist", params={"view": "cards", "reader": ""}).text
+    assert page.count('class="wcard') == 4
+
+
+def test_platform_of_names_the_console():
+    from gateway.web import TEMPLATES
+
+    platform_of = TEMPLATES.env.globals["platform_of"]
+    assert platform_of("Mario Kart 8 Deluxe : [Nintendo Switch]") == "Nintendo Switch"
+    assert platform_of("Momo") == ""
+    badge = TEMPLATES.env.from_string(
+        '{% from "_platform.html" import platform_badge %}{{ platform_badge(x) }}'
+    )
+    assert badge.render(x="PlayStation 5") == '<span class="platform-badge ps">PS5</span>'
+    assert badge.render(x="Nintendo Switch 2").startswith('<span class="platform-badge switch">')
+    assert badge.render(x="") == ""
 
 
 def test_magazin_order_needs_the_opt_in_and_goes_to_the_agb(web):

@@ -45,7 +45,10 @@ Three different things, deliberately not tied 1:1:
   mark (with the loan's ISBN / record when the cover lookup found one) or `skip`. Loans that
   were returned before v6 are not asked about.
 - **Reading page** (`/web/reading`): the questions above, then one reader's read books with
-  date and who marked them, removable.
+  date and who marked them, removable, and "Borrowed before": what went back from that
+  reader's cards (newest first, one per book, `readlog.borrowed_before`, no request).
+- **Games are played, not read:** returned console/board games are never asked about (they
+  are set to `skip`), and "Borrowed before" leaves them out (`readlog.is_game`).
 - Notices ("Laura read it", "Katka borrowed it", "has it now") come from `gateway/readlog.py`:
   marks are per reader, loans are named by their card.
 

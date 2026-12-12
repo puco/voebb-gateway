@@ -49,6 +49,13 @@ def clean_isbn(value: str) -> str:
     return isbn_utils.normalize(value or "") or ""
 
 
+def is_game(media: str) -> bool:
+    """Console and board games ("Konsolenspiel", "Konventionelles Spiel") are played, not
+    read: no read marks, no "who read it?", not in "Borrowed before"."""
+    m = (media or "").casefold()
+    return "konsole" in m or ("spiel" in m and "hörspiel" not in m)
+
+
 def mark_key(isbn: str = "", item_id: str = "", title: str = "", author: str = "") -> str:
     if code := clean_isbn(isbn):
         return code
@@ -120,3 +127,36 @@ class ReadLog:
             if hit.account == account and hit.kind == MARKED:
                 return hit.key
         return ""
+
+
+def borrowed_before(
+    history: list[dict[str, Any]], cards: list[str], *, limit: int = 30
+) -> list[dict[str, Any]]:
+    """What went back from these cards (a reader's cards - the history belongs to cards,
+    docs/READERS.md): newest return first, one row per book (the latest return), at most
+    ``limit``. Loans still on a card and games are left out. No request."""
+    wanted = set(cards)
+    rows = sorted(
+        (
+            r
+            for r in history
+            if r["account"] in wanted
+            and r.get("returned_at") is not None
+            and not is_game(r.get("media_type", ""))
+        ),
+        key=lambda r: r["returned_at"],
+        reverse=True,
+    )
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        key = mark_key(
+            row.get("isbn", ""), row.get("item_id", ""), row["title"], row.get("author", "")
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+        if len(out) >= limit:
+            break
+    return out

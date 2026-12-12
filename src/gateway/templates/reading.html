@@ -1,65 +1,103 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp, cover %}
 {% block title %}{{ _("Reading") }}{% endblock %}
+{# docs/READERS.md "Reading". Games are played, not read: never asked about, not listed. #}
+{% macro readers_seg(cls) -%}
+{% if people|length > 1 %}
+<nav class="seg rd-seg {{ cls }}" aria-label="{{ _('Reader') }}">
+  {% for n, d in people %}<a href="/web/reading?{{ {'reader': n}|urlencode }}" class="{{ 'on' if n == shown }}" {{ 'aria-current=true' if n == shown }}>{{ d }}</a>{% endfor %}
+</nav>
+{% endif %}
+{%- endmacro %}
+{% macro book_link(m) -%}
+/web/book?{{ {'isbn': m.isbn, 'title': m.title, 'author': m.author}|urlencode }}
+{%- endmacro %}
+
+{% block main_class %}rd-page{% endblock %}
 {% block content %}
+<div class="page-head">
+  <h1>{{ _("Reading") }}</h1>
+  <a class="button small rd-household" href="/web/readers">{{ icon("users", 15) }} {{ _("Household") }}</a>
+  <p class="sub">{{ _("What the household has read: marks, answered returns and loans since the gateway started.") }}</p>
+</div>
+{{ readers_seg("rd-seg-top") }}
+
+<div class="rd-layout {{ 'one' if not pending }}">
 {% if pending %}
-<section class="card">
-  <div class="row games-head">
-    <h2>{{ _("Returned - who read it?") }}</h2>
-    <form class="inline" method="post" action="/web/returned/skip-all">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ _("Dismiss all") }}</button>
+<section class="sheet flush rd-returned">
+  <div class="sheet-head">{{ icon("undo-2", 16) }}<span class="sec-label">{{ _("Returned - who read it?") }} · {{ pending|length }}</span>
+    <form method="post" action="/web/returned/skip-all">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="small ghost rd-dismiss">{{ _("Dismiss all") }}</button>
     </form>
   </div>
-  <p class="muted">{{ _("Loans that left a card. Pick who read them - it is remembered as read for that person.") }}</p>
-  <div class="table-wrap"><table class="cards">
+  <p class="muted rd-intro">{{ _("Loans that left a card. Pick who read them - it is remembered as read for that person.") }}</p>
+  <ul class="rows">
     {% for row in pending %}
-    <tr>
-      <td class="cover">{% if row.isbn %}<img src="/web/cover/{{ row.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{{ row.title }}{% if row.author %}<br><span class="muted">{{ row.author }}</span>{% endif %}
-        <br><span class="muted small">{{ display_name(row.account) }} · {{ _("returned {date}", date=row.returned_at|datestamp) }}</span></td>
-      <td class="action"><form class="row inline returned" method="post" action="/web/returned">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="card" value="{{ row.account }}">
-        <input type="hidden" name="key" value="{{ row.key }}">
-        {% for r in row.readers %}<button name="reader" value="{{ r }}">✓ {{ display_name(r) }}</button>{% endfor %}
-        {% set others = people|rejectattr(0, 'in', row.readers)|list %}
-        {% if others %}<select name="reader" aria-label="{{ _('Someone else') }}" onchange="if (this.value) this.form.requestSubmit()">
-          <option value="">{{ _("someone else…") }}</option>
-          {% for n, d in others %}<option value="{{ n }}">{{ d }}</option>{% endfor %}
-        </select>{% endif %}
-        <button name="reader" value="" title="{{ _('Nobody read it') }}">✗</button>
-      </form></td>
-    </tr>
+    <li class="rd-row">
+      {{ cover("/web/cover/" ~ row.isbn if row.isbn else "", "s", row.media_type) }}
+      <div class="t">
+        <span class="title"><span>{{ row.title }}</span></span>
+        {% if row.author %}<span class="sub rd-author">{{ row.author }}</span>{% endif %}
+        <span class="sub">{{ _("{card}'s card", card=display_name(row.account)) }} · {{ _("returned {date}", date=row.returned_at|ddts) }}</span>
+        <form class="rd-who" method="post" action="/web/returned">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="card" value="{{ row.account }}">
+          <input type="hidden" name="key" value="{{ row.key }}">
+          {% for r in row.readers %}<button class="primary small" name="reader" value="{{ r }}">{{ icon("check", 14) }} {{ display_name(r) }}</button>{% endfor %}
+          {% set others = people|rejectattr(0, 'in', row.readers)|list %}
+          {% if others %}<select name="reader" aria-label="{{ _('Someone else') }}" onchange="if (this.value) this.form.requestSubmit()">
+            <option value="">{{ _("someone else…") }}</option>
+            {% for n, d in others %}<option value="{{ n }}">{{ d }}</option>{% endfor %}
+          </select>{% endif %}
+          <button class="small icon-only" name="reader" value="" title="{{ _('Nobody read it') }}" aria-label="{{ _('Nobody read it') }}">{{ icon("x", 15) }}</button>
+        </form>
+      </div>
+    </li>
     {% endfor %}
-  </table></div>
+  </ul>
 </section>
 {% endif %}
 
-<section class="card">
-  <div class="row games-head">
-    <h2>{{ _("Read") }}</h2>
-    <form class="row inline" method="get" action="/web/reading">
-      <select name="reader" aria-label="{{ _('Reader') }}" onchange="this.form.submit()">
-        {% for n, d in people %}<option value="{{ n }}" {{ 'selected' if n == shown }}>{{ d }}</option>{% endfor %}
-      </select>
-      <noscript><button>{{ _("Show") }}</button></noscript>
-      <a class="button" href="/web/readers">{{ _("Household") }}</a>
-    </form>
-  </div>
+<section class="sheet flush rd-read">
+  <div class="sheet-head">{{ icon("book-check", 16) }}<span class="sec-label">{{ _("{person} has read", person=display_name(shown)) }} · {{ marks|length }}</span>
+    {{ readers_seg("rd-seg-head") }}</div>
   {% if marks %}
-  <div class="table-wrap"><table class="cards">
+  <ul class="rows">
     {% for m in marks %}
-    <tr>
-      <td class="cover">{% if m.isbn %}<img src="/web/cover/{{ m.isbn }}" alt="" loading="lazy" width="44" height="66">{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{% if m.isbn or m.title %}<a href="/web/book?{{ {'isbn': m.isbn, 'title': m.title, 'author': m.author}|urlencode }}">{{ m.title or m.isbn }}</a>{% else %}{{ m.item_id }}{% endif %}
-        {% if m.author %}<br><span class="muted">{{ m.author }}</span>{% endif %}</td>
-      <td class="muted small" data-label="{{ _('Marked') }}">{{ m.marked_at|datestamp }}{% if m.marked_by %} · {{ m.marked_by }}{% endif %}</td>
-      <td class="action"><form class="inline" method="post" action="/web/read">
+    <li class="rd-row">
+      {% if m.isbn or m.title %}<a href="{{ book_link(m) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ m.isbn if m.isbn else "", "s") }}</a>{% else %}{{ cover("", "s") }}{% endif %}
+      <div class="t">
+        <span class="title">{% if m.isbn or m.title %}<a href="{{ book_link(m) }}">{{ m.title or m.isbn }}</a>{% else %}<span>{{ m.item_id }}</span>{% endif %}</span>
+        {% if m.author %}<span class="sub rd-author">{{ m.author }}</span>{% endif %}
+        <span class="sub">{{ stamp(_("Read"), "brand", m.key, "rd-stamp-s") }}{{ m.marked_at|ddts }}{% if m.marked_by %} · {{ m.marked_by }}{% endif %}</span>
+      </div>
+      {{ stamp(_("Read"), "brand", m.key, "rd-stamp") }}
+      <form method="post" action="/web/read">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
         <input type="hidden" name="account" value="{{ shown }}"><input type="hidden" name="undo" value="{{ m.key }}">
-        <input type="hidden" name="title" value="{{ m.title }}"><button title="{{ _('Marked as read - click to undo') }}">{{ _("Remove") }}</button>
-      </form></td>
-    </tr>
+        <input type="hidden" name="title" value="{{ m.title }}">
+        <button class="small rd-remove" title="{{ _('Marked as read - click to undo') }}"><span>{{ _("Remove") }}</span>{{ icon("x", 15) }}</button>
+      </form>
+    </li>
     {% endfor %}
-  </table></div>
+  </ul>
   {% else %}<p class="empty">{{ _("Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.") }}</p>{% endif %}
+</section>
+</div>
+
+<section class="sheet flush rd-borrowed">
+  <div class="sheet-head">{{ icon("history", 16) }}<span class="sec-label">{{ _("Borrowed before") }} · {{ display_name(shown) }}</span>
+    <span class="muted small rd-since">{{ _("from the household's cards since the gateway started; VÖBB's older history is not imported") }}</span></div>
+  {% if borrowed %}
+  <ul class="rd-strip">
+    {% for b in borrowed %}{% set link = "/web/item/" ~ b.item_id if b.item_id else "/web/book?" ~ {'isbn': b.isbn, 'title': b.title, 'author': b.author}|urlencode %}
+    <li><a href="{{ link }}" title="{{ b.title }}">
+      {{ cover("/web/cover/" ~ b.isbn if b.isbn else "", "m", b.media_type) }}
+      <span class="rd-strip-title">{{ b.title }}</span>
+      <span class="muted rd-strip-when">{% if several_cards %}{{ display_name(b.account) }} · {% endif %}<span class="rd-ret">{{ _("returned {date}", date=b.returned_at|ddts) }}</span><span class="rd-date">{{ b.returned_at|ddts }}</span></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">{{ _("Nothing returned from {person}'s cards yet.", person=display_name(shown)) }}</p>{% endif %}
 </section>
 {% endblock %}

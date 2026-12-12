@@ -105,3 +105,23 @@ def test_loans_and_trip_have_read_buttons_for_the_cards_reader(web):  # noqa: F8
     marks = asyncio.run(web.app.state.service.store.read_marks("anna"))
     assert [m["title"] for m in marks] == [title]
     assert 'name="undo"' in web.get("/web/").text  # pressed now
+
+
+def test_reading_page_borrowed_before_per_reader_without_games(web):  # noqa: F811
+    import asyncio
+
+    login(web)
+    store = web.app.state.service.store
+    loans = [
+        {"title": "Momo", "author": "Michael Ende", "barcode": "B1"},
+        {"title": "Mario Kart 8", "media_type": "Konsolenspiel", "barcode": "B2"},
+    ]
+    asyncio.run(store.history_record("anna", loans))
+    asyncio.run(store.history_record("anna", []))  # both went back
+    page = web.get("/web/reading", params={"reader": "anna"}).text
+    asked, borrowed = page.split('class="sheet flush rd-borrowed"')
+    assert "Momo" in asked and "Mario Kart" not in asked  # games are played, not read
+    assert "Momo" in borrowed and "Mario Kart" not in borrowed
+    assert [r["title"] for r in asyncio.run(store.returned_pending())] == ["Momo"]  # skipped
+    page = web.get("/web/reading", params={"reader": "martin"}).text
+    assert "Momo" not in page.split('class="sheet flush rd-borrowed"')[1]  # Anna's card only
