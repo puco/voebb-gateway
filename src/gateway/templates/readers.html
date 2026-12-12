@@ -1,35 +1,81 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
 {% block title %}{{ _("Household") }}{% endblock %}
+{% block head %}<script src="/web/static/js/household.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% macro pencil() %}<svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>{% endmacro %}
+{% macro card_names(r) -%}
+  {%- for n, d in cards if n in r.cards %}{{ d }}{{ ", " if not loop.last }}{% endfor -%}
+{%- endmacro %}
+{% macro follows_text(r) -%}
+  {%- if not r.follows %}—{% elif r.follows|length == 1 %}{{ r.follows[0] }}{% else %}{{ ngettext("{n} author", "{n} authors", r.follows|length) }}{% endif -%}
+{%- endmacro %}
 {% block content %}
-<section class="card">
-  <h2>{{ _("Household") }}</h2>
-  <p class="muted">{{ _("Readers are the people whose wishes and reading are tracked. A reader can borrow with one or more cards (the first one sets their libraries and alerts), and can be linked to a login - then the pages start with that person. Everyone can act for everyone.") }}</p>
-  <div class="table-wrap"><table class="cards readers">
-    <tr><th>{{ _("Name") }}</th><th>{{ _("Cards") }}</th><th>{{ _("Login") }}</th><th></th></tr>
-    {% for r in readers %}
-    <tr>
-      <td class="main"><input form="r-{{ r.id }}" name="name" value="{{ r.name }}" aria-label="{{ _('Name') }}" required maxlength="60">
-        {% if r.id == my_reader %}<span class="who-tag">{{ _("you") }}</span>{% endif %}</td>
-      <td data-label="{{ _('Cards') }}">{% for n, d in cards %}<label class="check"><input form="r-{{ r.id }}" type="checkbox" name="cards" value="{{ n }}" {{ 'checked' if n in r.cards }}> {{ d }}</label>{% endfor %}</td>
-      <td class="muted" data-label="{{ _('Login') }}">{{ r.login_name or ('✓' if r.sub else '–') }}</td>
-      <td class="action"><form id="r-{{ r.id }}" class="row inline" method="post" action="/web/readers">
+<header class="page-head">
+  <h1>{{ _("Household") }} <span class="count">{{ readers|length }}</span></h1>
+  <a class="button primary add-btn" href="#add-reader" data-add-reader>{{ icon("user-plus", 16) }}<span class="lbl-long">{{ _("Add a reader") }}</span><span class="lbl-short">{{ _("Add") }}</span></a>
+  <p class="sub">{{ ngettext("{n} reader", "{n} readers", readers|length) }} · {{ ngettext("{n} card", "{n} cards", cards|length) }} · {{ _("everyone can act for everyone") }}</p>
+</header>
+
+<div class="readers-sheet">
+<ul class="readers">
+  {% for r in readers %}
+  <li class="reader" id="reader-{{ r.id }}">
+    <details class="reader-d" name="reader-edit">
+      <summary class="reader-head">
+        <span class="avatar big t{{ r.tone }}" aria-hidden="true">{{ (r.name or "?")[:1]|upper }}</span>
+        <span class="t">
+          <span class="title"><span>{{ r.name }}</span>{% if r.id == my_reader %}{{ stamp(_("This is me"), "brand", r.id, "me-long") }}{{ stamp(_("Me"), "brand", r.id, "me-short") }}{% endif %}</span>
+          <span class="sub login-line">{% if r.sub %}{{ _("Login: {name}", name=r.login_name or "✓") }}{% if r.id == my_reader %} ({{ _("you") }}){% endif %}{% else %}{{ _("No login linked") }}{% endif %}</span>
+          <span class="sub phone-line">{{ ngettext("{n} card", "{n} cards", r.cards|length) if r.cards else _("no card") }} · {{ r.branches|join(", ") or "—" }}</span>
+          <span class="sub phone-line">{{ ngettext("{n} wish", "{n} wishes", r.wishes) }} · {{ _("follows {who}", who=follows_text(r)) }}</span>
+        </span>
+        <span class="edit-ico" title="{{ _('Edit') }}">{{ pencil() }}</span>
+        <span class="chev">{{ icon("chevron-right", 18) }}</span>
+      </summary>
+      <form class="reader-edit" method="post" action="/web/readers">
+        <div class="sec-label edit-label">{{ _("Edit {person}", person=r.name) }}</div>
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reader" value="{{ r.id }}">
-        <button name="do" value="save">{{ _("Save") }}</button>
-        {% if not user.anonymous and r.id != my_reader %}<button name="do" value="me" title="{{ _('Link this reader to your login') }}">{{ _("This is me") }}</button>{% endif %}
-        {% if r.sub %}<button name="do" value="unlink">{{ _("Unlink login") }}</button>{% endif %}
-        {% if r.id not in cards|map(attribute=0)|list %}<button name="do" value="delete" title="{{ _('Removes their wishlist and read marks too') }}">{{ _("Delete") }}</button>{% endif %}
-      </form></td>
-    </tr>
-    {% endfor %}
-  </table></div>
-</section>
-<section class="card">
+        <label class="field"><span>{{ _("Name") }}</span><input name="name" value="{{ r.name }}" required maxlength="60"></label>
+        <fieldset class="field"><legend>{{ _("Cards") }}</legend>
+          <div class="card-picks">{% for n, d in cards %}<label class="pick-chip"><input type="checkbox" name="cards" value="{{ n }}" {{ 'checked' if n in r.cards }}><span>{{ d }}</span></label>{% endfor %}</div>
+          <small class="muted">{{ _("The first card sets the libraries and alerts.") }}</small>
+        </fieldset>
+        <div class="field"><span>{{ _("Login") }}</span>
+          <div class="login-box">{% if r.sub %}{{ r.login_name or "✓" }} <span class="muted">({{ _("linked") }})</span>{% else %}<span class="muted">{{ _("No login linked") }}</span>{% endif %}</div>
+        </div>
+        <div class="edit-actions">
+          <button class="primary" name="do" value="save">{{ _("Save") }}</button>
+          {% if not user.anonymous and r.id != my_reader %}<button name="do" value="me" title="{{ _('Link this reader to your login') }}">{{ _("This is me") }}</button>{% endif %}
+          {% if r.sub %}<button name="do" value="unlink">{{ _("Unlink login") }}</button>{% endif %}
+          {% if r.deletable %}<button class="danger" name="do" value="delete" title="{{ _('Removes their wishlist and read marks too') }}" data-confirm="{{ _('Delete {person}? Their wishlist and read marks go too.', person=r.name) }}">{{ _("Delete") }}</button>{% endif %}
+        </div>
+      </form>
+    </details>
+    <dl class="facts">
+      <dt>{{ icon("id-card", 15) }}{{ _("Cards") }}</dt><dd>{% if r.cards %}{{ card_names(r) }}{% else %}<span class="muted">{{ _("no card - borrows on others' cards") }}</span>{% endif %}</dd>
+      <dt>{{ icon("map-pin", 15) }}{{ _("Libraries") }}</dt><dd>{{ r.branches|join(" · ") or "—" }}</dd>
+      <dt>{{ icon("heart", 15) }}{{ _("Wishlist") }}</dt><dd><a href="/web/wishlist">{{ ngettext("{n} wish", "{n} wishes", r.wishes) }}</a></dd>
+      <dt>{{ icon("bookmark", 15) }}{{ _("Follows") }}</dt><dd>{{ follows_text(r) }}</dd>
+    </dl>
+    {% if not r.cards %}<p class="reader-note">{{ _("Libraries and alerts come from the first card. {person} has none, so the default card's ({card}) are used.", person=r.name, card=default_card) }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+</div>
+
+<section class="sheet add-reader" id="add-reader">
   <h2>{{ _("Add a reader") }}</h2>
-  <form class="row" method="post" action="/web/readers">
+  <form method="post" action="/web/readers">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="do" value="add">
-    <input name="name" placeholder="{{ _('Name') }}" required maxlength="60">
-    {% for n, d in cards %}<label class="check"><input type="checkbox" name="cards" value="{{ n }}"> {{ d }}</label>{% endfor %}
-    <button class="primary">{{ _("Add") }}</button>
+    <input name="name" placeholder="{{ _('Name') }}" aria-label="{{ _('Name') }}" required maxlength="60">
+    <div class="card-picks">{% for n, d in cards %}<label class="pick-chip"><input type="checkbox" name="cards" value="{{ n }}"><span>{{ d }}</span></label>{% endfor %}</div>
+    <button class="primary">{{ icon("plus", 16) }}{{ _("Add") }}</button>
   </form>
+</section>
+
+<section class="sheet about-readers">
+  {{ icon("info", 17) }}
+  <p>{{ _("Readers are the people whose wishes and reading are tracked. A reader can borrow with one or more cards (the first one sets their libraries and alerts), and can be linked to a login - then the pages start with that person. Everyone can act for everyone.") }}</p>
 </section>
 {% endblock %}

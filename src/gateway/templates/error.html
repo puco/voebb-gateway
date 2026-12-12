@@ -1,6 +1,18 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
 {% block title %}{{ _("Problem") }}{% endblock %}
+{% block main_class %}solo-main{% endblock %}
 {% block content %}
-<section class="card"><h2 style="margin-top:0">{{ _("Something went wrong") }}</h2>
-<p>{{ message }}</p><p><a href="/web/">{{ _("Back to the overview") }}</a></p></section>
+<section class="sheet solo">
+  <span class="solo-ico bad">{{ icon("triangle-alert", 30) }}</span>
+  {{ stamp(_("Problem"), "bad", "problem", "big") }}
+  <h1>{{ _("Something went wrong") }}</h1>
+  <p class="solo-msg">{{ message }}</p>
+  <div class="solo-actions">
+    <a class="button primary" href="/web/">{{ icon("arrow-left", 16) }}{{ _("Back to the overview") }}</a>
+    <button type="button" data-history-back>{{ icon("undo-2", 16) }}{{ _("Go back") }}</button>
+  </div>
+</section>
+<script>document.querySelector("[data-history-back]").onclick = () => history.back();</script>
 {% endblock %}

@@ -508,6 +508,129 @@ def _hours_status(state: hours.Status | None, weekday: int) -> str:
     return _("Closed")
 
 
+def _status_view(settings: Settings, service: VoebbService, gateway: dict) -> dict[str, Any]:
+    """The Status page's numbers, all from the real throttle and settings: headline stamp,
+    14 days of requests (gaps = 0), circuit breaker, and the background jobs that exist."""
+    throttle = service.throttle
+    stats = throttle.stats()
+    canary = gateway.get("canary")
+    if stats.circuit_open:
+        headline = (_("Paused"), "bad")
+    elif stats.remaining <= 0:
+        headline = (_("Budget used up"), "bad")
+    elif stats.remaining < stats.budget * 0.15:
+        headline = (_("Budget low"), "warn")
+    elif canary and not canary.get("ok") and not canary.get("skipped"):
+        headline = (_("Check failed"), "warn")
+    else:
+        headline = (_("All good"), "ok")
+    past = {d: (u, b) for d, u, b in stats.history}
+    today = date.fromisoformat(stats.day) if stats.day else date.today()
+    days = []
+    for back in range(13, -1, -1):
+        day = date.fromordinal(today.toordinal() - back)
+        used, bg = (
+            (stats.used, stats.background_used) if back == 0 else past.get(day.isoformat(), (0, 0))
+        )
+        days.append(
+            {
+                "label": _("today") if back == 0 else f"{day.day}.",
+                "date": day.strftime("%d.%m."),
+                "requests": used,
+                "background": bg,
+                "fg_pct": round(100 * (used - bg) / stats.budget, 1) if stats.budget else 0,
+                "bg_pct": round(100 * bg / stats.budget, 1) if stats.budget else 0,
+            }
+        )
+    bg_tone = "warn" if stats.background_used >= stats.background_limit else "ok"
+    if stats.circuit_open:
+        bg_tone = "warn"
+    jobs: list[dict[str, str]] = []
+    if settings.poller_enabled:
+        if settings.has_credentials:
+            ages = [a for a in gateway.get("accounts", {}).values() if a is not None]
+            jobs.append(
+                {
+                    "name": _("Loans & account"),
+                    "when": _(
+                        "daily at {times}",
+                        times=", ".join(f"{t:%H:%M}" for t in settings.account_poll_times),
+                    ),
+                    "last": _("{n} min ago", n=min(ages)) if ages else "",
+                    "tone": bg_tone,
+                }
+            )
+        jobs.append(
+            {
+                "name": _("Wishlist check"),
+                "when": _(
+                    "one title every {n} min, in opening hours",
+                    n=settings.wishlist_interval_minutes,
+                ),
+                "last": "",
+                "tone": bg_tone,
+            }
+        )
+        if settings.new_releases_enabled:
+            jobs.append(
+                {
+                    "name": _("Followed authors"),
+                    "when": _(
+                        "weekly · {day} {time}",
+                        day=_day_names()[settings.new_releases_weekday % 7],
+                        time=f"{settings.new_releases_time:%H:%M}",
+                    ),
+                    "last": "",
+                    "tone": bg_tone,
+                }
+            )
+        if settings.games_enabled:
+            jobs.append(
+                {
+                    "name": _("Games index"),
+                    "when": _(
+                        "one library every {n} min, each weekly",
+                        n=settings.game_scan_interval_minutes,
+                    ),
+                    "last": "",
+                    "tone": bg_tone,
+                }
+            )
+        jobs.append(
+            {
+                "name": _("Library directory"),
+                "when": _("weekly · opening hours and notices"),
+                "last": "",
+                "tone": bg_tone,
+            }
+        )
+        if settings.canary_enabled:
+            tone = "muted" if not canary else "ok" if canary.get("ok") else "warn"
+            if canary and not canary.get("ok") and not canary.get("skipped"):
+                tone = "bad"
+            jobs.append(
+                {
+                    "name": _("Daily page check"),
+                    "when": _("daily · {time}", time=f"{settings.canary_time:%H:%M}"),
+                    "last": "",
+                    "tone": tone,
+                }
+            )
+    return {
+        "headline": headline,
+        "stats": stats,
+        "interactive": stats.used - stats.background_used,
+        "days": days,
+        "jobs": jobs,
+        "breaker": {
+            "failures": stats.consecutive_failures,
+            "threshold": throttle.failure_threshold,
+            "pause_min": round(throttle.cooldown / 60),
+            "max_h": round(throttle.max_cooldown / 3600),
+        },
+    }
+
+
 def _weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:
     """Opening and service-desk weeks in force on ``now``'s date (announced special hours
     from VÖBB's directory win over the regular week)."""
@@ -2105,10 +2228,15 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
 
     @router.get("/libraries", response_class=HTMLResponse)
     async def libraries(
-        request: Request, user: User, service: Service, view: str = "", open: bool = False
+        request: Request,
+        user: User,
+        service: Service,
+        view: str = "",
+        open: bool = False,
+        mine: bool = False,
     ) -> Response:
         """All VÖBB branches by distance from home, with opening hours (today and the week)
-        and a map. Bundled data - no requests."""
+        and a map. Bundled data - no requests. Filters: ``open`` now, ``mine`` (★)."""
         if view in ("list", "map"):
             request.session["libraries_view"] = view
         view = request.session.get("libraries_view", "list")
@@ -2138,8 +2266,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     "upcoming": _upcoming(place, now),
                 }
             )
+        total = len(rows)
+        favs = [r for r in rows if r["fav"]]
+        fav_open = sum(1 for r in favs if r["state"] and r["state"].open_now)
         if open:
             rows = [r for r in rows if r["state"] and r["state"].open_now]
+        if mine:
+            rows = [r for r in rows if r["fav"]]
         map_data = [
             {
                 "lat": r["place"]["lat"],
@@ -2167,6 +2300,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             rows=rows,
             view=view,
             open_only=open,
+            mine=mine,
+            total=total,
+            fav_count=len(favs),
+            fav_open=fav_open,
+            now=now,
+            selected=next((r for r in rows if r["fav"]), rows[0] if rows else None),
             home=_places(request).home,
             preferred=preferred,
             person=service.display_name(who),
@@ -2267,12 +2406,35 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/readers", response_class=HTMLResponse)
     @friendly
     async def readers_page(request: Request, user: User, service: Service) -> Response:
-        """The household: readers, the cards they borrow with, linked logins."""
+        """The household: readers, the cards they borrow with, linked logins, and what each
+        has (libraries from the first card, wishes, followed authors)."""
+        wishes: dict[str, int] = {}
+        for entry in await service.store.wishlist_all(None):
+            wishes[entry.account] = wishes.get(entry.account, 0) + 1
+        follows: dict[str, list[str]] = {}
+        for row in await service.store.authors(None):
+            follows.setdefault(row["account"], []).append(row["name"])
+        rows = [
+            {
+                "id": r.id,
+                "name": r.name,
+                "cards": [c for c in r.cards if c in service.account_names],
+                "sub": r.sub,
+                "login_name": r.login_name,
+                "branches": [short_name(b) for b in service.reader_branches(r.id)],
+                "wishes": wishes.get(r.id, 0),
+                "follows": follows.get(r.id, []),
+                "tone": zlib.crc32(r.id.encode()) % 6,  # avatar colour, stable per reader
+                "deletable": r.id not in service.account_names,
+            }
+            for r in service.readers
+        ]
         return render(
             request,
             "readers.html",
-            readers=service.readers,
+            readers=rows,
             cards=[(n, service.display_name(n)) for n in service.account_names],
+            default_card=service.display_name(service.settings.default_account),
             my_reader=service.reader_for_sub(user.get("sub")),
         )
 
@@ -2309,7 +2471,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/status", response_class=HTMLResponse)
     @friendly
     async def status(request: Request, user: User, service: Service) -> Response:
-        return render(request, "status.html", gateway=await service.status())
+        gateway = await service.status()
+        return render(
+            request, "status.html", gateway=gateway, view=_status_view(settings, service, gateway)
+        )
 
     @router.post("/status/canary", dependencies=[CSRF])
     @friendly

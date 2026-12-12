@@ -1,9 +1,19 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
 {% block title %}{{ _("Offline") }}{% endblock %}
+{% block main_class %}solo-main{% endblock %}
 {% block content %}
 {# Precached by the service worker: shown for pages never opened while online. No personal data. #}
-<section class="card"><h2 style="margin-top:0">📴 {{ _("Offline") }}</h2>
-<p>{{ _("This page was not opened before while online, so there is no copy of it on this device.") }}</p>
-<p class="muted">{{ _("Pages you have opened (Loans, Trip, Wishlist ...) stay readable without a connection.") }}</p>
-<p><a href="/web/">{{ _("Loans") }}</a> · <a href="/web/trip">{{ _("Trip") }}</a> · <a href="/web/wishlist">{{ _("Wishlist") }}</a></p></section>
+<section class="sheet solo">
+  <span class="solo-ico">{{ icon("wifi-off", 30) }}</span>
+  {{ stamp(_("Offline"), "muted", "offline", "big") }}
+  <p class="solo-lead">{{ _("This page was not opened before while online, so there is no copy of it on this device.") }}</p>
+  <p class="muted">{{ _("Pages you have opened (Loans, Visit, Wishlist ...) stay readable without a connection.") }}</p>
+  <div class="solo-actions three">
+    <a class="button primary" href="/web/">{{ icon("book-open", 16) }}{{ _("Loans") }}</a>
+    <a class="button" href="/web/trip">{{ icon("map-pin", 16) }}{{ _("Visit") }}</a>
+    <a class="button" href="/web/wishlist">{{ icon("heart", 16) }}{{ _("Wishlist") }}</a>
+  </div>
+</section>
 {% endblock %}

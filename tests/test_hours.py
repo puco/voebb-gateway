@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, time
 
 from gateway.hours import BERLIN, parse, span_text, status
@@ -40,9 +41,21 @@ def test_libraries_list_and_map(tmp_path):
     with web_client(tmp_path, home_coords="52.52186,13.41322") as c:
         login(c)
         page = c.get("/web/libraries", params={"view": "list"}).text
-        assert "AGB" in page and 'class="week"' in page and ("Open" in page or "Closed" in page)
+        assert (
+            "AGB" in page and 'class="week-tiles"' in page and ("Open" in page or "Closed" in page)
+        )
         page = c.get("/web/libraries", params={"view": "map"}).text
         assert 'id="map"' in page and "/web/static/leaflet/leaflet.js" in page
         assert '"short": "AGB"' in page
         assert c.get("/web/static/leaflet/leaflet.js").status_code == 200
         c.get("/web/libraries", params={"open": "1", "view": "list"})  # filter renders
+        page = c.get("/web/libraries", params={"view": "list"}).text
+        assert 'id="map"' in page and "this week" in page  # wide screens: map + week panel
+
+
+def test_libraries_mine_filter(tmp_path):
+    with web_client(tmp_path, home_coords="52.52186,13.41322", preferred_branches="Pankow") as c:
+        login(c)
+        page = c.get("/web/libraries", params={"view": "list", "mine": "1"}).text
+        assert "Janusz-Korczak" in page and "Kladow" not in page
+        assert re.search(r"\d+ of your \d+ libraries open now", page)
