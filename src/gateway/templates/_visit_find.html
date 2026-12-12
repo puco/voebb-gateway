@@ -1,71 +1,69 @@
 {# Find tab of the visit page: everyone's wishlist at this site, from the cached item pages.
    Rendered inside trip.html and alone (?part=find) while a check runs. #}
-{% from "_icons.html" import media_icon %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp, cover %}
 {% set many = people|length > 1 %}
 {% set running = wish_job and wish_job.running %}
-<div class="find-status row" data-running="{{ 'true' if running else 'false' }}">
-  <p class="muted small">
-    {% if running %}<b class="progress">⟳ {{ _("Checking {done} of {total}…", done=wish_job.done, total=wish_job.total) }}</b>
-    {% elif wish_job and wish_job.finished_at %}{{ _("Checked {ago}.", ago=wish_job.ago) }}{% if wish_job.error %} <span class="warn">{{ wish_job.error }}</span>{% endif %}
+<section class="sheet find-status" data-running="{{ 'true' if running else 'false' }}">
+  <div class="fs-line">
+    {% if running %}{{ icon("loader-circle", 16, "spin") }}<b class="progress">{{ _("Checking {done} of {total}…", done=wish_job.done, total=wish_job.total) }}</b>
+    {% else %}{{ icon("circle-check", 16, "ok") }}<span class="muted small">{% if wish_job and wish_job.finished_at %}{{ _("Checked {ago}.", ago=wish_job.ago) }}{% if wish_job.error %} <span class="warn">{{ wish_job.error }}</span>{% endif %}
     {% elif oldest_check %}{{ _("Oldest check: {ago}.", ago=oldest_check) }}{% endif %}
-    {{ _("Checked once a day by itself.") }}
-  </p>
-  <form class="inline check-now" method="post" action="/web/trip/check">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-    <button {{ 'disabled' if running }} title="{{ _('About 2 VÖBB requests per title, at most {n} titles', n=visit_checks) }}">↻ {{ _("Check now") }}</button>
-  </form>
-</div>
-{% if running %}<div class="meter find-meter"><span style="width:{{ (100 * wish_job.done / (wish_job.total or 1))|round }}%"></span></div>{% endif %}
+    {{ _("Checked once a day by itself.") }}</span>{% endif %}
+    <form class="inline check-now" method="post" action="/web/trip/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <button class="small" {{ 'disabled' if running }} title="{{ _('About 2 VÖBB requests per title, at most {n} titles', n=visit_checks) }}">{{ icon("refresh-cw", 14) }} {{ _("Check now") }}</button>
+    </form>
+  </div>
+  {% if running %}<div class="meter"><span style="width:{{ (100 * wish_job.done / (wish_job.total or 1))|round }}%"></span></div>{% endif %}
+</section>
 
 {% macro wish_row(w, kind) %}
 {% set c = w.copies[0] %}
 <li class="wish-row is-{{ kind }}">
-  <a class="cover" href="/web/item/{{ w.item_id }}?account={{ w.who[0] }}">
-    {% if w.isbn %}<img src="/web/cover/{{ w.isbn }}?missing=404" alt="" loading="lazy" width="44" height="66" onerror="this.remove()">{% endif %}
-    <span class="nocover"></span></a>
-  <div class="where">
-    {% if c.shelf_mark %}<span class="shelf big">{{ c.shelf_mark }}</span>{% endif %}
-    {% if section(c.branch) %}<span class="section-tag">{{ section(c.branch) }}</span>{% endif %}
-    {% if c.location %}<span class="muted small">{{ c.location }}</span>{% endif %}
+  <a href="/web/item/{{ w.item_id }}?account={{ w.who[0] }}" class="cv">{{ cover("/web/cover/" ~ w.isbn if w.isbn else "", "s", w.media) }}</a>
+  <div class="t">
+    <span class="where">{% if c.shelf_mark %}<span class="shelf big">{{ c.shelf_mark }}</span>{% endif %}
+      {% if section(c.branch) %}<span class="section-tag">{{ section(c.branch) }}</span>{% endif %}
+      {% if kind == 'magazin' and c.location %}<span class="muted small">{{ c.location }}</span>{% endif %}
+      {% if many %}<span class="muted small">{% for r in w.who %}{{ display_name(r) }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</span>
+    <a class="title" href="/web/item/{{ w.item_id }}?account={{ w.who[0] }}">{{ media_icon(w.media) }}<span>{{ w.title or w.item_id }}</span></a>
+    <span class="sub">{% if w.author %}<span>{{ w.author }}</span>{% endif %}
+      {% if kind == 'lent' %}<span>{{ _("lent until {date}", date=w.due|ddmm) if w.due else _("lent") }}</span>{% endif %}
+      {% if w.copies|length > 1 and kind != 'lent' %}<span>{{ ngettext("{n} copy", "{n} copies", w.copies|length) }}</span>{% endif %}</span>
   </div>
-  <div class="what">
-    <a href="/web/item/{{ w.item_id }}?account={{ w.who[0] }}"><b>{{ w.title or w.item_id }}</b></a>
-    <span class="muted small">{{ media_icon(w.media) }} {% if w.author %}{{ w.author }}{% endif %}</span>
-    <span>{% if many %}{% for r in w.who %}<span class="who-tag">{{ display_name(r) }}</span> {% endfor %}{% endif %}
-      {% if kind == 'lent' %}<span class="muted small">{{ _("lent until {date}", date=w.due|ddmm) if w.due else _("lent") }}</span>{% endif %}
-      {% if w.copies|length > 1 and kind != 'lent' %}<span class="muted small">· {{ ngettext("{n} copy", "{n} copies", w.copies|length) }}</span>{% endif %}</span>
-    {% if kind == 'magazin' %}{{ caller() if caller }}{% endif %}
-  </div>
+  {% if kind == 'magazin' %}{{ caller() if caller }}{% endif %}
 </li>
 {% endmacro %}
 
-<section class="card">
-  <h2>🟢 {{ _("On the shelf") }} <span class="count">{{ wishes.shelf|length }}</span></h2>
+<section class="sheet flush">
+  <div class="sheet-head"><span class="sec-label">{{ icon("circle-check", 13) }} {{ _("On the shelf") }} · {{ wishes.shelf|length }}</span></div>
   {% if wishes.shelf %}
-  <p class="muted small">{{ _("Open shelves (Freihand): take them yourself. Sorted by shelf mark - find the shelf, then the book.") }}</p>
-  <ul class="wish-rows">{% for w in wishes.shelf %}{{ wish_row(w, 'shelf') }}{% endfor %}</ul>
+  <p class="muted small sheet-note">{{ _("Open shelves (Freihand): take them yourself. Sorted by shelf mark - find the shelf, then the book.") }}</p>
+  <ul class="rows wish-rows">{% for w in wishes.shelf %}{{ wish_row(w, 'shelf') }}{% endfor %}</ul>
   {% else %}<p class="empty">{{ _("No wishlist title is on an open shelf here (as of the last check).") }}</p>{% endif %}
 </section>
 
 {% if wishes.magazin %}
-<section class="card">
-  <h2>📦 {{ _("In the Magazin") }} <span class="count">{{ wishes.magazin|length }}</span></h2>
-  <p class="muted small">{{ _("Closed stacks: order them to the pickup shelf (\"Bereitstellung\") before you go - free of charge.") }}</p>
-  <ul class="wish-rows">{% for w in wishes.magazin %}
-    {% call wish_row(w, 'magazin') %}<a class="button small" href="/web/order?{{ {'item_id': w.item_id, 'account': w.who[0], 'branch': branch, 'next': '/web/trip?tab=find'}|urlencode }}">📦 {{ _("Order to the pickup shelf") }}</a>{% endcall %}
+<section class="sheet flush" id="magazin">
+  <div class="sheet-head"><span class="sec-label">{{ icon("package", 13) }} {{ _("In the Magazin") }} · {{ wishes.magazin|length }}</span></div>
+  <p class="muted small sheet-note">{{ _("Closed stacks: order them to the pickup shelf (\"Bereitstellung\") before you go - free of charge.") }}</p>
+  <ul class="rows wish-rows">{% for w in wishes.magazin %}
+    {% set url = "/web/order?" ~ {'item_id': w.item_id, 'account': w.who[0], 'branch': branch, 'next': '/web/trip?tab=find'}|urlencode %}
+    {% call wish_row(w, 'magazin') %}<a class="button soft small order-btn" href="{{ url }}" hx-get="{{ url }}" hx-target="#order-dialog .od-body" hx-swap="innerHTML">{{ icon("package", 14) }} <span>{{ _("Order · free") }}</span></a>{% endcall %}
   {% endfor %}</ul>
 </section>
 {% endif %}
 
 {% if wishes.lent %}
-<section class="card">
-  <h2>⏳ {{ _("Lent at the moment") }} <span class="count">{{ wishes.lent|length }}</span></h2>
-  <ul class="wish-rows">{% for w in wishes.lent %}{{ wish_row(w, 'lent') }}{% endfor %}</ul>
+<section class="sheet flush">
+  <div class="sheet-head"><span class="sec-label">{{ icon("hourglass", 13) }} {{ _("Lent at the moment") }} · {{ wishes.lent|length }}</span></div>
+  <ul class="rows wish-rows">{% for w in wishes.lent %}{{ wish_row(w, 'lent') }}{% endfor %}</ul>
 </section>
 {% endif %}
 
 {% if wishes.unknown or wishes.elsewhere %}
-<p class="muted small">
+<p class="muted small find-foot">
   {% if wishes.unknown %}{{ ngettext("{n} title was never checked - Check now asks VÖBB.", "{n} titles were never checked - Check now asks VÖBB.", wishes.unknown|length) }}{% endif %}
   {% if wishes.elsewhere %}{{ ngettext("{n} title has no copy here.", "{n} titles have no copy here.", wishes.elsewhere) }}{% endif %}
   <a href="/web/wishlist">{{ _("Wishlist") }}</a>

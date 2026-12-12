@@ -1,37 +1,68 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Cards") }}{% endblock %}
 {% block content %}
-<div class="people">
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
+{% set running = loans_job and loans_job.running %}
+<header class="page-head">
+  <h1>{{ _("Library cards") }}{% if people|length > 1 %} <span class="count">{{ people|length }}</span>{% endif %}</h1>
+  {% if people|length > 1 %}<form class="inline" method="post" action="/web/loans/refresh">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/web/cards">
+    <button class="primary" {{ 'disabled' if running }} title="{{ _('About 9 VÖBB requests per card') }}">{{ icon("refresh-cw", 16, "spin" if running else "") }} {{ _("Refresh all") }}</button>
+  </form>{% endif %}
+  <p class="sub">{{ ngettext("{n} card in the household", "{n} cards in the household", people|length) }} · {{ _("loans, renewals and orders belong to a card") }}</p>
+</header>
+{% for p in people if p.stale %}<p class="notice">{{ icon("wifi-off", 15) }} {{ _("Showing older data for {name} - VÖBB could not be asked just now.", name=p.display_name) }}</p>{% endfor %}
+
+<div class="card-grid">
 {% for p in people %}
-<section class="card person">
-  <div class="row">
-    <h2>{{ p.display_name }}{% if not p.error %} <span class="count">{{ p.loans|length }}</span>{% endif %}</h2>
-    {% if not p.error %}
-    <form class="inline" method="post" action="/web/refresh">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}"><input type="hidden" name="next" value="/web/cards">
-      <button title="{{ _('Fetch live from VÖBB') }}">{{ _("Refresh") }}</button>
-    </form>
-    {% endif %}
+<section class="sheet lib-card person" id="card-{{ p.name }}">
+  <div class="top">
+    <span class="avatar" aria-hidden="true">{{ p.display_name[:1]|upper }}</span>
+    <span class="who"><b>{{ p.display_name }}</b>
+      {% if not p.error %}{% set valid = p.summary.card_valid_until %}
+      {% if p.card_expired %}<span class="bad">{{ _("expired on {date}", date=valid.strftime('%d.%m.%Y')) }}</span>
+      {% elif valid %}<span class="muted small {{ 'warn' if p.card_expires_soon }}">{{ _("valid until {date}", date=valid.strftime('%d.%m.%Y')) }}</span>{% endif %}{% endif %}</span>
+    {% if p.error %}{{ stamp(_("Error"), "bad", p.name) }}
+    {% elif p.card_expired %}{{ stamp(_("Card expired"), "bad", p.name) }}
+    {% elif p.summary.ready_for_pickup %}{{ stamp(_("Ready"), "ok", p.name) }}{% endif %}
   </div>
   {% if p.error %}
-    <p class="bad">{{ _("Could not load this card: {error}", error=p.error) }}</p>
+    <p class="bad small">{{ _("Could not load this card: {error}", error=p.error) }}</p>
   {% else %}
-    <p class="muted">{{ p.as_of|tx }}</p>
-    {% if p.stale %}<p class="warn">{{ _("Showing older data - VÖBB could not be asked just now.") }}</p>{% endif %}
-    {% set valid = p.summary.card_valid_until %}
-    {% if p.card_expired %}<p class="bad">{{ _("Library card expired on {date} - renew it at a branch.", date=valid.strftime('%d.%m.%Y')) }}</p>
-    {% elif p.card_expires_soon %}<p class="warn">{{ _("Library card expires on {date}.", date=valid.strftime('%d.%m.%Y')) }}</p>{% endif %}
-    <p class="muted">
-      {% if p.summary.ready_for_pickup %}<b class="ok">{{ _("{n} ready for pickup", n=p.summary.ready_for_pickup) }}</b> · {% endif %}
-      {{ _("Reservations: {n}", n=p.summary.reservations if p.summary.reservations is not none else "?") }}
-      {% if p.summary.pickup_code %} · {{ _("pickup code {code}", code=p.summary.pickup_code) }}{% endif %}
-      {% if valid %} · {{ _("card valid until {date}", date=valid.strftime('%d.%m.%Y')) }}{% endif %}
-    </p>
+    {% set s = p.summary %}
+    <div class="stat-tiles">
+      <div><b>{{ p.loans|length }}</b><span>{{ _("Loans") }}</span></div>
+      <div><b>{{ s.reservations if s.reservations is not none else "?" }}</b><span>{{ _("Reserved") }}</span></div>
+      <div class="{{ 'ok' if s.ready_for_pickup }}"><b>{{ s.ready_for_pickup if s.ready_for_pickup is not none else "?" }}</b><span>{{ _("Ready") }}</span></div>
+      <div><b>{{ s.orders if s.orders is not none else "?" }}</b><span>{{ _("Ordered") }}</span></div>
+    </div>
+    <ul class="switches">
+      {% set renew_on = allow_renew(p.name) %}
+      <li class="{{ 'blocked' if p.card_expired else 'on' if renew_on else 'off' }}">{{ icon("refresh-cw", 14) }} <b>{{ _("Renew") }}:</b>
+        {{ _("blocked · card expired") if p.card_expired else _("on") if renew_on else _("off") ~ " · VOEBB_ALLOW_RENEW" }}</li>
+      {% set order_on = allow_order(p.name) %}
+      <li class="{{ 'on' if order_on else 'off' }}">{{ icon("package", 14) }} <b>{{ _("Order") }}:</b>
+        {% if order_on %}{{ _("on") }} · {{ _("{n} of {max} today (household)", n=orders_today, max=max_orders) }}{% else %}{{ _("off") }} · VOEBB_ALLOW_ORDER{% endif %}</li>
+      {% if s.pickup_code %}<li>{{ icon("package-check", 14) }} <b>{{ _("Pickup code") }}:</b> <span class="code">{{ s.pickup_code }}</span></li>{% endif %}
+    </ul>
+    {% if p.card_expires_soon and not p.card_expired %}<p class="notice small">{{ _("Library card expires on {date}.", date=s.card_valid_until.strftime('%d.%m.%Y')) }}</p>{% endif %}
   {% endif %}
+  <div class="foot">
+    <span class="muted {{ 'warn' if p.stale }}">{% if p.error %}{% elif p.stale %}{{ _("Older data") }} · {{ p.as_of_short }}{% else %}<span title="{{ p.as_of|tx }}">{{ _("As of {when}", when=p.as_of_short) }}</span>{% endif %}</span>
+    <form method="post" action="/web/refresh">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}"><input type="hidden" name="next" value="/web/cards">
+      <button class="icon-only" title="{{ _('Fetch live from VÖBB') }}" aria-label="{{ _('Fetch live from VÖBB') }}">{{ icon("refresh-cw", 15) }}</button>
+    </form>
+    {% if p.loans %}<form method="post" action="/web/renew/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
+      <button class="small">{{ icon("list", 14) }} {{ _("Renew check") }}</button>
+    </form>{% endif %}
+  </div>
 </section>
 {% else %}
-<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>
+<p class="empty">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>
 {% endfor %}
 </div>
-
+{% if people|selectattr('card_expired')|list %}<p class="notice">{{ icon("info", 15) }} {{ _("An expired library card is renewed at a branch, at the service desk.") }}</p>{% endif %}
 {% endblock %}

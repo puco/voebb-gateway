@@ -1,41 +1,56 @@
-{# One loan as a cover card (Loans "Cards" view, trip page). The caller adds actions. #}
-{% from "_icons.html" import icon, media_icon %}
+{# Loan pieces shared by the Loans page (list rows, cards) and the visit page. Import with context. #}
+{% from "_icons.html" import icon, media_icon, media_name %}
+{% from "_ui.html" import stamp, cover %}
+
+{# bad: overdue · warn: due within 3 days · "" otherwise #}
 {% macro due_class(loan) -%}
   {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
 {%- endmacro %}
-{% macro packing_tag(loan) -%}
-{# Loans page: packed for a trip, or staying home (renewed instead of returned) #}
-{% set k = loan_key(loan) %}
-{% if k in in_bag %}<a class="pack-tag" href="/web/trip?branch={{ in_bag[k]|urlencode }}">🎒 {{ _("In the bag") }}</a>
-{% elif k in staying %}<a class="pack-tag home" href="/web/trip?branch={{ loan.library|urlencode }}#keep">🏠 {{ _("Stays home") }}</a>{% endif %}
+
+{% macro due_rel(loan, short=false) -%}
+  {%- set d = loan.days_left -%}
+  {%- if d is none %}{% elif d < 0 %}{{ _("overdue") if short else ngettext("{n} day overdue", "{n} days overdue", -d) }}
+  {%- elif d == 0 %}{{ _("due today") }}{% else %}{{ ngettext("{n} day", "{n} days", d) if short else ngettext("in {n} day", "in {n} days", d) }}{% endif %}
 {%- endmacro %}
-{% macro loan_card(p, loan, show_person=false, extra_class="", zoom=true, shelf=false) -%}
+
+{% macro ddmm(d) -%}{{ d.strftime('%d.%m.') if d else '?' }}{%- endmacro %}
+
+{# Games are played, not read: no read mark, no "read before" #}
+{% macro readable(loan) -%}{{ 'yes' if media_name(loan.media_type)|trim not in ("console", "game") }}{%- endmacro %}
+
+{# The loan's state as a stamp: in a trip bag / stays home / cannot be renewed / read before #}
+{% macro loan_state(loan, isbn="") -%}
+{%- set k = loan_key(loan) -%}
+{%- if in_bag is defined and k in in_bag -%}<a class="state-link" href="/web/trip?branch={{ in_bag[k]|urlencode }}" title="{{ _('In the bag') }}">{{ stamp(_("In the bag"), "brand", k) }}</a>
+{%- elif staying is defined and k in staying -%}<a class="state-link" href="/web/trip?branch={{ loan.library|urlencode }}#keep" title="{{ _('Stays home') }}">{{ stamp(_("Stays home"), "muted", k) }}</a>
+{%- elif loan.renewal_blocked -%}{{ stamp(_("Can't renew"), "bad", k) }}
+{%- elif readlog and readable(loan) and readlog.find(isbn=isbn, title=loan.title, author=loan.author)|rejectattr("kind", "equalto", "now")|list -%}{{ stamp(_("Read before"), "muted", k) }}
+{%- elif loan.renewals -%}<span class="muted small nowrap">{{ _("renewed {n}×", n=loan.renewals) }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{# small solid badge with a game's console, on a cover #}
+{% macro platform_badge(title) -%}
+{%- set label = platform_of(title) -%}
+{%- if label %}{% set l = label|lower %}<span class="platform-badge {{ 'switch' if 'switch' in l or 'wii' in l or '3ds' in l else 'ps' if 'playstation' in l else 'xbox' if 'xbox' in l else '' }}">{{ label|replace("Nintendo ", "")|replace("PlayStation ", "PS") }}</span>{% endif %}
+{%- endmacro %}
+
+{# One loan as a cover card (Loans "Cards" view). The caller adds actions. #}
+{% macro loan_card(p, loan, show_person=false) -%}
 {% set isbn = covers.get(loan.barcode) %}
-    <article class="loan {{ 'is-' ~ due_class(loan) if due_class(loan) }} {{ extra_class }}" id="loan-{{ loan.barcode }}">
-      <div class="cover-wrap">
-        {% if isbn and zoom %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
-        {% elif isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy">
-        {% else %}<div class="nocover big"><span>{{ loan.title[:60] }}</span></div>{% endif %}
-        {% set d = loan.days_left %}
-        <div class="due-badge {{ due_class(loan) or 'fine' }}">
-          <span class="date">{{ icon("calendar") }} {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
-          {% if d is not none %}<span class="rel">{{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else ngettext("{n} day left", "{n} days left", d) }}</span>{% endif %}
-        </div>
-      </div>
-      <div class="body">
-        {% if shelf and loan.shelf_mark %}<span class="shelf" title="{{ _('Shelf mark (on the spine)') }}">{{ loan.shelf_mark }}</span>{% endif %}
-        <b>{{ loan.title }}</b>
-        {% if loan.author|length > 1 %}<span class="muted author">{{ loan.author }}</span>{% endif %}
-        <ul class="facts">
-          <li class="muted">{{ icon("library") }}<span>{{ loan.library|branch(p.name) }}</span></li>
-          <li class="muted">{{ media_icon(loan.media_type) }}<span>{{ loan.media_type or _("Book") }}</span></li>
-          {% if loan.renewals %}<li class="muted">{{ icon("renew") }}<span>{{ _("Renewed") }}: {{ loan.renewals }}</span></li>{% endif %}
-          {% if show_person %}<li>{{ icon("person") }}<span class="who-tag">{{ p.display_name }}</span></li>{% endif %}
-        </ul>
-        {% if shelf and needs_service is defined and needs_service(loan) %}<span class="warn small" title="{{ _('Board and console games, Tonies and similar items can only be returned while the service desk is staffed.') }}">🧑‍💼 {{ _("return at the service desk") }}</span>{% endif %}
-        {% if loan.renewal_blocked %}<span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
-        {% if in_bag is defined %}{{ packing_tag(loan) }}{% endif %}
-        {% if caller %}<div class="loan-actions">{{ caller() }}</div>{% endif %}
-      </div>
-    </article>
+<article class="lcard {{ 'is-' ~ due_class(loan) if due_class(loan) }}" id="loan-{{ loan.barcode }}">
+  <div class="lc-cover">
+    {% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
+    {% else %}<div class="lc-nocover">{{ media_icon(loan.media_type, 22) }}<span>{{ loan.title[:60] }}</span></div>{% endif %}
+    {{ platform_badge(loan.title) }}
+    <div class="lc-due {{ due_class(loan) }}"><b>{{ ddmm(loan.due_date) }}</b><span>{{ due_rel(loan, short=true) }}</span></div>
+  </div>
+  <div class="lc-body">
+    <span class="lc-title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+    {% if loan.author|length > 1 %}<span class="muted small lc-author">{{ loan.author }}</span>{% endif %}
+    <span class="lc-meta">{% if show_person %}<span class="who-tag">{{ p.display_name }}</span>{% endif %}<span class="muted small">{{ icon("map-pin", 13) }} {{ loan.library|branch(p.name) }}</span></span>
+    <span class="lc-state">{{ loan_state(loan, isbn or "") }}</span>
+    {% if caller %}<div class="lc-actions">{{ caller() }}</div>{% endif %}
+  </div>
+</article>
 {%- endmacro %}

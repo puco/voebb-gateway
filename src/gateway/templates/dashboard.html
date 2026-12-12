@@ -1,147 +1,141 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Loans") }}{% endblock %}
 {% block main_class %}wide{% endblock %}
+{% block head %}<script src="/web/static/js/loans.js?v={{ asset_v }}" defer></script>{% endblock %}
 {% block content %}
 {% from "_icons.html" import icon, media_icon %}
-{% from "_loan.html" import loan_card, packing_tag with context %}
+{% from "_ui.html" import stamp, cover %}
+{% from "_loan.html" import loan_card, loan_state, due_class, due_rel, ddmm, readable with context %}
 {% from "_read.html" import read_toggle with context %}
-{% macro loan_read(p, loan, full=false) %}{{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=full, reader=card_reader(p.name)) }}{% endmacro %}
-{% macro due(loan) -%}
-  {%- set d = loan.days_left -%}
-  {{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}
-  {% if d is not none %}<span class="{{ 'bad' if d < 0 else 'warn' if d == 0 else 'muted' }}">({{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else _("{n} d", n=d) }})</span>{% endif %}
-{%- endmacro %}
-{% macro due_class(loan) -%}
-  {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
-{%- endmacro %}
+{% macro loan_read(p, loan, full=false) %}{% if readable(loan) %}{{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=full, reader=card_reader(p.name)) }}{% endif %}{% endmacro %}
 {% set many = people|length > 1 %}
+{% set filters = {'card': card, 'branch': branch, 'media': media, 'due': due} %}
+{% macro q(over) %}/web/?{{ dict(filters, **over)|dictsort|selectattr(1)|list|urlencode }}{% endmacro %}
+{% set job = loans_job %}
+{% set running = job and job.running %}
+{% set with_loans = people|selectattr('loans')|list %}
+
+<header class="page-head loans-head">
+  <h1>{{ _("Loans") }}{% if total %} <span class="count">{{ total }}</span>{% endif %}</h1>
+  <div class="head-actions">
+    <form class="inline refresh-form" method="post" action="/web/loans/refresh">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="refresh-btn" {{ 'disabled' if running }} title="{{ _('About 9 VÖBB requests per card') }}">{{ icon("refresh-cw", 16, "spin" if running else "") }}
+        <span class="lbl">{% if running %}{{ job.done }}/{{ job.total }}{% elif loans_as_of %}{% set t = loans_as_of.split(' (')[0] %}<span class="dk">{{ _("Refreshed {time}", time=t) }}</span><span class="ph">{{ t }}</span>{% else %}{{ _("Refresh") }}{% endif %}</span></button>
+    </form>
+    {% if with_loans %}{% set first = (with_loans|selectattr('name', 'equalto', card)|first) or with_loans[0] %}
+    <form class="inline" method="post" action="/web/renew/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ first.name }}">
+      <button class="primary renew-check" title="{{ _('Check renewals…') }} · {{ first.display_name }}">{{ icon("refresh-cw", 16) }} <span class="lbl">{{ _("Check renewals") }}</span></button>
+    </form>{% endif %}
+  </div>
+  {% if total %}<p class="sub">{{ ngettext("{n} loan", "{n} loans", total) }}{% if many %} · {{ ngettext("on {n} card", "on {n} cards", with_loans|length) }}{% endif %}{% if next_due %} · {{ _("next due {date}", date=next_due) }}{% endif %}</p>{% endif %}
+</header>
+
+{# ---- refresh: progress while it runs, then what changed ---- #}
+<div class="refresh-live" data-running="{{ 'true' if running else 'false' }}" data-names='{{ card_names|tojson }}' {{ '' if running else 'hidden' }}>
+  <div class="refresh-line"><span class="names">{% for n in card_names %}{{ n }}{{ ' ✓' if running and loop.index <= job.done else ' …' if running and loop.index == job.done + 1 else '' }}{{ ' · ' if not loop.last }}{% endfor %}</span>
+    <span class="muted small">{{ _("runs in the background") }}</span></div>
+  <div class="meter"><span style="width:{{ (100 * job.done / (job.total or 1))|round if running else 0 }}%"></span></div>
+</div>
+{% if job and not running and job.result %}{% set res = job.result %}
+<section class="sheet refresh-result" data-finished="{{ job.finished_at }}">
+  <div class="rr-head">{{ icon("circle-check", 16, "ok") }}<b>{{ _("Loans refreshed") }}</b>
+    <span class="muted small">{{ job.ago }}</span>
+    <button type="button" class="ghost icon-only small rr-close" aria-label="{{ _('Close') }}">{{ icon("x", 15) }}</button></div>
+  <div class="rr-cols">
+    {% if res.returned %}<div class="rr-col">
+      <span class="sec-label">{{ icon("undo-2", 13) }} {{ _("Returned and registered · {n}", n=res.returned|length) }}</span>
+      <ul class="rr-list">{% for r in res.returned %}<li><span class="t"><b>{{ r.title }}</b>{% if many %} <span class="muted small">{{ r.who }}</span>{% endif %}</span>{{ stamp(_("Returned"), "ok", r.title) }}</li>{% endfor %}</ul>
+    </div>{% endif %}
+    {% if res.new %}<div class="rr-col">
+      <span class="sec-label">{{ icon("plus", 13) }} {{ _("New loans · {n}", n=res.new|length) }}</span>
+      <ul class="rr-list">{% for r in res.new %}<li><span class="t"><b>{{ r.title }}</b>{% if many %} <span class="muted small">{{ r.who }}</span>{% endif %}</span>{{ stamp(_("New"), "brand", r.title) }}</li>{% endfor %}</ul>
+    </div>{% endif %}
+    {% if res.errors %}<div class="rr-col">
+      <span class="sec-label bad">{{ icon("triangle-alert", 13) }} {{ _("Could not refresh · {n}", n=res.errors|length) }}</span>
+      {% for e in res.errors %}<p class="bad small">{{ e }}</p>{% endfor %}
+      <form class="inline" method="post" action="/web/loans/refresh"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="small">{{ icon("refresh-cw", 14) }} {{ _("Try again") }}</button></form>
+    </div>{% endif %}
+    {% if not res.returned and not res.new and not res.errors %}<p class="muted small">{{ _("Nothing was returned since the last check.") }}</p>{% endif %}
+  </div>
+</section>
+{% endif %}
 
 {% set troubled = people|selectattr('error')|list + people|selectattr('card_expired')|list %}
-{% if troubled %}<p class="flash warn">{% for p in troubled %}{{ p.display_name }}: {{ _("could not be loaded") if p.error else _("library card expired") }}{{ ' · ' if not loop.last }}{% endfor %} – <a href="/web/cards">{{ _("Cards") }}</a></p>{% endif %}
-{% if returned %}<p class="flash"><a href="/web/reading">📖 {{ ngettext("{n} returned book: who read it?", "{n} returned books: who read them?", returned) }} →</a></p>{% endif %}
-{% if not people %}<p class="card">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>{% endif %}
+{% if troubled %}<p class="notice bad">{% for p in troubled %}{{ p.display_name }}: {{ _("could not be loaded") if p.error else _("library card expired") }}{{ ' · ' if not loop.last }}{% endfor %} – <a href="/web/cards">{{ _("Cards") }}</a></p>{% endif %}
+{% if returned %}<p class="notice ok"><a href="/web/reading">{{ icon("book-check", 15) }} {{ ngettext("{n} returned book: who read it?", "{n} returned books: who read them?", returned) }} →</a></p>{% endif %}
+{% if not people %}<p class="empty">{{ _("No library cards configured (VOEBB_ACCOUNTS).") }}</p>{% endif %}
 
-{# ---- all loans together ---- #}
 {% if total %}
-<section class="card">
-  {% set active = [card, branch, media]|select|list|length %}
-  <form class="row loan-tools" method="get" action="/web/">
-    <h2>{{ _("Loans") }}</h2>
-    <span class="muted total">{{ _("{shown} of {total}", shown=rows|length, total=total) if rows|length != total else ngettext("{n} loan", "{n} loans", total) }}</span>
-    <button type="button" class="filter-open" aria-haspopup="dialog" aria-controls="loan-filters">{{ icon("filter") }} {{ _("Filter") }}{% if active %} <span class="count">{{ active }}</span>{% endif %}</button>
-    <dialog class="filter-fields" id="loan-filters" aria-label="{{ _('Filter') }}">
-      <div class="filter-head"><b>{{ _("Sort and filter") }}</b><button type="button" class="filter-close" aria-label="{{ _('Close') }}">×</button></div>
-      <label class="muted">{{ _("Sort") }}
-        <select name="sort" onchange="this.form.submit()">
-          {% for key, label in [("due", _("Due date")), ("title", _("Title")), ("author", _("Author"))] %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
-        </select></label>
-      {% if many %}<select name="card" aria-label="{{ _('Card') }}" onchange="this.form.submit()">
-        <option value="">{{ _("All cards") }}</option>
-        {% for p in people if p.loans %}<option value="{{ p.name }}" {{ 'selected' if p.name == card }}>{{ p.display_name }}</option>{% endfor %}
-      </select>{% endif %}
-      {% if branches|length > 1 or branch %}<select name="branch" aria-label="{{ _('Branch') }}" onchange="this.form.submit()">
-        <option value="">{{ _("All branches") }}</option>
-        {% for b in branches %}<option value="{{ b }}" title="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }}</option>{% endfor %}
-      </select>{% endif %}
-      {% if media_types|length > 1 or media %}<select name="media" aria-label="{{ _('Media type') }}" onchange="this.form.submit()">
-        <option value="">{{ _("All media types") }}</option>
-        {% for m in media_types %}<option value="{{ m }}" {{ 'selected' if m == media }}>{{ m }}</option>{% endfor %}
-      </select>{% endif %}
-      <noscript><button>{{ _("Show") }}</button></noscript>
-      {% if card or branch or media %}<a class="clear-filters" href="/web/">{{ _("Clear filters") }}</a>{% endif %}
-    </dialog>
-    <noscript><style>dialog.filter-fields { display:contents; } .filter-open, .filter-head { display:none !important; }</style></noscript>
-    <nav class="views" aria-label="{{ _('View') }}">
-      {% for key, label in [("list", "☰ " ~ _("List")), ("cards", "▦ " ~ _("Cards"))] %}
-      <button name="view" value="{{ key }}" class="{{ 'on' if view == key }}" {{ 'aria-pressed=true' if view == key }}>{{ label }}</button>
+{# ---- quick filters + sort / view ---- #}
+<div class="loan-tools">
+  <nav class="chips scroll" aria-label="{{ _('Filter') }}">
+    {% if many %}<a class="chip {{ 'on' if not card }}" href="{{ q({'card': ''}) }}">{{ _("Everyone") }}</a>
+    {% for p in with_loans %}<a class="chip {{ 'on' if card == p.name }}" href="{{ q({'card': '' if card == p.name else p.name}) }}">{{ p.display_name }}</a>{% endfor %}
+    <span class="chip-sep" aria-hidden="true"></span>{% endif %}
+    {% for key, label, ic, kind in [("overdue", ngettext("{n} overdue", "{n} overdue", counts.overdue), "triangle-alert", "bad"), ("week", ngettext("{n} this week", "{n} this week", counts.week), "calendar-clock", "warn"), ("bag", ngettext("{n} in the bag", "{n} in the bag", counts.bag), "shopping-bag", "brand")] if counts[key] or due == key %}
+    <a class="chip tone-{{ kind }} {{ 'on' if due == key }}" href="{{ q({'due': '' if due == key else key}) }}" {{ 'aria-current=true' if due == key }}>{{ icon(ic, 14) }} {{ label }}</a>
+    {% endfor %}
+  </nav>
+  <form class="tool-fields" method="get" action="/web/">
+    {% for k, v in filters.items() if v and k in ('card', 'due') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label class="sort">{{ icon("arrow-down-wide-narrow", 15) }}<span class="sr-only">{{ _("Sort") }}</span>
+      <select name="sort" onchange="this.form.submit()" aria-label="{{ _('Sort') }}">
+        {% for key, label in [("due", _("Due date")), ("title", _("Title")), ("author", _("Author"))] %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}
+      </select></label>
+    {% if branches|length > 1 or branch %}<select name="branch" aria-label="{{ _('Branch') }}" onchange="this.form.submit()">
+      <option value="">{{ _("All branches") }}</option>
+      {% for b in branches %}<option value="{{ b }}" title="{{ b }}" {{ 'selected' if b == branch }}>{{ '★ ' if is_fav(b) }}{{ short(b) }}</option>{% endfor %}
+    </select>{% endif %}
+    {% if media_types|length > 1 or media %}<select name="media" aria-label="{{ _('Media type') }}" onchange="this.form.submit()">
+      <option value="">{{ _("All media types") }}</option>
+      {% for m in media_types %}<option value="{{ m }}" {{ 'selected' if m == media }}>{{ m }}</option>{% endfor %}
+    </select>{% endif %}
+    <noscript><button>{{ _("Show") }}</button></noscript>
+    <nav class="seg" aria-label="{{ _('View') }}">
+      {% for key, label, ic in [("list", _("List"), "list"), ("cards", _("Cards"), "layout-grid")] %}
+      <a href="{{ q({'view': key}) }}" class="{{ 'on' if view == key }}" {{ 'aria-current=true' if view == key }} data-view="{{ key }}">{{ icon(ic, 15) }}<span>{{ label }}</span></a>
       {% endfor %}
     </nav>
   </form>
-  {% set job = loans_job %}
-  <div class="loans-refresh" data-running="{{ 'true' if job and job.running else 'false' }}">
-    <span class="muted small">{% if job and job.running %}<b>⟳ {{ _("Reading the cards from VÖBB… {done} of {total}", done=job.done, total=job.total) }}</b>
-      {% elif loans_as_of %}{{ _("As of {when}", when=loans_as_of) }}{% endif %}</span>
-    <form class="inline" method="post" action="/web/loans/refresh">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="small" {{ 'disabled' if job and job.running }} title="{{ _('About 9 VÖBB requests per card') }}">↻ {{ _("Refresh") }}</button>
-    </form>
-    {% if job and not job.running and job.result %}
-    <div class="done small">
-      {% if job.result.returned %}<span class="ok">✓ {{ ngettext("Returned and registered ({ago}): {n} item", "Returned and registered ({ago}): {n} items", job.result.returned|length, ago=job.ago) }}</span>
-        <span class="muted">{% for r in job.result.returned %}{{ r.title }}{% if many %} ({{ r.who }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}</span>
-      {% else %}<span class="muted">{{ _("Refreshed {ago}: nothing was returned since the last check.", ago=job.ago) }}</span>{% endif %}
-      {% if job.result.new %}<br><span class="muted">{{ ngettext("New: {n} item", "New: {n} items", job.result.new|length) }} - {% for r in job.result.new %}{{ r.title }}{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
-      {% for e in job.result.errors %}<br><span class="warn">{{ e }}</span>{% endfor %}
-    </div>
-    {% endif %}
-  </div>
-  <script>
-  (() => {  // refresh in the background; the page reloads once VÖBB has answered
-    const box = document.querySelector(".loans-refresh");
-    const poll = async () => {
-      try {
-        const j = await (await fetch("/web/loans/refresh")).json();
-        if (j.running) { box.querySelector("b").textContent = "⟳ " + {{ _("Reading the cards from VÖBB… {done} of {total}")|tojson }}.replace("{done}", j.done).replace("{total}", j.total); setTimeout(poll, 1500); }
-        else location.reload();
-      } catch (_) { setTimeout(poll, 5000); }
-    };
-    box.querySelector("form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = e.target; form.querySelector("button").disabled = true;
-      await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } });
-      box.querySelector("span").innerHTML = "<b>⟳</b>"; poll();
-    });
-    if (box.dataset.running === "true") poll();
-  })();
-  </script>
-  {% set renewable = people|selectattr('loans')|list %}
-  {% if renewable %}<div class="renew-row">
-    <span class="muted small">{{ _("Check renewals") }}:</span>
-    {% for p in renewable if not card or p.name == card %}
-    <form class="inline" method="post" action="/web/renew/check">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ p.name }}">
-      <button class="renew-check" title="{{ _('Check renewals…') }} · {{ p.display_name }}">{{ icon("renew") }} {{ p.display_name }}</button>
-    </form>
-    {% endfor %}
-  </div>{% endif %}
-  <script>
-  (() => {  // phones: sort + filters in a modal; desktop: inline (dialog shown as display:contents)
-    const dlg = document.getElementById("loan-filters");
-    document.querySelector(".filter-open").addEventListener("click", () => dlg.showModal());
-    dlg.querySelector(".filter-close").addEventListener("click", () => dlg.close());
-    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });  // backdrop
-  })();
-  </script>
+</div>
 
-  {% if not rows %}<p class="muted">{{ _("No loans match these filters.") }}</p>
-  {% elif view == 'cards' %}
-  <div class="loan-grid">
+{% if not groups %}
+<div class="sheet"><p class="empty">{{ _("No loans match these filters.") }} <a href="/web/">{{ _("Clear filters") }}</a></p></div>
+{% elif view == 'cards' %}
+{% for key, rows in groups %}
+  {% if key %}<h2 class="sec-label group-label">{{ {'overdue': _("Overdue"), 'week': _("This week"), 'later': _("Later")}[key] }} · {{ rows|length }}</h2>{% endif %}
+  <div class="loan-cards">
     {% for p, loan in rows %}
     {% call loan_card(p, loan, show_person=many and not card) %}{{ loan_read(p, loan, full=true) }}{% endcall %}
     {% endfor %}
   </div>
-  {% else %}
-  <div class="table-wrap"><table class="cards">
-    <tr><th>{{ _("Due") }}</th><th class="cover"></th><th>{{ _("Title") }}</th>{% if many and not card %}<th>{{ _("Card") }}</th>{% endif %}<th class="branch">{{ _("Branch") }}</th><th class="num">{{ _("Renewed") }}</th><th></th></tr>
-    {% for p, loan in rows %}
-    <tr>
-      <td class="due"><span class="due-pill {{ due_class(loan) or 'fine' }}">{{ loan.due_date.strftime('%d.%m.') if loan.due_date else '?' }}</span>
-        {% set d = loan.days_left %}{% if d is not none %}<span class="due-rel {{ due_class(loan) or 'muted' }}">{{ ngettext("{n} day overdue", "{n} days overdue", -d) if d < 0 else _("due today") if d == 0 else ngettext("{n} day left", "{n} days left", d) }}</span>{% endif %}</td>
-      <td class="cover">{% set isbn = covers.get(loan.barcode) %}
-        {%- if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="44" height="66"></a>
-        {%- else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
-        {% if loan.media_type %}<br><span class="muted small">{{ media_icon(loan.media_type) }} {{ loan.media_type }}</span>{% endif %}
-        {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
-        {% if loan_key(loan) in in_bag or loan_key(loan) in staying %}<br>{{ packing_tag(loan) }}{% endif %}</td>
-      {% if many and not card %}<td data-label="{{ _('Card') }}"><span class="who-tag">{{ p.display_name }}</span></td>{% endif %}
-      <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
-      <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals or '–' }}</td>
-      <td class="action">{{ loan_read(p, loan) }}</td>
-    </tr>
+{% endfor %}
+{% else %}
+<section class="sheet flush loan-list">
+{% for key, rows in groups %}
+  {% if key %}<div class="group-head {{ key }}"><span class="sec-label">{{ {'overdue': _("Overdue"), 'week': _("This week"), 'later': _("Later")}[key] }} · {{ rows|length }}</span></div>{% endif %}
+  <ul class="rows loan-rows">
+    {% for p, loan in rows %}{% set isbn = covers.get(loan.barcode) %}{% set dc = due_class(loan) %}
+    <li class="loan-row" id="loan-{{ loan.barcode }}">
+      {% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}">{{ cover("/web/cover/" ~ isbn, "s", loan.media_type) }}</a>{% else %}{{ cover("", "s", loan.media_type) }}{% endif %}
+      <div class="t">
+        <span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
+        <span class="sub">{% if loan.author|length > 1 %}<span class="author">{{ loan.author }}</span>{% elif loan.media_type %}<span class="author">{{ loan.media_type }}</span>{% endif %}
+          {% if many and not card %}<span class="who-tag ph">{{ p.display_name }}</span>{% endif %}<span class="ph">{{ loan_state(loan, isbn or "") }}</span></span>
+      </div>
+      {% if many and not card %}<span class="who-tag dk">{{ p.display_name }}</span>{% endif %}
+      <span class="where dk">{{ icon("map-pin", 13) }} <span>{{ loan.library|branch(p.name) }}</span></span>
+      <span class="state dk">{{ loan_state(loan, isbn or "") }}</span>
+      <span class="due {{ dc }}"><b>{{ ddmm(loan.due_date) }}</b><small class="dk">{{ due_rel(loan) }}</small><small class="ph">{{ due_rel(loan, short=true) }}</small></span>
+      <span class="act">{{ loan_read(p, loan) }}</span>
+    </li>
     {% endfor %}
-  </table></div>
-  {% endif %}
+  </ul>
+{% endfor %}
 </section>
+{% endif %}
 {% endif %}
 {% endblock %}
