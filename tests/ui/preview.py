@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterator
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -27,11 +28,65 @@ from gateway.config import Settings
 from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
 from voebb import Throttle
+from voebb.models import Copy, ItemDetail, SearchResult
 
 from ..test_accounts import ENV
 from ..test_covers import ISBN, FakeDiscovery
 from ..test_gateway import TOKEN, FakeClient
 from ..test_web import FakeFetcher, FakeProvider
+
+
+class FindClient(FakeClient):
+    """Richer catalogue data for the Find screens: shelf marks, sections, a Magazin copy,
+    a lent copy, and a console game and an audiobook among the hits."""
+
+    async def search(self, query, formats=None, limit=20):
+        hits = await super().search(query, formats, limit)
+        return [
+            *hits,
+            SearchResult(
+                len(hits) + 1, "Pikmin 4 : [Nintendo Switch]", item_id="AK9001",
+                year="2023", media_type="Konsolenspiel", availability="Verfügbar", available=True,
+            ),
+            SearchResult(
+                len(hits) + 2, "Die Verwandlung (Hörbuch)", item_id="AK9002", author="Franz Kafka",
+                year="2015", media_type="CD", availability="Entliehen", available=False,
+            ),
+        ][:limit]  # fmt: skip
+
+    async def get_item(self, item_id: str) -> ItemDetail:
+        self._hit("item")
+        soon = date.today() + timedelta(days=9)
+        return ItemDetail(
+            item_id=item_id,
+            title="Die Verwandlung",
+            author="Franz Kafka",
+            year="2002",
+            media_type="Buch",
+            isbn=ISBN,
+            copies=(
+                Copy("Pankow: Janusz-Korczak-Bibliothek", "Kaf 2", "verfügbar", True, location="Freihand · Romane"),
+                Copy("Pankow: Bibliothek am Wasserturm", "Kaf 2", "entliehen", False, soon, "Freihand"),
+                Copy("Mitte: Philipp-Schaeffer-Bibliothek", "D Kaf", "verfügbar", True, location="Erwachsene"),
+                Copy("ZLB: Amerika-Gedenkbibliothek (AGB)", "Ki 520 Kaf", "verfügbar", True, location="Magazin"),
+            ),
+        )  # fmt: skip
+
+
+class FindProvider(FakeProvider):
+    """Metadata with a small series ('Beispielreihe', five volumes) for the Series screen."""
+
+    async def search(self, **criteria):
+        if "beispielreihe" not in str(criteria).casefold():
+            return await super().search(**criteria)
+        titles = ["Der Anfang", "Die Reise", "Im Wald", "Das Geheimnis", "Das Ende"]
+        return [
+            BookInfo(
+                title=f"Beispielreihe {n} : {t}", authors=("Erika Beispiel",), year=2018 + n,
+                series="Beispielreihe", series_number=str(n), language="ger",
+            )
+            for n, t in enumerate(titles, 1)
+        ]  # fmt: skip
 
 
 def build_app(data_dir: Path, port: int):
@@ -47,13 +102,13 @@ def build_app(data_dir: Path, port: int):
         web_session_secret="p" * 40,
     )
     throttle = Throttle(daily_budget=300, state_file=settings.throttle_state_path)
-    fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
+    fakes = {"martin": FindClient(throttle), "anna": FindClient(throttle)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
     discovery = FakeDiscovery(
         [BookInfo(title="Der lange Wintertag", authors=("Erika Beispiel",), isbn=ISBN)]
     )
     covers = CoverService(settings, service, discovery, FakeFetcher())  # type: ignore[arg-type]
-    discovery_service = DiscoveryService(settings, service, BookLookup([FakeProvider()]))
+    discovery_service = DiscoveryService(settings, service, BookLookup([FindProvider()]))
     return create_app(settings, service=service, covers=covers, discovery=discovery_service)
 
 

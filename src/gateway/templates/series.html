@@ -1,57 +1,88 @@
 {% extends "base.html" %}
-{% from "_icons.html" import media_icon %}
-{% block title %}{{ _("Series") }}{% endblock %}
+{% from "_icons.html" import icon, media_icon %}
+{% from "_ui.html" import stamp, cover %}
+{% from "_find.html" import wish, who_picker with context %}
+{% block title %}{{ overview.series if overview else _("Series") }}{% endblock %}
+{% block main_class %}find{% endblock %}
+{% block head %}<script src="/web/static/js/find.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% macro book_link(b) %}/web/book?{{ {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode }}{% endmacro %}
+{# One volume's state in a few words, with a coloured dot. #}
+{% macro vol_status(v) -%}
+{%- set k = 'ok' if v.status == 'at_your_libraries' else 'warn' if v.status in ('on_loan', 'elsewhere', 'all_lent') else 'bad' if v.status == 'not_in_voebb' else 'muted' -%}
+<span class="avail {{ k }}"><span class="dot {{ k }}"></span><span class="txt">
+{%- if v.status == "on_loan" %}{{ _("on loan ({person}), due {date}", person=v.on_loan_by, date=v.earliest_due.strftime('%d.%m.') if v.earliest_due else '?') }}
+{%- elif v.status == "at_your_libraries" %}{{ _("on the shelf:") }} {% for b in v.branches if is_fav(b) %}{{ b|branch_short }}{{ ', ' if not loop.last }}{% endfor %}
+{%- elif v.status == "elsewhere" %}{{ _("only at other libraries:") }} {% for b in v.branches[:3] %}{{ b|branch_short }}{{ ', ' if not loop.last }}{% endfor %}{% if v.branches|length > 3 %} +{{ v.branches|length - 3 }}{% endif %}
+{%- elif v.status == "all_lent" %}{{ _("all copies lent") }}{% if v.earliest_due %} · {{ _("back from {date}", date=v.earliest_due.strftime('%d.%m.')) }}{% endif %}
+{%- elif v.status == "not_in_voebb" %}{{ _("not in VÖBB") }}
+{%- else %}{{ _("not checked yet") }}{% endif %}</span></span>
+{%- endmacro %}
 {% block content %}
-<style>.editions a { white-space:nowrap; } .editions svg { width:14px; height:14px; vertical-align:-2px; }</style>
-<section class="card search">
-<form class="row" method="get" action="/web/series">
-  <input name="name" value="{{ name }}" placeholder="{{ _('Series, e.g. Die drei !!!') }}" style="flex:2; min-width:12rem" required>
-  <input name="author" value="{{ author }}" placeholder="{{ _('Author') }}" style="flex:1; min-width:9rem">
-  <button class="primary">{{ _("Show volumes") }}</button>
-</form>
-<div class="search-foot">
-  <p class="muted">{{ _("Volumes come from the German National Library and Open Library (free); loans are marked from your cards. Checking VÖBB costs about 5 requests per volume.") }}</p>
-  {% include "_who.html" %}
-</div>
-</section>
-
 {% if overview %}
-<section class="card">
-  <div class="row" style="justify-content:space-between">
-    <h2 style="margin:0">{{ overview.series }} <span class="pill">{{ overview.volumes|length }}</span></h2>
-    {% if unchecked %}<a class="button primary" href="/web/series?{{ {'name': name, 'author': author, 'check': 1}|urlencode }}">{{ ngettext("Check VÖBB for {n} volume", "Check VÖBB for {n} volumes", [unchecked, cap]|min) }}</a>{% endif %}
+<div class="find-top">
+  <a class="find-back" href="/web/discover" data-back>{{ icon("arrow-left", 16) }}<span>{{ _("Discover") }} · {{ _("Series") }}</span></a>
+</div>
+<div class="page-head series-head">
+  <h1>{{ icon("library-big", 22) }}<span>{{ overview.series }}</span></h1>
+  {{ who_picker(_("Reading progress of")) }}
+  <p class="sub">{% if author %}{{ author }} · {% endif %}{{ ngettext("{n} volume", "{n} volumes", overview.volumes|length) }}{% if overview.preferred %} · {{ _("Your libraries: {branches}", branches=overview.preferred|join(', ')) }}{% endif %}{% if marks.read %} · {{ _("{person} read {n} of {total}", person=display_name(who), n=marks.read|length, total=overview.volumes|length) }}{% endif %}</p>
+</div>
+
+{% if marks.next is not none %}{% set v = overview.volumes[marks.next] %}
+<section class="sheet next-vol">
+  <a class="cov" href="{{ book_link(v.book) }}">{{ cover("/web/cover/" ~ v.book.isbn if v.book.isbn else "", "m", "") }}</a>
+  <div class="t">
+    <span class="kicker">{{ _("Next for {person}", person=display_name(who)) }}{% if v.number is not none %} · {{ _("vol. {n}", n=v.number) }}{% endif %}</span>
+    <a class="title" href="{{ book_link(v.book) }}">{{ v.book.title }}</a>
+    {{ vol_status(v) }}
   </div>
-  {% if overview.preferred %}<p class="muted">{{ _("Your libraries: {branches}", branches=overview.preferred|join(', ')) }}</p>{% endif %}
-  <div class="table-wrap"><table class="cards series">
-    {% for v in overview.volumes %}
-    <tr class="st-{{ v.status }}">
-      <td class="num">{{ v.number if v.number is not none else '–' }}</td>
-      <td class="cover">{% if v.book.isbn %}<a class="zoom" href="/web/cover/{{ v.book.isbn }}"><img src="/web/cover/{{ v.book.isbn }}" alt="" loading="lazy" width="44" height="66"></a>{% else %}<span class="nocover"></span>{% endif %}</td>
-      <td class="main">{% if v.number is not none %}<span class="vol-no">{{ v.number }}.</span>{% endif %}<a href="/web/book?{{ {'isbn': v.book.isbn, 'title': v.book.title, 'author': v.book.authors[0] if v.book.authors else ''}|urlencode }}">{{ v.book.title }}</a>
-        <br><span class="status">
-        {%- if v.status == "on_loan" %}✓ {{ _("on loan ({person}), due {date}", person=v.on_loan_by, date=v.earliest_due.strftime('%d.%m.') if v.earliest_due else '?') }}
-        {%- elif v.status == "at_your_libraries" %}<b class="ok">{{ _("on the shelf:") }}</b> {% for b in v.branches if is_fav(b) %}{{ b|branch }}{{ ', ' if not loop.last }}{% endfor %}
-        {%- elif v.status == "elsewhere" %}{{ _("only at other libraries:") }} {% for b in v.branches[:4] %}{{ b|branch }}{{ ', ' if not loop.last }}{% endfor %}{% if v.branches|length > 4 %} +{{ v.branches|length - 4 }}{% endif %}
-        {%- elif v.status == "all_lent" %}{{ _("all copies lent") }}{% if v.earliest_due %} · {{ _("back from {date}", date=v.earliest_due.strftime('%d.%m.')) }}{% endif %}
-        {%- elif v.status == "not_in_voebb" %}{{ _("not in VÖBB") }}
-        {%- else %}<span class="muted">{{ _("not checked yet") }}</span>{% endif %}</span>
-        {% set others = v.editions|rejectattr('item_id', 'equalto', v.item_id)|list %}
-        {% if others %}<br><span class="editions small muted">{{ _("Also at VÖBB:") }}
-          {% for o in others %}<a href="/web/item/{{ o.item_id }}" title="{{ o.title }}" class="{{ 'ok' if o.available }}">{{ media_icon(o.media_type) }} {{ o.media_type or _("Book") }}{% if o.available %} ✓{% endif %}</a>{{ ',' if not loop.last }}{% endfor %}</span>{% endif %}</td>
-      <td class="action">{% if v.status != "on_loan" %}
-        {% if v.item_id %}<form class="inline" method="post" action="/web/wishlist">
-          <input type="hidden" name="item_id" value="{{ v.item_id }}">
-        {% else %}<form class="inline" method="post" action="/web/wishlist/book">
-          <input type="hidden" name="isbn" value="{{ v.book.isbn }}">
-        {% endif %}
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-          <input type="hidden" name="title" value="{{ v.book.title }}"><input type="hidden" name="author" value="{{ v.book.authors[0] if v.book.authors else '' }}">
-          <input type="hidden" name="account" value="{{ who }}">
-          <button title="{{ _('Alert me when it is on the shelf at my libraries') }}">♡ {{ _("Wishlist") }}</button>
-        </form>{% endif %}</td>
-    </tr>
-    {% else %}<tr><td class="muted">{{ _("No volumes found. Try the exact series name or add the author.") }}</td></tr>{% endfor %}
-  </table></div>
+  <div class="acts">
+    {% if marks.next not in marks.wished %}{{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn, look="full") }}{% else %}{{ stamp(_("Wished"), "muted", v.book.title) }}{% endif %}
+    {% for b in v.branches if is_fav(b) %}{% if loop.first %}<a class="button" href="/web/trip?{{ {'branch': b, 'tab': 'find'}|urlencode }}">{{ icon("map-pin", 16) }}<span>{{ _("Plan a visit") }}</span></a>{% endif %}{% endfor %}
+  </div>
 </section>
 {% endif %}
+
+{% if unchecked %}<div class="series-check">
+  <a class="button primary" href="/web/series?{{ {'name': name, 'author': author, 'check': 1}|urlencode }}">{{ icon("search", 16) }}{{ ngettext("Check VÖBB for {n} volume", "Check VÖBB for {n} volumes", [unchecked, cap]|min) }}</a>
+  <span class="muted small">{{ _("Volumes come from the German National Library and Open Library (free); loans are marked from your cards. Checking VÖBB costs about 5 requests per volume.") }}</span>
+</div>{% endif %}
+
+<section class="sheet flush vols">
+  <ul class="rows">
+    {% for v in overview.volumes %}{% set i = loop.index0 %}
+    <li class="vol st-{{ v.status }}{{ ' is-next' if i == marks.next }}">
+      <span class="no">{{ v.number if v.number is not none else '–' }}</span>
+      <a class="cov" href="{{ book_link(v.book) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ v.book.isbn if v.book.isbn else "", "s", "") }}</a>
+      <div class="t">
+        <a class="title" href="{{ book_link(v.book) }}">{{ media_icon("") }}<span>{{ v.book.title }}</span></a>
+        {% set others = v.editions|rejectattr('item_id', 'equalto', v.item_id)|list %}
+        {% if others %}<span class="sub editions">{{ _("Also at VÖBB:") }}
+          {% for o in others %}<a href="/web/item/{{ o.item_id }}" title="{{ o.title }}" class="{{ 'ok' if o.available }}">{{ media_icon(o.media_type, 13) }} {{ o.media_type or _("Book") }}</a>{{ ',' if not loop.last }}{% endfor %}</span>{% endif %}
+        <span class="sub st-m">{{ vol_status(v) }}</span>
+      </div>
+      <span class="stamp-col">
+        {%- if v.status == "on_loan" %}{{ stamp(_("On loan") ~ (" · " ~ v.on_loan_by if v.on_loan_by), "warn", v.book.title) }}
+        {%- elif i in marks.read %}{{ stamp(_("Read"), "muted", v.book.title) }}
+        {%- elif i == marks.next %}{{ stamp(_("Next"), "brand", v.book.title) }}
+        {%- elif i in marks.wished %}{{ stamp(_("Wished"), "muted", v.book.title) }}{% endif -%}
+      </span>
+      <span class="st-d">{{ vol_status(v) }}</span>
+      <span class="acts">{% if v.status != "on_loan" and i not in marks.read and i not in marks.wished and i != marks.next %}
+        {{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn) }}{% endif %}</span>
+    </li>
+    {% else %}<li class="empty">{{ _("No volumes found. Try the exact series name or add the author.") }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="sheet series-find">
+  <div class="sheet-head-plain"><span class="sec-label">{{ _("Another series") if overview else _("Series") }}</span></div>
+  <form class="find-search" method="get" action="/web/series">
+    <label class="find-input">{{ icon("library-big", 18) }}<input name="name" value="{{ name if not overview else '' }}" placeholder="{{ _('Series, e.g. Die drei !!!') }}" required {{ 'data-search-focus autofocus' if not overview }}></label>
+    <label class="find-input author">{{ icon("user", 16) }}<input name="author" value="{{ author if not overview else '' }}" placeholder="{{ _('Author') }}"></label>
+    <button class="primary">{{ _("Show volumes") }}</button>
+  </form>
+  {% if not overview %}<p class="muted small">{{ _("Volumes come from the German National Library and Open Library (free); loans are marked from your cards. Checking VÖBB costs about 5 requests per volume.") }}</p>{% endif %}
+</section>
 {% endblock %}

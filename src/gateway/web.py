@@ -96,6 +96,10 @@ TEMPLATES.env.globals.update(
     languages=LANGUAGES,
     span_text=hours.span_text,
     service_differs=hours.service_differs,
+    # a game's console from its title ('Pikmin 4 : [Nintendo Switch]' -> 'Nintendo Switch')
+    platform_of=lambda title: (
+        platform_label(code) if (code := split_platform(title or "")[1]) else ""
+    ),
 )
 
 
@@ -465,6 +469,83 @@ async def _cached_splits(
     return splits
 
 
+MAIN_FORMATS = ("book", "e_book", "e_audio", "cd", "dvd", "console_game", "tabletop_game")
+
+
+def _format_chips() -> list[tuple[str, str, str]]:
+    """Search: the common formats as chips (Format name, label, icon); the rest in a menu."""
+    labels = {
+        "book": (_("Book"), "book"),
+        "e_book": (_("eBook"), "ebook"),
+        "e_audio": (_("eAudio"), "audio"),
+        "cd": (_("CD"), "audio"),
+        "dvd": (_("DVD"), "film"),
+        "console_game": (_("Console game"), "console"),
+        "tabletop_game": (_("Board game"), "game"),
+    }
+    return [(key, *labels[key]) for key in MAIN_FORMATS]
+
+
+def _copy_rows(
+    item: Any, preferred: list[str], places: Places, show_all: bool
+) -> list[dict[str, Any]]:
+    """Item page: one row per copy - the person's libraries first, then nearest first.
+    Without ``show_all`` (and with preferred branches) only their libraries' copies."""
+    now = datetime.now(hours.BERLIN)
+    rows = []
+    for copy in item.copies:
+        mine = bool(preferred) and is_preferred(copy.branch, preferred)
+        if preferred and not show_all and not mine:
+            continue
+        week, _staffed = _weeks(places.branch(copy.branch) or {}, now)
+        if copy.available and is_magazin(copy):
+            kind, text = "magazin", _("in the Magazin")
+        elif copy.available:
+            kind, text = "ok", _("available")
+        elif copy.due_date:
+            kind, text = "lent", _("lent until {date}", date=copy.due_date.strftime("%d.%m."))
+        else:
+            kind, text = "off", copy.status or _("not available")
+        rows.append(
+            {
+                "c": copy,
+                "mine": mine,
+                "km": places.km(copy.branch),
+                "hours": _hours_status(hours.status(week, now), now.weekday()) if week else "",
+                "kind": kind,
+                "text": text,
+            }
+        )
+    rows.sort(key=lambda r: (not r["mine"], r["km"] is None, r["km"] or 0.0, r["c"].branch))
+    return rows
+
+
+def _series_marks(overview: Any, who: str, readlog: ReadLog, wished: list[Any]) -> dict:
+    """Series page: per volume (by index) whether the reader read it / wished it, and the
+    next volume for them (the first one neither read nor on loan)."""
+    wished_ids = {e.item_id for e in wished}
+    wished_titles = {e.title.casefold() for e in wished if e.title}
+    read, wish = set(), set()
+    nxt = None
+    for i, volume in enumerate(overview.volumes if overview else []):
+        book = volume.book
+        hits = readlog.find(
+            item_id=volume.item_id or "",
+            isbn=book.isbn or "",
+            title=book.title,
+            author=book.authors[0] if book.authors else "",
+        )
+        if any(h.account == who and h.kind != "now" for h in hits):
+            read.add(i)
+        if (volume.item_id and volume.item_id in wished_ids) or book.title.casefold() in (
+            wished_titles
+        ):
+            wish.add(i)
+        if nxt is None and i not in read and volume.status != "on_loan":
+            nxt = i
+    return {"read": read, "wished": wish, "next": nxt}
+
+
 async def _people(service: VoebbService) -> list[dict[str, Any]]:
     """Each card: loans + summary, or the error (Loans and Cards pages)."""
     people = []
@@ -762,6 +843,13 @@ async def _live_games(service: VoebbService, q: str) -> list[dict[str, Any]]:
                 ]
         out.append(hit)
     return out
+
+
+def _wish_swap(request: Request, look: str, **wish: str) -> HTMLResponse:
+    """htmx answer to a ♡: the button in its "Watching" state (no flash, no reload)."""
+    w = {"item_id": "", "isbn": "", "title": "", "author": "", **wish}
+    w["look"] = look if look in ("row", "icon", "full") else "row"
+    return render(request, "_wish_swap.html", w=w, just_wished=True)
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -1451,6 +1539,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             q=q,
             format=format,
             formats=[f.name.lower() for f in Format],
+            format_chips=_format_chips(),
+            other_formats=[f.name.lower() for f in Format if f.name.lower() not in MAIN_FORMATS],
             results=results,
             as_of=as_of,
             view=view,
@@ -1469,22 +1559,33 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         service: Service,
         item_id: str,
         account: Annotated[str, Query()] = "",
+        copies: str = "",
     ) -> Response:
-        name = service.resolve(account)
+        who = _who(request, service)
+        # the plan and "your libraries" are for the "For" person's card unless one is picked
+        name = service.resolve(account or service.reader_card(who))
         fetched, options = await service.pickup_plan(item_id, name)
+        detail = fetched.data
+        branches = service.settings.branches_for(name)
+        places = _places(request)
+        split = split_available(detail.available_branches, branches, places.km)
         return render(
             request,
             "item.html",
-            item=fetched.data,
+            item=detail,
             as_of=fetched.describe(),
             account=name,
             options=options,
-            branches=service.settings.branches_for(name),
-            here_split=split_available(
-                fetched.data.available_branches,
-                service.settings.branches_for(name),
-                _places(request).km,
-            ),
+            branches=branches,
+            here_split=split,
+            show_all=copies == "all" or not branches,
+            copy_rows=_copy_rows(detail, branches, places, copies == "all"),
+            n_branches=len({c.branch for c in detail.copies}),
+            magazin=service.magazin_copy(detail),
+            # "Plan a visit": the nearest library with a copy on the shelf (yours first)
+            visit_branch=(split.mine or split.other or ("",))[0],
+            wished={e.item_id for e in await service.wishlist(who)},
+            readlog=await _readlog(service),
         )
 
     # ------------------------------------------------------ discover (metadata)
@@ -1500,8 +1601,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         subject: str = "",
         similar: str = "",
         language: str = "",
+        part: str = "",
     ) -> Response:
-        """Book search in DNB / Open Library - costs no VÖBB requests."""
+        """Book search in DNB / Open Library - costs no VÖBB requests. ``part=strip``
+        renders only the cover strip (the book page's "More like this")."""
         q, author, subject, similar = (
             " ".join(v.split())[:200] for v in (q, author, subject, similar)
         )
@@ -1520,9 +1623,16 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 query=q, author=author, subject=subject, language=language, limit=20
             )
         followed = [(r.id, r.name, await discovery.followed(r.id)) for r in service.readers]
+        follows: dict[str, list[tuple[str, str]]] = {}  # author -> readers following them
+        for reader_id, reader_name, authors in followed:
+            for a in authors:
+                follows.setdefault(a["name"], []).append((reader_id, reader_name))
+        if part == "strip":  # "More like this" on the book page (htmx, metadata only)
+            return render(request, "_more_like.html", results=results or [])
         return render(
             request,
             "discover.html",
+            follows=follows,
             q=q,
             author=author,
             subject=subject,
@@ -1580,6 +1690,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             wished={e.item_id for e in await service.wishlist(who)},
             where_by_item=where,
             readlog=await _readlog(service),
+            following={a["name"] for a in await _discovery(request).followed(who)},
         )
 
     @router.get("/series", response_class=HTMLResponse)
@@ -1605,9 +1716,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 max_checks=None if check else 0,
             )
         missing = [v for v in (overview.volumes if overview else []) if v.status != "on_loan"]
+        readlog = await _readlog(service)
         return render(
             request,
             "series.html",
+            readlog=readlog,
+            marks=_series_marks(overview, who, readlog, await service.wishlist(who)),
             name=name,
             author=author,
             overview=overview,
@@ -1834,11 +1948,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         title: Annotated[str, Form()] = "",
         author: Annotated[str, Form()] = "",
         next: Annotated[str, Form()] = "",
+        look: Annotated[str, Form()] = "",
     ) -> Response:
         name = service.resolve_reader(account)
         await service.wishlist_add(  # alert only for the person's own libraries
             item_id, name, title=title, author=author, branches=service.reader_branches(name)
         )
+        if request.headers.get("HX-Request"):  # the ♡ swaps itself for "Watching"
+            return _wish_swap(request, look, item_id=item_id, title=title, author=author)
         flash(
             request,
             _(
@@ -1863,6 +1980,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         title: Annotated[str, Form()] = "",
         author: Annotated[str, Form()] = "",
         next: Annotated[str, Form()] = "/web/wishlist",
+        look: Annotated[str, Form()] = "",
     ) -> Response:
         """Wish for a book straight from Discover: its VÖBB record is looked up in the
         background right away (one catalogue search, background budget)."""
@@ -1875,6 +1993,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             branches=service.reader_branches(name),
         )
         _start(_resolve_soon(_discovery(request), entry))
+        if request.headers.get("HX-Request"):
+            return _wish_swap(request, look, isbn=isbn, title=title, author=author)
         flash(
             request,
             _(

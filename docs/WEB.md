@@ -298,12 +298,22 @@ up one after the other in a single background task, not all at once.
 
 VÖBB catalogue search (3 requests per new query, cached). Each result has a ♡ button that
 puts the exact catalogue record on the wishlist of the person picked in "Wishlist for" (alerts
-only for that person's libraries; no extra request) and turns into ♥ once it is there. List or
-Cards view, remembered for the browser session (`?view=cards`). Cards show the cover, or the
-title on a tile when there is none (`/web/cover/<isbn>?missing=404` lets the image drop out).
-Tick results (or "Select all") and "♡ Add to wishlist (N)" adds them in one go
+only for that person's libraries; no extra request) and turns into a WATCHING stamp once it is
+there. With JavaScript the ♡ posts with htmx and swaps itself (`HX-Request`: the routes answer
+with `_wish_swap.html` instead of a redirect + flash). Formats are chips (common ones) plus a
+"More formats" menu. List or Cards view, remembered for the browser session (`?view=cards`).
+Cards show the cover, or the title on a tile when there is none
+(`/web/cover/<isbn>?missing=404` lets the image drop out), a media chip and, for console games,
+the system (`platform_of`). Games get no "✓ Read" and no READ stamps. "Select" switches to
+select mode: tick results (or "Select all") and "Add to wishlist (N)" adds them in one go
 (`POST /web/wishlist/bulk`, `kind=item`); titles already on the list are skipped. The checkboxes
 sit outside the per-row ♡ forms and point at the bulk form with `form="bulk-wish"`.
+
+The item page lists copies of the "For" person's libraries first (`?copies=all`: every copy,
+nearest first) with section, shelf mark, status and today's hours, offers "Order from the
+Magazin" when a Magazin copy is free and "Plan a visit" (the Visit page for the nearest library
+with a copy on the shelf). The book page loads "More like this" lazily
+(`/web/discover?similar=<isbn>&part=strip`, metadata only).
 The Wishlist page has the same List/Cards switch (covers from the placeholder's ISBN or a cached
 item page - no request).
 
