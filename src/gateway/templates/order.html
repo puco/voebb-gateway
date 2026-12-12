@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Order from the Magazin") }}{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>📦 {{ _("Order from the Magazin") }}</h2>
+  <p><b>{{ plan.title }}</b></p>
+  <ul class="facts">
+    <li>{{ _("Copy") }}: {% if plan.item_copy.shelf_mark %}<span class="shelf">{{ plan.item_copy.shelf_mark }}</span> {% endif %}{{ plan.item_copy.branch|branch_short }}{% if plan.item_copy.location %} · {{ plan.item_copy.location }}{% endif %}</li>
+    <li>{{ _("Waits on the pickup shelf at: {place}", place=plan.pickup|branch_short) }}</li>
+    <li>{{ _("Expected fee: {fee} (pickup in the copy's own library, no express order)", fee=plan.expected_fee|money) }}</li>
+  </ul>
+  {% if not plan.allowed %}
+  <p class="notice warn">⚠ {{ _("Ordering is switched off for this card. Set VOEBB_ALLOW_ORDER=true (or per card) to allow it.") }}</p>
+  {% elif plan.orders_today >= max_orders %}
+  <p class="notice warn">⚠ {{ _("The daily limit of {n} orders is reached.", n=max_orders) }}</p>
+  {% endif %}
+  <form method="post" action="/web/order" class="order-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ plan.item_id }}">
+    <input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="next" value="{{ next }}">
+    <label>{{ _("On the card of") }}
+      <select name="account">{% for n, label in cards %}<option value="{{ n }}" {{ 'selected' if n == plan.account }}>{{ label }}</option>{% endfor %}</select></label>
+    <p class="muted small">{{ _("This places a real order at VÖBB (about 12 requests). It is sent once and never repeated automatically.") }}</p>
+    <button class="primary" {{ 'disabled' if not plan.allowed or plan.orders_today >= max_orders }}>📦 {{ _("Order") }}</button>
+    <a class="button" href="{{ next }}">{{ _("Cancel") }}</a>
+  </form>
+</section>
+{% endblock %}

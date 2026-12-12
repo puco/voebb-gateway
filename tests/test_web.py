@@ -1064,3 +1064,46 @@ def test_logout_clears_the_offline_copies(web):
     login(web)
     r = web.post("/web/logout", data={"csrf": csrf(web)})
     assert 'id="clear-offline"' in r.text
+
+
+def _order_fake(web, name: str) -> list:
+    from voebb.models import AccountSummary, OrderPreview
+
+    calls: list = []
+
+    async def order(item_id, pickup_branch, *, confirm=False):
+        calls.append((item_id, pickup_branch, confirm))
+        return OrderPreview(
+            item_id, "Titel", pickup_branch, placed=False, summary=AccountSummary(orders=1)
+        )
+
+    web.fakes[name].order = order
+    return calls
+
+
+def test_magazin_order_needs_the_opt_in_and_goes_to_the_agb(web):
+    login(web)
+    _site_items(web)
+    calls = _order_fake(web, "anna")
+    token = csrf(web, "/web/wishlist")
+    web.post("/web/wishlist", data={"csrf": token, "item_id": "AK3", "account": "anna"})
+    asyncio.run(_check_all(web))  # item page cached, as after a check
+    page = web.get("/web/wishlist").text
+    assert "Order to the pickup shelf" in page and "In the Magazin at KiJuBi" in page
+    page = web.get("/web/order", params={"item_id": "AK3", "account": "anna"}).text
+    assert "Order from the Magazin" in page and "AGB" in page and "0.00 €" in page
+    assert "Ordering is switched off" in page and "disabled" in page  # VOEBB_ALLOW_ORDER off
+    r = web.post("/web/order", data={"csrf": token, "item_id": "AK3", "account": "anna"})
+    assert r.status_code == 303 and calls == []  # refused before anything reached VÖBB
+
+    web.app.state.service.settings.allow_order = True
+    r = web.post("/web/order", data={"csrf": token, "item_id": "AK3", "account": "anna"})
+    assert calls == [("AK3", "ZLB: Amerika-Gedenkbibliothek (AGB)", True)]  # once, for real
+    page = web.get("/web/wishlist").text
+    assert "Ordered: Titel AK3" in page  # verified by the account counters (0 -> 1 order)
+
+
+async def _check_all(web) -> None:
+    service = web.app.state.service
+    for e in await service.wishlist("all"):
+        await service.wishlist_check(e)

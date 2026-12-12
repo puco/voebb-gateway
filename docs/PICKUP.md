@@ -42,6 +42,36 @@ Guards enforced in `VoebbService.order_item` (not just in prompts):
 6. Never triggered by the poller. From HA only via an explicit user action (e.g. an
    actionable notification button).
 
+## Magazin orders in the web app (`order_magazin`)
+
+A copy in closed stacks ("Magazin", `pickup.is_magazin`: location or status says so) has to be
+ordered to the pickup shelf. Picked up in the copy's own library and without Express, this is
+free.
+
+**Where:** a 📦 "Order to the pickup shelf" button appears in two places:
+- the Find tab of the visit page;
+- wishlist entries that have an available Magazin copy (cached item pages, no request).
+
+**Flow:**
+1. `GET /web/order` is a confirm page built from cached data (no VÖBB request). It shows the
+   copy, the pickup place, the expected fee (0 €), the card (selectable) and the guards.
+2. `POST /web/order` places the order (`client.order(confirm=True)`, about 12 requests, the
+   final step never retried).
+
+**Pickup place:** the copy's branch. For the AGB / KiJuBi site it is always "ZLB:
+Amerika-Gedenkbibliothek (AGB)" (`service.SITE_PICKUP`), because VÖBB offers no KiJuBi pickup
+place.
+
+**Guards** are the same as `order_item`:
+- `VOEBB_ALLOW_ORDER` (per card too); the button is disabled while it is off.
+- `VOEBB_MAX_ORDERS_PER_DAY`.
+- The duplicate check against current loans.
+
+**Checking the result:** the page after "Weiter" hasn't been seen yet, so success is `placed`
+or more orders/reservations/Bereitstellungen in the account counters than before. Otherwise the
+page asks the user to check voebb.de before ordering again. Every order is an `ordered` event
+(`order: magazin`, `verified`) plus a notification.
+
 ## Live flow (captured 2026-12-12, details in ADISWEB.md "Order / reserve")
 
 `VoebbClient.order(item_id, pickup_branch, confirm=False)`: item page → `Bestellen/Vormerken`

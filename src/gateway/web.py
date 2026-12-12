@@ -56,7 +56,7 @@ from .games import GamesService, group_titles, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job, Jobs
-from .pickup import is_preferred, split_available
+from .pickup import is_magazin, is_preferred, split_available
 from .places import (
     Places,
     is_site,
@@ -599,11 +599,6 @@ def _jobs(request: Request) -> Jobs:
 
 
 VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
-
-
-def is_magazin(copy: Any) -> bool:
-    """Closed stacks: the copy has to be ordered to the pickup shelf ("Bereitstellung")."""
-    return "magazin" in f"{copy.location} {copy.status}".casefold()
 
 
 async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
@@ -1645,6 +1640,78 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         return RedirectResponse("/web/discover", 303)
 
+    # ------------------------------------------------------------- Magazin orders
+
+    @router.get("/order", response_class=HTMLResponse)
+    @friendly
+    async def order_page(
+        request: Request,
+        user: User,
+        service: Service,
+        item_id: str,
+        account: str = "",
+        branch: str = "",
+        next: str = "/web/wishlist",
+    ) -> Response:
+        """Confirm a free Magazin order (to the pickup shelf of the copy's own library).
+        Built from cached data: no VÖBB request until "Order" is pressed."""
+        card = service.reader_card(account) if account in service.readers_by_id else account
+        try:
+            plan = await service.order_magazin(item_id, card, branch, dry_run=True)
+        except ActionNotAllowed as err:
+            flash(request, translate_generated(str(err)), "warn")
+            return RedirectResponse(_safe_next(next), 303)
+        return render(
+            request,
+            "order.html",
+            plan=plan,
+            cards=[(n, service.display_name(n)) for n in service.account_names],
+            branch=branch,
+            next=_safe_next(next),
+            max_orders=service.settings.max_orders_per_day,
+            section=lambda name: short_name(name) if is_site(name) else "",
+        )
+
+    @router.post("/order", dependencies=[CSRF])
+    @friendly
+    async def order_place(
+        request: Request,
+        user: User,
+        service: Service,
+        item_id: Annotated[str, Form()],
+        account: Annotated[str, Form()],
+        branch: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/wishlist",
+    ) -> Response:
+        """Place the order: one VÖBB order flow, the final step sent once (never retried)."""
+        try:
+            done = await service.order_magazin(item_id, account, branch, dry_run=False)
+        except ActionNotAllowed as err:
+            flash(request, translate_generated(str(err)), "warn")
+            return RedirectResponse(_safe_next(next), 303)
+        log.info("web magazin order by %s on %s: %s", user.get("sub"), done["account"], item_id)
+        if done["verified"]:
+            flash(
+                request,
+                _(
+                    "Ordered: {title} - it will wait on the pickup shelf at {place} ({who}).",
+                    title=done["title"],
+                    place=short_name(done["pickup"]),
+                    who=service.display_name(done["account"]),
+                ),
+                "ok",
+            )
+        else:
+            flash(
+                request,
+                _(
+                    "The order for {title} was sent, but VÖBB's answer was unclear - please check the account on voebb.de before ordering again.",
+                    title=done["title"],
+                ),
+                "warn",
+            )
+        return RedirectResponse(_safe_next(next), 303)
+
     @router.get("/wishlist", response_class=HTMLResponse)
     @friendly
     async def wishlist(request: Request, user: User, service: Service, view: str = "") -> Response:
@@ -1662,9 +1729,15 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 covers[e.item_id] = e.pending_isbn
             elif not e.pending and (item := await service.peek_item(e.item_id)) and item.isbn:
                 covers[e.item_id] = item.isbn
+        magazin = {}  # item_id -> an available Magazin copy (cached item pages, no request)
+        for e in entries:
+            item = None if e.pending else await service.peek_item(e.item_id)
+            if item and (copy := service.magazin_copy(item)):
+                magazin[e.item_id] = copy
         return render(
             request,
             "wishlist.html",
+            magazin=magazin,
             by_person=by_person,
             preferred=preferred,
             view=view,

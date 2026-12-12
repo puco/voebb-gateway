@@ -50,6 +50,11 @@ def _pref_index(branch: str, preferred: list[str]) -> int | None:
     return next((i for i, p in enumerate(preferred) if p.casefold() in low), None)
 
 
+def is_magazin(copy: Copy) -> bool:
+    """Closed stacks: the copy has to be ordered to the pickup shelf ("Bereitstellung")."""
+    return "magazin" in f"{copy.location} {copy.status}".casefold()
+
+
 def is_preferred(branch: str, preferred: list[str]) -> bool:
     return _pref_index(branch, preferred) is not None
 

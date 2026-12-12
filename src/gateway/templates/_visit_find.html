@@ -52,7 +52,7 @@
   <h2>📦 {{ _("In the Magazin") }} <span class="count">{{ wishes.magazin|length }}</span></h2>
   <p class="muted small">{{ _("Closed stacks: order them to the pickup shelf (\"Bereitstellung\") before you go - free of charge.") }}</p>
   <ul class="wish-rows">{% for w in wishes.magazin %}
-    {% call wish_row(w, 'magazin') %}{% if order_form is defined %}{{ order_form(w) }}{% elif w.url %}<a class="button small" href="{{ w.url }}" target="_blank" rel="noopener">📦 {{ _("Order on voebb.de") }}</a>{% endif %}{% endcall %}
+    {% call wish_row(w, 'magazin') %}<a class="button small" href="/web/order?{{ {'item_id': w.item_id, 'account': w.who[0], 'branch': branch, 'next': '/web/trip?tab=find'}|urlencode }}">📦 {{ _("Order to the pickup shelf") }}</a>{% endcall %}
   {% endfor %}</ul>
 </section>
 {% endif %}

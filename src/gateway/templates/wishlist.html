@@ -40,6 +40,11 @@
 </div>
 {% endif %}
 {%- endmacro %}
+{% macro order_link(e, name) -%}
+{% set c = magazin.get(e.item_id) %}
+{% if c %}<div class="small order-magazin">📦 {{ _("In the Magazin at {place}", place=c.branch|branch_short) }}
+  <a class="button small" href="/web/order?{{ {'item_id': e.item_id, 'account': name, 'next': '/web/wishlist'}|urlencode }}">{{ _("Order to the pickup shelf") }}</a></div>{% endif %}
+{%- endmacro %}
 {% macro remove(e, name) -%}
   <form class="inline remove" method="post" action="/web/wishlist/remove">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ e.item_id }}">
@@ -73,6 +78,7 @@
         <b><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a></b>
         {% if e.author %}<span class="muted author">{{ e.author }}</span>{% endif %}
         {{ editions(e, name) }}
+        {{ order_link(e, name) }}
         <ul class="facts">
           <li class="{{ 'ok' if e.available else 'muted' }}">{{ icon("library") }}<span>{{ status(e, name) }}</span></li>
           {% if e.branches %}<li class="muted" title="{{ e.branches|join(', ') }}">♡<span>{{ _("only: {branches}", branches=e.branches|map('branch_short')|join(', ')) }}</span></li>{% endif %}
@@ -89,7 +95,7 @@
     <tr>
       <td class="main"><a href="{{ link(e, name) }}">{{ e.title or e.pending_isbn or e.item_id }}</a>{% if e.author %}<br><span class="muted">{{ e.author }}</span>{% endif %}
         {% if e.branches %}<br><span class="muted">{{ _("only: {branches}", branches=e.branches|join(', ')) }}</span>{% endif %}
-        {{ editions(e, name) }}</td>
+        {{ editions(e, name) }}{{ order_link(e, name) }}</td>
       <td>{{ status(e, name) }}</td>
       <td class="action">{{ remove(e, name) }}</td>
     </tr>

@@ -29,6 +29,7 @@ from voebb import (
     Account,
     AuthError,
     BranchInfo,
+    Copy,
     Format,
     ItemDetail,
     NetworkError,
@@ -46,7 +47,8 @@ from voebb import (
 
 from .config import Settings
 from .notify import Notifier
-from .pickup import Fees, PickupOption, is_preferred, plan_pickup
+from .pickup import Fees, PickupOption, is_magazin, is_preferred, plan_pickup
+from .places import SITES, site_of
 from .store import Store, WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
@@ -75,6 +77,11 @@ class Fetched[T]:
         when = self.fetched_at.astimezone().strftime("%Y-%m-%d %H:%M")
         text = f"data as of {when} ({self.source}, {self.age_minutes} min old)"
         return f"{text}. WARNING: {self.warning}" if self.warning else text
+
+
+# The ZLB's Magazin copies (AGB and KiJuBi) are picked up at the AGB: VÖBB offers no KiJuBi
+# pickup place (order form, docs/PICKUP.md).
+SITE_PICKUP = {"AGB / KiJuBi": "ZLB: Amerika-Gedenkbibliothek (AGB)"}
 
 
 class ActionNotAllowed(Exception):
@@ -574,6 +581,89 @@ class VoebbService:
             **self.who(name),
         )
         result["preview"] = placed
+        return result
+
+    def magazin_copy(self, detail: ItemDetail, near: str = "") -> Copy | None:
+        """An available Magazin copy, preferably at the site of ``near``."""
+        copies = [c for c in detail.copies if c.available and is_magazin(c)]
+        if near:
+            here = [c for c in copies if site_of(c.branch) == site_of(near)]
+            copies = here or copies
+        return copies[0] if copies else None
+
+    def magazin_pickup(self, copy: Copy) -> str:
+        site = site_of(copy.branch)
+        return SITE_PICKUP.get(site, copy.branch) if site in SITES else copy.branch
+
+    async def order_magazin(
+        self, item_id: str, account: str = "", near: str = "", *, dry_run: bool = True
+    ) -> dict[str, Any]:
+        """Order a Magazin copy to the pickup shelf of its own library ("Bereitstellung"):
+        no transport, no Express - expected fee 0 €. dry_run=True only checks the guards
+        from cached data (no VÖBB request); the real order is one VÖBB order flow, its final
+        POST never retried. Same guards as order_item: opt-in per card, daily cap,
+        duplicate check against current loans."""
+        s = self.settings
+        name = self.resolve(account)
+        detail = (await self.item(item_id)).data
+        copy = self.magazin_copy(detail, near)
+        if copy is None:
+            raise ActionNotAllowed("no Magazin copy of this title is available right now")
+        pickup = self.magazin_pickup(copy)
+        result: dict[str, Any] = {
+            "dry_run": dry_run,
+            "account": name,
+            "item_id": item_id,
+            "title": detail.title,
+            "item_copy": copy,
+            "pickup": pickup,
+            "expected_fee": 0.0,
+            "allowed": s.allow_order_for(name),
+        }
+        current = (await self.account(name)).data
+        if any(loan.title.casefold() == detail.title.casefold() for loan in current.loans):
+            raise ActionNotAllowed("this card already has this title on loan")
+        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        result["orders_today"] = await self.store.count_events("ordered", since)
+        if dry_run:
+            return result
+        if not result["allowed"]:
+            raise ActionNotAllowed(f"ordering is disabled for {name!r} (VOEBB_ALLOW_ORDER=false)")
+        if result["orders_today"] >= s.max_orders_per_day:
+            raise ActionNotAllowed(f"daily order limit of {s.max_orders_per_day} reached")
+        before = current.summary
+        placed = await self.client_for(name).order(item_id, pickup, confirm=True)
+        await self.store.cache_expire(f"account:{name}")
+        after = placed.summary
+
+        def waiting(summary: Any) -> int:
+            return sum(
+                (getattr(summary, f, None) or 0)
+                for f in ("orders", "reservations", "ready_for_pickup")
+            )
+
+        verified = placed.placed or (
+            after is not None and before is not None and waiting(after) > waiting(before)
+        )
+        await self.store.event(
+            "ordered",
+            account=name,
+            item_id=item_id,
+            pickup=pickup,
+            fee=0.0,
+            order="magazin",
+            verified=verified,
+        )
+        await self.notifier.send(
+            "ordered",
+            f"VÖBB Magazin order ({self.display_name(name)})",
+            f"{detail.title} -> {pickup}"
+            + ("" if verified else " (not confirmed - check the VÖBB account)"),
+            item_id=item_id,
+            fee=0.0,
+            **self.who(name),
+        )
+        result.update(verified=verified, message=placed.message, preview=placed)
         return result
 
     async def reading_history(self, limit: int = 100, account: str = "") -> list[dict[str, Any]]:
