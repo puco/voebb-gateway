@@ -46,6 +46,7 @@ from voebb import (
     ItemDetail,
     Loan,
     NotSupportedYet,
+    RenewResult,
     SearchResult,
     Throttle,
 )
@@ -158,6 +159,9 @@ def _record(item_id: str) -> tuple:
     return next(r for r in CATALOGUE if r[0] == item_id)
 
 
+RENEWED: dict[str, int] = {}  # barcode -> renewals done in this demo run
+
+
 class DemoClient:
     """Stands in for VoebbClient: answers from the tables above, never opens a socket.
     Charges the shared Throttle like the real flows so the status page looks plausible."""
@@ -166,24 +170,30 @@ class DemoClient:
         self.throttle = throttle
         self.name = account
 
+    def _loans(self) -> tuple[Loan, ...]:
+        return tuple(self._loan(i, row) for i, row in enumerate(LOANS.get(self.name, [])))
+
+    def _loan(self, i: int, row: tuple) -> Loan:
+        title, author, branch, media, shelf, due, renewals, _isbn = row
+        barcode = (
+            f"3{int(hashlib.sha256(f'{self.name}{i}'.encode()).hexdigest(), 16) % 10**10:010d}"
+        )
+        done = RENEWED.get(barcode, 0)
+        return Loan(
+            title=title,
+            due_date=days(due + 28 * done),
+            library=branch,
+            author=author,
+            media_type=media,
+            shelf_mark=shelf,
+            barcode=barcode,
+            renewals=renewals + done,
+            renewal_blocked=renewals + done >= 2,
+        )
+
     async def account(self) -> Account:
         self.throttle.charge(9)
-        loans = tuple(
-            Loan(
-                title=title,
-                due_date=days(due),
-                library=branch,
-                author=author,
-                media_type=media,
-                shelf_mark=shelf,
-                barcode=f"3{int(hashlib.sha256(f'{self.name}{i}'.encode()).hexdigest(), 16) % 10**10:010d}",
-                renewals=renewals,
-                renewal_blocked=renewals >= 2,
-            )
-            for i, (title, author, branch, media, shelf, due, renewals, _isbn) in enumerate(
-                LOANS.get(self.name, [])
-            )
-        )
+        loans = self._loans()
         return Account(summary=replace(SUMMARIES[self.name], loans=len(loans)), loans=loans)
 
     async def search(self, query, formats=None, limit=20):
@@ -247,8 +257,26 @@ class DemoClient:
         raise NotSupportedYet("placing orders is not implemented yet (ROADMAP M4)")
 
     async def renew(self, barcodes=None, *, check_only=False):
-        self.throttle.charge(4)
-        return []
+        """Like VÖBB: loans renewed twice already are refused, the others get 4 more weeks."""
+        self.throttle.charge(2 if check_only else 4)
+        out = []
+        for loan in self._loans():
+            if barcodes is not None and loan.barcode not in barcodes:
+                continue
+            ok = not loan.renewal_blocked
+            if ok and not check_only:
+                RENEWED[loan.barcode] = RENEWED.get(loan.barcode, 0) + 1
+            out.append(
+                RenewResult(
+                    barcode=loan.barcode,
+                    title=loan.title,
+                    due_date=loan.due_date + timedelta(days=28) if ok else loan.due_date,
+                    success=ok,
+                    message="" if ok else "Maximale Anzahl der Verlängerungen erreicht",
+                    checked_only=check_only,
+                )
+            )
+        return out
 
     async def logout_if_idle(self, max_idle=None) -> bool:
         return False

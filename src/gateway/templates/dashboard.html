@@ -3,7 +3,7 @@
 {% block main_class %}wide{% endblock %}
 {% block content %}
 {% from "_icons.html" import icon, media_icon %}
-{% from "_loan.html" import loan_card with context %}
+{% from "_loan.html" import loan_card, packing_tag with context %}
 {% from "_read.html" import read_toggle with context %}
 {% macro loan_read(p, loan, full=false) %}{{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=full, reader=card_reader(p.name)) }}{% endmacro %}
 {% macro due(loan) -%}
@@ -95,7 +95,8 @@
         {%- else %}<span class="nocover"></span>{% endif %}</td>
       <td class="main">{{ loan.title }}{% if loan.author|length > 1 %}<br><span class="muted">{{ loan.author }}</span>{% endif %}
         {% if loan.media_type %}<br><span class="muted small">{{ media_icon(loan.media_type) }} {{ loan.media_type }}</span>{% endif %}
-        {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}</td>
+        {% if loan.renewal_blocked %}<br><span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
+        {% if loan_key(loan) in in_bag or loan_key(loan) in staying %}<br>{{ packing_tag(loan) }}{% endif %}</td>
       {% if many and not card %}<td data-label="{{ _('Card') }}"><span class="who-tag">{{ p.display_name }}</span></td>{% endif %}
       <td class="muted branch">{{ loan.library|branch(p.name) }}</td>
       <td class="num{{ ' zero' if not loan.renewals }}" data-label="{{ _('Renewed') }}">{{ loan.renewals or '–' }}</td>

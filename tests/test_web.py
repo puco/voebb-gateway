@@ -843,3 +843,111 @@ def _form(data: dict, pairs: list[tuple[str, str]]) -> str:
     from urllib.parse import urlencode
 
     return urlencode([*data.items(), *pairs])
+
+
+def _trip_branch(web) -> str:
+    page = web.get("/web/trip").text
+    return urllib.parse.unquote_plus(page.split('href="/web/trip?branch=', 1)[1].split('"', 1)[0])
+
+
+def _only_martin_has_loans(web) -> None:
+    """Both fake cards hold the same copies; give anna none so each key has one card."""
+    from voebb import Account
+
+    real = web.fakes["anna"].account
+
+    async def no_loans():
+        acc = await real()
+        return Account(summary=acc.summary, loans=())
+
+    web.fakes["anna"].account = no_loans
+
+
+def _renew_answers(web, name: str, ok: bool) -> list:
+    from voebb.models import RenewResult
+
+    calls: list = []
+
+    async def renew(barcodes=None, *, check_only=False):
+        calls.append((list(barcodes or []), check_only))
+        return [
+            RenewResult(b, "t", None, ok, "" if ok else "Vorgemerkt", check_only)
+            for b in barcodes or []
+        ]
+
+    web.fakes[name].renew = renew
+    return calls
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_trip_keep_at_home_and_renew_all(web, ok):
+    login(web)
+    _only_martin_has_loans(web)
+    calls = _renew_answers(web, "martin", ok)
+    branch = _trip_branch(web)
+    url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
+    page = web.get(url).text
+    token = csrf(web, url)
+    key = page.split('action="/web/trip/keep">', 1)[1].split('name="key" value="', 1)[1]
+    key = key.split('"', 1)[0]
+    web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
+    r = web.post("/web/trip/keep", data={"csrf": token, "branch": branch, "key": key})
+    assert r.status_code == 303
+    page = web.get(url).text
+    assert "Stays home" in page and "Renew 1 item" in page
+    assert f'data-key="{key}"' not in page.split('id="keep"')[0]  # not still to find ...
+    assert "1 of" not in page  # ... and taken out of the bag
+
+    r = web.post("/web/trip/renew", data={"csrf": token, "branch": branch})
+    assert r.status_code == 303
+    assert calls == [([key], False)]  # one real renewal, only what stays home
+    page = web.get(url).text
+    if ok:
+        assert "1 renewed - it can stay home." in page and "✓ Renewed - due" in page
+        assert "Renew 1 item" not in page  # nothing left to renew
+        loans = web.get("/web/", params={"view": "list"}).text
+        assert "🏠 Stays home" in loans
+    else:
+        assert "could not be renewed - pack them" in page
+        assert "Not renewed - pack it." in page and "Vorgemerkt" in page
+        assert 'id="keep"' not in page  # back with the ones still to find
+    web.post("/web/trip/renew", data={"csrf": token, "branch": branch})
+    assert len(calls) == 1  # renewing again does not ask VÖBB again
+
+
+def test_trip_renew_respects_the_cards_switch(web):
+    """anna has VOEBB_ACCOUNT_ANNA_ALLOW_RENEW=false: nothing reaches VÖBB, it must be packed."""
+    from voebb import Account
+
+    login(web)
+    calls = _renew_answers(web, "anna", True)
+    real = web.fakes["martin"].account
+
+    async def no_loans():
+        acc = await real()
+        return Account(summary=acc.summary, loans=())
+
+    web.fakes["martin"].account = no_loans  # the loans are on anna's card only
+    branch = _trip_branch(web)
+    url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
+    token = csrf(web, url)
+    page = web.get(url).text
+    key = page.split('action="/web/trip/keep">', 1)[1].split('name="key" value="', 1)[1]
+    key = key.split('"', 1)[0]
+    web.post("/web/trip/keep", data={"csrf": token, "branch": branch, "key": key})
+    web.post("/web/trip/renew", data={"csrf": token, "branch": branch})
+    assert calls == []
+    page = web.get(url).text
+    assert "Renewing is switched off for this card." in page and "Not renewed - pack it." in page
+
+
+def test_loans_page_shows_what_is_in_the_bag(web):
+    login(web)
+    branch = _trip_branch(web)
+    url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
+    token = csrf(web, url)
+    key = web.get(url).text.split('name="key" value="', 1)[1].split('"', 1)[0]
+    assert "🎒 In the bag" not in web.get("/web/", params={"view": "list"}).text
+    web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
+    assert "🎒 In the bag" in web.get("/web/", params={"view": "list"}).text
+    assert "🎒 In the bag" in web.get("/web/", params={"view": "cards"}).text

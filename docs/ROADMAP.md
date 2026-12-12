@@ -57,7 +57,8 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ English / German / Slovak with switcher + Accept-Language; phone layout; `VOEBB_WEB_NO_LOGIN` for the LAN
 - ✅ Discover page: DNB / Open Library search, book page with "Check VÖBB", similar books, followed authors
 - ✅ Cover thumbnails for loans (docs/COVERS.md): metadata ISBN (free) + exact edition via VÖBB (≤ 20 req/day)
-- ✅ Trip to the library: still-to-find list, bag with undo, shelf marks, sorting, service desk notices
+- ✅ Trip to the library: still-to-find list, bag with undo, shelf marks, sorting, service desk notices,
+  keep at home + renew all (failures go back to be packed); bag / stays-home tags on Loans
 - ✅ In the library: ready for pickup per card, wishes on a shelf by branch
 - ✅ Series page + `series_overview` MCP tool, wishlist by ISBN/title
 - ✅ Search/Wishlist cards view, bulk add to wishlist, "read before" notices (loan history +

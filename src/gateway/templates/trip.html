@@ -82,6 +82,15 @@
         <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
         <button class="bag">🎒 {{ _("Into the bag") }}</button>
       </form>
+      {% set r = renew_results.get(k) %}
+      {% if r and not r.ok %}<p class="warn small renew-failed">⚠ {{ _("Not renewed - pack it.") }}{% if r.message %} <span class="muted">{{ r.message }}</span>{% endif %}</p>
+      {% elif loan.barcode and not loan.renewal_blocked %}
+      <form method="post" action="/web/trip/keep">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
+        <button class="keep" title="{{ _('Keep it at home and renew it') }}">🏠 {{ _("Keep (renew)") }}</button>
+      </form>
+      {% endif %}
       {{ read_toggle({'isbn': covers.get(loan.barcode, ''), 'title': loan.title, 'author': loan.author}, full=true, reader=card_reader(p.name)) }}
     {% endcall %}
     </div>
@@ -90,6 +99,34 @@
   <p class="empty all-packed" {{ 'hidden' if packed_here < total_here }}>🎉 {{ _("Everything is in the bag.") }}</p>
   {% else %}<p class="empty">{{ _("Nothing was borrowed here.") }}</p>{% endif %}
 </section>
+
+{% if kept %}
+<section class="card keep-home" id="keep">
+  <h2>🏠 {{ _("Stays home") }} <span class="count">{{ kept|length }}</span></h2>
+  <p class="muted small">{{ _("Renew these instead of returning them. What cannot be renewed goes back to the list above - then it has to go into the bag.") }}</p>
+  <ul class="keep-items">
+    {% for p, loan in kept %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}{% set isbn = covers.get(loan.barcode) %}
+    <li class="{{ 'renewed' if r and r.ok }}">
+      {% if isbn %}<img src="/web/cover/{{ isbn }}" alt="" loading="lazy" width="36" height="54">{% else %}<span class="nocover"></span>{% endif %}
+      <span class="t"><b>{{ loan.title }}</b>{% if many %} <span class="who-tag">{{ p.display_name }}</span>{% endif %}<br>
+        {% if r and r.ok %}<span class="ok small">✓ {{ _("Renewed - due {date}", date=loan.due_date.strftime('%d.%m.') if loan.due_date else '?') }}</span>
+        {% else %}<span class="muted small">{{ _("Not renewed yet - due {date}", date=loan.due_date.strftime('%d.%m.') if loan.due_date else '?') }}</span>{% endif %}</span>
+      <form method="post" action="/web/trip/keep">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+        <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
+        <button class="out" title="{{ _('Return it after all') }}" aria-label="{{ _('Return it after all') }}">↩</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if renew_pending %}
+  <form method="post" action="/web/trip/renew">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
+    <button class="primary renew-all">🔄 {{ ngettext("Renew {n} item", "Renew all {n} items", renew_pending|length) }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if pick_up %}
 <section class="card">
@@ -228,7 +265,7 @@
 
   root.addEventListener("submit", (e) => {
     const form = e.target, key = form.elements.key?.value;
-    if (!key) return;  // "Empty the bag" posts normally
+    if (!key || !form.action.endsWith("/web/trip/bag")) return;  // "Empty the bag", keep, renew post normally
     e.preventDefault();
     const put = form.elements.put?.value;  // other-library rows toggle
     setBag(key, put ? put === "in" : list.querySelector("li" + sel(key)).hidden);

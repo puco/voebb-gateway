@@ -3,6 +3,12 @@
 {% macro due_class(loan) -%}
   {%- set d = loan.days_left -%}{{ 'bad' if d is not none and d < 0 else 'warn' if d is not none and d <= 3 else '' }}
 {%- endmacro %}
+{% macro packing_tag(loan) -%}
+{# Loans page: packed for a trip, or staying home (renewed instead of returned) #}
+{% set k = loan_key(loan) %}
+{% if k in in_bag %}<a class="pack-tag" href="/web/trip?branch={{ in_bag[k]|urlencode }}">🎒 {{ _("In the bag") }}</a>
+{% elif k in staying %}<a class="pack-tag home" href="/web/trip?branch={{ loan.library|urlencode }}#keep">🏠 {{ _("Stays home") }}</a>{% endif %}
+{%- endmacro %}
 {% macro loan_card(p, loan, show_person=false, extra_class="", zoom=true, shelf=false) -%}
 {% set isbn = covers.get(loan.barcode) %}
     <article class="loan {{ 'is-' ~ due_class(loan) if due_class(loan) }} {{ extra_class }}" id="loan-{{ loan.barcode }}">
@@ -28,6 +34,7 @@
         </ul>
         {% if shelf and needs_service is defined and needs_service(loan) %}<span class="warn small" title="{{ _('Board and console games, Tonies and similar items can only be returned while the service desk is staffed.') }}">🧑‍💼 {{ _("return at the service desk") }}</span>{% endif %}
         {% if loan.renewal_blocked %}<span class="warn">{{ _("cannot be renewed") }}</span>{% endif %}
+        {% if in_bag is defined %}{{ packing_tag(loan) }}{% endif %}
         {% if caller %}<div class="loan-actions">{{ caller() }}</div>{% endif %}
       </div>
     </article>

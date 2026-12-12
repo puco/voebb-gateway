@@ -136,7 +136,19 @@ works. Below: loans from other libraries, which can be added too - with the noti
 charges the return-transport fee (`VOEBB_FEE_RETURN_TRANSPORT`, 1,00 €) per item returned at a
 library it does not belong to; the bag adds those fees up. `POST /web/trip/bag` takes
 `put=in|out` (idempotent, used by the JS and Undo); without JS the forms post and redirect.
-No VÖBB requests.
+Packing costs no VÖBB requests.
+
+**Keep at home.** "🏠 Keep (renew)" on a card (not shown when VÖBB already says it cannot be
+renewed) moves it out of "Still to find" and the bag into **Stays home**; it no longer counts
+towards the bag total. One button, "Renew all *n* items", renews them: one real VÖBB renewal per
+card (`service.renew(dry_run=False)`, never retried, respects `VOEBB_ACCOUNT_<NAME>_ALLOW_RENEW`).
+Renewed ones show "✓ Renewed - due <new date>" and stay home; the others go back to "Still to
+find" with "Not renewed - pack it." and VÖBB's reason. Already renewed items are not sent again.
+State: cache key `keeptrip:<branch>` (`{"keep": [...], "results": {...}}`, 3 days).
+`POST /web/trip/keep` (`put=in|out`), `POST /web/trip/renew`.
+
+The Loans page (list and cards) tags loans that are packed for a trip (🎒 In the bag, links to
+that trip) or stay home (🏠 Stays home).
 
 ## Libraries page
 

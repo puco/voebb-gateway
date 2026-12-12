@@ -526,7 +526,10 @@ def _loan_key(loan: Any) -> str:
 async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: str) -> dict:
     """Totals for the trip header after a toggle (same numbers as the page)."""
     loans = [loan for p in await _people(service) for loan in p.get("loans", [])]
-    here = [loan for loan in loans if same_branch(loan.library, branch)]
+    keep = set((await _trip_keep(service, branch))["keep"])
+    here = [
+        loan for loan in loans if same_branch(loan.library, branch) and _loan_key(loan) not in keep
+    ]
     extra = [
         loan for loan in loans if not same_branch(loan.library, branch) and _loan_key(loan) in bag
     ]
@@ -548,6 +551,29 @@ def _trip_cache_key(branch: str) -> str:
 async def _trip_bag(service: VoebbService, branch: str) -> list[str]:
     entry = await service.store.cache_get(_trip_cache_key(branch))
     return list(entry.value) if entry and entry.fresh and isinstance(entry.value, list) else []
+
+
+async def _trip_keep(service: VoebbService, branch: str) -> dict[str, Any]:
+    """Loans that stay home on this trip (to be renewed) and how their renewal went:
+    ``{"keep": [key, ...], "results": {key: {"ok": bool, "message": str}}}``."""
+    entry = await service.store.cache_get("keep" + _trip_cache_key(branch))
+    value = entry.value if entry and entry.fresh and isinstance(entry.value, dict) else {}
+    return {"keep": list(value.get("keep", [])), "results": dict(value.get("results", {}))}
+
+
+async def _trip_keep_put(service: VoebbService, branch: str, state: dict[str, Any]) -> None:
+    state = {"keep": state["keep"][:300], "results": state["results"]}
+    await service.store.cache_put("keep" + _trip_cache_key(branch), state, TRIP_TTL)
+
+
+async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, str], set[str]]:
+    """For the Loans page: which loans are in a trip bag (key -> branch) or stay home."""
+    in_bag: dict[str, str] = {}
+    staying: set[str] = set()
+    for branch in sorted({loan.library for loan in loans if loan.library}):
+        in_bag |= dict.fromkeys(await _trip_bag(service, branch), branch)
+        staying |= set((await _trip_keep(service, branch))["keep"])
+    return in_bag, staying
 
 
 def flash(request: Request, message: str, kind: str = "info") -> None:
@@ -712,10 +738,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             and (not media or loan.media_type == media)
         ]
         rows.sort(key=LOAN_SORTS[sort])
+        in_bag, staying = await _packing(service, [loan for _p, loan in everything])
         return render(
             request,
             "dashboard.html",
             people=people,
+            in_bag=in_bag,
+            staying=staying,
+            loan_key=_loan_key,
             readlog=await _readlog(service),
             returned=len(await service.store.returned_pending()),
             covers=covers,
@@ -761,7 +791,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             return render(request, "trip.html", branch="", choices=choices, people=people)
         branch = next((b for b in branches if same_branch(b, branch)), branch)
         bag = set(await _trip_bag(service, branch))
+        keep_state = await _trip_keep(service, branch)
+        keep = set(keep_state["keep"])
         here = [(p, loan) for p, loan in loans if same_branch(loan.library, branch)]
+        kept = [(p, loan) for p, loan in here if _loan_key(loan) in keep]  # stays home
+        here = [(p, loan) for p, loan in here if _loan_key(loan) not in keep]
         other = [(p, loan) for p, loan in loans if not same_branch(loan.library, branch)]
         extra = [loan for _p, loan in other if _loan_key(loan) in bag]
         if sort in TRIP_SORTS:
@@ -812,6 +846,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             choices=sorted(branches.items()),
             sort=sort,
             pick_up=pick_up,
+            kept=kept,
+            renew_results=keep_state["results"],
+            renew_pending=[
+                (p, loan)
+                for p, loan in kept
+                if not keep_state["results"].get(_loan_key(loan), {}).get("ok")
+            ],
             service=_service_text(service_state, now.weekday()) if service_state else "",
             service_now=bool(service_state and service_state.open_now),
             service_loans=service_loans,
@@ -917,6 +958,100 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             return JSONResponse(await _bag_state(service, branch, bag, key))
         anchor = f"#loan-{quote(key)}" if key else ""
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}{anchor}", 303)
+
+    @router.post("/trip/keep", dependencies=[CSRF])
+    @friendly
+    async def trip_keep(
+        request: Request,
+        user: User,
+        service: Service,
+        branch: Annotated[str, Form()],
+        key: Annotated[str, Form()],
+        put: Annotated[str, Form()] = "in",
+    ) -> Response:
+        """A loan stays home on this trip (``put=in``, to renew it) or goes back to the
+        ones still to find (``put=out``)."""
+        state = await _trip_keep(service, branch)
+        state["keep"] = [k for k in state["keep"] if k != key]
+        state["results"].pop(key, None)
+        if put == "in":
+            state["keep"].append(key[:120])
+            bag = [k for k in await _trip_bag(service, branch) if k != key]
+            await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
+        await _trip_keep_put(service, branch, state)
+        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
+
+    @router.post("/trip/renew", dependencies=[CSRF])
+    @friendly
+    async def trip_renew(
+        request: Request, user: User, service: Service, branch: Annotated[str, Form()]
+    ) -> Response:
+        """Renew everything that stays home on this trip, one VÖBB renewal per card.
+        Renewed loans stay home; the others go back to "still to find" with the reason."""
+        state = await _trip_keep(service, branch)
+        keep = set(state["keep"])
+        todo: dict[str, list[Any]] = {}
+        for p in await _people(service):
+            for loan in p.get("loans", []):
+                k = _loan_key(loan)
+                if k in keep and loan.barcode and not state["results"].get(k, {}).get("ok"):
+                    todo.setdefault(p["name"], []).append(loan)
+        if not todo:
+            flash(request, _("Nothing to renew."), "warn")
+            return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
+        outcome: dict[str, dict[str, Any]] = {}
+        for name, loans in todo.items():
+            if not service.settings.allow_renew_for(name):
+                for loan in loans:
+                    outcome[_loan_key(loan)] = {
+                        "ok": False,
+                        "message": _("Renewing is switched off for this card."),
+                    }
+                continue
+            try:
+                results = await service.renew([loan.barcode for loan in loans], name, dry_run=False)
+            except VoebbError as err:
+                for loan in loans:
+                    outcome[_loan_key(loan)] = {"ok": False, "message": str(err)[:200]}
+                continue
+            by_barcode = {r.barcode: r for r in results}
+            for loan in loans:
+                r = by_barcode.get(loan.barcode)
+                outcome[_loan_key(loan)] = {
+                    "ok": bool(r and r.success),
+                    "message": (r.message if r else _("VÖBB did not answer for this item."))[:200],
+                }
+            log.info(
+                "web trip renew by %s for %s: %d/%d",
+                user.get("sub"),
+                name,
+                sum(r.success for r in results),
+                len(loans),
+            )
+        state["results"].update(outcome)
+        failed = {k for k, r in outcome.items() if not r["ok"]}
+        state["keep"] = [k for k in state["keep"] if k not in failed]  # these must go back
+        await _trip_keep_put(service, branch, state)
+        ok = len(outcome) - len(failed)
+        if failed:
+            flash(
+                request,
+                _(
+                    "{ok} renewed and can stay home; {bad} could not be renewed - pack them.",
+                    ok=ok,
+                    bad=len(failed),
+                ),
+                "warn",
+            )
+        else:
+            flash(
+                request,
+                ngettext(
+                    "{n} renewed - it can stay home.", "{n} renewed - they can stay home.", ok
+                ),
+                "ok",
+            )
+        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
 
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str, missing: str = "") -> Response:
