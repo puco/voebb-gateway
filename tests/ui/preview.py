@@ -239,6 +239,8 @@ def build_app(data_dir: Path, port: int):
     async def made_up_covers(request, call_next):
         """Covers in the preview are drawn here (no artwork from anywhere): a coloured
         jacket with a few title bars, stable per cover key - so screenshots show covers."""
+        if request.query_params.get("slow"):  # UI tests: a page that takes a while
+            await asyncio.sleep(1.5)
         if not request.url.path.startswith("/web/cover/"):
             return await call_next(request)
         return Response(fake_cover(request.url.path), media_type="image/svg+xml")

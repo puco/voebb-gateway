@@ -115,6 +115,27 @@
     });
   }
 
+  // ---- loading bar while a page or an htmx request is on its way (css .nav-progress)
+  const html = document.documentElement;
+  const loading = (on) => html.classList.toggle("is-loading", on);
+  if (window.navigation) {  // every navigation: links, forms, form.submit() from a select, location.href
+    navigation.addEventListener("navigate", (e) => {
+      if (!e.hashChange && !e.downloadRequest && !e.destination.sameDocument) loading(true);
+    });
+  } else {
+    addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.hasAttribute("download")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin === location.origin && !(url.pathname === location.pathname && url.search === location.search && url.hash)) loading(true);
+    });
+    addEventListener("submit", (e) => { if (!e.defaultPrevented) loading(true); });
+  }
+  addEventListener("pageshow", () => loading(false));  // back/forward cache, or the new page itself
+  addEventListener("pagehide", () => setTimeout(() => loading(false), 0));
+  document.addEventListener("htmx:beforeRequest", () => loading(true));
+  document.addEventListener("htmx:afterRequest", () => loading(false));
+
   // ---- htmx swaps are same-page updates: no page fade (css .vt-swap), and swapped-in covers
   // load at once - lazy images would pop in after the transition and look like a reload.
   let swapTimer;

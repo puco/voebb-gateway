@@ -322,3 +322,29 @@ def test_visit_bag_badge_opens_the_bag_sheet_on_phones(browser, base_url):
         assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()
+
+
+def test_loading_bar_while_the_next_page_is_on_its_way(browser, base_url):
+    """The home-screen app has no browser progress bar: ours shows on a slow navigation.
+    (Playwright cannot evaluate while a navigation is pending, so the page reports it.)"""
+    ctx, page, _ = open_page(browser, base_url, "phone", "light")
+    try:
+        page.goto(base_url + "/web/")
+        page.wait_for_load_state("networkidle")
+        seen: list[str] = []
+        page.on("console", lambda m: seen.append(m.text) if m.text.startswith("bar ") else None)
+        page.evaluate("""() => navigation.addEventListener("navigate", () => setTimeout(() => {
+            const bar = document.querySelector(".nav-progress");
+            console.log("bar " + document.documentElement.classList.contains("is-loading")
+                        + " " + getComputedStyle(bar).opacity);
+        }, 400))""")
+        page.locator(".tabbar a[href='/web/wishlist']").evaluate(
+            "a => a.setAttribute('href', '/web/wishlist?slow=1')"  # the preview answers after 1.5 s
+        )
+        page.locator(".tabbar a[href='/web/wishlist?slow=1']").tap(no_wait_after=True)
+        page.wait_for_url("**/web/wishlist?slow=1")
+        page.wait_for_load_state("networkidle")
+        assert seen == ["bar true 1"]
+        assert not page.evaluate("document.documentElement.classList.contains('is-loading')")
+    finally:
+        ctx.close()
