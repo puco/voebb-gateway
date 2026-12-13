@@ -15,6 +15,9 @@ Opening a session costs 1, every form step 2 (POST + its redirect); measured wit
 
     search                    3 (m)  (start + submit; 2 on a reused session; +2 with format filter;
                                      +2 (m) per further result page, 22 hits a page)
+    search_page               2      (the next page while the session still shows the page
+                                     before it of the same search; otherwise the search is
+                                     run again and walked: search + 2 per page)
     search_scopes             0-1    (the start page's scope dropdown; 0 on a reused session)
     branch_directory          3 (m)  (start + "Kontakt" link + redirect; 2 on a reused session)
     get_item                  2 (m)  (permalink + redirect)
@@ -83,6 +86,7 @@ RENEW_BUTTON = "Markierte Medien verlängern"
 CHECK_BUTTON = "Markierte Medien verlängerbar?"
 ORDER_BUTTON = "Bestellen/Vormerken"  # on every item page ('Weg zum Medium')
 SCOPE_ALL = "Überall suchen"  # the search box's default scope
+PAGE_SIZE = 22  # hits per result page
 
 DEFAULT_USER_AGENT = "voebb-gateway/0.1 (personal use; +https://github.com/puco/voebb-gateway)"
 
@@ -116,6 +120,8 @@ class VoebbClient:
         self._public: AdisSession | None = None
         self._public_used = 0.0
         self._public_lock = asyncio.Lock()
+        # which result list the public session shows: (search key, page number, Page)
+        self._public_list: tuple[tuple[str, ...], int, Page] | None = None
 
         self._account: AdisSession | None = None
         self._account_used = 0.0
@@ -164,28 +170,119 @@ class VoebbClient:
         max_pages = max(1, max_pages)
         async with self._public_lock:
             self.throttle.check(3 + 2 * bool(wanted) + 2 * (max_pages - 1))
-            controls = {"$Autosuggest": query, "$Button": "Suchen"}
-            for attempt in (1, 2):
-                page = await self._ensure_search_box()
-                if scope and scope not in parse_scope_options(page.soup):
-                    self._public_used = time.monotonic()  # the open page stays reusable
-                    raise UnknownScope(f"unknown search scope {scope!r}")
-                form = self._public_session.form
-                if scope or (form is not None and "$Select" in form.fields):
-                    # a reused result page keeps the previous search's scope selected
-                    controls["$Select"] = scope or SCOPE_ALL
-                page = await self._public_session.submit(controls)
-                results = parse_search_results(page.soup)
-                if not results and page.is_start_page and attempt == 1:
-                    await self._reset_public()  # expired session bounced us home
-                    continue
-                break
-            if wanted and results:
-                page, results = await self._filter_formats(page, wanted)
+            page, results = await self._run_search(query, wanted, scope)
+            number = 1
             if max_pages > 1 and results:
-                results = await self._more_pages(page, results, max_pages - 1)
-            self._public_used = time.monotonic()
+                page, results, number = await self._more_pages(page, results, max_pages - 1)
+            self._remember_list(query, wanted, scope, number, page)
             return results[:limit]
+
+    async def search_page(
+        self,
+        query: str,
+        formats: Iterable[Format] | None = None,
+        number: int = 2,
+        *,
+        scope: str = "",
+    ) -> list[SearchResult]:
+        """Only the hits of result page ``number`` (22 a page) of a search.
+
+        2 requests ('nächster') when the public session still shows page ``number - 1`` of
+        the same search - the usual case when pages are read one after another. Otherwise
+        the search is run again and walked: like :meth:`search` with ``max_pages=number``.
+        Returns [] past the last page. Never loops: at most ``number - 1`` page steps.
+        """
+        if number <= 1:
+            return await self.search(query, formats, PAGE_SIZE, scope=scope)
+        wanted = list(formats or [])
+        async with self._public_lock:
+            page = self._list_page(query, wanted, scope, number - 1)
+            at = number - 1
+            if page is not None:
+                self.throttle.check(2)
+            else:
+                self.throttle.check(3 + 2 * bool(wanted) + 2 * (number - 1))
+                page, results = await self._run_search(query, wanted, scope)
+                at = 1
+                if not results:
+                    self._remember_list(query, wanted, scope, at, page)
+                    return []
+            fresh: list[SearchResult] = []
+            while at < number:  # bounded: one step per missing page
+                step = await self._next_page(page)
+                if step is None:
+                    break
+                page, fresh = step
+                at += 1
+            self._remember_list(query, wanted, scope, at, page)
+            if at < number:
+                return []  # the list ended before that page
+            low = (number - 1) * PAGE_SIZE
+            return [r for r in fresh if r.position > low]
+
+    def search_page_cost(
+        self,
+        query: str,
+        formats: Iterable[Format] | None = None,
+        number: int = 2,
+        *,
+        scope: str = "",
+    ) -> int:
+        """Worst-case requests of :meth:`search_page` right now (for budget checks)."""
+        wanted = list(formats or [])
+        if number > 1 and self._list_page(query, wanted, scope, number - 1) is not None:
+            return 2
+        return 3 + 2 * bool(wanted) + 2 * (max(1, number) - 1)
+
+    @staticmethod
+    def _list_key(query: str, formats: list[Format], scope: str) -> tuple[str, ...]:
+        return (" ".join(query.split()).casefold(), *sorted(f.name for f in formats), "@" + scope)
+
+    def _remember_list(
+        self, query: str, formats: list[Format], scope: str, number: int, page: Page
+    ) -> None:
+        self._public_used = time.monotonic()
+        self._public_list = (self._list_key(query, formats, scope), number, page)
+
+    def _list_page(self, query: str, formats: list[Format], scope: str, number: int) -> Page | None:
+        """The open result page if the public session still shows page ``number`` of this
+        search (nothing else was opened since and the session is fresh), else None."""
+        if self._public_list is None or self._public is None:
+            return None
+        key, at, page = self._public_list
+        if (
+            key == self._list_key(query, formats, scope)
+            and at == number
+            and self._public.page is page
+            and self._fresh(self._public_used)
+        ):
+            return page
+        return None
+
+    async def _run_search(
+        self, query: str, wanted: list[Format], scope: str
+    ) -> tuple[Page, list[SearchResult]]:
+        """Submit the search box (+ the format filter): the first result page. The caller
+        holds the public lock and has checked the budget."""
+        controls = {"$Autosuggest": query, "$Button": "Suchen"}
+        for attempt in (1, 2):
+            page = await self._ensure_search_box()
+            if scope and scope not in parse_scope_options(page.soup):
+                self._public_used = time.monotonic()  # the open page stays reusable
+                raise UnknownScope(f"unknown search scope {scope!r}")
+            form = self._public_session.form
+            if scope or (form is not None and "$Select" in form.fields):
+                # a reused result page keeps the previous search's scope selected
+                controls["$Select"] = scope or SCOPE_ALL
+            page = await self._public_session.submit(controls)
+            results = parse_search_results(page.soup)
+            if not results and page.is_start_page and attempt == 1:
+                await self._reset_public()  # expired session bounced us home
+                continue
+            break
+        if wanted and results:
+            page, results = await self._filter_formats(page, wanted)
+        return page, results
 
     async def search_scopes(self) -> list[str]:
         """The search scopes VÖBB offers ('Überall suchen', 'Bibliotheksbestand', one per
@@ -223,24 +320,35 @@ class VoebbClient:
 
     async def _more_pages(
         self, page: Page, results: list[SearchResult], pages: int
-    ) -> list[SearchResult]:
+    ) -> tuple[Page, list[SearchResult], int]:
         """Follow 'nächster' up to ``pages`` times. Stops at the hit count, on the last
-        page, or when a page brings nothing new - never loops."""
+        page, or when a page brings nothing new - never loops. Returns the last page read,
+        all results and that page's number."""
         total = parse_hit_count(page.soup)
         seen = {r.position for r in results}
+        number = 1
         for _ in range(pages):
             if total is not None and len(seen) >= total:
                 break
-            button = next_page_control(page.soup)
-            if button is None:
+            step = await self._next_page(page)
+            if step is None:
                 break
-            page = await self._public_session.submit({f"{button}.x": "1", f"{button}.y": "1"})
-            fresh = [r for r in parse_search_results(page.soup) if r.position not in seen]
+            page, hits = step
+            number += 1
+            fresh = [r for r in hits if r.position not in seen]
             if not fresh:
                 break
             results.extend(fresh)
             seen.update(r.position for r in fresh)
-        return results
+        return page, results, number
+
+    async def _next_page(self, page: Page) -> tuple[Page, list[SearchResult]] | None:
+        """One click on 'nächster' (2 requests); None on the last page."""
+        button = next_page_control(page.soup)
+        if button is None:
+            return None
+        page = await self._public_session.submit({f"{button}.x": "1", f"{button}.y": "1"})
+        return page, parse_search_results(page.soup)
 
     async def get_item(self, item_id: str) -> ItemDetail:
         """Title detail page with per-branch copies (2 requests: permalink + its redirect)."""

@@ -34,7 +34,9 @@ from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
 from voebb import Account, Copy, ItemDetail, RenewResult, Throttle
 from voebb.models import SearchResult
+from voebb.parsers import parse_scope_options
 
+from ..conftest import soup
 from ..test_accounts import ENV
 from ..test_covers import ISBN, FakeDiscovery
 from ..test_gateway import TOKEN, FakeClient
@@ -45,7 +47,29 @@ class FindClient(FakeClient):
     """Richer catalogue data for the Find screens: shelf marks, sections, a Magazin copy,
     a lent copy, and a console game and an audiobook among the hits."""
 
-    async def search(self, query, formats=None, limit=20):
+    SCOPES = parse_scope_options(soup("start.html"))
+    LONG = 40  # "Roman": a long result list (22 a page, like VÖBB) for "Show more"
+
+    def _long(self, scope: str, number: int) -> list[SearchResult]:
+        kinds = ("Buch", "Buch", "CD", "DVD", "Buch", "Onleihe E-Book")
+        out = []
+        for n in range((number - 1) * 22 + 1, min(number * 22, self.LONG) + 1):
+            media = kinds[n % len(kinds)]
+            on = None if "Onleihe" in media else (n % (2 if not scope else 3)) == 0
+            label = "siehe Vollanzeige" if on is None else "Verfügbar" if on else "Entliehen"
+            out.append(
+                SearchResult(
+                    n, f"Ein Roman in {n} Kapiteln", item_id=f"AK8{n:03d}",
+                    author="Erika Beispiel", year=str(1990 + n), media_type=media,
+                    availability=label, available=on,
+                )
+            )  # fmt: skip
+        return out
+
+    async def search(self, query, formats=None, limit=20, *, scope="", max_pages=1):
+        if "roman" in query.casefold():
+            self._hit("search")
+            return self._long(scope, 1)[:limit]
         hits = await super().search(query, formats, limit)
         return [
             *hits,
@@ -58,6 +82,16 @@ class FindClient(FakeClient):
                 year="2015", media_type="CD", availability="Entliehen", available=False,
             ),
         ][:limit]  # fmt: skip
+
+    async def search_page(self, query, formats=None, number=2, *, scope=""):
+        self._hit("page")
+        return self._long(scope, number) if "roman" in query.casefold() else []
+
+    def search_page_cost(self, query, formats=None, number=2, *, scope=""):
+        return 2
+
+    async def search_scopes(self):
+        return self.SCOPES
 
     async def get_item(self, item_id: str) -> ItemDetail:
         self._hit("item")

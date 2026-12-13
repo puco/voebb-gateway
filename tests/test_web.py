@@ -19,11 +19,11 @@ from gateway.config import ConfigError, Settings
 from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
 from gateway.pickup import split_available
-from voebb import Throttle
+from voebb import NetworkError, Throttle
 
 from .test_accounts import ENV
 from .test_covers import ISBN, JPEG, FakeDiscovery
-from .test_gateway import TOKEN, FakeClient
+from .test_gateway import JANUSZ, TOKEN, WASSERTURM, FakeClient, PagedClient
 
 SECRET = "s" * 40
 
@@ -113,10 +113,10 @@ def web(tmp_path):
 
 
 @contextlib.contextmanager
-def web_client(tmp_path, **overrides):
+def web_client(tmp_path, client_cls=FakeClient, **overrides):
     settings = web_settings(tmp_path, **overrides)
     throttle = Throttle(daily_budget=50, state_file=settings.throttle_state_path)
-    fakes = {"martin": FakeClient(throttle), "anna": FakeClient(throttle)}
+    fakes = {"martin": client_cls(throttle), "anna": client_cls(throttle)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
     oauth = FakeOAuth()
     discovery = FakeDiscovery(
@@ -1302,3 +1302,106 @@ def test_cards_page_shows_the_switches(web):
     assert "VOEBB_ALLOW_RENEW" in page  # anna: renewing switched off
     assert page.count("VOEBB_ALLOW_ORDER") == 2  # ordering off by default
     assert "Refresh all" in page and 'name="next" value="/web/cards"' in page
+
+
+# ------------------------------------------------------- search: more + shelf
+
+
+def test_search_show_more_without_js_is_a_plain_link(tmp_path):
+    with web_client(tmp_path, client_cls=PagedClient) as client:
+        login(client)
+        fake = client.fakes["martin"]
+        page = client.get("/web/search", params={"q": "kafka"}).text
+        assert page.count('class="find-hit') == 22 and ">22 results<" in page
+        assert 'href="?q=kafka&amp;view=list&amp;pages=2#hit-23"' in page
+        assert "part=more" in page and "about 2 VÖBB requests" in page
+        assert "At my libraries" not in page  # martin has no preferred branches
+        page = client.get("/web/search", params={"q": "kafka", "pages": "2"}).text
+        assert page.count('class="find-hit') == 44 and 'id="hit-44"' in page
+        assert fake.log == [("kafka", "", 1), ("kafka", "", 2)]  # page 1 from the cache
+        page = client.get("/web/search", params={"q": "kafka", "pages": "3"}).text
+        assert page.count('class="find-hit') == 50
+        assert "Show more results" not in page and "End of the list" in page
+        client.get("/web/search", params={"q": "kafka", "pages": "3", "view": "cards"})
+        assert len(fake.log) == 3  # every page cached
+
+
+def test_search_show_more_with_htmx_appends_only_the_new_rows(tmp_path):
+    with web_client(tmp_path, client_cls=PagedClient) as client:
+        login(client)
+        client.get("/web/search", params={"q": "kafka"})
+        r = client.get(
+            "/web/search",
+            params={"q": "kafka", "pages": "2", "part": "more"},
+            headers={"HX-Request": "true"},
+        )
+        assert r.status_code == 200 and "<html" not in r.text
+        assert r.text.count('class="find-hit') == 22
+        assert 'id="hit-23"' in r.text and 'id="hit-44"' in r.text and 'id="hit-1"' not in r.text
+        assert 'id="hit-count" hx-swap-oob="true">44 results<' in r.text
+        assert "pages=3" in r.text  # the next "Show more"
+        # cards view: cards, and the control is a grid cell, not a list item
+        client.get("/web/search", params={"q": "kafka", "view": "cards"})
+        r = client.get(
+            "/web/search",
+            params={"q": "kafka", "pages": "3", "part": "more"},
+            headers={"HX-Request": "true"},
+        )
+        assert r.text.count('class="hit-card') == 6 and '<div class="more-row end">' in r.text
+
+
+def test_search_show_more_failure_is_shown_in_place(tmp_path):
+    with web_client(tmp_path, client_cls=PagedClient) as client:
+        login(client)
+        client.get("/web/search", params={"q": "kafka"})
+        client.fakes["martin"].fail_with = NetworkError("timeout")
+        r = client.get(
+            "/web/search",
+            params={"q": "kafka", "pages": "2", "part": "more"},
+            headers={"HX-Request": "true"},
+        )
+        assert r.status_code == 200 and "more-error" in r.text and "Try again" in r.text
+        # without htmx it is the usual error page
+        r = client.get("/web/search", params={"q": "kafka", "pages": "2"})
+        assert r.status_code == 502
+
+
+SHELF = {"preferred_branches": "Janusz-Korczak,Wasserturm,Philipp-Schaeffer"}
+
+
+def test_search_on_the_shelf_at_my_libraries(tmp_path):
+    with web_client(tmp_path, client_cls=PagedClient, search_shelf_branches=2, **SHELF) as client:
+        login(client)
+        fake = client.fakes["martin"]
+        page = client.get("/web/search", params={"q": "kafka"}).text
+        assert "At my libraries" in page and "shelf=1" in page
+        assert fake.log == [("kafka", "", 1)]  # the chip itself costs nothing
+        client.get("/web/item/AK7")  # an eMedia hit whose item page is cached (Janusz copy)
+        page = client.get("/web/search", params={"q": "kafka", "shelf": "1"}).text
+        # one scoped search per checked library; the third is named as not checked
+        assert sorted(fake.log[1:]) == [("kafka", WASSERTURM, 1), ("kafka", JANUSZ, 1)]
+        assert fake.calls["scopes"] == 1
+        titles = re.findall(r"<span>Titel (\d+)</span>", page)
+        expected = [n for n in range(1, 23) if n % 3 == 0 or n % 5 == 0 or n == 7]
+        assert sorted(map(int, titles)) == expected
+        assert "Checked 44 hits at your libraries" in page
+        assert "Not checked: Philipp-Schaeffer" in page
+        assert "The lists go on" in page and "shelf=1" in page.split("more-row")[1]
+        assert "On the shelf at your libraries: " in page  # the branch the scope says
+        # 'Show more' fetches page 2 of both lists, and only the new hits are appended
+        r = client.get(
+            "/web/search",
+            params={"q": "kafka", "shelf": "1", "pages": "2", "part": "more"},
+            headers={"HX-Request": "true"},
+        )
+        added = sorted(map(int, re.findall(r"<span>Titel (\d+)</span>", r.text)))
+        assert added == [n for n in range(23, 31) if n % 3 == 0 or n % 5 == 0]
+        assert 'id="shelf-note" hx-swap-oob="true"' in r.text and "End of the list" in r.text
+        assert sorted(fake.log[-2:]) == [("kafka", WASSERTURM, 2), ("kafka", JANUSZ, 2)]
+
+
+def test_search_shelf_filter_off_without_preferred_branches(web):
+    login(web)
+    page = web.get("/web/search", params={"q": "kafka", "shelf": "1"}).text
+    assert "At my libraries" not in page and "shelf-note" not in page
+    assert web.fakes["martin"].calls == {"search": 1}  # the plain search

@@ -19,7 +19,7 @@ from voebb import (
     UnknownScope,
     VoebbClient,
 )
-from voebb.session import START_URL
+from voebb.session import START_URL, item_url
 
 from .conftest import APP_URL, BASE, html
 
@@ -186,6 +186,58 @@ async def test_scoped_game_search_follows_next_page(throttle):
     posts.side_effect = [page("search.html")]
     await client.search("Kafka")
     assert dict(form_of(posts.calls.last.request))["$Select"] == "Überall suchen"
+
+
+@respx.mock
+async def test_search_page_continues_on_the_open_result_list(throttle):
+    """'Show more': page 2 right after page 1 is one 'nächster' click (2 requests)."""
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    posts = respx.post(APP_URL).mock(
+        side_effect=[page("games_switch.html"), page("games_switch_p2.html")]
+    )
+    first = await client.search("Nintendo Switch", limit=50)
+    assert [r.position for r in first] == list(range(1, 23))
+    assert client.search_page_cost("Nintendo  switch", number=2) == 2  # same search
+    assert client.search_page_cost("Nintendo Switch", number=3) == 7  # not on page 2
+    assert client.search_page_cost("Zelda", number=2) == 5
+    used = throttle.stats().used
+    second = await client.search_page("Nintendo Switch", number=2)
+    assert [r.position for r in second] == list(range(23, 45))
+    assert dict(form_of(posts.calls.last.request))["$Toolbar_3.x"]
+    assert throttle.stats().used == used + 1  # one POST (its redirect is not mocked)
+    assert posts.call_count == 2
+
+
+@respx.mock
+async def test_search_page_walks_again_when_the_session_moved_on(throttle):
+    client = VoebbClient(throttle)
+    respx.get(item_url(ITEM)).mock(return_value=page("item.html"))  # before the start URL
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    posts = respx.post(APP_URL).mock(
+        side_effect=[
+            page("games_switch.html"),  # first search
+            page("games_switch.html"),  # search again (the item page replaced the list)
+            page("games_switch_p2.html"),  # 'nächster'
+        ]
+    )
+    await client.search("Nintendo Switch")
+    await client.get_item(ITEM)  # the session now shows an item page
+    assert client.search_page_cost("Nintendo Switch", number=2) == 5
+    second = await client.search_page("Nintendo Switch", number=2)
+    assert [r.position for r in second] == list(range(23, 45))
+    search, nxt = (dict(form_of(c.request)) for c in posts.calls[1:])
+    assert search["$Autosuggest"] == "Nintendo Switch" and "$Toolbar_3.x" in nxt
+
+
+@respx.mock
+async def test_search_page_past_the_end_is_empty(throttle):
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    respx.post(APP_URL).mock(return_value=page("search.html"))  # no 'nächster' button
+    await client.search("Kafka")
+    assert await client.search_page("Kafka", number=2) == []
+    assert respx.calls.call_count == 2  # nothing to click: no request
 
 
 @respx.mock

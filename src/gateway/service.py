@@ -44,6 +44,7 @@ from voebb import (
     VoebbClient,
     VoebbError,
 )
+from voebb.client import PAGE_SIZE
 
 from .config import Settings
 from .notify import Notifier
@@ -77,6 +78,27 @@ class Fetched[T]:
         when = self.fetched_at.astimezone().strftime("%Y-%m-%d %H:%M")
         text = f"data as of {when} ({self.source}, {self.age_minutes} min old)"
         return f"{text}. WARNING: {self.warning}" if self.warning else text
+
+
+def _merge_pages(
+    parts: list[Fetched[list[SearchResult]]], limit: int
+) -> Fetched[list[SearchResult]]:
+    """Result pages fetched (or cached) at different times as one list: hits in order
+    without repeats, dated by the oldest page, "stale" if any page is."""
+    seen: set[int] = set()
+    hits = []
+    for part in parts:
+        for hit in part.data:
+            if hit.position not in seen:
+                seen.add(hit.position)
+                hits.append(hit)
+    oldest = min(parts, key=lambda p: p.fetched_at)
+    sources = {p.source for p in parts}
+    source: Literal["live", "cache", "stale"] = (
+        "stale" if "stale" in sources else "live" if "live" in sources else "cache"
+    )
+    warning = next((p.warning for p in parts if p.warning), None)
+    return Fetched(hits[:limit], oldest.fetched_at, source, warning)
 
 
 # The ZLB's Magazin copies (AGB and KiJuBi) are picked up at the AGB: VÖBB offers no KiJuBi
@@ -381,20 +403,114 @@ class VoebbService:
         formats: list[Format] | None = None,
         limit: int = 10,
         *,
+        scope: str = "",
+        pages: int = 1,
         refresh: bool = False,
     ) -> Fetched[list[SearchResult]]:
+        """A catalogue search, ``pages`` result pages of 22 hits (capped by
+        ``search_max_pages``). Each page is cached on its own (``search:…:p2``), so "Show
+        more" only fetches the new page: 2 requests while VÖBB's session still shows the
+        page before it, see :meth:`search_cost`. ``scope`` = one branch's search scope: its
+        result list's availability then refers to that branch (docs/GAMES.md)."""
         query = " ".join(query.split())
-        fmt_key = ",".join(sorted(f.name for f in formats or []))
-        key = f"search:{query.casefold()}:{fmt_key}"
-        result = await self._cached(
-            key,
+        base = self._search_key(query, formats, scope)
+        pages = self._search_pages(pages)
+        if pages > 1:  # several page steps: all of them or none (hard rule 4)
+            cost = await self.search_cost(query, formats, scope=scope, pages=pages)
+            if refresh:
+                cost = 3 + 2 * bool(formats) + 2 * (pages - 1)
+            if cost:
+                self.throttle.check(cost)
+        # (one page is one client call: it checks itself, and a refusal falls back to stale)
+        extra = {"scope": scope} if scope else {}
+        first = await self._cached(
+            base,
             self.settings.ttl_search,
-            lambda: self.client.search(query, formats, limit=50),
+            lambda: self.client.search(query, formats, limit=50, **extra),
             RESULTS,
             refresh=refresh,
         )
-        result.data = result.data[:limit]
-        return result
+        parts = [first]
+        for number in range(2, pages + 1):
+            if len(parts[-1].data) < PAGE_SIZE:
+                break  # the previous page was the last one
+            parts.append(
+                await self._cached(
+                    f"{base}:p{number}",
+                    self.settings.ttl_search,
+                    lambda n=number: self.client.search_page(query, formats, n, scope=scope),
+                    RESULTS,
+                    refresh=refresh,
+                )
+            )
+        return _merge_pages(parts, limit)
+
+    async def search_cost(
+        self,
+        query: str,
+        formats: list[Format] | None = None,
+        *,
+        scope: str = "",
+        pages: int = 1,
+        walk: bool = False,
+    ) -> int:
+        """Worst-case VÖBB requests to show ``pages`` result pages now; 0 when all are
+        cached. Every page from the first one missing in the cache on is counted.
+        ``walk``: assume VÖBB's session no longer shows this list (another search runs
+        first), so a missing page means searching again and clicking through."""
+        query = " ".join(query.split())
+        base = self._search_key(query, formats, scope)
+        pages = self._search_pages(pages)
+        for number in range(1, pages + 1):
+            entry = await self.store.cache_get(base if number == 1 else f"{base}:p{number}")
+            if entry is None or not entry.fresh:
+                break
+            if len(RESULTS.validate_python(entry.value)) < PAGE_SIZE:
+                return 0  # a short page is the last one: nothing more to fetch
+        else:
+            return 0
+        fmt = 2 if formats else 0
+        if number == 1:
+            first = 3 + fmt
+        elif walk:
+            first = 3 + fmt + 2 * (number - 1)
+        else:
+            first = self.client.search_page_cost(query, formats, number, scope=scope)
+        return first + 2 * (pages - number)
+
+    async def search_in(
+        self,
+        query: str,
+        formats: list[Format] | None,
+        scopes: list[str],
+        *,
+        pages: int = 1,
+    ) -> dict[str, Fetched[list[SearchResult]]]:
+        """The same search scoped to each of ``scopes`` (caller caps the number), every
+        list's availability for its branch. The budget is checked for all of them first.
+        The scope whose list VÖBB's session still shows goes first (2 requests a page)."""
+        costs = {
+            s: await self.search_cost(query, formats, scope=s, pages=pages, walk=True)
+            for s in scopes
+        }
+        near = {s: await self.search_cost(query, formats, scope=s, pages=pages) for s in scopes}
+        order = sorted(scopes, key=lambda s: near[s] >= costs[s])  # stable
+        total = sum(near[s] if i == 0 else costs[s] for i, s in enumerate(order))
+        if total:
+            self.throttle.check(total)
+        out = {}
+        for s in order:
+            out[s] = await self.search(query, formats, PAGE_SIZE * pages, scope=s, pages=pages)
+        return {s: out[s] for s in scopes}
+
+    def _search_pages(self, pages: int) -> int:
+        return max(1, min(pages, self.settings.search_max_pages))
+
+    @staticmethod
+    def _search_key(query: str, formats: list[Format] | None, scope: str) -> str:
+        fmt_key = ",".join(sorted(f.name for f in formats or []))
+        key = f"search:{query.casefold()}:{fmt_key}"
+        return f"{key}:@{scope}" if scope else key
 
     async def peek_item(self, item_id: str) -> ItemDetail | None:
         """A fresh cached item page, or None - never asks VÖBB."""

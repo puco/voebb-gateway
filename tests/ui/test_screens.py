@@ -28,6 +28,8 @@ PAGES = [
     "/web/?view=cards",
     "/web/trip",
     "/web/search?q=Kafka",
+    "/web/search?q=Roman",
+    "/web/search?q=Roman&shelf=1",
     "/web/item/AK1",
     "/web/discover",
     "/web/wishlist",
@@ -96,6 +98,25 @@ def test_main_pages_render_and_fit(browser, base_url, device, scheme):
         # the 404 of a cover or a missing favicon is not a page error
         real = [e for e in errors if "Failed to load resource" not in e]
         assert not real, real
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_search_show_more_appends_the_next_page(browser, base_url, device):
+    ctx, page, errors = open_page(browser, base_url, device, "light")
+    try:
+        page.goto(base_url + "/web/search?q=Roman&view=list")
+        rows = page.locator(".hits li.find-hit")
+        assert rows.count() == 22
+        page.locator(".more-row a").click()
+        page.wait_for_function("document.querySelectorAll('.hits li.find-hit').length === 40")
+        assert "pages=2" in page.url and "part=more" not in page.url
+        assert page.locator("#hit-count").inner_text().casefold() == "40 results"
+        assert page.locator(".more-row.end").is_visible()
+        page.locator("#hit-23").scroll_into_view_if_needed()
+        page.screenshot(path=SHOTS / f"{device}-light-search-more.png")
+        assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()
 

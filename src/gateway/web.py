@@ -45,6 +45,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from books import ProviderError
 from books.models import nfc
 from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
+from voebb.client import PAGE_SIZE
 from voebb.parsers import split_platform
 
 from . import hours
@@ -53,11 +54,11 @@ from .covers import CoverService
 from .covers import _sniff as sniff_image
 from .directory import week_on
 from .discovery import DiscoveryService, is_print
-from .games import GamesService, group_titles, platform_label
+from .games import GamesService, group_titles, in_scope, match_scopes, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job, Jobs
-from .pickup import is_magazin, is_preferred, split_available
+from .pickup import BranchSplit, is_magazin, is_preferred, split_available
 from .places import (
     Places,
     is_site,
@@ -486,6 +487,89 @@ async def _cached_splits(
         ):
             splits[result.item_id] = split_available(item.available_branches, preferred, km)
     return splits
+
+
+def _page_of(position: int) -> int:
+    """Result page (22 hits each) a hit's list position falls on."""
+    return (max(position, 1) - 1) // PAGE_SIZE + 1
+
+
+async def _shelf_search(
+    request: Request,
+    service: VoebbService,
+    who: str,
+    query: str,
+    formats: list[Format],
+    pages: int,
+) -> dict[str, Any]:
+    """Search: "On the shelf at my libraries". The unscoped result list only says
+    "available somewhere", so the same search runs scoped to each preferred branch (at most
+    ``search_shelf_branches``): a scoped list's availability refers to that branch
+    (docs/GAMES.md), so no item page is needed. Hits without availability in the list
+    (eMedia: "siehe Vollanzeige") count only if a cached item page shows a copy there.
+
+    Returns hits (in page order, then list position), item_id -> BranchSplit (the
+    libraries it is on the shelf at), the scopes checked/skipped, the number of hits left
+    unchecked and whether any scope has more pages."""
+    preferred = service.reader_branches(who)
+    wanted = match_scopes(preferred, await _games(request).scopes())  # 0-1 requests, 30 days
+    cap = max(1, service.settings.search_shelf_branches)
+    checked, skipped = wanted[:cap], wanted[cap:]
+    if not checked:
+        raise ValueError(
+            _(
+                "None of your libraries matches a VÖBB library to search in: {branches}",
+                branches=", ".join(preferred),
+            )
+        )
+    lists = await service.search_in(query, formats, checked, pages=pages)
+    found: dict[str, dict[str, Any]] = {}
+    unknown: set[str] = set()
+    for scope, fetched in lists.items():
+        for hit in fetched.data:
+            key = hit.item_id or f"{scope}#{hit.position}"
+            on_shelf = hit.available
+            if on_shelf is None and hit.item_id and (item := await service.peek_item(hit.item_id)):
+                on_shelf = any(in_scope(b, scope) for b in item.available_branches)
+            if not on_shelf:
+                if on_shelf is None:
+                    unknown.add(key)
+                continue
+            entry = found.setdefault(key, {"hit": hit, "page": _page_of(hit.position), "at": []})
+            entry["page"] = min(entry["page"], _page_of(hit.position))
+            entry["at"].append(scope)
+    hits = sorted(found.values(), key=lambda e: (e["page"], e["hit"].position))
+    full = PAGE_SIZE * service._search_pages(pages)
+    return {
+        "results": [e["hit"] for e in hits],
+        "pages_of": [e["page"] for e in hits],
+        "splits": {
+            e["hit"].item_id: BranchSplit(tuple(e["at"]), (), True)
+            for e in hits
+            if e["hit"].item_id
+        },
+        "checked": checked,
+        "skipped": skipped,
+        "unknown": len(unknown - found.keys()),
+        "scanned": sum(len(f.data) for f in lists.values()),
+        "more": any(len(f.data) >= full for f in lists.values()),
+        "as_of": min(lists.values(), key=lambda f: f.fetched_at).describe() if lists else None,
+    }
+
+
+async def _more_cost(
+    service: VoebbService, query: str, formats: list[Format], pages: int, scopes: list[str]
+) -> int:
+    """Worst-case VÖBB requests of "Show more" (``pages`` + 1), as the service will check."""
+    if not scopes:
+        return await service.search_cost(query, formats, pages=pages + 1)
+    near = [await service.search_cost(query, formats, scope=s, pages=pages + 1) for s in scopes]
+    walk = [
+        await service.search_cost(query, formats, scope=s, pages=pages + 1, walk=True)
+        for s in scopes
+    ]
+    best = min(range(len(scopes)), key=lambda i: near[i] - walk[i])
+    return sum(near[i] if i == best else walk[i] for i in range(len(scopes)))
 
 
 MAIN_FORMATS = ("book", "e_book", "e_audio", "cd", "dvd", "console_game", "tabletop_game")
@@ -1879,34 +1963,88 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         q: str = "",
         format: str = "",
         view: str = "",
+        shelf: str = "",
+        pages: int = 1,
+        part: str = "",
     ) -> Response:
+        """Catalogue search. ``pages``: result pages of 22 ("Show more" adds one; htmx
+        appends only the new rows with ``part=more``, without JS it is a plain link).
+        ``shelf=1``: only titles on the shelf at the "For" person's libraries."""
         if view in ("list", "cards"):
             request.session["search_view"] = view  # remembered for this browser session
         view = request.session.get("search_view", "list")
+        who = _who(request, service)
+        pages = service._search_pages(pages)
+        shelf_branches = service.reader_branches(who)
+        shelf = "1" if shelf == "1" and shelf_branches else ""
+        more_part = part == "more" and bool(request.headers.get("HX-Request"))
         results = None
         as_of = None
+        shelf_info: dict[str, Any] | None = None
+        more = False
+        more_cost = 0
+        pages_of: list[int] = []
+        splits: dict[str, Any] = {}
+        error = ""
         if len(q.strip()) >= 2:
             fmts = (
                 [Format[format.upper()]] if format and format.upper() in Format.__members__ else []
             )
-            fetched = await service.search(q, fmts, limit=30)
-            results, as_of = fetched.data, fetched.describe()
+            try:
+                if shelf:
+                    shelf_info = await _shelf_search(request, service, who, q, fmts, pages)
+                    results, as_of = shelf_info["results"], shelf_info["as_of"]
+                    pages_of, more = shelf_info["pages_of"], shelf_info["more"]
+                    splits = shelf_info["splits"]
+                else:
+                    fetched = await service.search(q, fmts, limit=PAGE_SIZE * pages, pages=pages)
+                    results, as_of = fetched.data, fetched.describe()
+                    pages_of = [_page_of(r.position) for r in results]
+                    more = len(results) >= PAGE_SIZE * pages
+            except (TrafficLimited, VoebbError) as err:
+                if not more_part:
+                    raise
+                error = (
+                    _("VÖBB is not being asked right now: {reason}.", reason=err)
+                    if isinstance(err, TrafficLimited)
+                    else _("VÖBB request failed: {reason}", reason=f"{type(err).__name__}: {err}")
+                )
+            more = more and pages < service.settings.search_max_pages
+            if more:
+                scopes = shelf_info["checked"] if shelf_info else []
+                more_cost = await _more_cost(service, q, fmts, pages, scopes)
+        # rows already on the page before this "Show more" (htmx appends the rest)
+        offset = sum(p < pages for p in pages_of) if more_part else 0
+        context = {
+            "q": q,
+            "format": format,
+            "shelf": shelf,
+            "shelf_branches": shelf_branches,
+            "shelf_info": shelf_info,
+            "pages": pages,
+            "more": more,
+            "more_cost": more_cost,
+            "offset": offset,
+            "error": error,
+            "results": results,
+            "as_of": as_of,
+            "view": view,
+            "wished": {e.item_id for e in await service.wishlist(who)},
+            "readlog": await _readlog(service),
+            "splits_by_item": {
+                **await _cached_splits(service, (results or [])[offset:], who, _places(request).km),
+                **splits,
+            },
+        }
+        if more_part:
+            return render(request, "_search_more.html", **context)
         return render(
             request,
             "search.html",
-            q=q,
-            format=format,
             formats=[f.name.lower() for f in Format],
             format_chips=_format_chips(),
             other_formats=[f.name.lower() for f in Format if f.name.lower() not in MAIN_FORMATS],
-            results=results,
-            as_of=as_of,
-            view=view,
-            wished={e.item_id for e in await service.wishlist(_who(request, service))},
-            readlog=await _readlog(service),
-            splits_by_item=await _cached_splits(
-                service, results or [], _who(request, service), _places(request).km
-            ),
+            **context,
         )
 
     @router.get("/item/{item_id}", response_class=HTMLResponse)

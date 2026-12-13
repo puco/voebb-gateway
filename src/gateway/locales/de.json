@@ -37,6 +37,7 @@
  "At VÖBB": "Im VÖBB",
  "At VÖBB · all editions": "Im VÖBB · alle Ausgaben",
  "At most once a day per library": "Höchstens einmal am Tag pro Bibliothek",
+ "At my libraries": "In meinen Bibliotheken",
  "Author": "Autor/in",
  "Author's name": "Name der Autorin / des Autors",
  "Author, title or ISBN": "Autor, Titel oder ISBN",
@@ -82,6 +83,10 @@
  "Checked on voebb.de: {date}": "Auf voebb.de geprüft: {date}",
  "Checked once a day by itself.": "Wird einmal am Tag von selbst geprüft.",
  "Checked {ago}.": "Geprüft {ago}.",
+ "Checked {n} hit at your libraries: {branches}.": [
+  "{n} Treffer in deinen Bibliotheken geprüft: {branches}.",
+  "{n} Treffer in deinen Bibliotheken geprüft: {branches}."
+ ],
  "Checking {done} of {total}…": "Prüfe {done} von {total}…",
  "Clear": "Leeren",
  "Clear filters": "Filter zurücksetzen",
@@ -114,6 +119,7 @@
  "Edit": "Bearbeiten",
  "Edit {person}": "{person} bearbeiten",
  "Empty the bag": "Tasche leeren",
+ "End of the list": "Ende der Liste",
  "Error": "Fehler",
  "Every VÖBB library at once: books, audiobooks, films and games.": "Alle VÖBB-Bibliotheken auf einmal: Bücher, Hörbücher, Filme und Spiele.",
  "Everyone": "Alle",
@@ -229,7 +235,9 @@
  "No wishlist title is on an open shelf here (as of the last check).": "Kein Wunschtitel steht hier frei im Regal (Stand der letzten Prüfung).",
  "Nobody read it": "Niemand hat es gelesen",
  "None of your libraries is listed.": "Keine deiner Bibliotheken ist aufgeführt.",
+ "None of your libraries matches a VÖBB library to search in: {branches}": "Keine deiner Bibliotheken passt zu einer VÖBB-Bibliothek, in der man suchen kann: {branches}",
  "None yet.": "Noch keine.",
+ "Not checked: {branches} (at most {n} libraries per search).": "Nicht geprüft: {branches} (höchstens {n} Bibliotheken pro Suche).",
  "Not here": "Nicht hier",
  "Not in the VÖBB catalogue (searched for title and author).": "Nicht im VÖBB-Katalog (nach Titel und Autor/in gesucht).",
  "Not on the shelf anywhere right now.": "Gerade nirgends im Regal.",
@@ -242,6 +250,7 @@
  "Nothing found.": "Nichts gefunden.",
  "Nothing is waiting for pickup at {site}.": "In {site} wartet nichts zum Abholen.",
  "Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.": "Noch nichts als gelesen markiert. Nutze ✓ Gelesen in Suche oder Entdecken oder beantworte „wer hat es gelesen?“ bei zurückgegebenen Büchern.",
+ "Nothing on the shelf at your libraries among the hits checked.": "Unter den geprüften Treffern steht nichts in deinen Bibliotheken im Regal.",
  "Nothing returned from {person}'s cards yet.": "Von den Ausweisen von {person} ist noch nichts zurückgegeben.",
  "Nothing selected - no loans were renewed.": "Nichts ausgewählt – keine Ausleihe wurde verlängert.",
  "Nothing to renew.": "Nichts zu verlängern.",
@@ -263,6 +272,7 @@
  "One catalogue search (about 3 VÖBB requests)": "Eine Katalogsuche (etwa 3 VÖBB-Anfragen)",
  "One search and one item page, about 5 requests": "Eine Suche und eine Titelseite, etwa 5 Anfragen",
  "Only at other VÖBB libraries: {branches}": "Nur in anderen VÖBB-Bibliotheken: {branches}",
+ "Only titles on the shelf at: {branches}": "Nur Titel, die im Regal stehen in: {branches}",
  "Open": "Geöffnet",
  "Open now": "Jetzt geöffnet",
  "Open shelves (Freihand): take them yourself. Sorted by shelf mark - find the shelf, then the book.": "Freihand: selbst aus dem Regal nehmen. Nach Signatur sortiert - erst das Regal, dann das Buch.",
@@ -358,6 +368,8 @@
  "Shelf mark (on the spine)": "Signatur (auf dem Buchrücken)",
  "Show": "Anzeigen",
  "Show cover": "Cover anzeigen",
+ "Show every library": "Alle Bibliotheken zeigen",
+ "Show more results": "Weitere Treffer zeigen",
  "Show this code at the machine or the desk.": "Diesen Code am Automaten oder an der Theke zeigen.",
  "Show volumes": "Bände anzeigen",
  "Showing older data for {name} - VÖBB could not be asked just now.": "Ältere Daten für {name} – der VÖBB war gerade nicht erreichbar.",
@@ -384,6 +396,7 @@
  "The games index is still empty: your libraries are scanned in the background (one library at a time, during opening hours).": "Der Spiele-Index ist noch leer: Eure Bibliotheken werden im Hintergrund abgefragt (eine nach der anderen, während der Öffnungszeiten).",
  "The household's library cards: loans, trips, wishlist.": "Die Bibliotheksausweise des Haushalts: Ausleihen, Ausflüge, Merkliste.",
  "The index only covers the libraries in it. One live catalogue search covers all of VÖBB.": "Der Index umfasst nur die Bibliotheken darin. Eine Live-Katalogsuche deckt den ganzen VÖBB ab.",
+ "The lists go on: show more to check further hits.": "Die Listen gehen weiter: weitere Treffer zeigen, um mehr zu prüfen.",
  "The order for {title} was sent, but VÖBB's answer was unclear - please check the account on voebb.de before ordering again.": "Die Bestellung für {title} wurde gesendet, aber die Antwort des VÖBB war unklar - bitte vor einer neuen Bestellung das Konto auf voebb.de prüfen.",
  "This action is switched off in the gateway settings: {reason}": "Diese Aktion ist in den Gateway-Einstellungen ausgeschaltet: {reason}",
  "This is me": "Das bin ich",
@@ -437,9 +450,14 @@
  "Your libraries": "Deine Bibliotheken",
  "Your libraries: {branches}": "Deine Bibliotheken: {branches}",
  "Your preferred libraries are scanned weekly. A Switch, Switch OLED or Lite plays Switch games only; Switch 2 titles are listed when VOEBB_GAME_PLATFORMS includes switch2.": "Eure bevorzugten Bibliotheken werden wöchentlich abgefragt. Eine Switch, Switch OLED oder Lite spielt nur Switch-Spiele; Switch-2-Titel erscheinen, wenn VOEBB_GAME_PLATFORMS switch2 enthält.",
+ "about {n} VÖBB request": [
+  "etwa {n} VÖBB-Anfrage",
+  "etwa {n} VÖBB-Anfragen"
+ ],
  "after transport between libraries (days)": "nach Transport zwischen den Bibliotheken (Tage)",
  "all copies lent": "alle Exemplare entliehen",
  "all my libraries": "alle meine Bibliotheken",
+ "already loaded, free": "schon geladen, kostenlos",
  "any language": "alle Sprachen",
  "anywhere": "überall",
  "available": "verfügbar",
@@ -765,6 +783,10 @@
  "{n} title marked as read for {person}.": [
   "{n} Titel für {person} als gelesen markiert.",
   "{n} Titel für {person} als gelesen markiert."
+ ],
+ "{n} title shows no availability in the list (eMedia, for example) and is left out.": [
+  "{n} Titel zeigt in der Liste keine Verfügbarkeit (zum Beispiel eMedien) und fehlt hier.",
+  "{n} Titel zeigen in der Liste keine Verfügbarkeit (zum Beispiel eMedien) und fehlen hier."
  ],
  "{n} title was never checked - Check now asks VÖBB.": [
   "{n} Titel wurde noch nie geprüft - Jetzt prüfen fragt beim VÖBB.",

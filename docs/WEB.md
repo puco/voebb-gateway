@@ -331,6 +331,35 @@ select mode: tick results (or "Select all") and "Add to wishlist (N)" adds them 
 (`POST /web/wishlist/bulk`, `kind=item`); titles already on the list are skipped. The checkboxes
 sit outside the per-row ♡ forms and point at the bulk form with `form="bulk-wish"`.
 
+**Show more results.** aDIS has no page jump: a result list is a session state, and its
+toolbar's "nächster" image button (`$Toolbar_3.x/.y`, POST + redirect = 2 requests) moves it on
+by 22 hits. `VoebbClient.search_page(query, formats, n)` returns only page *n*: 2 requests while
+the public session still shows page *n − 1* of the same search (it remembers which list and
+`Page` it shows; any other page, such as an item page, ends that), otherwise it searches again
+and clicks through (3 (+2 with a format) + 2 per page). The service caches every page under its
+own key (`search:<query>:<formats>[:@<scope>]:p<n>`, TTL `ttl_search`), checks the budget for
+the whole step first (`search_cost`), and stops at a short page (the end). `?pages=N` (at most
+`VOEBB_SEARCH_MAX_PAGES`, 10) renders N pages; the control at the end of the list is a plain link
+to `pages=N+1#hit-<first new>` and, with htmx, fetches `part=more`: only the new rows plus a new
+control (`_search_more.html`), the count and shelf note out of band, URL pushed so a reload is
+free (all pages cached). It shows the worst-case cost ("about 2 VÖBB requests"). A failure
+shows in place of the control instead of an error page.
+
+**At my libraries** (`?shelf=1`, chip shown when the "For" person has preferred branches).
+What the data offers: an unscoped result list has one availability icon per title meaning
+"on the shelf somewhere in VÖBB" (or "siehe Vollanzeige" for eMedia and some records), which
+cannot answer "at my libraries". Item pages can (2 requests each), but would be needed for every
+hit. A *scoped* search (search box dropdown = one branch) answers it for the whole list: its
+icons refer to that branch (docs/GAMES.md "As built"). So the filter runs the search once per
+preferred branch (mapped to dropdown values with `games.match_scopes`, the dropdown cached 30
+days), at most `VOEBB_SEARCH_SHELF_BRANCHES` (3) of them, and keeps titles that are on the shelf in
+at least one, naming those libraries. Cost: 2-3 requests per branch (+2 with a format), cached 1 h
+per branch; "Show more" adds one page per branch: 2 requests for the branch VÖBB's session still
+shows, a search + clicks for the others. Titles without availability in the list count only
+if a cached item page shows a copy there; the note above the list says how many hits were
+checked, which branches were not (over the cap) and how many titles were left out unchecked.
+A district or ZLB scope covers several houses, so "Pankow" means any Pankow branch.
+
 The item page lists copies of the "For" person's libraries first (`?copies=all`: every copy,
 nearest first) with section, shelf mark, status and today's hours, offers "Order from the
 Magazin" when a Magazin copy is free and "Plan a visit" (the Visit page for the nearest library

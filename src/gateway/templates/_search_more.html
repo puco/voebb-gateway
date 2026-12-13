@@ -1,0 +1,8 @@
+{# htmx answer to "Show more results": the new rows (or cards), then a new "Show more"
+   control in place of the old one; the result count and the shelf note out of band. #}
+{% from "_search_rows.html" import hit_row, hit_card, more_row, hit_count, shelf_note with context %}
+{% for r in (results or [])[offset:] %}{{ hit_card(r, offset + loop.index) if view == 'cards' else hit_row(r, offset + loop.index) }}
+{% endfor %}
+{{ more_row((results or [])|length) }}
+{% if results is not none %}{{ hit_count(results|length, oob=true) }}{% endif %}
+{% if shelf_info %}{{ shelf_note(oob=true) }}{% endif %}
