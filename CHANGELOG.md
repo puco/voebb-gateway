@@ -9,6 +9,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 - Wishlist: "Check now" asks VÖBB about the wishes shown (per reader), oldest checks first, with live progress ("Checking 3 of 8…") and a result like "2 newly on the shelf". When the day's budget runs short it says so instead of failing.
+- **Game covers**: console games show their box art from IGDB on the games page, in loans and on the wishlist. Optional: set `VOEBB_IGDB_CLIENT_ID` / `VOEBB_IGDB_CLIENT_SECRET` from a free Twitch app (docs/COVERS.md); without them games keep their platform tiles. Matched carefully (same platform, same title - no cover rather than a wrong one) and stored on the gateway, so family devices never contact IGDB.
 - Wishlist: every wish shows when it was last checked, on phones and in the cards view too.
 
 ### Changed
