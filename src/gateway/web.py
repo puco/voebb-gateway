@@ -44,7 +44,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
 from books.models import nfc
-from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
+from voebb import BACKGROUND, BudgetExhausted, Format, TrafficLimited, VoebbError
 from voebb.parsers import split_platform
 
 from . import hours
@@ -1038,6 +1038,59 @@ def _wish_row(
         "media": item.media_type if item else "",
         "ago": _ago(e.last_checked_at) if e.last_checked_at else "",
     }
+
+
+WISH_CHECKS = VISIT_CHECKS  # titles per "Check now" on the wishlist page
+ITEM_COST = 2  # VÖBB requests per item page (voebb.client: get_item)
+
+
+def _wish_check_key(reader: str) -> str:
+    return "wishlist:" + (reader or "all")
+
+
+def _wish_check_plan(
+    service: VoebbService, entries: list[WishlistEntry]
+) -> tuple[list[list[WishlistEntry]], int, str]:
+    """What "Check now" asks VÖBB about: one item page per record (every wish for it shares
+    it), the records checked longest ago first, at most WISH_CHECKS and what the daily
+    budget has left. Returns (records to check, records wanted, why it is capped)."""
+    by_item: dict[str, list[WishlistEntry]] = {}
+    for e in entries:
+        if not e.pending:
+            by_item.setdefault(e.item_id, []).append(e)
+    groups = sorted(
+        by_item.values(), key=lambda g: (min(e.last_checked_at or 0 for e in g), g[0].item_id)
+    )
+    fit = service.throttle.stats().remaining // ITEM_COST
+    n = min(len(groups), WISH_CHECKS, fit)
+    limited = "budget" if n < min(len(groups), WISH_CHECKS) else ""
+    return groups[:n], len(groups), limited or ("batch" if n < len(groups) else "")
+
+
+async def _wish_check_work(
+    service: VoebbService, groups: list[list[WishlistEntry]], job: Job
+) -> None:
+    """Check the records one after the other (ITEM_COST requests each; the other wishes for
+    the same record read the fresh cache). Stops - never retries - when the throttle says
+    no; failures feed the circuit breaker, which then stops it too."""
+    for group in groups:
+        try:
+            service.throttle.check(ITEM_COST)
+        except BudgetExhausted:
+            job.result["limited"] = "budget"
+            return
+        except TrafficLimited:
+            job.result["limited"] = "paused"
+            return
+        newly = False
+        for n, entry in enumerate(group):
+            after = await service.wishlist_check(entry, refresh=n == 0)
+            if after is None or (after.available is None and after.last_error):
+                job.result["errors"] += 1
+                break  # the record could not be read: don't ask again for the next reader
+            newly = newly or bool(after.available and not entry.available)
+        job.result["new"] += newly  # per title, not per reader
+        job.step()
 
 
 GAME_ITEM_CHECKS = 3  # live game search: item pages opened to show where hits stand
@@ -2225,7 +2278,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         status: str = "",
     ) -> Response:
         """Everyone's wishes, grouped by reader; filters by reader and status. 0 requests
-        (cached item pages only)."""
+        (cached item pages only). While "Check now" runs, js/wishlist.js reloads this page
+        and swaps its ``#wl-live`` part (check status, filters, list) in."""
         if view in ("list", "cards"):
             request.session["wishlist_view"] = view  # remembered for this browser session
         view = request.session.get("wishlist_view", "list")
@@ -2245,9 +2299,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             for r in service.readers
         ]
         checked = [e.last_checked_at for e in entries if e.last_checked_at]
+        times = [r["entry"].last_checked_at or 0 for r in mine if not r["entry"].pending]
         return render(
             request,
             "wishlist.html",
+            check_job=_job_view(_jobs(request).get(_wish_check_key(reader))),
+            oldest_check=_ago(min(t for t in times if t)) if any(times) else "",
+            never_checked=sum(1 for t in times if not t),
+            wish_checks=WISH_CHECKS,
             by_person=by_person,
             rows=shown,
             total=len(entries),
@@ -2259,6 +2318,45 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             last_check=_ago(max(checked)) if checked else "",
             n_readers=len({e.account for e in entries}),
         )
+
+    @router.post("/wishlist/check", dependencies=[CSRF])
+    @friendly
+    async def wishlist_check(
+        request: Request,
+        user: User,
+        service: Service,
+        reader: Annotated[str, Form()] = "",
+        status: Annotated[str, Form()] = "",
+    ) -> Response:
+        """Ask VÖBB now about the shown wishes (the reader filter), in the background: one
+        item page per record (ITEM_COST requests), the ones checked longest ago first, at
+        most WISH_CHECKS and what the daily budget allows. A second click joins the running
+        job. The page polls GET /web/wishlist/check and swaps the list in; without JS this
+        redirects back and the page shows the progress and the last check times."""
+        reader = reader if reader in service.readers_by_id else ""
+        key = _wish_check_key(reader)
+        jobs = _jobs(request)
+        job = jobs.get(key)
+        if not (job and job.running):
+            wishes = [e for e in await service.wishlist("all") if not reader or e.account == reader]
+            groups, wanted, limited = _wish_check_plan(service, wishes)
+            result = {"wanted": wanted, "new": 0, "errors": 0, "limited": limited}
+
+            async def work(job: Job) -> None:
+                await _wish_check_work(service, groups, job)
+
+            job = jobs.start(key, work, total=len(groups))
+            job.result = result  # the task starts after this handler yields
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse(_job_view(job))
+        status = status if status in WISH_FILTERS else ""
+        return RedirectResponse(
+            f"/web/wishlist?{urlencode({'reader': reader, 'status': status})}", 303
+        )
+
+    @router.get("/wishlist/check")
+    async def wishlist_check_status(request: Request, user: User, reader: str = "") -> Response:
+        return JSONResponse(_job_view(_jobs(request).get(_wish_check_key(reader))) or {})
 
     @router.post("/wishlist/editions", dependencies=[CSRF])
     @friendly

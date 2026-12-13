@@ -84,6 +84,9 @@
  "Checked on voebb.de: {date}": "Overené na voebb.de: {date}",
  "Checked once a day by itself.": "Kontroluje sa samo raz denne.",
  "Checked {ago}.": "Skontrolované {ago}.",
+ "Checked {done} of {total}, VÖBB requests are paused after errors.": "Overených {done} z {total}, požiadavky na VÖBB sú po chybách pozastavené.",
+ "Checked {done} of {total}, budget for today used.": "Overených {done} z {total}, dnešný limit je vyčerpaný.",
+ "Checked {done} of {total}, the rest with the next check.": "Overených {done} z {total}, zvyšok pri ďalšej kontrole.",
  "Checking {done} of {total}…": "Kontrolujem {done} z {total}…",
  "Clear": "Vymazať",
  "Clear filters": "Zrušiť filtre",
@@ -158,6 +161,7 @@
  "Keep it at home and renew it": "Nechať doma a predĺžiť",
  "Kind": "Druh",
  "Language": "Jazyk",
+ "Last checked": "Naposledy overené",
  "Last request": "Posledný dopyt",
  "Later": "Neskôr",
  "Lent": "Požičané",
@@ -244,8 +248,10 @@
  "Nothing found.": "Nič sa nenašlo.",
  "Nothing is waiting for pickup at {site}.": "V {site} nič nečaká na vyzdvihnutie.",
  "Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.": "Zatiaľ nič nie je označené ako prečítané. Použi ✓ Prečítané vo Vyhľadávaní alebo v Objavovaní, alebo odpovedz „kto to čítal?“ pri vrátených knihách.",
+ "Nothing new on the shelf.": "V regáli nič nové.",
  "Nothing returned from {person}'s cards yet.": "Z preukazov ({person}) sa zatiaľ nič nevrátilo.",
  "Nothing selected - no loans were renewed.": "Nič nebolo vybrané – žiadna výpožička nebola predĺžená.",
+ "Nothing to check.": "Nie je čo overiť.",
  "Nothing to renew.": "Nie je čo predĺžiť.",
  "Nothing waiting": "Nič nečaká",
  "Nothing was borrowed here.": "Odtiaľto nie je nič požičané.",
@@ -460,6 +466,7 @@
  "cache": "vyrovnávacia pamäť",
  "card expired - renew it at the desk": "preukaz vypršal - predĺž ho pri pulte",
  "cd": "CD",
+ "checked {ago}": "overené {ago}",
  "closed": "zatvorené",
  "closed stacks": "sklad",
  "closed today": "dnes zatvorené",
@@ -592,6 +599,7 @@
  "to open": "otvoriť",
  "to select": "vybrať",
  "today": "dnes",
+ "today's budget covers {n} of {total}": "denný limit stačí na {n} z {total}",
  "until {time}": "do {time}",
  "valid until {date}": "platný do {date}",
  "vinyl record": "gramofónová platňa",
@@ -637,6 +645,11 @@
   "{n} exemplár",
   "{n} exempláre",
   "{n} exemplárov"
+ ],
+ "{n} could not be read.": [
+  "{n} sa nepodarilo načítať.",
+  "{n} sa nepodarilo načítať.",
+  "{n} sa nepodarilo načítať."
  ],
  "{n} day": [
   "{n} deň",
@@ -713,6 +726,11 @@
   "{n} ďalší vynechaný: najviac {max} naraz z Objavovania.",
   "{n} ďalšie vynechané: najviac {max} naraz z Objavovania.",
   "{n} ďalších vynechaných: najviac {max} naraz z Objavovania."
+ ],
+ "{n} newly on the shelf.": [
+  "{n} je nový v regáli.",
+  "{n} sú nové v regáli.",
+  "{n} je nových v regáli."
  ],
  "{n} of {max} orders today": "dnes {n} z {max} objednávok",
  "{n} of {max} today (household)": "dnes {n} z {max} (domácnosť)",
@@ -800,6 +818,11 @@
   "{n} titul pridaný do zoznamu prianí: {person}.",
   "{n} tituly pridané do zoznamu prianí: {person}.",
   "{n} titulov pridaných do zoznamu prianí: {person}."
+ ],
+ "{n} title checked {ago}.": [
+  "{n} titul overený {ago}.",
+  "{n} tituly overené {ago}.",
+  "{n} titulov overených {ago}."
  ],
  "{n} title has no copy here.": [
   "{n} titul tu nemá exemplár.",

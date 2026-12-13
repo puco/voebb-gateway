@@ -58,6 +58,21 @@ form.who label:focus-within { border-color: var(--brand); }
 .wl-more a { white-space: nowrap; }
 .wl-only { font-size: .78rem; }
 
+/* "Check now": status line + meter (same parts as the Visit page's Find check) */
+.wl-check { padding: .6rem 1.15rem; margin-bottom: .9rem; }
+.wl-check .fs-line > .ico { flex: none; color: var(--ink-muted); }
+.wl-check .fs-line > .ico.ok { color: var(--ok); }
+.wl-check .fs-line > .ico.warn { color: var(--warn); }
+.wl-check .meter { margin-top: .45rem; }
+.wl-check .progress { color: var(--ink); }
+.wl-result b.ok { color: var(--ok); }
+.wl-check-form { flex: none; }
+.wl-ago-s { display: none; }
+.wc-ago { color: var(--ink-muted); font-size: .76rem; }
+.wl-rows > li.wish.wl-new, .wcard.wl-new .wc-body { animation: wl-new 2.4s var(--ease) 1; }
+@keyframes wl-new { from { background: var(--ok-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .wl-rows > li.wish.wl-new, .wcard.wl-new .wc-body { animation: none; } }
+
 /* cards view */
 .wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1.1rem; }
 .wcard { min-width: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; filter: var(--shadow-sheet); }
@@ -183,6 +198,9 @@ ul.gm-libs, ul.gm-watch { list-style: none; margin: 0; padding: 0; display: flex
   .wl-head .sub { display: none; }
   .wl-head .seg span { display: none; }
   .wl-filters { margin-bottom: .6rem; }
+  .wl-check { padding: .55rem .75rem; margin-bottom: .6rem; }
+  .wl-ago-s { display: inline; color: var(--ink-muted); font-size: .76rem; }
+  .wc-ago { font-size: .7rem; }
   .wl-filters .chip { height: 2.1rem; }
   .wl-sheet { margin-top: 0; }
   .wl-rows > li.wl-group { padding-block: .35rem; }

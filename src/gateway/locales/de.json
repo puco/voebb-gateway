@@ -82,6 +82,9 @@
  "Checked on voebb.de: {date}": "Auf voebb.de geprüft: {date}",
  "Checked once a day by itself.": "Wird einmal am Tag von selbst geprüft.",
  "Checked {ago}.": "Geprüft {ago}.",
+ "Checked {done} of {total}, VÖBB requests are paused after errors.": "{done} von {total} geprüft, VÖBB-Anfragen pausieren nach Fehlern.",
+ "Checked {done} of {total}, budget for today used.": "{done} von {total} geprüft, das Kontingent für heute ist aufgebraucht.",
+ "Checked {done} of {total}, the rest with the next check.": "{done} von {total} geprüft, der Rest bei der nächsten Prüfung.",
  "Checking {done} of {total}…": "Prüfe {done} von {total}…",
  "Clear": "Leeren",
  "Clear filters": "Filter zurücksetzen",
@@ -156,6 +159,7 @@
  "Keep it at home and renew it": "Zu Hause behalten und verlängern",
  "Kind": "Art",
  "Language": "Sprache",
+ "Last checked": "Zuletzt geprüft",
  "Last request": "Letzte Anfrage",
  "Later": "Später",
  "Lent": "Verliehen",
@@ -242,8 +246,10 @@
  "Nothing found.": "Nichts gefunden.",
  "Nothing is waiting for pickup at {site}.": "In {site} wartet nichts zum Abholen.",
  "Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.": "Noch nichts als gelesen markiert. Nutze ✓ Gelesen in Suche oder Entdecken oder beantworte „wer hat es gelesen?“ bei zurückgegebenen Büchern.",
+ "Nothing new on the shelf.": "Nichts Neues im Regal.",
  "Nothing returned from {person}'s cards yet.": "Von den Ausweisen von {person} ist noch nichts zurückgegeben.",
  "Nothing selected - no loans were renewed.": "Nichts ausgewählt – keine Ausleihe wurde verlängert.",
+ "Nothing to check.": "Nichts zu prüfen.",
  "Nothing to renew.": "Nichts zu verlängern.",
  "Nothing waiting": "Nichts da",
  "Nothing was borrowed here.": "Hier wurde nichts ausgeliehen.",
@@ -457,6 +463,7 @@
  "cache": "Zwischenspeicher",
  "card expired - renew it at the desk": "Ausweis abgelaufen - an der Theke verlängern",
  "cd": "CD",
+ "checked {ago}": "geprüft {ago}",
  "closed": "geschlossen",
  "closed stacks": "Magazin",
  "closed today": "heute geschlossen",
@@ -586,6 +593,7 @@
  "to open": "öffnen",
  "to select": "auswählen",
  "today": "heute",
+ "today's budget covers {n} of {total}": "das Tageskontingent reicht für {n} von {total}",
  "until {time}": "bis {time}",
  "valid until {date}": "gültig bis {date}",
  "vinyl record": "Schallplatte",
@@ -625,6 +633,10 @@
  "{n} copy": [
   "{n} Exemplar",
   "{n} Exemplare"
+ ],
+ "{n} could not be read.": [
+  "{n} konnte nicht gelesen werden.",
+  "{n} konnten nicht gelesen werden."
  ],
  "{n} day": [
   "{n} Tag",
@@ -687,6 +699,10 @@
  "{n} more left out: at most {max} at once from Discover.": [
   "{n} weiterer ausgelassen: höchstens {max} auf einmal aus Entdecken.",
   "{n} weitere ausgelassen: höchstens {max} auf einmal aus Entdecken."
+ ],
+ "{n} newly on the shelf.": [
+  "{n} neu im Regal.",
+  "{n} neu im Regal."
  ],
  "{n} of {max} orders today": "heute {n} von {max} Bestellungen",
  "{n} of {max} today (household)": "heute {n} von {max} (Haushalt)",
@@ -757,6 +773,10 @@
  "{n} title added to {person}'s wishlist.": [
   "{n} Titel auf {person}s Wunschliste gesetzt.",
   "{n} Titel auf {person}s Wunschliste gesetzt."
+ ],
+ "{n} title checked {ago}.": [
+  "{n} Titel {ago} geprüft.",
+  "{n} Titel {ago} geprüft."
  ],
  "{n} title has no copy here.": [
   "{n} Titel hat hier kein Exemplar.",

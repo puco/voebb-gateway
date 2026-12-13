@@ -288,6 +288,32 @@ also finds other editions and says "other edition?" for loans. One notice per pe
 strongest first (on loan now > borrowed > marked). Only what the gateway has seen since it
 started reading the cards; VÖBB's own older loan history is not imported.
 
+## Wishlist: Check now
+
+The Wishlist page reads cached item pages only (0 requests). Each wish shows when it was last
+checked: a column on desktop, "checked 3 hours ago" under the status on phones and in the cards.
+The status sheet above the list shows the oldest check and how many wishes were never checked.
+
+"Check now" (`POST /web/wishlist/check`) asks VÖBB about the wishes shown (the reader chip;
+"Everyone" = all), in the background through `gateway.jobs` like the Visit page's check:
+
+- One item page per VÖBB record (2 requests); other wishes for the same record read the fresh
+  cache. Records checked longest ago go first, at most 40 (`WISH_CHECKS`) per click.
+- The count is capped by what the daily budget has left (`throttle.stats().remaining`), and
+  `throttle.check(2)` runs before every record. When the budget is short it stops and says
+  "Checked 5 of 8, budget for today used." instead of failing; a paused circuit breaker says so
+  too. Nothing is retried.
+- One job per reader filter (`wishlist:<reader>` / `wishlist:all`): a second click, another tab
+  or another phone joins the running job.
+- `js/wishlist.js` polls `GET /web/wishlist/check?reader=…`, reloads the page and swaps its
+  `#wl-live` part (status, filters, list) in whenever a record is done. Rows that turned "on the
+  shelf" light up. It shows "Checking 3 of 8…" with a meter, at the end the result ("2 newly on
+  the shelf.").
+- Without JS the POST redirects back to the same filters, and while the check runs the page
+  reloads itself every 4 s (`<noscript>` refresh).
+- It runs on the normal (foreground) budget like the Visit page's check, because a person
+  asked for it. Alerts for titles that became available go out as with the poller.
+
 ## Wishlist from Discover
 
 "♡ Wishlist" on a Discover result or book page adds the book for the chosen person without

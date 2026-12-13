@@ -1302,3 +1302,113 @@ def test_cards_page_shows_the_switches(web):
     assert "VOEBB_ALLOW_RENEW" in page  # anna: renewing switched off
     assert page.count("VOEBB_ALLOW_ORDER") == 2  # ordering off by default
     assert "Refresh all" in page and 'name="next" value="/web/cards"' in page
+
+
+def _wishes_to_check(web, delay: float = 0.0) -> list[str]:
+    """AK1 (both), AK2 (martin, on the shelf at the last check, just now), AK3 (anna); every
+    record on a shelf at VÖBB. Returns the item pages asked for, in order."""
+    _site_items(web)
+    service = web.app.state.service
+    asked: list[str] = []
+    get_item = web.fakes["martin"].get_item
+
+    async def slow_get_item(item_id: str):
+        asked.append(item_id)
+        await asyncio.sleep(delay)
+        return await get_item(item_id)
+
+    web.fakes["martin"].get_item = slow_get_item
+    for item_id, who in (("AK1", "anna"), ("AK2", "martin"), ("AK3", "anna"), ("AK1", "martin")):
+        web.portal.call(service.store.wishlist_add, who, item_id)
+    web.portal.call(
+        lambda: service.store.wishlist_record_check("martin", "AK2", available=True, branches=[AGB])
+    )
+    return asked
+
+
+JSON = {"Accept": "application/json"}
+
+
+def test_wishlist_check_now_runs_in_the_background_oldest_first(web):
+    login(web)
+    asked = _wishes_to_check(web)
+    page = web.get("/web/wishlist").text
+    assert 'action="/web/wishlist/check"' in page and "Check now" in page
+    assert "Last checked" in page and "never checked" in page
+    token = csrf(web, "/web/wishlist")
+    r = web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON)
+    assert r.json()["total"] == 3 and r.json()["result"]["wanted"] == 3
+    status = _wait_job(web, "/web/wishlist/check")
+    assert status["done"] == 3 and not status["error"] and not status["result"]["limited"]
+    assert asked[-1] == "AK2"  # checked just now: last
+    assert web.fakes["martin"].calls["item"] == 3  # one item page per record, not per wish
+    assert status["result"]["new"] == 2  # AK1 and AK3; AK2 was on the shelf already
+    page = web.get("/web/wishlist").text
+    assert "2 newly on the shelf." in page and "checked 0 minutes ago" in page
+    assert "not checked yet" not in page
+
+
+def test_wishlist_check_respects_the_reader_filter_and_works_without_js(web):
+    login(web)
+    _wishes_to_check(web)
+    token = csrf(web, "/web/wishlist")
+    r = web.post("/web/wishlist/check", data={"csrf": token, "reader": "martin"})
+    assert r.status_code == 303
+    assert r.headers["location"] == "/web/wishlist?reader=martin&status="
+    status = _wait_job(web, "/web/wishlist/check", {"reader": "martin"})
+    assert status["total"] == 2 and status["done"] == 2  # AK1, AK2 - not anna's AK3
+    assert web.get("/web/wishlist/check").json() == {}  # "everyone" is another job
+    page = web.get(r.headers["location"]).text
+    assert "2 titles checked" in page and 'name="reader" value="martin"' in page
+
+
+def test_wishlist_check_second_click_joins_and_shows_progress(web):
+    login(web)
+    _wishes_to_check(web, delay=0.3)
+    token = csrf(web, "/web/wishlist")
+    first = web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON).json()
+    second = web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON).json()
+    assert second["running"] and second["started_at"] == first["started_at"]
+    page = web.get("/web/wishlist").text
+    live = page.split('<div id="wl-live">', 1)[1]
+    assert 'data-running="true"' in live and 'class="meter"' in live
+    assert re.search(r"Checking \d of 3…", live)
+    assert 'http-equiv="refresh"' in page  # without JS the page reloads while it runs
+    status = _wait_job(web, "/web/wishlist/check")
+    assert status["done"] == 3 and web.fakes["martin"].calls["item"] == 3  # one run
+
+
+def test_wishlist_check_is_capped_by_the_budget(web):
+    login(web)
+    _wishes_to_check(web)
+    throttle = web.app.state.service.throttle
+    throttle.charge(46 - throttle.stats().used)  # 4 of 50 left: 2 item pages
+    token = csrf(web, "/web/wishlist")
+    r = web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON)
+    assert r.json()["total"] == 2 and r.json()["result"]["limited"] == "budget"
+    status = _wait_job(web, "/web/wishlist/check")
+    assert status["done"] == 2 and web.fakes["martin"].calls["item"] == 2
+    page = web.get("/web/wishlist").text
+    assert "Checked 2 of 3, budget for today used." in page
+
+
+def test_wishlist_check_stops_when_the_budget_runs_out_midway(web):
+    login(web)
+    asked = _wishes_to_check(web)
+    throttle = web.app.state.service.throttle
+    get_item = web.fakes["martin"].get_item
+
+    async def greedy(item_id: str):  # something else spends the rest of today's budget
+        throttle.charge(49 - throttle.stats().used)
+        return await get_item(item_id)
+
+    web.fakes["martin"].get_item = greedy
+    token = csrf(web, "/web/wishlist")
+    web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON)
+    status = _wait_job(web, "/web/wishlist/check")
+    assert status["done"] == 1 and status["result"]["limited"] == "budget"
+    assert len(asked) == 1  # stopped, no retry
+    web.post("/web/wishlist/check", data={"csrf": token}, headers=JSON)  # nothing left
+    status = _wait_job(web, "/web/wishlist/check")
+    assert status["total"] == 0 and len(asked) == 1
+    assert "Checked 0 of 3, budget for today used." in web.get("/web/wishlist").text
