@@ -7,6 +7,10 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- Wishlist: "Check now" asks VÖBB about the wishes shown (per reader), oldest checks first, with live progress ("Checking 3 of 8…") and a result like "2 newly on the shelf". When the day's budget runs short it says so instead of failing.
+- Wishlist: every wish shows when it was last checked, on phones and in the cards view too.
+
 ### Changed
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).
 
