@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections import Counter
 from dataclasses import dataclass, field
@@ -179,12 +180,12 @@ class DiscoveryService:
 
     async def search_books(self, **criteria: Any) -> list[BookInfo]:
         limit = criteria.pop("limit", 10)
-        key = "meta:search:" + "|".join(
-            f"{k}={str(v).casefold()}" for k, v in sorted(criteria.items()) if v
-        )
+        depth = max(limit, 10)
+        normalized = {k: str(v).casefold() for k, v in criteria.items() if v}
+        key = f"meta:search:{depth}:" + json.dumps(normalized, sort_keys=True)
         if (entry := await self.store.cache_get(key)) and entry.fresh:
             return BOOKS.validate_python(entry.value)[:limit]
-        books = await self.lookup.search(**criteria, limit=max(limit, 10))
+        books = await self.lookup.search(**criteria, limit=depth)
         await self.store.cache_put(
             key, books, self.settings.ttl_metadata if books else NEGATIVE_TTL
         )
@@ -289,10 +290,15 @@ class DiscoveryService:
         replace the pending entry with it and check its availability (one item page)."""
         if not entry.pending:
             return await self.voebb.wishlist_check(entry)
+        store = self.store
+        if not (entry.pending_isbn or entry.title.strip()):
+            _, after = await store.wishlist_record_check(
+                entry.account, entry.item_id, available=None, branches=[], error="invalid ISBN"
+            )
+            return after
         found = await self.find_in_voebb(
             isbn=entry.pending_isbn, title=entry.title, author=entry.author
         )
-        store = self.store
         if found is None or not found.voebb.checked:
             note = found.voebb.note if found else "VÖBB not checked"
             _, after = await store.wishlist_record_check(
@@ -312,7 +318,14 @@ class DiscoveryService:
         ranked = rank_matches(found.voebb.matches, isbns, entry.pending_isbn)
         best = next((m for m in ranked if m.item_id), None)
         if best is None:
-            return entry
+            _, after = await store.wishlist_record_check(
+                entry.account,
+                entry.item_id,
+                available=None,
+                branches=[],
+                error="VÖBB did not supply a catalogue record ID",
+            )
+            return after
         await self.remember_editions(best.item_id, found.voebb.matches)
         real = await store.wishlist_add(
             entry.account,
@@ -411,7 +424,9 @@ class DiscoveryService:
         are filtered, numbering can have gaps)."""
         name = self.voebb.reader_card(self.voebb.resolve_reader(account))  # its card's branches
         preferred = branches if branches is not None else self.settings.branches_for(name)
-        cap = self.settings.series_voebb_checks if max_checks is None else max_checks
+        cap = self.settings.series_voebb_checks
+        if max_checks is not None:
+            cap = max(0, min(cap, max_checks))
         if volumes:
             found = [
                 Volume(
@@ -445,10 +460,11 @@ class DiscoveryService:
                 books.setdefault(book.isbn or f"{book.match_key}|{book.series_number}", book)
             found = group_volumes(list(books.values()), series)
         # on loan in the household right now - free, from the cached account pages
-        for holder, fetched in (await self.voebb.all_accounts()).items():
-            if isinstance(fetched, VoebbError):
+        for holder in self.voebb.account_names:
+            account_data = await self.voebb.peek_account(holder)
+            if account_data is None:
                 continue
-            for loan in fetched.data.loans:
+            for loan in account_data.loans:
                 for volume in found:
                     if volume.status != "on_loan" and loan_matches(volume, loan.title):
                         volume.status = "on_loan"

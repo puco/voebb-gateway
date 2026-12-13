@@ -28,8 +28,8 @@ import contextlib
 import logging
 from datetime import date, datetime, time, timedelta
 
-from voebb import BACKGROUND, TrafficLimited, VoebbError
-from voebb.throttle import BERLIN
+from voebb import BACKGROUND, Loan, TrafficLimited, VoebbError
+from voebb.throttle import BERLIN, today_berlin
 
 from .config import Settings
 from .covers import CoverService
@@ -87,7 +87,8 @@ class Poller:
         self.games = games
         self.places = places
         self._tasks: list[asyncio.Task] = []
-        self._due_alerted: set[str] = set()
+        self._due_alerted: set[tuple[str, str, date | None]] = set()
+        self._due_alert_day: date | None = None
 
     def start(self) -> None:
         if not self.settings.poller_enabled:
@@ -96,7 +97,7 @@ class Poller:
         loops = [self._wishlist_loop(), self._housekeeping_loop()]
         if self.places is not None:
             loops.append(self._directory_loop())
-        if self.settings.has_credentials:
+        if self.settings.has_credentials and self.settings.account_poll_times:
             loops.append(self._account_loop())
         if self.discovery and self.settings.new_releases_enabled:
             loops.append(self._new_releases_loop())
@@ -122,28 +123,33 @@ class Poller:
             wake, name = next_account_poll(datetime.now(BERLIN), schedule)
             log.info("next account poll (%s) at %s", name, wake.isoformat(timespec="minutes"))
             await asyncio.sleep((wake - datetime.now(BERLIN)).total_seconds())
-            await self.poll_account(name)
+            try:
+                await self.poll_account(name)
+            except Exception:
+                log.exception("account poll (%s) crashed", name)
 
     async def poll_account(self, account: str = "") -> None:
         name = self.service.resolve(account)
         try:
             fetched = await self.service.account(name, refresh=True)
-            await self._due_soon_alerts(name, fetched.data.loans)
         except TrafficLimited as err:
             log.info("account poll (%s) skipped: %s", name, err)
+            return
         except VoebbError as err:
             log.warning("account poll (%s) failed: %s", name, err)
+            return
         finally:
             with contextlib.suppress(Exception):
                 await self.service.client_for(name).logout_if_idle(0)
-        await self.update_covers(name)
+        if fetched.source != "stale":
+            await self._due_soon_alerts(name, fetched.data.loans)
+            await self.update_covers(name, fetched.data.loans)
 
-    async def update_covers(self, account: str) -> None:
+    async def update_covers(self, account: str, loans: tuple[Loan, ...]) -> None:
         """After a poll: covers via metadata (free), then exact editions (capped VÖBB)."""
         if not (self.covers and self.settings.covers_enabled):
             return
         try:
-            loans = (await self.service.account(account)).data.loans  # cached, no request
             await self.covers.resolve_metadata(loans)
             pinned = await self.covers.resolve_exact(loans)
             await self.covers.prefetch_images(loans)
@@ -240,6 +246,7 @@ class Poller:
             await asyncio.sleep(6 * 3600)
 
     async def _housekeeping_loop(self) -> None:
+        BACKGROUND.set(True)
         ticks = 0
         while True:
             await asyncio.sleep(300)
@@ -257,21 +264,22 @@ class Poller:
     async def _due_soon_alerts(self, account: str, loans) -> None:
         if not self.service.notifier.enabled:
             return
-        today = date.today()
+        today = today_berlin()
+        if self._due_alert_day != today:
+            self._due_alerted.clear()
+            self._due_alert_day = today
         soon = [
             loan
             for loan in loans
             if loan.due_date and (loan.due_date - today).days <= self.settings.due_soon_days
         ]
         fresh = [
-            loan
-            for loan in soon
-            if f"{account}:{loan.barcode}:{loan.due_date}:{today}" not in self._due_alerted
+            loan for loan in soon if (account, loan.barcode, loan.due_date) not in self._due_alerted
         ]
         if not fresh:
             return
         for loan in fresh:
-            self._due_alerted.add(f"{account}:{loan.barcode}:{loan.due_date}:{today}")
+            self._due_alerted.add((account, loan.barcode, loan.due_date))
         lines = [
             f"• {loan.title} – due {loan.due_date:%d.%m.}"
             + (" (not renewable)" if loan.renewal_blocked else "")

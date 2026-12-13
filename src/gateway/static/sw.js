@@ -6,11 +6,12 @@
  * Never cached: anything but GET, login/logout/auth, language switch, JSON endpoints, /api, /mcp.
  * Logout clears every cache (the logged-out page posts "clear").
  */
-const VERSION = "v2";  // v2: redesign (new icons, css/, fonts/)
-const PAGES = "pages-" + VERSION, ASSETS = "assets-" + VERSION;
+const VERSION = "v3";
+const PAGES = "voebb-pages-" + VERSION, ASSETS = "voebb-assets-" + VERSION;
 const MAX_PAGES = 60, MAX_ASSETS = 400, TIMEOUT_MS = 4000;
 const OFFLINE_URL = "/web/offline";
 const NEVER = [/^\/web\/(login|logout|auth\/|lang\/|sw\.js)/, /^\/api\//, /^\/mcp/];
+const ownsCache = (key) => /^(voebb-(?:pages|assets)-v\d+|pages-v2|assets-v2)$/.test(key);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -22,7 +23,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key !== PAGES && key !== ASSETS) await caches.delete(key);
+      if (ownsCache(key) && key !== PAGES && key !== ASSETS) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -30,7 +31,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data === "clear") {
-    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(ownsCache).map((k) => caches.delete(k)))));
   }
 });
 
@@ -63,10 +64,6 @@ async function cacheFirst(req) {
   return res;
 }
 
-function timeout(ms) {
-  return new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
-}
-
 async function networkFirst(event, req) {
   const cache = await caches.open(PAGES);
   const network = fetch(req).then(async (res) => {
@@ -83,15 +80,22 @@ async function networkFirst(event, req) {
     return res;
   });
   event.waitUntil(network.catch(() => {}));  // a slow answer still refreshes the cache
+  let timer;
+  const delayed = new Promise((resolve) => { timer = setTimeout(resolve, TIMEOUT_MS); });
   try {
-    return await Promise.race([network, timeout(TIMEOUT_MS)]);
+    const response = await Promise.race([network, delayed]);
+    if (response) return response;
+    const hit = await cache.match(req.url);
+    if (hit) return marked(hit);
+    return await network;
   } catch (err) {
     const hit = await cache.match(req.url);
     if (hit) return marked(hit);
     const offline = await cache.match(OFFLINE_URL);
     if (offline) return offline;
-    // no copy yet and the network was only slow: wait for it after all
-    return network;
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

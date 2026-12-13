@@ -19,12 +19,15 @@ import re
 import time
 import unicodedata
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime
 from typing import Any, Literal
+from weakref import WeakValueDictionary
 
 from pydantic import TypeAdapter
 
+from books.isbn import normalize
 from voebb import (
     Account,
     AuthError,
@@ -45,11 +48,14 @@ from voebb import (
     VoebbError,
 )
 from voebb.client import PAGE_SIZE
+from voebb.errors import OrderOutcomeUnknown
+from voebb.models import HOME_DELIVERY
+from voebb.throttle import BERLIN, today_berlin
 
 from .config import Settings
 from .notify import Notifier
-from .pickup import Fees, PickupOption, is_magazin, is_preferred, plan_pickup
-from .places import SITES, site_of
+from .pickup import Fees, PickupOption, is_magazin, is_preferred, magazin_pickup, plan_pickup
+from .places import site_of
 from .store import Store, WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
@@ -102,11 +108,6 @@ def _merge_pages(
     return Fetched(hits[:limit], oldest.fetched_at, source, warning)
 
 
-# The ZLB's Magazin copies (AGB and KiJuBi) are picked up at the AGB: VÖBB offers no KiJuBi
-# pickup place (order form, docs/PICKUP.md).
-SITE_PICKUP = {"AGB / KiJuBi": "ZLB: Amerika-Gedenkbibliothek (AGB)"}
-
-
 class ActionNotAllowed(Exception):
     """A write action is disabled in the gateway settings."""
 
@@ -137,8 +138,9 @@ class VoebbService:
     store: Store
     notifier: Notifier
     clients: dict[str, VoebbClient] = field(default_factory=dict)
-    _flights: dict[str, asyncio.Lock] = field(default_factory=dict)
-    _alerted: set[str] = field(default_factory=set)
+    _flights: WeakValueDictionary[str, asyncio.Lock] = field(default_factory=WeakValueDictionary)
+    _trip_locks: WeakValueDictionary[str, asyncio.Lock] = field(default_factory=WeakValueDictionary)
+    _alerted: dict[tuple[str, str], date] = field(default_factory=dict)
     _readers: dict[str, Reader] | None = None  # load_readers(); until then: one per card
 
     # ================================================================ accounts
@@ -241,7 +243,7 @@ class VoebbService:
     async def reader_create(self, name: str, cards: list[str] | None = None) -> str:
         base = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", name.casefold()))
         base = base.encode("ascii", "ignore").decode().strip("-") or "reader"
-        taken = set(self.readers_by_id) | set(self.account_names)
+        taken = set(self.readers_by_id) | set(self.account_names) | {"all"}
         reader_id, n = base, 2
         while reader_id in taken:
             reader_id, n = f"{base}-{n}", n + 1
@@ -290,6 +292,10 @@ class VoebbService:
 
     # ================================================================ plumbing
 
+    def trip_lock(self, key: str) -> asyncio.Lock:
+        """Serialize bag updates and renewals for the same library site."""
+        return self._trip_locks.setdefault(key, asyncio.Lock())
+
     async def _cached[T](
         self,
         key: str,
@@ -312,14 +318,14 @@ class VoebbService:
         entry = await self.store.cache_get(key)
         if entry and entry.fresh and not refresh:
             return wrap(entry, "cache")
-        if entry and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
+        if entry and entry.fresh and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
             return wrap(entry, "cache", None)
 
         started = time.time()
         lock = self._flights.setdefault(key, asyncio.Lock())
         async with lock:
             entry = await self.store.cache_get(key)
-            if entry and entry.fetched_at >= started:  # someone fetched while we waited
+            if entry and entry.fresh and entry.fetched_at >= started:
                 return wrap(entry, "cache")
             try:
                 data = await fetch()
@@ -338,9 +344,11 @@ class VoebbService:
         if isinstance(err, ParseError | AuthError):
             kind = "parse_error" if isinstance(err, ParseError) else "auth_error"
             await self.store.event(kind, key=key, error=str(err))
-            dedupe = f"{kind}:{datetime.now().date()}"
-            if dedupe not in self._alerted:
-                self._alerted.add(dedupe)
+            dedupe = (kind, key if isinstance(err, AuthError) else "")
+            today = today_berlin()
+            if self._alerted.get(dedupe) != today:
+                self._alerted = {k: day for k, day in self._alerted.items() if day == today}
+                self._alerted[dedupe] = today
                 await self.notifier.send(
                     kind,
                     "VÖBB gateway needs attention",
@@ -529,6 +537,11 @@ class VoebbService:
 
     # ================================================================= account
 
+    async def peek_account(self, account: str = "") -> Account | None:
+        """A fresh cached account, or None without making a network request."""
+        entry = await self.store.cache_get(f"account:{self.resolve(account)}")
+        return ACCOUNT.validate_python(entry.value) if entry and entry.fresh else None
+
     async def account(self, account: str = "", *, refresh: bool = False) -> Fetched[Account]:
         name = self.resolve(account)
         client = self.client_for(name)
@@ -631,20 +644,26 @@ class VoebbService:
         s = self.settings
         name = self.resolve(account)
         client = self.client_for(name)
-        branches = s.branches_for(name)
-        _, options = await self.pickup_plan(item_id, name)
-        pickup_branch = pickup_branch or (branches[0] if branches else "")
+        if not dry_run:
+            self._require_ordering(name)
+        fetched, options = await self.pickup_plan(item_id, name)
+        if not dry_run and fetched.source == "stale":
+            raise ActionNotAllowed("could not check current availability for this order")
+        pickup_branch = pickup_branch.strip().casefold()
         orderable = [o for o in options if o.needs_order]
-        option = next(
-            (
-                o
-                for o in orderable
-                if pickup_branch and pickup_branch.casefold() in o.pickup_branch.casefold()
-            ),
-            orderable[0] if orderable else None,
-        )
-        if option is None:
+        if not orderable:
             raise ActionNotAllowed("no orderable copy found for this title")
+        if pickup_branch:
+            exact = [o for o in orderable if self._order_destination(o).casefold() == pickup_branch]
+            matches = exact or [
+                o for o in orderable if pickup_branch in self._order_destination(o).casefold()
+            ]
+            if len(matches) != 1:
+                raise ActionNotAllowed("the requested pickup branch must match one order option")
+            option = matches[0]
+        else:
+            option = orderable[0]
+        destination = self._order_destination(option)
         if option.kind == "home_delivery" and not s.allow_home_delivery:
             raise ActionNotAllowed("home delivery is disabled (VOEBB_ALLOW_HOME_DELIVERY=false)")
         if option.fee > s.max_order_fee:
@@ -659,19 +678,16 @@ class VoebbService:
             "expected_fee": option.fee,
         }
         try:
-            current = (await self.account(name)).data
-            title = (await self.item(item_id)).data.title.casefold()
-            if any(loan.title.casefold() == title for loan in current.loans):
-                raise ActionNotAllowed("you already have this title on loan")
+            current = await self._order_account(name, fetched.data.title, dry_run=dry_run)
         except (AuthError, ActionNotAllowed):
             raise
         except VoebbError as err:
+            if not dry_run:
+                raise
             result["warning"] = f"could not check current loans: {err}"
         if dry_run:
             try:
-                preview: OrderPreview = await client.order(
-                    item_id, option.pickup_branch, confirm=False
-                )
+                preview: OrderPreview = await client.order(item_id, destination, confirm=False)
                 result["preview"] = preview
             except VoebbError as err:  # NotSupportedYet until M4 is captured
                 result["preview"] = None
@@ -679,38 +695,23 @@ class VoebbService:
                     f"VÖBB confirmation page not available: {err}. Fee is our estimate."
                 )
             return result
-        if not s.allow_order_for(name):
-            raise ActionNotAllowed(f"ordering is disabled for {name!r} (VOEBB_ALLOW_ORDER=false)")
-        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        if await self.store.count_events("ordered", since) >= s.max_orders_per_day:
-            raise ActionNotAllowed(f"daily order limit of {s.max_orders_per_day} reached")
-        placed = await client.order(item_id, option.pickup_branch, confirm=True)
-        await self.store.cache_expire(f"reservations:{name}")
-        await self.store.event(
-            "ordered", account=name, item_id=item_id, pickup=option.pickup_branch, fee=option.fee
+        result.update(
+            await self._submit_order(
+                name, fetched.data, destination, option.fee, option.kind, current
+            )
         )
-        await self.notifier.send(
-            "ordered",
-            f"VÖBB order placed ({self.display_name(name)})",
-            f"{placed.title} -> {placed.pickup_branch or 'home'}",
-            item_id=item_id,
-            fee=placed.fee or option.fee,
-            **self.who(name),
-        )
-        result["preview"] = placed
         return result
 
+    @staticmethod
+    def _order_destination(option: PickupOption) -> str:
+        return HOME_DELIVERY if option.kind == "home_delivery" else option.pickup_branch
+
     def magazin_copy(self, detail: ItemDetail, near: str = "") -> Copy | None:
-        """An available Magazin copy, preferably at the site of ``near``."""
+        """An available Magazin copy at the requested site, or anywhere if omitted."""
         copies = [c for c in detail.copies if c.available and is_magazin(c)]
         if near:
-            here = [c for c in copies if site_of(c.branch) == site_of(near)]
-            copies = here or copies
+            copies = [c for c in copies if site_of(c.branch) == site_of(near)]
         return copies[0] if copies else None
-
-    def magazin_pickup(self, copy: Copy) -> str:
-        site = site_of(copy.branch)
-        return SITE_PICKUP.get(site, copy.branch) if site in SITES else copy.branch
 
     async def order_magazin(
         self, item_id: str, account: str = "", near: str = "", *, dry_run: bool = True
@@ -722,11 +723,20 @@ class VoebbService:
         duplicate check against current loans."""
         s = self.settings
         name = self.resolve(account)
-        detail = (await self.item(item_id)).data
+        if dry_run:
+            detail = await self.peek_item(item_id)
+        else:
+            self._require_ordering(name)
+            fetched = await self.item(item_id, refresh=True)
+            if fetched.source == "stale":
+                raise ActionNotAllowed("could not check current availability for this order")
+            detail = fetched.data
+        if detail is None:
+            raise ActionNotAllowed("check this title's availability before ordering")
         copy = self.magazin_copy(detail, near)
         if copy is None:
             raise ActionNotAllowed("no Magazin copy of this title is available right now")
-        pickup = self.magazin_pickup(copy)
+        pickup = magazin_pickup(copy)
         result: dict[str, Any] = {
             "dry_run": dry_run,
             "account": name,
@@ -737,51 +747,110 @@ class VoebbService:
             "expected_fee": 0.0,
             "allowed": s.allow_order_for(name),
         }
-        current = (await self.account(name)).data
-        if any(loan.title.casefold() == detail.title.casefold() for loan in current.loans):
-            raise ActionNotAllowed("this card already has this title on loan")
-        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        result["orders_today"] = await self.store.count_events("ordered", since)
+        current = await self._order_account(name, detail.title, dry_run=dry_run, cache_only=dry_run)
+        result["orders_today"] = await self.orders_today()
         if dry_run:
             return result
-        if not result["allowed"]:
-            raise ActionNotAllowed(f"ordering is disabled for {name!r} (VOEBB_ALLOW_ORDER=false)")
-        if result["orders_today"] >= s.max_orders_per_day:
-            raise ActionNotAllowed(f"daily order limit of {s.max_orders_per_day} reached")
-        before = current.summary
-        placed = await self.client_for(name).order(item_id, pickup, confirm=True)
-        await self.store.cache_expire(f"account:{name}")
-        after = placed.summary
+        result.update(await self._submit_order(name, detail, pickup, 0.0, "magazin", current))
+        return result
 
-        def waiting(summary: Any) -> int:
-            return sum(
-                (getattr(summary, f, None) or 0)
-                for f in ("orders", "reservations", "ready_for_pickup")
+    def _require_ordering(self, account: str) -> None:
+        if not self.settings.allow_order_for(account):
+            raise ActionNotAllowed(
+                f"ordering is disabled for {account!r} (VOEBB_ALLOW_ORDER=false)"
             )
 
-        verified = placed.placed or (
-            after is not None and before is not None and waiting(after) > waiting(before)
-        )
-        await self.store.event(
-            "ordered",
+    @staticmethod
+    def _order_day_start() -> float:
+        return datetime.now(BERLIN).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+    async def orders_today(self) -> int:
+        return await self.store.order_count(self._order_day_start())
+
+    async def _order_account(
+        self, name: str, title: str, *, dry_run: bool, cache_only: bool = False
+    ) -> Account | None:
+        if cache_only:
+            current = await self.peek_account(name)
+        else:
+            fetched = await self.account(name, refresh=not dry_run)
+            if fetched.source == "stale" and not dry_run:
+                raise ActionNotAllowed("could not check current loans for this order")
+            current = fetched.data
+        if current and any(loan.title.casefold() == title.casefold() for loan in current.loans):
+            raise ActionNotAllowed("this card already has this title on loan")
+        return current
+
+    async def _submit_order(
+        self, name: str, detail: ItemDetail, pickup: str, fee: float, kind: str, current: Account
+    ) -> dict[str, Any]:
+        client = self.client_for(name)
+        event_id = await self.store.reserve_order(
+            self._order_day_start(),
+            self.settings.max_orders_per_day,
             account=name,
-            item_id=item_id,
+            item_id=detail.item_id,
             pickup=pickup,
-            fee=0.0,
-            order="magazin",
-            verified=verified,
+            fee=fee,
+            order=kind,
+            title=detail.title,
+            media=detail.media_type,
+            isbn=detail.isbn,
         )
-        await self.notifier.send(
-            "ordered",
-            f"VÖBB Magazin order ({self.display_name(name)})",
-            f"{detail.title} -> {pickup}"
-            + ("" if verified else " (not confirmed - check the VÖBB account)"),
-            item_id=item_id,
-            fee=0.0,
-            **self.who(name),
+        if event_id is None:
+            if await self.orders_today() >= self.settings.max_orders_per_day:
+                raise ActionNotAllowed(
+                    f"daily order limit of {self.settings.max_orders_per_day} reached"
+                )
+            raise ActionNotAllowed("this card already attempted an order for this title today")
+        try:
+            placed = await client.order(detail.item_id, pickup, confirm=True)
+        except OrderOutcomeUnknown as err:
+            placed = OrderPreview(detail.item_id, detail.title, pickup, message=str(err))
+        except VoebbError:
+            await self.store.finish_order(event_id, "order_refused", verified=False)
+            raise
+        verified = placed.placed or (
+            kind == "magazin"
+            and current is not None
+            and self._order_counters_increased(current, placed)
         )
-        result.update(verified=verified, message=placed.message, preview=placed)
-        return result
+        outcome = "ordered" if verified else "order_unknown"
+        message = placed.message
+        if not verified:
+            message = "VÖBB did not confirm the order. Check your account before ordering again."
+            placed = replace(placed, message=message)
+        await self.store.finish_order(event_id, outcome, verified=verified)
+        await self.store.cache_expire(f"account:{name}")
+        await self.store.cache_expire(f"reservations:{name}")
+        if verified:
+            with suppress(Exception):
+                await self.notifier.send(
+                    "ordered",
+                    f"VÖBB order placed ({self.display_name(name)})",
+                    f"{detail.title} -> {placed.pickup_branch}",
+                    item_id=detail.item_id,
+                    fee=placed.fee if placed.fee is not None else fee,
+                    **self.who(name),
+                )
+        return {"verified": verified, "message": message, "preview": placed}
+
+    @staticmethod
+    def _order_counters_increased(current: Account, placed: OrderPreview) -> bool:
+        if placed.summary is None:
+            return False
+        fields = ("orders", "reservations", "ready_for_pickup")
+        comparable = [
+            (getattr(current.summary, key), getattr(placed.summary, key)) for key in fields
+        ]
+        return (
+            sum(
+                after - before
+                for before, after in comparable
+                if before is not None and after is not None
+            )
+            > 0
+        )
 
     async def reading_history(self, limit: int = 100, account: str = "") -> list[dict[str, Any]]:
         return await self.store.history(self.resolve(account), limit)
@@ -827,6 +896,8 @@ class VoebbService:
         up later by DiscoveryService.resolve_wishlist (one catalogue search)."""
         if not (isbn or title):
             raise ValueError("Give an ISBN or a title.")
+        if isbn and not normalize(isbn):
+            raise ValueError(f"not a valid ISBN: {isbn!r}")
         key = pending_key(isbn=isbn, title=title, author=author)
         return await self.store.wishlist_add(
             self.resolve_reader(account),
@@ -850,6 +921,8 @@ class VoebbService:
             return entry
         try:
             fetched = await self.item(entry.item_id, refresh=refresh)
+            if fetched.source == "stale":
+                raise NetworkError(fetched.warning or "item availability could not be refreshed")
         except VoebbError as err:
             _, after = await self.store.wishlist_record_check(
                 entry.account, entry.item_id, available=None, branches=[], error=str(err)

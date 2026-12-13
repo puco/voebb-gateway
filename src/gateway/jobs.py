@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,6 +50,13 @@ class Jobs:
 
     def __init__(self) -> None:
         self._jobs: dict[str, Job] = {}
+        self._tasks: set[asyncio.Task] = set()
+
+    def run(self, work: Coroutine[Any, Any, None], *, name: str) -> asyncio.Task:
+        task = asyncio.create_task(work, name=name)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     def get(self, key: str) -> Job | None:
         job = self._jobs.get(key)
@@ -60,6 +67,8 @@ class Jobs:
 
     def start(self, key: str, work: Callable[[Job], Awaitable[None]], total: int = 0) -> Job:
         """Run ``work(job)`` in the background unless a job with this key is running."""
+        for existing in tuple(self._jobs):
+            self.get(existing)
         if (job := self.get(key)) and job.running:
             return job
         job = Job(key, total=total)
@@ -74,10 +83,11 @@ class Jobs:
             finally:
                 job.finished_at = time.time()
 
-        job.task = asyncio.create_task(run(), name=f"job:{key}")
+        job.task = self.run(run(), name=f"job:{key}")
         return job
 
     async def aclose(self) -> None:
-        for job in self._jobs.values():
-            if job.task and not job.task.done():
-                job.task.cancel()
+        tasks = tuple(self._tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

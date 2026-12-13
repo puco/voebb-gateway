@@ -8,10 +8,12 @@
 
   // ---- tabs
   const tabs = $$(".visit-tabs a[data-tab]");
-  const panels = $$(".tab-panel");
+  const showPanel = (key) => {
+    $$(".tab-panel").forEach((p) => { p.hidden = p.dataset.tab !== key; });
+  };
   const showTab = (key) => {
     tabs.forEach((a) => { const on = a.dataset.tab === key; a.classList.toggle("on", on); a.setAttribute("aria-selected", on); });
-    panels.forEach((p) => { p.hidden = p.dataset.tab !== key; });
+    showPanel(key);
     const url = new URL(location.href); url.searchParams.set("tab", key); history.replaceState(null, "", url);
   };
   document.addEventListener("click", (e) => {
@@ -69,16 +71,18 @@
       const chip = $(".sync-chip", bar);
       chip.hidden = !n;
       $("span", chip).textContent = chip.dataset.text.replace("{n}", n);
+      $$("form.clear button", root).forEach((button) => { button.disabled = n > 0; });
     };
     const post = async (key, put) => {
       const body = new FormData();
       body.set("csrf", root.dataset.csrf); body.set("branch", root.dataset.branch);
       body.set("key", key); body.set("put", put);
-      // offline.js queues the tick without a connection (null) and sends it later
-      const r = window.voebbOffline ? await voebbOffline.postBag(body)
-        : await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
-      syncChip();
-      if (r === null) return;
+      if (window.voebbOffline) {
+        window.voebbOffline.postBag(body);
+        syncChip();
+        return;
+      }
+      const r = await fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
       if (!r.ok) throw new Error(r.status);
       totals(await r.json());
     };
@@ -146,11 +150,24 @@
     else openSheet("");
 
     if (!onlineBound) {
-      addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) { sheetOpen = ""; $(".trip-scrim")?.click(); } }); onlineBound = true; addEventListener("online", () => setTimeout(() => resync(), 1500)); }
-    resync = syncChip;  // the current panel's chip
+      onlineBound = true;
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) $(".trip-scrim")?.click(); });
+      addEventListener("voebb:bag-sync", (e) => resync(e.detail));
+    }
+    resync = ({ change, state }) => {
+      if (change.branch !== root.dataset.branch) return;
+      const waiting = window.voebbOffline.pendingBag(root.dataset.branch);
+      if (state && !waiting.some((t) => t.key === change.key)) show(change.key, state.in_bag);
+      if (state && !waiting.length) totals(state);
+      syncChip();
+    };
   };
   initBag();
-  document.addEventListener("htmx:afterSettle", initBag);
+  document.addEventListener("htmx:afterSettle", () => {
+    initBag();
+    const active = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+    if (active) showPanel(active.dataset.tab);
+  });
 
   // ---- Find: "Check now" runs in the background; the list is swapped in as answers arrive
   const find = $("#find-panel");

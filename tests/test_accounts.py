@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from gateway.app import build_service, create_app
 from gateway.config import AccountConfigError, Settings
-from gateway.poller import account_schedule, next_account_poll
+from gateway.poller import Poller, account_schedule, next_account_poll
 from gateway.service import UnknownAccount
 from gateway.store import SCHEMA_VERSION, V2_TABLES, Store
 from voebb import AuthError, Throttle
@@ -75,6 +75,11 @@ def test_family_accounts_with_overrides(tmp_path):
     [
         ("all", {}, "reserved"),
         ("Bad Name", {}, "invalid account name"),
+        (
+            "a-b,a_b",
+            {"VOEBB_ACCOUNT_A_B_CARD": "1", "VOEBB_ACCOUNT_A_B_PASSWORD": "SECRET-PW"},
+            "both use VOEBB_ACCOUNT_A_B_",
+        ),
         ("anna", {"VOEBB_ACCOUNT_ANNA_PASSWORD": "SECRET-PW"}, "VOEBB_ACCOUNT_ANNA_CARD"),
         (
             "anna",
@@ -214,6 +219,27 @@ async def test_pickup_uses_the_persons_branches(fam):
 # -------------------------------------------------------------------- poller
 
 
+async def test_failed_account_poll_does_not_retry_for_covers(fam):
+    settings, service, fakes = fam
+    settings.covers_enabled = True
+    attempts = 0
+
+    async def reject_login():
+        nonlocal attempts
+        attempts += 1
+        raise AuthError("wrong password")
+
+    fakes["martin"].account = reject_login
+    await service.store.open()
+    try:
+        poller = Poller(service, settings, covers=object())  # type: ignore[arg-type]
+        await poller.poll_account("martin")
+        assert attempts == 1
+    finally:
+        await service.store.close()
+        await service.notifier.aclose()
+
+
 def test_account_polls_are_staggered(tmp_path):
     settings = family_settings(tmp_path, account_poll_times="07:40,18:20")
     schedule = account_schedule(settings)
@@ -254,6 +280,21 @@ def test_mcp_get_account_all(http):
     accounts = result["structuredContent"]["accounts"]
     assert set(accounts) == {"martin", "anna"}
     assert accounts["anna"]["display_name"] == "Anna" and len(accounts["anna"]["loans"]) == 5
+
+
+def test_mcp_renew_all_rejects_empty_selection_and_reports_disabled_cards(http, fam):
+    _, _, fakes = fam
+
+    def renew(arguments):
+        return _rpc(http, "tools/call", {"name": "renew_loans", "arguments": arguments})["result"]
+
+    args = {"account": "all", "dry_run": False}
+    assert renew({**args, "barcodes": []})["isError"]
+    assert all("renew" not in fake.calls for fake in fakes.values())
+
+    accounts = renew(args)["structuredContent"]["accounts"]
+    assert accounts["martin"] == [] and fakes["martin"].calls["renew"] == 1
+    assert "disabled" in accounts["anna"]["error"] and "renew" not in fakes["anna"].calls
 
 
 def test_rest_routes_per_account(http, fam):

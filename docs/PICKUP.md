@@ -32,13 +32,16 @@ status, due date, `order_info` = 'Bestellmöglichkeit', e.g. "Vormerkung möglic
 
 Guards enforced in `VoebbService.order_item` (not just in prompts):
 
-1. `dry_run=true` default – walks the order form only up to VÖBB's confirmation page and
-   returns the fee/pickup shown there (`OrderPreview`); until M4 it returns our estimate.
+1. `dry_run=true` is the default. It stops at the pickup form and returns its destinations
+   with the gateway's fee estimate. The captured VÖBB form has no fee field.
 2. Real orders need `VOEBB_ALLOW_ORDER=true`.
 3. Fee cap `VOEBB_MAX_ORDER_FEE` (default 2,00 €), daily cap `VOEBB_MAX_ORDERS_PER_DAY` (3).
-4. Refuses if the title is already on loan; home delivery needs its own opt-in.
-5. The final confirmation POST is sent once (`idempotent=False`), never retried; success is
-   verified via the reservations list. Every order → event + notification (`kind: ordered`).
+4. An explicit pickup destination must match one order option. A real order requires a
+   current loan check and refuses titles already on the card. Home delivery needs its own opt-in.
+5. Before submission, the gateway reserves a daily slot and excludes repeats for the same card
+   and record that day. It sends the final POST once. Refusals release the slot. An uncertain
+   result keeps its slot and tells you to check the VÖBB account. Only confirmed orders send
+   an `ordered` notification.
 6. Never triggered by the poller. From HA only via an explicit user action (e.g. an
    actionable notification button).
 
@@ -69,8 +72,8 @@ place.
 
 **Checking the result:** the page after "Weiter" hasn't been seen yet, so success is `placed`
 or more orders/reservations/Bereitstellungen in the account counters than before. Otherwise the
-page asks the user to check voebb.de before ordering again. Every order is an `ordered` event
-(`order: magazin`, `verified`) plus a notification.
+page asks the user to check voebb.de before ordering again. The event records the title,
+destination and outcome. The confirmation form keeps the displayed pickup site fixed.
 
 ## Live flow (captured 2026-12-12, details in ADISWEB.md "Order / reserve")
 

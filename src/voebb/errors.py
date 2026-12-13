@@ -70,5 +70,9 @@ class OrderRefused(VoebbError):
     """VÖBB did not accept an order (the form came back with a message). Nothing was placed."""
 
 
+class OrderOutcomeUnknown(AdisError):
+    """The final order step was attempted but VÖBB did not confirm the result."""
+
+
 class NotSupportedYet(VoebbError):
     """A flow whose aDIS pages have not been captured/implemented yet (see ROADMAP)."""

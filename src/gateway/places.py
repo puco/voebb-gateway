@@ -201,8 +201,11 @@ class Places:
                 )
                 response.raise_for_status()
                 hits = response.json()
+        except httpx.HTTPStatusError as err:
+            log.warning("home address not geocoded: HTTP %s", err.response.status_code)
+            return None
         except (httpx.HTTPError, ValueError) as err:
-            log.warning("home address not geocoded (distances off until restart): %s", err)
+            log.warning("home address not geocoded: %s", type(err).__name__)
             return None
         if not hits:
             log.warning("home address not found by Nominatim - set VOEBB_HOME_COORDS instead")

@@ -138,6 +138,18 @@ async def test_lookup_survives_a_failing_provider():
 
 
 @respx.mock
+async def test_lookup_survives_a_provider_returning_html():
+    respx.get(DnbSru.URL).respond(200, content=(FIX / "dnb_search.xml").read_bytes())
+    respx.get(f"{OpenLibrary.BASE}/search.json").respond(200, text="<html>Maintenance</html>")
+    lookup = _lookup()
+    try:
+        book = await lookup.by_isbn(ISBN["hard"])
+        assert book is not None and book.sources == ("dnb",)
+    finally:
+        await lookup.aclose()
+
+
+@respx.mock
 async def test_search_merges_same_work_across_providers():
     respx.get(DnbSru.URL).mock(
         return_value=httpx.Response(200, content=(FIX / "dnb_search.xml").read_bytes())

@@ -360,6 +360,7 @@ class Settings(BaseSettings):
             env = {**{k: v for k, v in from_file.items() if v is not None}, **os.environ}
         env = {k.upper(): v for k, v in env.items()}
         configs: dict[str, AccountConfig] = {}
+        prefixes: dict[str, str] = {}
         for name in self.accounts:
             name = name.casefold()
             if not ACCOUNT_NAME.match(name) or name in RESERVED_NAMES:
@@ -370,6 +371,9 @@ class Settings(BaseSettings):
             if name in configs:
                 raise ConfigError(f"VOEBB_ACCOUNTS: {name!r} is listed twice")
             prefix = f"VOEBB_ACCOUNT_{name.upper().replace('-', '_')}_"
+            if prefix in prefixes:
+                raise ConfigError(f"accounts {prefixes[prefix]!r} and {name!r} both use {prefix}")
+            prefixes[prefix] = name
 
             def get(key: str, prefix: str = prefix) -> str | None:
                 value = env.get(prefix + key)

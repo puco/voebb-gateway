@@ -12,7 +12,7 @@ anything gets blocked it is your library card / IP. These rules are enforced in 
 | Concurrency | 1 request at a time, globally | – |
 | Loan covers (exact-edition matching, background) | ≤ 20 requests/day; images never from voebb.de (docs/COVERS.md) | `VOEBB_COVERS_VOEBB_DAILY_REQUESTS` |
 | Gap between requests | 2.5 s + 0–1 s jitter | `VOEBB_MIN_INTERVAL_SECONDS`, `VOEBB_JITTER_SECONDS` |
-| Daily budget (Berlin midnight reset) | 300 HTTP hits incl. redirects | `VOEBB_DAILY_BUDGET` |
+| Daily budget (Berlin midnight reset) | 300 HTTP hits. Each redirect uses its own slot and gap. | `VOEBB_DAILY_BUDGET` |
 | Background share (poller, wishlist) | 70 % of budget | `VOEBB_BACKGROUND_SHARE` |
 | Circuit breaker | 3 consecutive failures → pause 5 min, doubling up to 6 h; `Retry-After` honoured | – |
 | Auto-retry | only idempotent navigation, max 2, never login/renew/reserve | – |

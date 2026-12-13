@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time
 
 from voebb import BranchInfo, HoursBlock
 
+from . import hours
 from .hours import DAYS
 
 Span = tuple[time, time]
@@ -164,3 +165,16 @@ def week_on(place: dict, day: date) -> tuple[str, str]:
         if starts and best <= starts <= today and (not ends or today <= ends):
             best, current = starts, (block["hours"], block["staffed"])
     return current
+
+
+def branch_status(
+    place: dict, week: hours.Week | None, now: datetime, *, desk: bool = False
+) -> hours.Status | None:
+    if week is None:
+        return None
+
+    def schedule_on(day: date) -> hours.Week | None:
+        opened, staffed = week_on(place, day)
+        return hours.parse(staffed or opened if desk else opened)
+
+    return hours.status(week, now, week_on=schedule_on if place.get("special") else None)

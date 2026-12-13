@@ -26,6 +26,12 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Error page: "Try again" reloads the page, or after a failed form goes back to the form's page; VÖBB outages, a paused breaker or a used-up budget say when live lookups resume.
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).
 
+### Fixed
+- Orders keep the selected pickup site and share an atomic household limit. Uncertain submissions are recorded and shown separately from confirmed orders. Household renewals validate the selection and report each card's result.
+- Visit saves concurrent bag changes and keeps the selected tab during partial updates. Offline replay reports refused changes, and slow first-time visits wait for the requested page.
+- Each upstream redirect counts against the traffic budget and observes the configured request gap. Notifications support Unicode titles, and cover updates reuse successful account polls.
+- Wishlist checks preserve the last known availability during an outage. Invalid ISBNs stop blocking the check rotation, and cache cleanup keeps entries that are still fresh.
+
 ## [0.2.0] - 2026-12-13
 
 ### The paper release

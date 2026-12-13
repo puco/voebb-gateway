@@ -44,9 +44,13 @@ from bs4 import Tag
 from .errors import (
     AdisError,
     AuthError,
+    NetworkError,
     NotSupportedYet,
+    OrderOutcomeUnknown,
     OrderRefused,
+    ParseError,
     SessionExpired,
+    TrafficLimited,
     UnknownItem,
     UnknownPickup,
     UnknownScope,
@@ -332,12 +336,14 @@ class VoebbClient:
                 break
             step = await self._next_page(page)
             if step is None:
+                if total is not None and len(seen) < total:
+                    raise ParseError("catalogue pagination stopped before the advertised hit count")
                 break
             page, hits = step
             number += 1
             fresh = [r for r in hits if r.position not in seen]
             if not fresh:
-                break
+                raise ParseError("catalogue pagination returned no new results")
             results.extend(fresh)
             seen.update(r.position for r in fresh)
         return page, results, number
@@ -382,7 +388,7 @@ class VoebbClient:
             self._public_session.form is None
             or "$Autosuggest" not in self._public_session.form.fields
         ):
-            raise AdisError(f"no search box on the start page ({page.url})")
+            raise AdisError("no search box on the start page")
         return page
 
     async def _reset_public(self) -> None:
@@ -525,10 +531,17 @@ class VoebbClient:
             if session.form is not None:  # never express / reading room, whatever is preset
                 for name in (form.express_field, form.reading_room_field):
                     session.form.fields.pop(name, None)
-            page = await session.submit(
-                {form.pickup_field: pickup, form.next_button: "Weiter"}, idempotent=False
-            )
+            try:
+                page = await session.submit(
+                    {form.pickup_field: pickup, form.next_button: "Weiter"}, idempotent=False
+                )
+            except (NetworkError, TrafficLimited) as err:
+                raise OrderOutcomeUnknown(
+                    f"VÖBB did not confirm the submitted order: {err}"
+                ) from err
             self._account_used = time.monotonic()
+            if page.has_login_form or page.is_start_page:
+                raise OrderOutcomeUnknown("VÖBB left the order flow without confirming the order")
             if page.screen_name == ORDER_SCREEN:  # still in the order process
                 if page.soup.find("select", attrs={"name": form.pickup_field}):
                     raise OrderRefused(page.error_message or "VÖBB showed the order form again")
@@ -537,16 +550,21 @@ class VoebbClient:
                     for b in page.soup.select("input[type=submit]")
                     if attr(b, "value") not in ("Suchen", "Erweiterte Suche")
                 ]
-                raise AdisError(
+                raise OrderOutcomeUnknown(
                     f"VÖBB showed a further order step (buttons {buttons}); nothing more was "
                     "clicked - check the account whether an order exists, then capture this "
                     "step (ROADMAP M4)"
                 )
             placed, message = order_outcome(page.soup)
             if not placed and page.error_message:
-                raise OrderRefused(message)
-            overview = await session.navigate(SCREEN_ACCOUNT)
-            summary = parse_account_summary(overview.soup) if overview.is_logged_in else None
+                raise OrderOutcomeUnknown(message)
+            summary = None
+            try:
+                overview = await session.navigate(SCREEN_ACCOUNT)
+                if overview.is_logged_in:
+                    summary = parse_account_summary(overview.soup)
+            except (AdisError, NetworkError, TrafficLimited) as err:
+                log.info("could not read account counters after order submission: %s", err)
             return replace(preview, placed=placed, message=message, summary=summary)
 
     async def _open_order_form(self, item_id: str) -> Page:
@@ -575,7 +593,9 @@ class VoebbClient:
                     page.error_message or "login rejected - check card number / password"
                 )
         if page.screen_name != ORDER_SCREEN:
-            raise AdisError(f"expected the order form, got {page.screen_name or page.url!r}")
+            raise AdisError(
+                f"expected the order form, got {page.screen_name or 'unknown screen'!r}"
+            )
         self._logged_in = True
         self._account_used = time.monotonic()
         return page
@@ -634,7 +654,7 @@ class VoebbClient:
         if not page.has_login_form:
             if page.is_start_page:
                 raise SessionExpired("bounced to the start page instead of the login form")
-            raise AdisError(f"expected the login form after 'Mein Konto', got {page.url}")
+            raise AdisError("expected the login form after 'Mein Konto'")
         page = await self._account.submit(
             {
                 "L#AUSW": self.credentials.card_number,
@@ -646,7 +666,7 @@ class VoebbClient:
         if page.has_login_form:
             raise AuthError(page.error_message or "login rejected - check card number / password")
         if not (page.is_logged_in or page.screen_name.startswith("Mein Konto")):
-            raise AdisError(f"unexpected page after login: {page.screen_name or page.url}")
+            raise AdisError(f"unexpected page after login: {page.screen_name or 'unknown screen'}")
         self._logged_in = True
         self._account_used = time.monotonic()
         return page

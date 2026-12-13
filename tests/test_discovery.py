@@ -105,17 +105,26 @@ async def test_follow_author_first_run_seeds_then_reports_new(discovery):
         sent.append((kind, message))
 
     discovery.voebb.notifier.send = capture  # type: ignore[method-assign]
+    discovery.settings.ttl_metadata = 0  # fetch new metadata on the next release check
     old = BookInfo(title="Altes Buch", authors=("Juli Zeh",), year=THIS_YEAR, sources=("dnb",))
     discovery.lookup.books = [old]
     await discovery.follow("Juli Zeh")
     assert await discovery.check_new_releases() == []  # first run: seed only
     new = BookInfo(title="Neues Buch", authors=("Juli Zeh",), year=THIS_YEAR, sources=("dnb",))
     discovery.lookup.books = [old, new]
-    await discovery.store.cache_purge(0)  # drop the cached metadata search
     found = await discovery.check_new_releases()
     assert [d.book.title for d in found] == ["Neues Buch"]
     assert sent and sent[0][0] == "new_releases"
     assert await discovery.check_new_releases() == []  # not reported twice
+
+
+async def test_metadata_cache_distinguishes_search_depth(discovery):
+    async def lookup_search(*, limit, **criteria):
+        return [BookInfo(title=f"Book {i}") for i in range(limit)]
+
+    discovery.lookup.search = lookup_search
+    assert len(await discovery.search_books(query="series", limit=1)) == 1
+    assert len(await discovery.search_books(query="series", limit=25)) == 25
 
 
 async def test_reading_history_records_loans(discovery):
@@ -151,6 +160,7 @@ def test_group_volumes_numbers_filters_spin_offs_and_publisher_lines():
 
 
 async def test_series_overview_marks_loans_and_checks_the_rest(discovery):
+    await discovery.voebb.account()  # series reads account data from cache only
     overview = await discovery.series_overview(
         series="Beispiel",
         volumes=[
@@ -185,6 +195,17 @@ async def test_wish_by_isbn_keeps_branch_filter(discovery):
     assert after.item_id.startswith("AK") and after.branches == ["Pankow"]
 
 
+async def test_wish_normalizes_isbn_and_bad_legacy_row_does_not_stall_poller(discovery):
+    service = discovery.voebb
+    bad = await discovery.store.wishlist_add("default", "find:9780000000000")
+    entry = await service.wishlist_add_book(isbn="978-3-580-63325-7")
+    assert entry.item_id == "find:9783580633257"
+    with pytest.raises(ValueError, match="valid ISBN"):
+        await service.wishlist_add_book(isbn="9780000000000")
+    assert (await discovery.resolve_wishlist(bad)).last_error == "invalid ISBN"
+    assert (await discovery.store.wishlist_next_due(86400)).item_id == entry.item_id
+
+
 def test_loan_matching_needs_the_volume_not_just_the_series():
     from gateway.series import Volume, loan_matches
 
@@ -209,6 +230,7 @@ async def test_series_overview_fills_gaps_from_the_dnb_series_record(discovery):
         BookInfo(title="Fremd", series="Andere Reihe", series_number="4", series_ids=("9",)),
     ]
     overview = await discovery.series_overview(series="Waldläufer", max_checks=0)
+    assert discovery.fake_client.calls == {}
     assert [(v.number, v.book.title) for v in overview.volumes] == [
         (1, "Erster Fund"),
         (2, "Zweiter Fund"),

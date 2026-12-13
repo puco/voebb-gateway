@@ -574,8 +574,8 @@ def parse_branch_directory(soup: BeautifulSoup) -> list[BranchInfo]:
 
 ORDER_SCREEN = "Bestellvorgang"
 _ORDER_SUCCESS = re.compile(
-    r"(?i)erfolgreich|wurde(?:n)? (?:\w+ )?(?:bestellt|vorgemerkt|ausgeführt|angenommen|"
-    r"durchgeführt|gespeichert)|ihre (?:bestellung|vormerkung) (?:wurde|ist)"
+    r"(?i)\b(?:ihre )?(?:bestellung|vormerkung) "
+    r"(?:wurde|ist) (?:erfolgreich )?(?:ausgeführt|angenommen|durchgeführt|gespeichert)\b"
 )
 
 
@@ -637,7 +637,10 @@ def order_outcome(soup: BeautifulSoup) -> tuple[bool, str]:
     Not yet seen live (ROADMAP M4): success is judged by wording, so callers must also
     check the account counters (orders / reservations / Bereitstellungen)."""
     error = ""
-    for el in soup.select(".fehler, .error, [role=alert], .meldung, .message"):
+    for el in soup.select(".fehler, .error"):
+        if text := _text(el):
+            return False, text
+    for el in soup.select("[role=alert], .meldung, .message"):
         if text := _text(el):
             error = text
             break

@@ -80,9 +80,10 @@
 {# ---- Pick up: VÖBB gives one pickup code per card and only counts what is ready ---- #}
 <div class="tab-panel" data-tab="pickup" {{ 'hidden' if tab != 'pickup' }}>
 {% set n_ready = ready|sum(attribute='summary.ready_for_pickup') %}
+{% set n_confirmed = ordered|selectattr('verified')|list|length %}
 {% if ready or ordered %}
   <p class="muted small pickup-intro">{{ icon("info", 14) }} {{ _("Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.") }}</p>
-  <p class="pickup-sum">{{ icon("package", 16) }} <b>{{ ngettext("{n} to pick up", "{n} to pick up", n_ready) }}{% if ready %} · {{ ngettext("{n} card", "{n} cards", ready|length) }}{% endif %}{% if ordered %} · {{ ngettext("{n} on the way", "{n} on the way", ordered|length) }}{% endif %}</b></p>
+  <p class="pickup-sum">{{ icon("package", 16) }} <b>{{ ngettext("{n} to pick up", "{n} to pick up", n_ready) }}{% if ready %} · {{ ngettext("{n} card", "{n} cards", ready|length) }}{% endif %}{% if n_confirmed %} · {{ ngettext("{n} on the way", "{n} on the way", n_confirmed) }}{% endif %}</b></p>
   {% for p in ready %}{% set s = p.summary %}
   <section class="sheet code-sheet">
     {% if s.pickup_code %}<div class="code-box"><span>{{ _("Code") }}</span><b>{{ s.pickup_code }}</b></div>{% endif %}
@@ -95,12 +96,12 @@
   {% endfor %}
   {% if ordered %}
   <section class="sheet flush">
-    <div class="sheet-head"><span class="sec-label">{{ icon("hourglass", 13) }} {{ _("Ordered · on the way") }}</span></div>
+    <div class="sheet-head"><span class="sec-label">{{ icon("hourglass", 13) }} {{ _("Ordered · on the way") if n_confirmed == ordered|length else _("Recent order attempts") }}</span></div>
     <ul class="rows">{% for o in ordered %}
       <li>{{ cover("/web/cover/" ~ o.isbn if o.isbn else "", "s", o.media) }}
         <div class="t"><a class="title" href="/web/item/{{ o.item_id }}">{{ media_icon(o.media) }}<span>{{ o.title }}</span></a>
-          <span class="sub">{{ display_name(o.account) }} · {{ _("ordered {when} from the Magazin", when=(o.when.strftime('%H:%M') if o.when.date() == today else o.when.strftime('%d.%m. %H:%M'))) }}{% if not o.verified %} · <span class="warn">{{ _("not confirmed") }}</span>{% endif %}</span></div>
-        {{ stamp(_("Ordered"), "muted", o.item_id) }}
+          <span class="sub">{{ display_name(o.account) }} · {% set when = o.when.strftime('%H:%M' if o.when.date() == today else '%d.%m. %H:%M') %}{{ _("ordered {when} from the Magazin", when=when) if o.verified and o.order == "magazin" else when }}</span></div>
+        {{ stamp(_("Ordered") if o.verified else _("not confirmed"), "muted" if o.verified else "warn", o.item_id) }}
       </li>{% endfor %}</ul>
     <p class="muted small sheet-note">{{ _("Placed here in the last days. Once VÖBB has prepared an order it counts as ready above.") }}</p>
   </section>

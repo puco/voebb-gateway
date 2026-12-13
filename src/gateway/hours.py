@@ -7,8 +7,9 @@ Anything we cannot read is kept as raw text and shown as-is - never guessed.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -83,17 +84,22 @@ class Status:
     next_time: time | None = None
 
 
-def status(week: Week, now: datetime | None = None) -> Status:
+def status(
+    week: Week, now: datetime | None = None, *, week_on: Callable[[date], Week | None] | None = None
+) -> Status:
     now = now or datetime.now(BERLIN)
     clock = now.time()
     for start, end in week.today(now):
         if start <= clock < end:
             return Status(True, until=end)
     for offset in range(8):
-        day = (now + timedelta(days=offset)).weekday()
-        for start, _ in week.days[day]:
+        day = now.date() + timedelta(days=offset)
+        schedule = week_on(day) if offset and week_on else week
+        if schedule is None:
+            continue
+        for start, _ in schedule.days[day.weekday()]:
             if offset or start > clock:
-                return Status(False, next_day=day, next_time=start)
+                return Status(False, next_day=day.weekday(), next_time=start)
     return Status(False)
 
 

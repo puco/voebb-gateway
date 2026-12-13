@@ -38,7 +38,8 @@
 <div class="nav-progress" aria-hidden="true"></div>
 <div id="offline-banner" class="offline-banner" hidden role="status"
   data-offline="{{ _('Offline - as of {time}') }}" data-nonet="{{ _('No connection - showing what was loaded before.') }}"
-  data-queued="{{ _('Bag changes waiting to be sent: {n}') }}" data-sent="{{ _('Back online - bag changes sent.') }}"></div>
+  data-queued="{{ _('Bag changes waiting to be sent: {n}') }}" data-sent="{{ _('Back online - bag changes sent.') }}"
+  data-rejected="{{ _('Some bag changes could not be saved. Reload the page and try again.') }}"></div>
 {% from "_icons.html" import icon %}
 {% set path = here.split('?')[0] %}
 {% macro on(href) %}{{ 'on' if path == href or (href != '/web/' and path.startswith(href)) or (href == '/web/' and path == '/web/renew') }}{% endmacro %}

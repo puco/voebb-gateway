@@ -8,6 +8,7 @@ deploy/homeassistant/voebb.yaml). ntfy gets title + message as a push.
 from __future__ import annotations
 
 import logging
+from base64 import b64encode
 from typing import Any
 
 import httpx
@@ -33,18 +34,25 @@ class Notifier:
         if self.ha_webhook_url:
             body = {"kind": kind, "title": title, "message": message, **to_jsonable_python(data)}
             try:
-                await self._http.post(self.ha_webhook_url, json=body)
-            except httpx.HTTPError as err:
-                log.warning("HA webhook failed: %s", err)
+                response = await self._http.post(self.ha_webhook_url, json=body)
+                response.raise_for_status()
+            except httpx.HTTPStatusError as err:
+                log.warning("HA webhook failed: HTTP %s", err.response.status_code)
+            except (httpx.HTTPError, httpx.InvalidURL) as err:
+                log.warning("HA webhook failed: %s", type(err).__name__)
         if self.ntfy_url:
+            title = " ".join(title.splitlines())
+            if title and not (title.isascii() and title.isprintable()):
+                # ntfy accepts RFC 2047, which keeps the HTTP header ASCII.
+                title = "=?UTF-8?B?" + b64encode(title.encode()).decode("ascii") + "?="
             try:
-                await self._http.post(
+                response = await self._http.post(
                     self.ntfy_url,
                     content=message.encode(),
-                    headers={
-                        "Title": title.encode("utf-8").decode("latin-1", "ignore"),
-                        "Tags": "books",
-                    },
+                    headers={"Title": title, "Tags": "books"},
                 )
-            except httpx.HTTPError as err:
-                log.warning("ntfy failed: %s", err)
+                response.raise_for_status()
+            except httpx.HTTPStatusError as err:
+                log.warning("ntfy failed: HTTP %s", err.response.status_code)
+            except (httpx.HTTPError, httpx.InvalidURL) as err:
+                log.warning("ntfy failed: %s", type(err).__name__)

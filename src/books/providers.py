@@ -74,12 +74,21 @@ class _HttpProvider:
             try:
                 response = await self.http.get(url, params=params)
             except httpx.HTTPError as err:
-                raise ProviderError(f"{self.name}: {err!r}") from err
+                raise ProviderError(f"{self.name}: {type(err).__name__}") from None
         if response.status_code == 404:
             return response
         if response.status_code >= 400:
             raise ProviderError(f"{self.name}: HTTP {response.status_code}")
         return response
+
+    def _json_object(self, response: httpx.Response) -> dict[str, Any]:
+        try:
+            data = response.json()
+        except ValueError:
+            raise ProviderError(f"{self.name}: invalid JSON response") from None
+        if not isinstance(data, dict):
+            raise ProviderError(f"{self.name}: expected a JSON object")
+        return data
 
 
 # =============================================================================== DNB
@@ -298,15 +307,25 @@ class OpenLibrary(_HttpProvider):
         response = await self._get(f"{self.BASE}/works/{work_id}.json", {})
         if response.status_code == 404:
             return ""
-        desc = response.json().get("description", "")
-        return desc.get("value", "") if isinstance(desc, dict) else str(desc)
+        desc = self._json_object(response).get("description", "")
+        if isinstance(desc, dict):
+            desc = desc.get("value", "")
+        return desc if isinstance(desc, str) else ""
 
     async def _search(self, params: dict[str, str], *, limit: int) -> list[BookInfo]:
         response = await self._get(
             f"{self.BASE}/search.json",
             {**params, "fields": OL_FIELDS, "limit": str(min(limit, 50))},
         )
-        return parse_openlibrary_search(response.json())
+        if response.status_code == 404:
+            return []
+        data = self._json_object(response)
+        if not isinstance(data.get("docs"), list):
+            raise ProviderError(f"{self.name}: missing search results")
+        try:
+            return parse_openlibrary_search(data)
+        except (AttributeError, TypeError, ValueError):
+            raise ProviderError(f"{self.name}: invalid search results") from None
 
 
 def _with_primary(book: BookInfo, isbn: str) -> BookInfo:
@@ -382,7 +401,15 @@ class GoogleBooks(_HttpProvider):
         if lang:
             params["langRestrict"] = lang
         response = await self._get(self.URL, params)
-        return parse_google_books(response.json())
+        if response.status_code == 404:
+            return []
+        data = self._json_object(response)
+        if not isinstance(data.get("items", []), list):
+            raise ProviderError(f"{self.name}: invalid search results")
+        try:
+            return parse_google_books(data)
+        except (AttributeError, TypeError, ValueError):
+            raise ProviderError(f"{self.name}: invalid search results") from None
 
 
 _ISO1_TO_2 = {

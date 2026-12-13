@@ -11,7 +11,6 @@ Per-person routes live under ``/api/v1/accounts/{account}/...``; the un-prefixed
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
@@ -29,6 +28,7 @@ from voebb import (
     UnknownItem,
     VoebbError,
 )
+from voebb.throttle import today_berlin
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
@@ -107,7 +107,7 @@ async def family_due(
             errors[name] = f"{type(fetched).__name__}: {fetched}"
             continue
         for loan in fetched.data.loans:
-            if loan.due_date and (loan.due_date - date.today()).days <= days:
+            if loan.due_date and (loan.due_date - today_berlin()).days <= days:
                 loans.append(
                     {
                         "account": name,
@@ -130,7 +130,7 @@ async def account(service: Service, account: str = "", refresh: bool = False) ->
         "account": service.resolve(account),
         "loans_count": len(acc.loans),
         "next_due": next_due.isoformat() if next_due else None,
-        "days_until_next_due": (next_due - date.today()).days if next_due else None,
+        "days_until_next_due": (next_due - today_berlin()).days if next_due else None,
         "renewal_blocked_count": sum(loan.renewal_blocked for loan in acc.loans),
         "summary": to_jsonable_python(acc.summary),
         "loans": [_loan_json(loan) for loan in acc.loans],
@@ -155,7 +155,7 @@ async def renew(body: RenewRequest, service: Service, account: str = "") -> dict
             loan.barcode
             for loan in acc.loans
             if loan.due_date
-            and (loan.due_date - date.today()).days <= body.due_within_days
+            and (loan.due_date - today_berlin()).days <= body.due_within_days
             and not loan.renewal_blocked
         ]
         if not barcodes:

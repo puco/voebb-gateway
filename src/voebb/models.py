@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
 
+from .throttle import today_berlin
+
 
 class Format(Enum):
     """Media formats as named in the 'Medienart' dropdown / filter tree.
@@ -107,7 +109,7 @@ class Loan:
 
     @property
     def days_left(self) -> int | None:
-        return None if self.due_date is None else (self.due_date - date.today()).days
+        return None if self.due_date is None else (self.due_date - today_berlin()).days
 
 
 @dataclass(frozen=True, slots=True)

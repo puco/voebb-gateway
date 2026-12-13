@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date, timedelta
 
@@ -10,12 +11,14 @@ from fastapi.testclient import TestClient
 
 from gateway.app import build_service, create_app
 from gateway.config import Settings
+from gateway.service import ActionNotAllowed
 from voebb import (
     Account,
     BudgetExhausted,
     Copy,
     ItemDetail,
     NotSupportedYet,
+    OrderPreview,
     ParseError,
     SearchResult,
     Throttle,
@@ -209,6 +212,35 @@ async def test_stale_cache_served_when_budget_exhausted(service, fake):
         await service.store.close()
 
 
+async def test_refresh_after_renewal_fetches_live(service, fake):
+    await service.store.open()
+    try:
+        await service.account()
+        await service.renew(None, dry_run=False)
+        assert (await service.account(refresh=True)).source == "live"
+        assert fake.calls["account"] == 2
+    finally:
+        await service.store.close()
+
+
+async def test_wishlist_failure_keeps_last_observation_without_realerting(service, fake):
+    await service.store.open()
+    try:
+        wish = await service.wishlist_add("AK1")
+        first = await service.wishlist_check(wish)
+        await service.store.cache_expire("item:AK1")
+        fake.fail_with = BudgetExhausted("daily budget used up")
+        failed = await service.wishlist_check(wish, refresh=True)
+        assert failed.available is True and failed.available_since == first.available_since
+        assert "budget" in failed.last_error
+
+        fake.fail_with = None
+        assert (await service.wishlist_check(wish, refresh=True)).last_error is None
+        assert [e["kind"] for e in await service.store.recent_events()] == ["wishlist_available"]
+    finally:
+        await service.store.close()
+
+
 async def test_wishlist_becomes_available_is_detected(service, fake):
     await service.store.open()
     try:
@@ -393,6 +425,48 @@ def test_mcp_rejects_foreign_host_header(http):
 
 
 # ------------------------------------------------------------ pickup & orders
+
+
+async def test_order_rejects_an_explicit_unmatched_pickup(service, settings, fake):
+    settings.allow_order = True
+    await service.store.open()
+    try:
+        with pytest.raises(ActionNotAllowed, match="requested pickup"):
+            await service.order_item("AK1", WASSERTURM, dry_run=False)
+        assert "order" not in fake.calls
+    finally:
+        await service.store.close()
+
+
+async def test_orders_reserve_daily_capacity_before_submitting(service, settings, fake):
+    settings.allow_order = True
+    settings.max_orders_per_day = 1
+    entered, finish = asyncio.Event(), asyncio.Event()
+
+    async def order(item_id, pickup_branch, *, confirm):
+        assert confirm
+        entered.set()
+        await finish.wait()
+        return OrderPreview(item_id, "A title", pickup_branch)
+
+    fake.order = order
+    await service.store.open()
+    try:
+        first = asyncio.create_task(service.order_item("AK1", dry_run=False))
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            with pytest.raises(ActionNotAllowed, match="daily order limit"):
+                await service.order_item("AK2", dry_run=False)
+        finally:
+            finish.set()
+            result = await first
+        assert result["verified"] is False
+        assert "Check your account" in result["message"]
+        assert [e["kind"] for e in await service.store.recent_events()] == ["order_unknown"]
+        assert await service.orders_today() == 1
+        assert (await service.account()).source == "live"
+    finally:
+        await service.store.close()
 
 
 def test_pickup_plan_endpoint(http):

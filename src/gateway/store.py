@@ -15,6 +15,8 @@ from typing import Any
 import aiosqlite
 from pydantic_core import to_jsonable_python
 
+from books.isbn import normalize
+
 SCHEMA_VERSION = 6  # v6: readers; wishlist + read marks belong to readers (docs/READERS.md)
 
 # Shared tables, unchanged since v1.
@@ -192,7 +194,7 @@ class WishlistEntry:
     @property
     def pending_isbn(self) -> str:
         rest = self.item_id.removeprefix(PENDING_PREFIX)
-        return rest if self.pending and rest.isdigit() and len(rest) == 13 else ""
+        return (normalize(rest) or "") if self.pending and "|" not in rest else ""
 
 
 PENDING_PREFIX = "find:"
@@ -201,7 +203,7 @@ PENDING_PREFIX = "find:"
 def pending_key(isbn: str = "", title: str = "", author: str = "") -> str:
     """Wishlist key for a book whose VÖBB record is not known yet."""
     if isbn:
-        return PENDING_PREFIX + isbn
+        return PENDING_PREFIX + (normalize(isbn) or isbn)
     return PENDING_PREFIX + " ".join(f"{title}|{author}".casefold().split())[:200]
 
 
@@ -321,7 +323,10 @@ class Store:
         await self.db.commit()
 
     async def cache_purge(self, older_than: float) -> None:
-        await self.db.execute("DELETE FROM cache WHERE fetched_at < ?", (time.time() - older_than,))
+        now = time.time()
+        await self.db.execute(
+            "DELETE FROM cache WHERE expires_at <= ? AND fetched_at < ?", (now, now - older_than)
+        )
         await self.db.commit()
 
     # --------------------------------------------------------------- wishlist
@@ -415,6 +420,14 @@ class Store:
         if before is None:
             return None, None
         now = time.time()
+        if error is not None:
+            await self.db.execute(
+                "UPDATE wishlist SET last_checked_at = ?, last_error = ? "
+                "WHERE account = ? AND item_id = ?",
+                (now, error, account, item_id),
+            )
+            await self.db.commit()
+            return before, await self.wishlist_get(account, item_id)
         since = before.available_since
         if available and not before.available:
             since = now
@@ -563,8 +576,8 @@ class Store:
         await self.db.commit()
 
     async def reader_delete(self, reader_id: str) -> None:
-        """Remove a reader with everything that is theirs (wishes, read marks)."""
-        for table in ("readers", "wishlist", "read_marks"):
+        """Remove a reader and their wishes, read marks and author subscriptions."""
+        for table in ("readers", "wishlist", "read_marks", "followed_authors"):
             column = "id" if table == "readers" else "account"
             await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
         await self.db.commit()
@@ -736,6 +749,44 @@ class Store:
         await self.db.commit()
 
     # ----------------------------------------------------------------- events
+
+    async def order_count(self, since: float) -> int:
+        async with self.db.execute(
+            "SELECT count(*) FROM events "
+            "WHERE ts >= ? AND kind IN ('order_pending', 'order_unknown', 'ordered')",
+            (since,),
+        ) as cur:
+            row = await cur.fetchone()
+        return int(row[0]) if row else 0
+
+    async def reserve_order(self, since: float, limit: int, **payload: Any) -> int | None:
+        """Atomically reserve capacity and exclude another order for this card and record."""
+        encoded = json.dumps(to_jsonable_python(payload))
+        async with self.db.execute(
+            """INSERT INTO events (ts, kind, payload)
+               SELECT ?, 'order_pending', ?
+               WHERE (
+                   SELECT count(*) FROM events
+                   WHERE ts >= ? AND kind IN ('order_pending', 'order_unknown', 'ordered')
+               ) < ?
+               AND NOT EXISTS (
+                   SELECT 1 FROM events
+                   WHERE ts >= ? AND kind IN ('order_pending', 'order_unknown', 'ordered')
+                     AND json_extract(payload, '$.account') = ?
+                     AND json_extract(payload, '$.item_id') = ?
+               ) RETURNING id""",
+            (time.time(), encoded, since, limit, since, payload["account"], payload["item_id"]),
+        ) as cur:
+            row = await cur.fetchone()
+        await self.db.commit()
+        return int(row[0]) if row else None
+
+    async def finish_order(self, event_id: int, kind: str, **outcome: Any) -> None:
+        await self.db.execute(
+            "UPDATE events SET kind = ?, payload = json_patch(payload, ?) WHERE id = ?",
+            (kind, json.dumps(to_jsonable_python(outcome)), event_id),
+        )
+        await self.db.commit()
 
     async def event(self, kind: str, **payload: Any) -> None:
         await self.db.execute(

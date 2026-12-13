@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -35,6 +35,7 @@ from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
 from .games import GamesService
+from .jobs import Jobs
 from .mcp_auth import build_mcp_auth
 from .mcp_server import build_mcp
 from .notify import Notifier
@@ -157,6 +158,7 @@ def create_app(
     places = places or Places(settings, service.store)
     games = GamesService(service)
     poller = Poller(service, settings, discovery, covers, games, places)
+    jobs = Jobs()
 
     mcp = build_mcp(service, discovery, games)
     hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]
@@ -176,15 +178,26 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        await service.store.open()
-        await service.load_readers()  # one per card on first start (docs/READERS.md)
-        await places.locate_home()
-        if cached := await service.cached_branch_directory():  # no request: last read copy
-            entries, fetched_at = cached
-            day = datetime.fromtimestamp(fetched_at, BERLIN).date().isoformat()
-            places.apply_directory(entries, day)
-        async with mcp_app.lifespan(app):
+        async with AsyncExitStack() as stack:
+            stack.push_async_callback(service.store.close)
+            stack.push_async_callback(service.notifier.aclose)
+            stack.push_async_callback(discovery.aclose)
+            for client in service.all_clients():
+                stack.push_async_callback(client.aclose)
+            stack.push_async_callback(covers.aclose)
+
+            await service.store.open()
+            await service.load_readers()
+            await places.locate_home()
+            if cached := await service.cached_branch_directory():
+                entries, fetched_at = cached
+                day = datetime.fromtimestamp(fetched_at, BERLIN).date().isoformat()
+                places.apply_directory(entries, day)
+
+            await stack.enter_async_context(mcp_app.lifespan(app))
+            stack.push_async_callback(jobs.aclose)
             poller.start()
+            stack.push_async_callback(poller.stop)
             log.info(
                 "voebb-gateway up: budget %d/day, accounts %s, public hosts %s, web %s",
                 settings.daily_budget,
@@ -192,16 +205,7 @@ def create_app(
                 settings.public_hosts or "-",
                 settings.web_public_url + "/web/" if settings.web_enabled else "off",
             )
-            try:
-                yield
-            finally:
-                await poller.stop()
-        for client in service.all_clients():
-            await client.aclose()
-        await covers.aclose()
-        await discovery.aclose()
-        await service.notifier.aclose()
-        await service.store.close()
+            yield
 
     app = FastAPI(title="voebb-gateway", version=build_info()["version"], lifespan=lifespan)
     app.state.service = service
@@ -210,6 +214,7 @@ def create_app(
     app.state.covers = covers
     app.state.places = places
     app.state.games = games
+    app.state.jobs = jobs
 
     @app.get("/", include_in_schema=False)
     async def root() -> Response:

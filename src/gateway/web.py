@@ -16,7 +16,6 @@ Security model (docs/WEB.md):
 
 from __future__ import annotations
 
-import asyncio
 import functools
 import hashlib
 import hmac
@@ -55,12 +54,13 @@ from voebb import (
 )
 from voebb.client import PAGE_SIZE
 from voebb.parsers import split_platform
+from voebb.throttle import today_berlin
 
 from . import hours
 from .config import Settings, is_lan_ip
 from .covers import ISBN13, CoverService
 from .covers import _sniff as sniff_image
-from .directory import week_on
+from .directory import branch_status, week_on
 from .discovery import DiscoveryService, is_print
 from .games import GamesService, copy_view, group_titles, in_scope, match_scopes, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
@@ -438,12 +438,16 @@ def render(
     service = _service(request)
     lang = request_language(request)
     CURRENT.set(lang)
+    csrf = context.pop("csrf") if "csrf" in context else _csrf_token(request)
+    flash_message = (
+        context.pop("flash") if "flash" in context else request.session.pop("flash", None)
+    )
     return TEMPLATES.TemplateResponse(
         request,
         template,
         {
             "user": viewer(request),
-            "csrf": _csrf_token(request),
+            "csrf": csrf,
             "people": [(r.id, r.name) for r in service.readers],
             # Loans / Trip: a card's ✓ Read is for its only reader, else the "For" person
             "card_reader": lambda card: (
@@ -457,9 +461,9 @@ def render(
                 if name in service.settings.account_configs
                 else service.reader_branches(name)
             ),
-            "flash": request.session.pop("flash", None),
+            "flash": flash_message,
             "build": build_info(),
-            "today": date.today(),
+            "today": today_berlin(),
             "lang": lang,
             "who": _who(request, service),
             "km": _places(request).km,
@@ -478,15 +482,6 @@ def render(
         status_code=status,
         **({"block_name": block} if block else {}),
     )
-
-
-_TASKS: set[asyncio.Task] = set()  # keep references so background tasks are not collected
-
-
-def _start(coro: Awaitable[Any]) -> None:
-    task = asyncio.ensure_future(coro)
-    _TASKS.add(task)
-    task.add_done_callback(_TASKS.discard)
 
 
 async def _readlog(service: VoebbService) -> ReadLog:
@@ -679,7 +674,8 @@ def _copy_rows(
         mine = bool(preferred) and is_preferred(copy.branch, preferred)
         if preferred and not show_all and not mine:
             continue
-        week, _staffed = _weeks(places.branch(copy.branch) or {}, now)
+        place = places.branch(copy.branch) or {}
+        week, _staffed = _weeks(place, now)
         if copy.available and is_magazin(copy):
             kind, text = "magazin", _("in the Magazin")
         elif copy.available:
@@ -693,7 +689,9 @@ def _copy_rows(
                 "c": copy,
                 "mine": mine,
                 "km": places.km(copy.branch),
-                "hours": _hours_status(hours.status(week, now), now.weekday()) if week else "",
+                "hours": _hours_status(branch_status(place, week, now), now.weekday())
+                if week
+                else "",
                 "kind": kind,
                 "text": text,
             }
@@ -745,9 +743,9 @@ async def _people(service: VoebbService) -> list[dict[str, Any]]:
                 stale=fetched.source == "stale",
                 summary=account.summary,
                 loans=account.loans,
-                card_expired=bool(valid and valid < date.today()),
+                card_expired=bool(valid and valid < today_berlin()),
                 card_expires_soon=bool(
-                    valid and 0 <= (valid - date.today()).days <= CARD_WARN_DAYS
+                    valid and 0 <= (valid - today_berlin()).days <= CARD_WARN_DAYS
                 ),
             )
         people.append(entry)
@@ -794,7 +792,7 @@ def _status_view(settings: Settings, service: VoebbService, gateway: dict) -> di
     else:
         headline = (_("All good"), "ok")
     past = {d: (u, b) for d, u, b in stats.history}
-    today = date.fromisoformat(stats.day) if stats.day else date.today()
+    today = date.fromisoformat(stats.day) if stats.day else today_berlin()
     days = []
     for back in range(13, -1, -1):
         day = date.fromordinal(today.toordinal() - back)
@@ -1035,10 +1033,7 @@ async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, s
 
 
 def _jobs(request: Request) -> Jobs:
-    jobs = getattr(request.app.state, "jobs", None)
-    if jobs is None:
-        jobs = request.app.state.jobs = Jobs()
-    return jobs
+    return request.app.state.jobs
 
 
 VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
@@ -1105,23 +1100,24 @@ ORDER_SHOW_DAYS = 10  # Pick up tab: orders placed through the gateway, this man
 
 
 async def _recent_orders(service: VoebbService, branch: str) -> list[dict[str, Any]]:
-    """Magazin orders placed here recently (the 'ordered' events, no VÖBB request), newest
-    first, with title / media / ISBN from the cached item page. VÖBB lists no titles for
-    what is ready, so these may already wait on the pickup shelf."""
+    """Recent order attempts for this site, newest first, without contacting VÖBB."""
     since = time.time() - ORDER_SHOW_DAYS * 86400
     out = []
     for e in await service.store.recent_events(200):
         if e["ts"] < since:
             break
-        if e["kind"] != "ordered" or not same_site(e.get("pickup", ""), branch):
+        if e["kind"] not in ("ordered", "order_unknown") or not same_site(
+            e.get("pickup", ""), branch
+        ):
             continue
         detail = await service.peek_item(e.get("item_id", ""))
         out.append(
             {
                 **e,
-                "title": detail.title if detail else e.get("item_id", ""),
-                "media": detail.media_type if detail else "",
-                "isbn": (detail.isbn or "") if detail else "",
+                "title": e.get("title") or (detail.title if detail else e.get("item_id", "")),
+                "media": e.get("media") or (detail.media_type if detail else ""),
+                "isbn": e.get("isbn") or (detail.isbn if detail else ""),
+                "verified": e["kind"] == "ordered" and e.get("verified", False),
                 "when": datetime.fromtimestamp(e["ts"], hours.BERLIN),
             }
         )
@@ -1278,7 +1274,7 @@ async def _wish_check_work(
         newly = False
         for n, entry in enumerate(group):
             after = await service.wishlist_check(entry, refresh=n == 0)
-            if after is None or (after.available is None and after.last_error):
+            if after is None or after.last_error:
                 job.result["errors"] += 1
                 break  # the record could not be read: don't ask again for the next reader
             newly = newly or bool(after.available and not entry.available)
@@ -1543,7 +1539,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @router.get("/offline", response_class=HTMLResponse, include_in_schema=False)
     async def offline(request: Request) -> Response:
         """Shown by the service worker for pages without a saved copy (no login, no data)."""
-        return render(request, "offline.html")
+        return render(request, "offline.html", user=None, people=[], csrf="", flash=None)
 
     # ----------------------------------------------------------------- pages
 
@@ -1663,7 +1659,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             errors = []
             for name in service.account_names:
                 try:
-                    await service.account(name, refresh=True)
+                    fetched = await service.account(name, refresh=True)
+                    if fetched.warning:
+                        errors.append(
+                            f"{service.display_name(name)}: {translate_generated(fetched.warning)}"
+                        )
                 except VoebbError as err:
                     errors.append(f"{service.display_name(name)}: {translate_generated(str(err))}")
                 job.step()
@@ -1691,14 +1691,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     @friendly
     async def cards(request: Request, user: User, service: Service) -> Response:
         """Library cards: validity, pickup code, counters, the renew/order switches, refresh."""
-        since = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         return render(
             request,
             "cards.html",
             people=await _people(service),
             allow_renew=service.settings.allow_renew_for,
             allow_order=service.settings.allow_order_for,
-            orders_today=await service.store.count_events("ordered", since),
+            orders_today=await service.orders_today(),
             max_orders=service.settings.max_orders_per_day,
             loans_job=_job_view(_jobs(request).get("loans")),
         )
@@ -1747,8 +1746,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 b = v["branch"]
                 place = places.branch(b) or {}
                 week, staffed = _weeks(place, now)
-                state = hours.status(week, now) if week else None
-                desk = hours.status(staffed, now) if staffed else None
+                state = branch_status(place, week, now)
+                desk = branch_status(place, staffed, now, desk=True)
                 here = [loan for _p, loan in loans if same_site(loan.library, b)]
                 choices.append(
                     {
@@ -1812,7 +1811,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         place = places.branch(branch) or {}
         now = datetime.now(hours.BERLIN)
         week, staffed = _weeks(place, now)
-        service_state = hours.status(staffed, now) if staffed else None
+        service_state = branch_status(place, staffed, now, desk=True)
         service_loans = [loan for _p, loan in here if needs_service(loan.media_type)] + [
             loan for _p, loan in other if _loan_key(loan) in bag and needs_service(loan.media_type)
         ]
@@ -1840,7 +1839,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             fee=service.settings.fee_return_transport,
             extra_fees=len(extra) * service.settings.fee_return_transport,
             place=place,
-            open_state=_hours_status(hours.status(week, now), now.weekday()) if week else "",
+            open_state=_hours_status(branch_status(place, week, now), now.weekday())
+            if week
+            else "",
             week=week,
             staffed=staffed,
             weekday=now.weekday(),
@@ -1932,15 +1933,22 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """Tick a loan into (or out of) the bag for this trip; ``clear`` empties the bag.
         ``put`` = "in" / "out" sets the state (JS, undo); without it the key toggles."""
-        bag = [] if clear else await _trip_bag(service, branch)
-        if key:
-            want = (key not in bag) if put not in ("in", "out") else put == "in"
-            bag = [k for k in bag if k != key] + ([key[:120]] if want else [])
-        await service.store.cache_put(_trip_cache_key(branch), bag[:300], TRIP_TTL)
+        key = key[:120]
+        async with service.trip_lock(site_key(branch)):
+            bag = [] if clear else await _trip_bag(service, branch)
+            if key:
+                want = (key not in bag) if put not in ("in", "out") else put == "in"
+                if key in (await _trip_keep(service, branch))["keep"]:
+                    want = False
+                bag = [k for k in bag if k != key] + ([key] if want else [])
+            bag = bag[:300]
+            await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
         if "application/json" in request.headers.get("accept", ""):  # in-place toggle (JS)
             return JSONResponse(await _bag_state(service, branch, bag, key))
         anchor = f"#loan-{quote(key)}" if key else ""
-        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}{anchor}", 303)
+        return RedirectResponse(
+            f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}{anchor}", 303
+        )
 
     @router.post("/trip/keep", dependencies=[CSRF])
     @friendly
@@ -1954,15 +1962,17 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """A loan stays home on this trip (``put=in``, to renew it) or goes back to the
         ones still to find (``put=out``)."""
-        state = await _trip_keep(service, branch)
-        state["keep"] = [k for k in state["keep"] if k != key]
-        state["results"].pop(key, None)
-        if put == "in":
-            state["keep"].append(key[:120])
-            bag = [k for k in await _trip_bag(service, branch) if k != key]
-            await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
-        await _trip_keep_put(service, branch, state)
-        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
+        key = key[:120]
+        async with service.trip_lock(site_key(branch)):
+            state = await _trip_keep(service, branch)
+            state["keep"] = [k for k in state["keep"] if k != key]
+            state["results"].pop(key, None)
+            if put == "in":
+                state["keep"].append(key)
+                bag = [k for k in await _trip_bag(service, branch) if k != key]
+                await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
+            await _trip_keep_put(service, branch, state)
+        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303)
 
     @router.post("/trip/renew", dependencies=[CSRF])
     @friendly
@@ -1971,70 +1981,79 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """Renew everything that stays home on this trip, one VÖBB renewal per card.
         Renewed loans stay home; the others go back to "still to find" with the reason."""
-        state = await _trip_keep(service, branch)
-        keep = set(state["keep"])
-        todo: dict[str, list[Any]] = {}
-        for p in await _people(service):
-            for loan in p.get("loans", []):
-                k = _loan_key(loan)
-                if k in keep and loan.barcode and not state["results"].get(k, {}).get("ok"):
-                    todo.setdefault(p["name"], []).append(loan)
-        if not todo:
-            flash(request, _("Nothing to renew."), "warn")
-            return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
-        outcome: dict[str, dict[str, Any]] = {}
-        for name, loans in todo.items():
-            if not service.settings.allow_renew_for(name):
+        async with service.trip_lock(site_key(branch)):
+            state = await _trip_keep(service, branch)
+            keep = set(state["keep"])
+            todo: dict[str, list[Any]] = {}
+            for p in await _people(service):
+                for loan in p.get("loans", []):
+                    k = _loan_key(loan)
+                    if k in keep and loan.barcode and not state["results"].get(k, {}).get("ok"):
+                        todo.setdefault(p["name"], []).append(loan)
+            if not todo:
+                flash(request, _("Nothing to renew."), "warn")
+                return RedirectResponse(
+                    f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303
+                )
+            outcome: dict[str, dict[str, Any]] = {}
+            for name, loans in todo.items():
+                if not service.settings.allow_renew_for(name):
+                    for loan in loans:
+                        outcome[_loan_key(loan)] = {
+                            "ok": False,
+                            "message": _("Renewing is switched off for this card."),
+                        }
+                    continue
+                try:
+                    results = await service.renew(
+                        [loan.barcode for loan in loans], name, dry_run=False
+                    )
+                except VoebbError as err:
+                    for loan in loans:
+                        outcome[_loan_key(loan)] = {"ok": False, "message": str(err)[:200]}
+                    continue
+                by_barcode = {r.barcode: r for r in results}
                 for loan in loans:
+                    r = by_barcode.get(loan.barcode)
                     outcome[_loan_key(loan)] = {
-                        "ok": False,
-                        "message": _("Renewing is switched off for this card."),
+                        "ok": bool(r and r.success),
+                        "message": (r.message if r else _("VÖBB did not answer for this item."))[
+                            :200
+                        ],
                     }
-                continue
-            try:
-                results = await service.renew([loan.barcode for loan in loans], name, dry_run=False)
-            except VoebbError as err:
-                for loan in loans:
-                    outcome[_loan_key(loan)] = {"ok": False, "message": str(err)[:200]}
-                continue
-            by_barcode = {r.barcode: r for r in results}
-            for loan in loans:
-                r = by_barcode.get(loan.barcode)
-                outcome[_loan_key(loan)] = {
-                    "ok": bool(r and r.success),
-                    "message": (r.message if r else _("VÖBB did not answer for this item."))[:200],
-                }
-            log.info(
-                "web trip renew by %s for %s: %d/%d",
-                user.get("sub"),
-                name,
-                sum(r.success for r in results),
-                len(loans),
+                log.info(
+                    "web trip renew by %s for %s: %d/%d",
+                    user.get("sub"),
+                    name,
+                    sum(r.success for r in results),
+                    len(loans),
+                )
+            state["results"].update(outcome)
+            failed = {k for k, r in outcome.items() if not r["ok"]}
+            state["keep"] = [k for k in state["keep"] if k not in failed]  # these must go back
+            await _trip_keep_put(service, branch, state)
+            ok = len(outcome) - len(failed)
+            if failed:
+                flash(
+                    request,
+                    _(
+                        "{ok} renewed and can stay home; {bad} could not be renewed - pack them.",
+                        ok=ok,
+                        bad=len(failed),
+                    ),
+                    "warn",
+                )
+            else:
+                flash(
+                    request,
+                    ngettext(
+                        "{n} renewed - it can stay home.", "{n} renewed - they can stay home.", ok
+                    ),
+                    "ok",
+                )
+            return RedirectResponse(
+                f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303
             )
-        state["results"].update(outcome)
-        failed = {k for k, r in outcome.items() if not r["ok"]}
-        state["keep"] = [k for k in state["keep"] if k not in failed]  # these must go back
-        await _trip_keep_put(service, branch, state)
-        ok = len(outcome) - len(failed)
-        if failed:
-            flash(
-                request,
-                _(
-                    "{ok} renewed and can stay home; {bad} could not be renewed - pack them.",
-                    ok=ok,
-                    bad=len(failed),
-                ),
-                "warn",
-            )
-        else:
-            flash(
-                request,
-                ngettext(
-                    "{n} renewed - it can stay home.", "{n} renewed - they can stay home.", ok
-                ),
-                "ok",
-            )
-        return RedirectResponse(f"/web/trip?{urlencode({'branch': branch})}", 303)
 
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str, missing: str = "") -> Response:
@@ -2765,7 +2784,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             author=author[:200],
             branches=service.reader_branches(name),
         )
-        _start(_resolve_soon(_discovery(request), entry))
+        _jobs(request).run(_resolve_soon(_discovery(request), entry), name="resolve-wish")
         if request.headers.get("HX-Request"):
             return _wish_swap(request, look, isbn=isbn, title=title, author=author)
         flash(
@@ -2894,7 +2913,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             have.add(entry.item_id)
             added.append(entry)
         if kind == "book" and added:
-            _start(_resolve_in_turn(_discovery(request), added))
+            _jobs(request).run(_resolve_in_turn(_discovery(request), added), name="resolve-wishes")
         person = service.display_name(name)
         message = ngettext(
             "{n} title added to {person}'s wishlist.",
@@ -3027,8 +3046,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         rows = []
         for name, place, d in _places(request).all_by_distance():
             week, staffed = _weeks(place, now)
-            state = hours.status(week, now) if week else None
-            staff_state = hours.status(staffed, now) if staffed else None
+            state = branch_status(place, week, now)
+            staff_state = branch_status(place, staffed, now, desk=True)
             rows.append(
                 {
                     "name": name,

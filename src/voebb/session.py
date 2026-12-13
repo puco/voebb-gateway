@@ -25,7 +25,6 @@ import logging
 import re
 import time
 from collections.abc import Mapping, Sequence
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from urllib.parse import urlencode, urljoin
 
@@ -48,10 +47,6 @@ SCREEN_LOANS = "*SZA"  # Mein Konto - Ausleihen
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MIN_IMAGE_BYTES = 500
 IMAGE_ACCEPT = "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8"
-
-# Set to True (e.g. by the gateway poller) to mark requests as background work,
-# which may only use Throttle.background_share of the daily budget.
-BACKGROUND: ContextVar[bool] = ContextVar("voebb_background", default=False)
 
 FormValue = str | list[str]
 Controls = Mapping[str, FormValue] | Sequence[tuple[str, str]]
@@ -216,7 +211,7 @@ class AdisSession:
         self.max_retries = max_retries
         self.http = httpx.AsyncClient(
             timeout=timeout,
-            follow_redirects=True,
+            follow_redirects=False,
             transport=transport,
             headers={
                 "User-Agent": user_agent,
@@ -270,31 +265,37 @@ class AdisSession:
                 headers["Origin"] = BASE_URL
         attempt = 0
         while True:
-            error: NetworkError | None = None
-            async with self.throttle.slot(background=BACKGROUND.get()):
-                started = time.perf_counter()
-                try:
-                    response = await self.http.request(
-                        method, url, content=content, headers=headers
-                    )
-                except httpx.TransportError as err:  # connect/read timeouts, resets
-                    self.throttle.failure()
-                    error = NetworkError(f"{method} {url} failed: {err!r}")
-                else:
+            request = self.http.build_request(method, url, content=content, headers=headers)
+            for hop in range(self.http.max_redirects + 1):
+                async with self.throttle.slot():
+                    started = time.perf_counter()
+                    try:
+                        response = await self.http.send(request)
+                    except httpx.RequestError as err:
+                        self.throttle.failure()
+                        error = NetworkError(f"{request.method} failed: {type(err).__name__}")
+                        break
                     self.throttle.record_latency(time.perf_counter() - started)
-                    if response.history:  # redirects are real hits too
-                        self.throttle.charge(len(response.history))
+                    if redirect := response.next_request:
+                        if hop == self.http.max_redirects:
+                            self.throttle.failure()
+                            raise NetworkError("VÖBB redirect limit reached")
+                        if not idempotent and redirect.method not in {"GET", "HEAD"}:
+                            raise NetworkError("VÖBB asked to repeat a non-idempotent request")
+                        request = redirect
+                        continue
                     if response.status_code in RETRY_STATUSES:
                         retry_after = _retry_after(response)
                         self.throttle.failure(retry_after=retry_after)
-                        error = NetworkError(f"{method} {url} -> HTTP {response.status_code}")
+                        error = NetworkError(f"{request.method} -> HTTP {response.status_code}")
+                        break
                     elif response.status_code == 404 and missing_ok:
                         self.throttle.success()
                         return response
                     elif response.status_code >= 400:
                         # 403 & co. may mean we are being blocked: count it, never retry
                         self.throttle.failure()
-                        raise NetworkError(f"{method} {url} -> HTTP {response.status_code}")
+                        raise NetworkError(f"{request.method} -> HTTP {response.status_code}")
                     else:
                         self.throttle.success()
                         return response
@@ -302,7 +303,7 @@ class AdisSession:
             if not idempotent or attempt >= self.max_retries:
                 raise error
             attempt += 1
-            log.info("retrying %s %s (%d/%d): %s", method, url, attempt, self.max_retries, error)
+            log.info("retrying VÖBB request (%d/%d): %s", attempt, self.max_retries, error)
             await asyncio.sleep(2**attempt)
 
     def _absorb(self, page: Page) -> Page:

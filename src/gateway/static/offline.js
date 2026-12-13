@@ -6,7 +6,7 @@
  * - clears the offline copies on the logged-out page
  *
  * Hook for the trip page (window.voebbOffline):
- *   voebbOffline.postBag(formData)  -> Promise<Response|null>; null = queued, sent later
+ *   voebbOffline.postBag(formData)  -> enqueue and send when possible
  *   voebbOffline.pendingBag(branch) -> [{key, put}] ticks still waiting (re-apply them to the UI)
  * Texts come translated from the banner element's data attributes (base.html).
  */
@@ -23,7 +23,9 @@
   // ---- logged out: nothing personal stays on the device
   if (document.getElementById("clear-offline")) {
     localStorage.removeItem(QUEUE);
-    if (window.caches) caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+    if (window.caches) caches.keys().then((keys) => keys
+      .filter((key) => /^(voebb-(?:pages|assets)-v\d+|pages-v2|assets-v2)$/.test(key))
+      .forEach((key) => caches.delete(key)));
     navigator.serviceWorker?.controller?.postMessage("clear");
   }
 
@@ -35,6 +37,7 @@
     banner.hidden = !message;
   };
   const at = Number(document.body.dataset.offlineAt || 0);
+  let rejected = false;
   const when = (ms) => {
     const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
     const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -42,7 +45,9 @@
   };
   const status = () => {
     const waiting = queue().length;
-    if (at) {
+    if (rejected) {
+      show(text("rejected"), "off");
+    } else if (at) {
       show(text("offline", { time: when(at) }) + (waiting ? " · " + text("queued", { n: waiting }) : ""), "off");
     } else if (waiting) {
       show(text("queued", { n: waiting }), "off");
@@ -61,60 +66,66 @@
     if (items.length) localStorage.setItem(QUEUE, JSON.stringify(items));
     else localStorage.removeItem(QUEUE);
   };
-  const send = (fields) => {
+  const send = async ({ id, ...fields }) => {
     const body = new FormData();
     for (const [k, v] of Object.entries(fields)) body.set(k, v);
-    return fetch("/web/trip/bag", { method: "POST", body, headers: { Accept: "application/json" } });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      return await fetch("/web/trip/bag", {
+        method: "POST", body, headers: { Accept: "application/json" }, signal: ctrl.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   };
+  const sameLoan = (a, b) => a.branch === b.branch && a.key === b.key;
+  const sameChange = (a, b) => a.id
+    ? a.id === b.id
+    : !b.id && sameLoan(a, b) && a.put === b.put && a.csrf === b.csrf;
   let flushing = false;
-  const flush = async () => {
+  const flush = async (announce = false) => {
     if (flushing || !navigator.onLine) return;
     flushing = true;
     let sent = 0;
     try {
       for (let items = queue(); items.length; items = queue()) {
+        const change = items[0];
         let res;
-        try { res = await send(items[0]); } catch { break; }  // still no network
-        if (!res.ok && res.status >= 500) break;  // try again later
-        save(queue().slice(1));  // sent - or refused (old session, 4xx): drop it either way
-        sent += 1;
+        try { res = await send(change); } catch { break; }
+        if (res.status >= 500) break;
+        const state = res.ok ? await res.json().catch(() => null) : null;
+        const accepted = typeof state?.in_bag === "boolean";
+        const remaining = queue().filter((item) => !sameChange(change, item));
+        save(remaining);
+        if (accepted) sent += 1;
+        else rejected = true;
+        dispatchEvent(new CustomEvent("voebb:bag-sync", {
+          detail: { change, state: accepted ? state : null },
+        }));
       }
     } finally {
       flushing = false;
       status();
-      if (sent && !queue().length) show(text("sent", { n: sent }), "ok");
+      if (announce && sent && !rejected && !queue().length) show(text("sent", { n: sent }), "ok");
     }
   };
 
   window.voebbOffline = {
-    async postBag(body) {
-      const fields = Object.fromEntries(body.entries());
-      const enqueue = () => {
-        const items = queue().filter((t) => !(t.branch === fields.branch && t.key === fields.key));
-        save([...items, fields]);  // the newest tick for an item wins
-        status();
-        return null;
-      };
-      if (!navigator.onLine) return enqueue();
-      try {
-        const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 8000);
-        const res = await fetch("/web/trip/bag", {
-          method: "POST", body, headers: { Accept: "application/json" }, signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (res.status >= 500) return enqueue();
-        return res;
-      } catch {
-        return enqueue();
-      }
+    postBag(body) {
+      const fields = { ...Object.fromEntries(body.entries()), id: crypto.randomUUID?.()
+        || `${Date.now()}-${Math.random()}` };
+      save([...queue().filter((item) => !sameLoan(item, fields)), fields]);
+      status();
+      flush();
     },
     pendingBag(branch) {
       return queue().filter((t) => t.branch === branch).map((t) => ({ key: t.key, put: t.put }));
     },
   };
 
-  addEventListener("online", () => { status(); flush(); });
+  addEventListener("online", () => { status(); flush(true); });
   addEventListener("offline", status);
   status();
-  flush();
+  flush(true);
 })();

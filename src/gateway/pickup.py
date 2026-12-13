@@ -15,7 +15,10 @@ from typing import Literal
 
 from voebb import Copy, ItemDetail
 
+from .places import site_of
+
 OptionKind = Literal["walk_in", "hold", "order_to_branch", "reserve", "home_delivery"]
+SITE_PICKUP = {"AGB / KiJuBi": "ZLB: Amerika-Gedenkbibliothek (AGB)"}
 
 
 @dataclass(frozen=True)
@@ -53,6 +56,10 @@ def _pref_index(branch: str, preferred: list[str]) -> int | None:
 def is_magazin(copy: Copy) -> bool:
     """Closed stacks: the copy has to be ordered to the pickup shelf ("Bereitstellung")."""
     return "magazin" in f"{copy.location} {copy.status}".casefold()
+
+
+def magazin_pickup(copy: Copy) -> str:
+    return SITE_PICKUP.get(site_of(copy.branch), copy.branch)
 
 
 def is_preferred(branch: str, preferred: list[str]) -> bool:
@@ -109,12 +116,13 @@ def plan_pickup(
     if not copies:
         return []
     available = [c for c in copies if c.available]
-    lent = [c for c in copies if not c.available]
+    lent = [c for c in copies if c.available is False]
+    shelf = [c for c in available if not is_magazin(c)]
     pref_available = sorted(
-        (c for c in available if _pref_index(c.branch, preferred) is not None),
+        (c for c in shelf if _pref_index(c.branch, preferred) is not None),
         key=lambda c: _pref_index(c.branch, preferred) or 0,
     )
-    other_available = [c for c in available if _pref_index(c.branch, preferred) is None]
+    other_available = [c for c in shelf if _pref_index(c.branch, preferred) is None]
     target = preferred[0] if preferred else ""
     options: list[PickupOption] = []
 
@@ -133,19 +141,37 @@ def plan_pickup(
                 f"shelf mark {copy.shelf_mark}".strip() if copy.shelf_mark else "",
             )
         )
-    if pref_available:
-        best = pref_available[0]
+    for branch in dict.fromkeys(c.branch for c in pref_available):
         options.append(
             PickupOption(
                 "hold",
-                best.branch,
-                best.branch,
+                branch,
+                branch,
                 fees.holding,
                 0.0,
                 True,
                 "held for you after VÖBB prepares it",
                 True,
                 "only worth it if you can't go today",
+            )
+        )
+
+    closed_stacks = {}
+    shelf_sites = {site_of(copy.branch) for copy in shelf}
+    for copy in available:
+        if is_magazin(copy) and site_of(copy.branch) not in shelf_sites:
+            closed_stacks.setdefault(magazin_pickup(copy), copy)
+    for pickup, copy in closed_stacks.items():
+        options.append(
+            PickupOption(
+                "hold",
+                pickup,
+                copy.branch,
+                0.0,
+                0.0,
+                True,
+                "after VÖBB prepares the copy from the Magazin",
+                True,
             )
         )
 
@@ -218,7 +244,7 @@ def plan_pickup(
             )
 
     # 4. Home delivery as the convenience option.
-    if allow_home_delivery:
+    if allow_home_delivery and (available or lent):
         options.append(
             PickupOption(
                 "home_delivery",

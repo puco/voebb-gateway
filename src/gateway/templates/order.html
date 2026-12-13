@@ -24,7 +24,7 @@
   </dl>
   <form method="post" action="/web/order" class="order-form">
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item_id" value="{{ plan.item_id }}">
-    <input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="branch" value="{{ plan.pickup }}"><input type="hidden" name="next" value="{{ next }}">
     <fieldset class="os-cards">
       <legend class="sec-label">{{ _("On the card of") }}</legend>
       {% for n, label, allowed in cards %}

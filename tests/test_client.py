@@ -11,6 +11,7 @@ import respx
 from voebb import (
     AdisError,
     AuthError,
+    BudgetExhausted,
     Credentials,
     Format,
     NetworkError,
@@ -19,7 +20,8 @@ from voebb import (
     UnknownScope,
     VoebbClient,
 )
-from voebb.session import START_URL, item_url
+from voebb.errors import OrderOutcomeUnknown
+from voebb.session import START_URL, AdisSession, item_url
 
 from .conftest import APP_URL, BASE, html
 
@@ -34,6 +36,33 @@ def page(name: str) -> httpx.Response:
 
 def form_of(request: httpx.Request) -> list[tuple[str, str]]:
     return parse_qsl(request.content.decode(), keep_blank_values=True)
+
+
+@respx.mock
+async def test_redirect_requires_its_own_budget_slot(throttle):
+    throttle.daily_budget = 1
+    respx.get(START_URL).respond(302, headers={"Location": APP_URL})
+    target = respx.get(APP_URL).mock(return_value=page("start.html"))
+    session = AdisSession(throttle, user_agent="test")
+    try:
+        with pytest.raises(BudgetExhausted):
+            await session.start()
+        assert target.call_count == 0 and throttle.stats().used == 1
+    finally:
+        await session.aclose()
+
+
+@respx.mock
+async def test_non_idempotent_post_is_not_replayed_through_redirect(throttle):
+    respx.post(LOGINCHECK).respond(307, headers={"Location": AFTER_LOGIN})
+    target = respx.post(AFTER_LOGIN).respond(200)
+    session = AdisSession(throttle, user_agent="test")
+    try:
+        with pytest.raises(NetworkError, match="non-idempotent"):
+            await session._request("POST", LOGINCHECK, data=[("test", "1")], idempotent=False)
+        assert target.call_count == 0 and throttle.stats().used == 1
+    finally:
+        await session.aclose()
 
 
 @pytest.fixture
@@ -369,7 +398,7 @@ async def test_order_confirm_sends_weiter_once_without_express(client):
 async def test_order_post_is_never_retried(client):
     app_posts, _ = mock_order_form([httpx.Response(503)])
 
-    with pytest.raises(NetworkError):
+    with pytest.raises(OrderOutcomeUnknown):
         await client.order(ITEM, AGB, confirm=True)
     assert app_posts.call_count == 2  # the click + ONE 'Weiter'
 

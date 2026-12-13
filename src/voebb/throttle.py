@@ -33,6 +33,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -43,6 +44,7 @@ from .errors import BudgetExhausted, CircuitOpen
 log = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
+BACKGROUND: ContextVar[bool] = ContextVar("voebb_background", default=False)
 
 
 @dataclass
@@ -191,12 +193,14 @@ class Throttle:
         now = self._now().astimezone(self.tz)
         return datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), self.tz)
 
-    def check(self, needed: int = 1, *, background: bool = False) -> None:
+    def check(self, needed: int = 1, *, background: bool | None = None) -> None:
         """Raise if ``needed`` requests could not be sent right now.
 
-        Call this before starting a multi-step flow (login + navigate + renew),
-        so we never abandon a flow halfway because the budget ran out mid-way.
+        Call this before starting a multi-step flow. This is a preflight check.
+        Each individual request checks the budget again before sending.
         """
+        if background is None:
+            background = BACKGROUND.get()
         self._roll_day()
         if (until := self._open_until()) is not None:
             raise CircuitOpen(
@@ -214,12 +218,14 @@ class Throttle:
     # ------------------------------------------------------------------- slot
 
     @asynccontextmanager
-    async def slot(self, *, background: bool = False) -> AsyncIterator[None]:
+    async def slot(self, *, background: bool | None = None) -> AsyncIterator[None]:
         """Hold the global request slot for one HTTP exchange.
 
         Budget is consumed when the request starts (a request that fails still
         hit the server).
         """
+        if background is None:
+            background = BACKGROUND.get()
         async with self._lock:
             self.check(1, background=background)
             if self._last_end is not None:
@@ -227,6 +233,7 @@ class Throttle:
                 wait = self._last_end + gap - self._monotonic()
                 if wait > 0:
                     await self._sleep(wait)
+                    self.check(1, background=background)
             self._state.used += 1
             if background:
                 self._state.background_used += 1

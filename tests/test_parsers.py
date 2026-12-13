@@ -292,5 +292,7 @@ class TestOrderForm:
         assert order_outcome(ok) == (True, "Ihre Bestellung wurde ausgeführt.")
         bad = BeautifulSoup('<main><p class="fehler">Exemplar nicht bestellbar</p></main>', "lxml")
         assert order_outcome(bad) == (False, "Exemplar nicht bestellbar")
+        ambiguous = BeautifulSoup("<main>Ihre Bestellung wurde nicht ausgeführt.</main>", "lxml")
+        assert order_outcome(ambiguous) == (False, "")
         neither = BeautifulSoup("<main><p>Mein Konto</p></main>", "lxml")
         assert order_outcome(neither) == (False, "")

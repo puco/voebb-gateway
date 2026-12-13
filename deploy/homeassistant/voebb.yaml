@@ -7,8 +7,8 @@
 # 4. Adjust the base URL (http://voebb-gateway:8080 when HA shares the docker network,
 #    otherwise http://<homelab-ip>:8080) and the notify service below.
 #
-# All sensors read the gateway's cache - polling them costs voebb.de nothing.
-# Only renew calls (and ?refresh=true) cause live requests.
+# Account sensors normally use cached data. A cache miss or expiry can trigger a live request.
+# Review the auto-renew automation below before enabling this package. It performs real renewals.
 
 rest:
   - resource: http://voebb-gateway:8080/api/v1/account

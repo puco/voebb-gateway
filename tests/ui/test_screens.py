@@ -12,6 +12,7 @@ paper grain make pixel baselines brittle).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -20,6 +21,7 @@ import pytest
 pytestmark = pytest.mark.ui
 playwright = pytest.importorskip("playwright.sync_api")
 
+from . import preview  # noqa: E402
 from .preview import serve  # noqa: E402
 
 SHOTS = Path(__file__).resolve().parents[2] / ".ui-screens"
@@ -50,6 +52,12 @@ DEVICES = {
 
 @pytest.fixture(scope="module")
 def base_url() -> Iterator[str]:
+    with serve() as url:
+        yield url
+
+
+@pytest.fixture
+def isolated_url() -> Iterator[str]:
     with serve() as url:
         yield url
 
@@ -86,7 +94,9 @@ def test_main_pages_render_and_fit(browser, base_url, device, scheme):
             page.wait_for_load_state("networkidle")
             # the shell: rail on desktop, tab bar on phones - never both
             rail, tabbar = page.locator(".rail"), page.locator(".tabbar")
-            if device == "phone":
+            if path == "/web/offline":
+                assert not rail.count() and not tabbar.count(), path
+            elif device == "phone":
                 assert tabbar.is_visible() and not rail.is_visible(), path
             else:
                 assert rail.is_visible() and not tabbar.is_visible(), path
@@ -288,6 +298,10 @@ def test_visit_return_actions_swap_in_place(browser, base_url):
         page.evaluate("window.__same_page = true")
         page.locator(".pack-row:not([hidden]) button.tick.keep").first.click()
         page.locator(".keep-sheet li").first.wait_for()
+        page.locator('.visit-tabs a[data-tab="find"]').click()
+        assert page.locator('.tab-panel[data-tab="find"]').is_visible()
+        assert not page.locator('.tab-panel[data-tab="return"]').is_visible()
+        page.locator('.visit-tabs a[data-tab="return"]').click()
         page.locator(".keep-sheet li button.tick").first.click()
         page.locator(".keep-sheet").wait_for(state="detached")
         page.locator(".pack-row:not([hidden]) button.tick.bag").first.click()  # bag JS re-bound
@@ -296,6 +310,73 @@ def test_visit_return_actions_swap_in_place(browser, base_url):
         page.wait_for_function("document.querySelector('.bag-n').textContent === '0'")
         assert page.evaluate("window.__same_page === true")
         assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()
+
+
+def test_concurrent_bag_edits_are_all_saved(browser, isolated_url):
+    ctx, page, _errors = open_page(browser, isolated_url, "desktop", "light")
+    try:
+        page.goto(isolated_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        count = page.evaluate("""
+          async () => {
+            const { branch, csrf } = document.querySelector(".trip-layout").dataset;
+            const keys = [...new Set([...document.querySelectorAll(".pack-row")]
+              .map((row) => row.dataset.key))];
+            const results = await Promise.all(keys.map((key) => fetch("/web/trip/bag", {
+              method: "POST",
+              headers: { Accept: "application/json" },
+              body: new URLSearchParams({ branch, csrf, key, put: "in" }),
+            })));
+            if (results.some((r) => !r.ok)) throw new Error("could not update the bag");
+            return keys.length;
+          }
+        """)
+        assert count > 1
+        page.reload()
+        assert page.locator(".bag-n").text_content() == str(count)
+    finally:
+        ctx.close()
+
+
+def test_slow_first_search_waits_for_the_server(browser, monkeypatch):
+    build_app = preview.build_app
+
+    def build_slow_app(*args):
+        app = build_app(*args)
+
+        @app.middleware("http")
+        async def delay_search(request, call_next):
+            if request.url.path == "/web/search":
+                await asyncio.sleep(4.5)
+            return await call_next(request)
+
+        return app
+
+    monkeypatch.setattr(preview, "build_app", build_slow_app)
+    with serve() as url:
+        ctx, page, _errors = open_page(browser, url, "desktop", "light")
+        try:
+            page.goto(url + "/web/")
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+            page.goto(url + "/web/search?q=Roman")
+            assert page.title().startswith("Search")
+            assert page.locator(".find-hit").count() == 22
+        finally:
+            ctx.close()
+
+
+def test_failed_bag_replay_is_reported(browser, isolated_url):
+    ctx, page, _errors = open_page(browser, isolated_url, "desktop", "light")
+    try:
+        page.goto(isolated_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        ctx.set_offline(True)
+        page.locator(".pack-row:not([hidden]) button.tick.bag").first.click()
+        page.locator(".sync-chip").wait_for()
+        page.route("**/web/trip/bag", lambda route: route.fulfill(status=403))
+        ctx.set_offline(False)
+        page.get_by_text("Some bag changes could not be saved.", exact=False).wait_for()
+        assert not page.locator(".sync-chip").is_visible()
     finally:
         ctx.close()
 

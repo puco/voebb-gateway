@@ -29,6 +29,7 @@ from pydantic import TypeAdapter
 from voebb import BACKGROUND, Copy, Format, TrafficLimited, VoebbError
 from voebb.parsers import split_platform
 from voebb.session import item_url
+from voebb.throttle import today_berlin
 
 from .places import _key, short_name
 from .service import ITEM, ActionNotAllowed, VoebbService
@@ -210,18 +211,26 @@ class GamesService:
         pages = self.settings.game_max_pages
         return len(self.settings.game_seed_queries) * (SEARCH_COST + PAGE_COST * (pages - 1))
 
-    async def scan(self, branch: str) -> dict[str, Any]:
+    async def scan(self, branch: str, *, manual: bool = False) -> dict[str, Any]:
         """Read every seed query's result list for ``branch`` and update the index.
 
         The budget is checked for the worst case first, so a scan never stops halfway
         because of it. Only a complete scan removes titles that are gone."""
         s = self.settings
         async with self._lock:
+            if manual:
+                last = (await self.store.game_scans()).get(branch)
+                if last and time.time() - last["started_at"] < MANUAL_REFRESH_SECONDS:
+                    when = datetime.fromtimestamp(last["started_at"]).strftime("%Y-%m-%d %H:%M")
+                    raise ActionNotAllowed(
+                        f"{branch} was already scanned at {when}; games are rescanned at most once "
+                        "a day per branch - use list_games"
+                    )
             self.service.throttle.check(self.scan_cost(), background=BACKGROUND.get())
             started = time.time()
             await self.store.game_scan_started(branch, started)
             found: dict[str, dict[str, Any]] = {}
-            complete = True
+            complete = bool(s.game_seed_queries)
             try:
                 for query in s.game_seed_queries:
                     results = await self.service.client.search(
@@ -231,7 +240,8 @@ class GamesService:
                         scope=branch,
                         max_pages=s.game_max_pages,
                     )
-                    complete &= len(results) < s.game_max_pages * PAGE_SIZE
+                    # The site can return an empty list when the format tree changes.
+                    complete &= 0 < len(results) < s.game_max_pages * PAGE_SIZE
                     for r in results:
                         title, platform = split_platform(r.title)
                         if not (r.item_id and platform):
@@ -262,14 +272,7 @@ class GamesService:
         target = await self.resolve_branch(branch) if branch else await self._stalest()
         if target is None:
             raise ValueError("no game branches configured (VOEBB_GAME_BRANCHES / preferred)")
-        last = (await self.store.game_scans()).get(target)
-        if last and time.time() - last["started_at"] < MANUAL_REFRESH_SECONDS:
-            when = datetime.fromtimestamp(last["started_at"]).strftime("%Y-%m-%d %H:%M")
-            raise ActionNotAllowed(
-                f"{target} was already scanned at {when}; games are rescanned at most once a "
-                "day per branch - use list_games"
-            )
-        return await self.scan(target)
+        return await self.scan(target, manual=True)
 
     async def _stalest(self) -> str | None:
         scans = await self.store.game_scans()
@@ -407,7 +410,7 @@ class GamesService:
         still ahead (a copy returned since then shows the scan's state on the next visit
         of its item page)."""
         pages: dict[str, tuple[Any, bool]] = {}
-        today = date.today()
+        today = today_berlin()
         for group in groups:
             for place in group["places"]:
                 item_id = place["item_id"]
@@ -446,7 +449,7 @@ class GamesService:
         """Fetch missing covers through the throttle, at most
         ``game_covers_daily_requests`` a day (background budget)."""
         cap = self.settings.game_covers_daily_requests
-        key = f"game_covers_used:{date.today().isoformat()}"
+        key = f"game_covers_used:{today_berlin().isoformat()}"
         entry = await self.store.cache_get(key)
         used = int(entry.value) if entry else 0
         if used >= cap:
@@ -482,7 +485,7 @@ def copy_view(copy: Copy, *, fresh: bool = True, today: date | None = None) -> d
     """A copy as the games page shows it. ``due``: when a lent copy is due back (from the
     item page; None if VÖBB gives none, or the page is old and the date has passed)."""
     due = copy.due_date if not copy.available else None
-    if due and not fresh and due < (today or date.today()):
+    if due and not fresh and due < (today or today_berlin()):
         due = None
     return {
         "branch": copy.branch,

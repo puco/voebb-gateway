@@ -14,6 +14,7 @@ from typing import Any
 
 from books import isbn as isbn_utils
 from books.models import nfc, normalize_title, surname
+from voebb.throttle import today_berlin
 
 from .covers import author_surname, parse_loan_title
 
@@ -31,7 +32,7 @@ def check_read_on(value: str) -> str:
         raise ValueError(f"read_on {value!r}: use YYYY-MM-DD, YYYY-MM or YYYY")
     if len(value) == 10:
         date.fromisoformat(value)  # 2025-02-30 -> ValueError
-    if value > date.today().isoformat()[: len(value)]:
+    if value > today_berlin().isoformat()[: len(value)]:
         raise ValueError(f"read_on {value!r} is in the future")
     return value
 

@@ -31,9 +31,9 @@ import re
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from books import Igdb, ProviderError, RateLimited
 from books.covers import CoverFetcher
@@ -43,6 +43,7 @@ from books.igdb import normalize as normalize_game
 from books.models import nfc
 from voebb import BACKGROUND, Loan, TrafficLimited, VoebbError
 from voebb.parsers import split_platform
+from voebb.throttle import today_berlin
 
 from .config import Settings
 from .discovery import DiscoveryService
@@ -212,7 +213,7 @@ class CoverService:
         self.store = voebb.store
         self.dir = Path(settings.data_dir) / "covers"
         self._lock = asyncio.Lock()  # one resolver at a time
-        self._image_locks: dict[str, asyncio.Lock] = {}
+        self._image_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._task: asyncio.Task | None = None
 
     async def aclose(self) -> None:
@@ -377,14 +378,14 @@ class CoverService:
 
     async def _voebb_allowance(self, max_requests: int | None) -> int:
         daily = self.settings.covers_voebb_daily_requests
-        used = await self.store.cache_get(f"covers:voebb:{date.today()}")
+        used = await self.store.cache_get(f"covers:voebb:{today_berlin()}")
         left = daily - (used.value if used else 0)
         return max(0, left if max_requests is None else min(left, max_requests))
 
     async def _spend(self, n: int) -> None:
         if n <= 0:
             return
-        key = f"covers:voebb:{date.today()}"
+        key = f"covers:voebb:{today_berlin()}"
         used = await self.store.cache_get(key)
         await self.store.cache_put(key, (used.value if used else 0) + n, 2 * 86400)
 

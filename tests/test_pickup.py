@@ -63,3 +63,10 @@ def test_home_delivery_only_when_allowed_and_fees_configurable():
 
 def test_no_copies_no_options():
     assert plan_pickup(item(), PREFERRED) == []
+
+
+def test_magazin_requires_preparation_and_unknown_copy_is_not_lent():
+    closed_stacks = Copy(PANKOW, available=True, location="Magazin")
+    (option,) = plan_pickup(item(closed_stacks), PREFERRED)
+    assert option.needs_order and option.kind == "hold"
+    assert plan_pickup(item(Copy(PANKOW)), PREFERRED, allow_home_delivery=True) == []

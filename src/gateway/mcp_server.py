@@ -212,9 +212,9 @@ def build_mcp(
     ]
 
     def reader_of(value: str) -> str:
-        """A reader id: the given one, the signed-in user's, or the default ('all' stays)."""
+        """A single reader id: the given one, the signed-in user's, or the default."""
         if value.strip().casefold() == "all":
-            return "all"
+            raise ValueError("choose a single reader")
         if value.strip():
             return service.resolve_reader(value)
         return service.reader_for_sub(_login_sub()) or service.resolve_reader("")
@@ -324,13 +324,13 @@ def build_mcp(
         explicitly confirmed. Renewals can fail when an item is reserved by someone else
         or the renewal limit is reached; the per-item message says why."""
         if account == "all":
-            if barcodes:
+            if barcodes is not None:
                 raise ValueError("with account='all' omit barcodes (barcodes belong to one card)")
             grouped: dict[str, Any] = {}
             for name in service.settings.account_configs:
                 try:
                     grouped[name] = _dump(await service.renew(None, name, dry_run=dry_run))
-                except VoebbError as err:
+                except (ActionNotAllowed, VoebbError) as err:
                     grouped[name] = {"error": f"{type(err).__name__}: {err}"}
             return {"dry_run": dry_run, "accounts": grouped}
         results = await service.renew(barcodes, account, dry_run=dry_run)
@@ -344,7 +344,8 @@ def build_mcp(
         """Titles a person wants to be alerted about when they become available, with the
         last known availability per entry (reader="all": everyone's, each entry names its
         reader in `account`). Checked in the background; no live request."""
-        return {"wishlist": _dump(await service.wishlist(reader_of(reader)))}
+        name = "all" if reader.strip().casefold() == "all" else reader_of(reader)
+        return {"wishlist": _dump(await service.wishlist(name))}
 
     @mcp.tool(annotations=LOCAL_WRITE)
     @_friendly

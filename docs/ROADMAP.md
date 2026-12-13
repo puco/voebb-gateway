@@ -31,7 +31,7 @@ Status legend: ✅ done in the scaffold · ⬜ to do
 
 - ✅ Dockerfile builds and runs: trixie, root-owned code, health check on `VOEBB_PORT`; CI
   (`ci.yml`) tests 3.13–3.15, then builds, smoke-tests and pushes the image
-- ✅ Repo on GitHub; every push to main publishes `ghcr.io/puco/voebb-gateway:latest`
+- ✅ Repo on GitHub. Pushes to main publish `:main`. Release tags publish `:latest`.
 - ✅ Running on the homelab behind Pocket ID (web login)
 - ⬜ Add as Claude custom connector (needs MCP auth, M5); try the example conversations in `MCP_TOOLS.md`
 - ✅ Per-day request history (30 days) on `/web/status`, `/api/v1/status`, `gateway_status`
@@ -79,10 +79,9 @@ docs/MULTI_ACCOUNT.md ("As built").
 
 ## M4 – Orders, reservations, fees ⬜ (docs/PICKUP.md)
 
-- ⬜ Trace the "Bestellen/Vormerken" flow up to (not including) the final confirmation;
-  fixtures for each step; does a confirmation step exist at all?
-- ⬜ Implement `VoebbClient.order()` (confirm=False → `OrderPreview`; confirm=True → one
-  non-retried POST, verify via reservations) and `parse_order_preview`
+- ✅ Trace "Bestellen/Vormerken" through login to the pickup form. Capture fixtures for preview.
+- ✅ `VoebbClient.order()` supports preview and one non-retried final submission. The live
+  response after "Weiter" still needs a fixture. See [PICKUP.md](PICKUP.md).
 - ⬜ `Vormerkungen`/`Bestellungen` page → `parse_reservations` → `VoebbClient.reservations()`
 - ⬜ Default pickup location ("Ausgabeort") from the account settings page
 - ⬜ Fees page (`Gebührenkonto`) → `get_fees` tool

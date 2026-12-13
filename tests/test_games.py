@@ -138,6 +138,14 @@ async def test_complete_rescan_drops_games_that_are_gone(games):
     assert len((await games.list_games("all", available_only=False))["games"]) == 19
 
 
+async def test_empty_rescan_preserves_the_previous_index(games):
+    await games.scan(WASSERTURM)
+    games.service.client.pages = []
+    result = await games.scan(WASSERTURM)
+    assert not result["complete"] and result["removed"] == 0
+    assert len((await games.list_games("all", available_only=False))["games"]) == 41
+
+
 async def test_refresh_is_limited_to_once_a_day_per_branch(games):
     first = await games.refresh("Wasserturm")
     assert first["branch"] == WASSERTURM

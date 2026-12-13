@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date, datetime, time
 
 import pytest
 
 from gateway import hours
-from gateway.directory import read_day, week_on
+from gateway.directory import branch_status, read_day, week_on
 from gateway.places import Places
 from voebb.parsers import parse_branch_directory
 
@@ -15,6 +15,18 @@ from .test_web import web_settings
 
 def t(h: int, m: int = 0) -> time:
     return time(h, m)
+
+
+def test_next_opening_skips_announced_closure():
+    place = {
+        "hours": "Mo-Fr 10:00-17:00",
+        "special": [
+            {"starts": "2026-12-24", "ends": "2026-12-24", "hours": "Th off", "staffed": ""}
+        ],
+    }
+    now = datetime(2026, 12, 23, 20, tzinfo=hours.BERLIN)
+    state = branch_status(place, hours.parse(place["hours"]), now)
+    assert state.next_day == 4 and state.next_time == t(10)
 
 
 @pytest.mark.parametrize(

@@ -36,8 +36,7 @@ from .models import (
     Reservation,
     SearchResult,
 )
-from .session import BACKGROUND
-from .throttle import Throttle, ThrottleStats
+from .throttle import BACKGROUND, Throttle, ThrottleStats
 
 __all__ = [
     "BACKGROUND",
