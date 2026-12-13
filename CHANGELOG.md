@@ -12,6 +12,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Search: an "At my libraries" chip shows only titles on the shelf at your preferred libraries, and says how many hits were checked and which libraries were not.
 - Wishlist: "Check now" asks VÖBB about the wishes shown (per reader), oldest checks first, with live progress ("Checking 3 of 8…") and a result like "2 newly on the shelf". When the day's budget runs short it says so instead of failing.
 - **Game covers**: console games show their box art from IGDB on the games page, in loans and on the wishlist. Optional: set `VOEBB_IGDB_CLIENT_ID` / `VOEBB_IGDB_CLIENT_SECRET` from a free Twitch app (docs/COVERS.md); without them games keep their platform tiles. Matched carefully (same platform, same title - no cover rather than a wrong one) and stored on the gateway, so family devices never contact IGDB.
+- Renew loans: a "Select all" checkbox (half-ticked when only some are chosen); "Renew selected" is disabled while nothing is ticked.
 - Wishlist: every wish shows when it was last checked, on phones and in the cards view too.
 - Reading: each read book shows when it was read (day, month or year), the list is sorted by it, and the date can be set or changed inline.
 - Status: how long the gateway has been running and how fast voebb.de answers (median and p95 of recent requests); also in `/api/v1/status` (`uptime_seconds`, `latency_ms`).

@@ -103,6 +103,8 @@
 .renew-sheet .rows > li.head { padding-top: .8rem; padding-bottom: .45rem; background: none; }
 .renew-sheet .rows > li.head .sec-label:first-of-type { grid-column: 2 / 4; }
 .renew-sheet input[type=checkbox] { width: 1.25rem; height: 1.25rem; }
+.renew-sheet .sel-all-cell { display: flex; align-items: center; gap: .55rem; cursor: pointer; }
+.renew-sheet .sel-all-lbl { display: none; font-size: .85rem; font-weight: 600; }
 .renew-sheet .due { font-weight: 700; font-variant-numeric: tabular-nums; }
 .renew-sheet .due.bad { color: var(--bad); } .renew-sheet .due.warn { color: var(--warn); }
 .renew-sheet .says { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .5rem; font-size: .85rem; font-weight: 600; }
@@ -180,6 +182,9 @@
   .renew-sheet .rows > li .says { grid-column: 3 / -1; grid-row: 2; font-size: .8rem; }
   .renew-sheet .rows > li .t .sub { display: none; }
   .renew-sheet .rows > li.head { display: none; }
+  .renew-sheet .rows > li.head.has-all { display: flex; padding: .6rem .75rem .5rem; }
+  .renew-sheet .rows > li.head.has-all > :not(.sel-all-cell) { display: none; }
+  .renew-sheet .sel-all-lbl:not([hidden]) { display: inline; }
   .renew-sheet .cover-s, .renew-done .cover-s { width: 30px; height: 44px; }
   .renew-foot { padding-inline: .75rem; }
   .renew-foot .muted { flex-basis: 100%; }

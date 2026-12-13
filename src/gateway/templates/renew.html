@@ -63,7 +63,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ account }}">
   <section class="sheet flush renew-sheet">
     <ul class="rows">
-      <li class="head"><span></span><span class="sec-label">{{ _("Title") }}</span><span></span><span class="sec-label">{{ _("Due") }}</span><span class="sec-label">{{ _("VÖBB says") }}</span></li>
+      <li class="head{{ ' has-all' if allowed and renewable|length > 1 }}"><label class="sel-all-cell">{% if allowed and renewable|length > 1 %}<input type="checkbox" class="sel-all" checked hidden aria-label="{{ _('Select all') }}"><span class="sel-all-lbl" hidden>{{ _("Select all") }}</span>{% endif %}</label><span class="sec-label">{{ _("Title") }}</span><span></span><span class="sec-label">{{ _("Due") }}</span><span class="sec-label">{{ _("VÖBB says") }}</span></li>
       {% for r in results %}{% set loan = loans.get(r.barcode) %}{% set d = loan.days_left if loan else none %}
       <li class="{{ '' if r.success else 'off' }}">
         <span>{% if r.success %}<input type="checkbox" name="barcodes" value="{{ r.barcode }}" checked aria-label="{{ r.title }}">{% endif %}</span>
@@ -87,7 +87,19 @@
 <script>
 (() => {  // live count of the ticked loans
   const form = document.querySelector(".renew-form"), out = form?.querySelector(".sel-count");
-  form?.addEventListener("change", () => { if (out) out.textContent = form.querySelectorAll('input[name="barcodes"]:checked').length; });
+  const all = form?.querySelector(".sel-all"), go = form?.querySelector("button.primary");
+  const boxes = () => [...form.querySelectorAll('input[name="barcodes"]')];
+  const sync = () => {
+    const n = boxes().filter((b) => b.checked).length;
+    if (out) out.textContent = n;
+    if (go) go.disabled = n === 0;
+    if (all) { all.checked = n === boxes().length; all.indeterminate = n > 0 && n < boxes().length; }
+  };
+  if (all) { all.hidden = false; form.querySelector(".sel-all-lbl").hidden = false; }
+  form?.addEventListener("change", (e) => {
+    if (e.target === all) boxes().forEach((b) => { b.checked = all.checked; });
+    sync();
+  });
 })();
 </script>
 {% endif %}

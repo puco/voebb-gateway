@@ -348,3 +348,28 @@ def test_loading_bar_while_the_next_page_is_on_its_way(browser, base_url):
         assert not page.evaluate("document.documentElement.classList.contains('is-loading')")
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_renew_select_all(browser, base_url, device):
+    ctx, page, errors = open_page(browser, base_url, device, "light")
+    try:
+        page.goto(base_url + "/web/")
+        page.locator("form[action='/web/renew/check'] button").first.click()
+        page.wait_for_url("**/web/renew**")
+        all_box = page.locator(".renew-sheet .sel-all")
+        boxes = page.locator(".renew-sheet input[name=barcodes]")
+        n = boxes.count()
+        assert n > 1 and all_box.is_visible() and all_box.is_checked()
+        all_box.click()  # untick everything
+        assert page.locator(".renew-sheet input[name=barcodes]:checked").count() == 0
+        assert page.locator(".sel-count").inner_text() == "0"
+        assert page.locator(".renew-foot button.primary").is_disabled()
+        boxes.first.click()  # one back: the select-all box is half-ticked
+        assert all_box.evaluate("e => e.indeterminate")
+        all_box.click()
+        assert page.locator(".renew-sheet input[name=barcodes]:checked").count() == n
+        page.screenshot(path=SHOTS / f"{device}-light-renew.png", full_page=True)
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()
