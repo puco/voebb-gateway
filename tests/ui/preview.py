@@ -107,9 +107,20 @@ class PreviewClient(FindClient):
         super().__init__(throttle)
         self.shift = shift
 
+    ITEM_DELAY = 0.6  # seconds per seeded wish's item page, so "Check now" shows its progress
+
     async def get_item(self, item_id: str) -> ItemDetail:
         """Record ids starting with MAG have a free Magazin copy at KiJuBi, SHELF ones an
-        open-shelf copy at AGB (the visit page's Find tab and the order sheet)."""
+        open-shelf copy at AGB (the visit page's Find tab and the order sheet). The seeded
+        wishes (PW…) answer as seeded, slowly; the never-checked one is on a shelf now."""
+        if item_id.startswith("PW"):
+            self._hit("item")
+            await asyncio.sleep(self.ITEM_DELAY)
+            for _account, wid, title, author, media, copies, _checked in preview_wishes():
+                if wid == item_id:
+                    copies = copies or [Copy(WASSERTURM, "Herr", "verfügbar", True)]
+                    return ItemDetail(item_id=item_id, title=title, author=author,
+                                      media_type=media, copies=tuple(copies))  # fmt: skip
         if not item_id.startswith(("MAG", "SHELF")):
             return await super().get_item(item_id)
         self._hit("item")
@@ -223,23 +234,13 @@ AGB = "ZLB: Amerika-Gedenkbibliothek (AGB)"
 KIJUBI = "ZLB: Kinder- und Jugendbibliothek mit Lernzentrum"
 
 
-async def seed(db_path: Path) -> None:
-    """Made-up wishes (with cached item pages), returned loans, read marks and a games index,
-    so the Wishlist, Games and Reading pages have something to show."""
-    from datetime import date, timedelta
-
-    from gateway.store import Store
-    from voebb.models import Copy, ItemDetail
-
-    store = Store(db_path)
-    await store.open()
-    day = 86400
-    now = time.time()
+def preview_wishes() -> list[tuple]:
+    """The seeded wishes: (account, item id, title, author, media, copies, checked)."""
     shelf = lambda b, m, loc="Freihand": Copy(branch=b, shelf_mark=m, location=loc, available=True)  # noqa: E731
     lent = lambda b, m, d: Copy(  # noqa: E731
         branch=b, shelf_mark=m, available=False, due_date=date.today() + timedelta(days=d)
     )
-    wishes = [  # account, item id, title, author, media, copies, checked
+    return [
         ("anna", "PW1", "Woodwalkers 1 : Carags Verwandlung", "Katja Brandis", "Buch",
          [shelf(WASSERTURM, "Ju 3 Eule"), shelf(AGB, "Ju 3 Eule")], True),
         ("anna", "PW2", "Woodwalkers 2 : Gefährliche Freundschaft", "Katja Brandis", "CD",
@@ -252,7 +253,18 @@ async def seed(db_path: Path) -> None:
         ("martin", "PW6", "Momo", "Michael Ende", "Buch", [lent(AGB, "Ende", 6)], True),
         ("martin", "PW7", "Tschick", "Wolfgang Herrndorf", "Buch", [], False),
     ]  # fmt: skip
-    for account, item_id, title, author, media, copies, checked in wishes:
+
+
+async def seed(db_path: Path) -> None:
+    """Made-up wishes (with cached item pages), returned loans, read marks and a games index,
+    so the Wishlist, Games and Reading pages have something to show."""
+    from gateway.store import Store
+
+    store = Store(db_path)
+    await store.open()
+    day = 86400
+    now = time.time()
+    for account, item_id, title, author, media, copies, checked in preview_wishes():
         branches = [WASSERTURM] if account == "anna" else []
         await store.wishlist_add(account, item_id, title=title, author=author, branches=branches)
         if not checked:

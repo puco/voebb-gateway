@@ -3,6 +3,8 @@
 {% from "_ui.html" import stamp, cover %}
 {% from "_platform.html" import platform_badge %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
+{% block head %}<script src="/web/static/js/wishlist.js?v={{ asset_v }}" defer></script>
+{% if check_job and check_job.running %}<noscript><meta http-equiv="refresh" content="4"></noscript>{% endif %}{% endblock %}
 {% block main_class %}{{ 'wide' if view == 'cards' }}{% endblock %}
 {# docs/WEB.md "Wishlist". Rows come from web._wish_row (cached item pages, no request). #}
 {% macro link(e) -%}
@@ -72,6 +74,39 @@
     <button class="ghost icon-only" title="{{ _('Remove') }}" aria-label="{{ _('Remove') }}">{{ icon("x", 16) }}</button></form>
 {%- endmacro %}
 
+{% macro check_status() -%}
+{# "Check now": POST /web/wishlist/check runs in the background (gateway.jobs); js/wishlist.js
+   polls and swaps the live block in. Without JS the page reloads itself while it runs. #}
+{% set job = check_job %}{% set running = job and job.running %}{% set res = job.result if job else {} %}
+<section class="sheet wl-check" data-running="{{ 'true' if running else 'false' }}" aria-live="polite">
+  <div class="fs-line">
+    {% if running %}{{ icon("loader-circle", 16, "spin") }}<span><b class="progress">{{ _("Checking {done} of {total}…", done=job.done, total=job.total) }}</b>
+      {%- if res.limited == "budget" %} <span class="muted small">· {{ _("today's budget covers {n} of {total}", n=job.total, total=res.wanted) }}</span>{% endif %}</span>
+    {% elif job and job.finished_at %}{{ icon("triangle-alert" if res.limited in ("budget", "paused") or job.error else "circle-check", 16, "warn" if res.limited in ("budget", "paused") or job.error else "ok") }}<span class="wl-result small">
+      {%- if job.error %}<span class="warn">{{ job.error }}</span>
+      {%- elif not res.wanted %}{{ _("Nothing to check.") }}
+      {%- else %}
+        {%- if res.new %}<b class="ok">{{ ngettext("{n} newly on the shelf.", "{n} newly on the shelf.", res.new) }}</b>{% elif job.done %}{{ _("Nothing new on the shelf.") }}{% endif %}
+        {% if res.limited == "budget" %}<span class="warn">{{ _("Checked {done} of {total}, budget for today used.", done=job.done, total=res.wanted) }}</span>
+        {%- elif res.limited == "paused" %}<span class="warn">{{ _("Checked {done} of {total}, VÖBB requests are paused after errors.", done=job.done, total=res.wanted) }}</span>
+        {%- elif res.limited == "batch" %}<span class="muted">{{ _("Checked {done} of {total}, the rest with the next check.", done=job.done, total=res.wanted) }}</span>
+        {%- else %}<span class="muted">{{ ngettext("{n} title checked {ago}.", "{n} titles checked {ago}.", job.done, ago=job.ago) }}</span>{% endif %}
+        {%- if res.errors %} <span class="warn">{{ ngettext("{n} could not be read.", "{n} could not be read.", res.errors) }}</span>{% endif %}
+      {%- endif %}</span>
+    {% else %}{{ icon("clock", 16) }}<span class="muted small">
+      {%- if oldest_check %}{{ _("Oldest check: {ago}.", ago=oldest_check) }} {% endif %}
+      {%- if never_checked %}{{ ngettext("{n} title was never checked - Check now asks VÖBB.", "{n} titles were never checked - Check now asks VÖBB.", never_checked) }} {% endif %}
+      {{- _("Checked once a day by itself.") }}</span>
+    {% endif %}
+    <form class="inline wl-check-form" method="post" action="/web/wishlist/check">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="reader" value="{{ reader }}"><input type="hidden" name="status" value="{{ filter }}">
+      <button class="small" {{ 'disabled' if running }} title="{{ _('About 2 VÖBB requests per title, at most {n} titles', n=wish_checks) }}">{{ icon("refresh-cw", 14) }} {{ _("Check now") }}</button>
+    </form>
+  </div>
+  {% if running %}<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="{{ job.total }}" aria-valuenow="{{ job.done }}"><span style="width:{{ (100 * job.done / (job.total or 1))|round }}%"></span></div>{% endif %}
+</section>
+{%- endmacro %}
+
 {% block content %}
 <div class="page-head wl-head">
   <h1>{{ _("Wishlist") }} <span class="count">{{ total }}</span></h1>
@@ -83,6 +118,7 @@
   <p class="sub">{{ ngettext("{n} wish", "{n} wishes", total) }}{% if n_readers > 1 %} · {{ ngettext("for {n} reader", "for {n} readers", n_readers) }}{% endif %}{% if last_check %} · {{ _("last check {when}", when=last_check) }}{% endif %}</p>
 </div>
 
+<div id="wl-live">{# swapped in by js/wishlist.js while a check runs #}
 {% if total %}
 <div class="chips scroll wl-filters">
   <a class="chip {{ 'on' if not reader }}" href="{{ url('', filter) }}">{{ _("Everyone") }}</a>
@@ -94,13 +130,14 @@
   {% endfor %}
 </div>
 {% endif %}
+{% if total %}{{ check_status() }}{% endif %}
 
 {% if not rows %}
 <section class="sheet"><p class="empty">{{ _("Nothing watched. Find a title via Search and use \"Alert me when available\".") if not total else _("Nothing found.") }}</p></section>
 {% elif view == 'cards' %}
 <div class="wl-grid">
   {% for row in rows %}{% set e = row.entry %}
-  <article class="wcard st-{{ row.status }}">
+  <article class="wcard st-{{ row.status }}" data-key="{{ e.account }}|{{ e.item_id }}" data-st="{{ row.status }}">
     <a class="wc-cover" href="{{ link(e) }}" tabindex="-1" aria-hidden="true">
       <span class="wc-ph">{{ media_icon(row.media, 28) }}<span>{{ row.title[:60] }}</span></span>
       {% if row.cover %}<img src="/web/cover/{{ row.cover }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
@@ -112,6 +149,7 @@
       <a class="wc-title" href="{{ link(e) }}">{{ row.title }}</a>
       {% if e.author or row.platform %}<span class="muted wc-author">{{ e.author or row.platform }}</span>{% endif %}
       <div class="wc-where">{{ where(row) }}</div>
+      {% if row.ago %}<span class="wc-ago">{{ _("checked {ago}", ago=row.ago) }}</span>{% endif %}
       {{ editions(e) }}
       <div class="wc-foot">{{ order(row) }}{{ remove(e) }}</div>
     </div>
@@ -124,7 +162,7 @@
   {% for id, name, entries in by_person %}{% if entries %}
     {% if people|length > 1 %}<li class="wl-group"><span class="avatar">{{ name[:1]|upper }}</span><span class="sec-label">{{ name }} · {{ entries|length }}</span></li>{% endif %}
     {% for row in entries %}{% set e = row.entry %}
-    <li class="wish st-{{ row.status }}">
+    <li class="wish st-{{ row.status }}" data-key="{{ e.account }}|{{ e.item_id }}" data-st="{{ row.status }}">
       <a class="wl-cover" href="{{ link(e) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ row.cover if row.cover else "", "s", row.media) }}</a>
       <div class="t">
         <a class="title" href="{{ link(e) }}">{{ media_icon(row.media) }}<span>{{ row.title }}</span></a>
@@ -134,8 +172,9 @@
       <div class="wl-state">
         <span class="wl-stamp">{{ state_stamp(row) }}</span>
         <span class="wl-where">{{ where(row) }}{{ order(row) }}</span>
+        {% if row.ago %}<span class="wl-ago-s">{{ _("checked {ago}", ago=row.ago) }}</span>{% endif %}
       </div>
-      <span class="wl-ago">{{ row.ago or "—" }}</span>
+      <span class="wl-ago" title="{{ _('Last checked') }}">{{ row.ago or "—" }}</span>
       {{ remove(e) }}
     </li>
     {% endfor %}
@@ -143,4 +182,5 @@
   </ul>
 </section>
 {% endif %}
+</div>
 {% endblock %}

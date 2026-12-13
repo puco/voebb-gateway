@@ -187,3 +187,37 @@ def test_collapsed_rail_stays_inside_its_width(browser, base_url):
         assert page.evaluate("document.documentElement.classList.contains('rail-min')")
     finally:
         ctx.close()
+
+
+def test_wishlist_check_now_shows_progress_then_the_result(browser, base_url):
+    """Check now on the phone; the desktop opened meanwhile joins the running job. Both show
+    "Checking n of 8…" with the meter, then the result line (rows swapped in, no reload)."""
+    SHOTS.mkdir(exist_ok=True)
+    opened = {device: open_page(browser, base_url, device, "light") for device in DEVICES}
+    try:
+        for _ctx, page, _errors in opened.values():
+            page.goto(base_url + "/web/wishlist")
+            page.wait_for_load_state("networkidle")
+        phone, desktop = opened["phone"][1], opened["desktop"][1]
+        assert "never checked" in phone.locator(".wl-check").inner_text()
+        phone.locator(".wl-check-form button").click()
+        phone.locator('.wl-check[data-running="true"]').wait_for(timeout=5000)
+        desktop.reload()  # joins the running job
+        for device, (_ctx, page, _errors) in opened.items():
+            page.locator('.wl-check[data-running="true"] .meter').wait_for(timeout=5000)
+            assert "Checking" in page.locator(".wl-check").inner_text()
+            page.screenshot(path=SHOTS / f"{device}-light-wishlist-checking.png", full_page=True)
+        for device, (_ctx, page, errors) in opened.items():
+            page.locator(".wl-result").wait_for(timeout=20000)
+            text = page.locator(".wl-result").inner_text()
+            assert "2 newly on the shelf" in text and "8 titles checked" in text  # 7 + Mario Kart
+            overflow = page.evaluate(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            assert overflow <= 1, f"wishlist scrolls sideways by {overflow}px on {device}"
+            page.screenshot(path=SHOTS / f"{device}-light-wishlist-checked.png", full_page=True)
+            real = [e for e in errors if "Failed to load resource" not in e]
+            assert not real, real
+    finally:
+        for ctx, _page, _errors in opened.values():
+            ctx.close()
