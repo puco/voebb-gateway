@@ -57,7 +57,7 @@ a.all-libs .show { display: inline-flex; align-items: center; height: 2rem; padd
 .bb-badge .lbl { color: var(--ink-muted); font-weight: 500; }
 .bag-badge.some { background: var(--brand-soft); }
 .bag-badge.done { background: var(--ok-soft); }
-.bag-badge.done .bag-icon { background: var(--ok); color: #fff; }
+.bag-badge.done .bag-icon { background: var(--ok); color: var(--paper-card); }
 .keep-badge { padding-left: .75rem; }
 .keep-badge .pending { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 .bag-icon { width: 1.95rem; height: 1.95rem; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;

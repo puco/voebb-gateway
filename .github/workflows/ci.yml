@@ -33,11 +33,11 @@ jobs:
       - run: uv run ruff format --check .
       # live tests are excluded by default (pyproject addopts) - CI never touches voebb.de
       - run: uv run pytest -q
-      - name: Visit and offline browser checks
+      - name: Browser checks (every screen, phone and desktop, light and dark)
         if: matrix.python == '3.14'
         run: |
           uv run playwright install --with-deps --only-shell chromium
-          uv run pytest -q -m ui tests/ui/test_screens.py -k 'visit_return_actions or concurrent_bag_edits or slow_first_search or failed_bag_replay'
+          uv run pytest -q -m ui
 
   # A tag must match the version in pyproject.toml and have a CHANGELOG section.
   release-check:

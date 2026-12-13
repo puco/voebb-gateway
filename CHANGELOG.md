@@ -27,6 +27,10 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).
 
 ### Fixed
+- Orders of any kind (not only from closed stacks) count as placed when the account shows one more order or reservation than just before; until now a normal order always came back as "check your account".
+- Renewing on the Visit page no longer blocks bag ticks for that library while VÖBB answers; a second renew click still waits and finds the loans already renewed.
+- Dark mode: due-date chips on loan cards, the "sent" banner and the finished bag badge use dark text on the light status colours (white was hard to read).
+- Loan cards show the library again, after the due date (and in the due chip's tooltip).
 - Visit: ticking a loan into the bag no longer flashes the "waiting to be sent" banner and chip (the page jumped on every tap). Only ticks that really could not be sent count as waiting, and they are retried on their own instead of waiting for the next tap.
 - Discover follows its design again: one line for author and year, Check VÖBB and the wish button in one row, cloth jackets with the title instead of empty boxes, compact rows on phones. The Followed authors note no longer shows as a stray bubble (a Visit style leaked in), and missing covers no longer lay a grey placeholder over the jacket.
 - Discover lists the books that match first: a search for an author's name starts with their own books instead of the newest titles that merely mention the name.

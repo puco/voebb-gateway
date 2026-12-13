@@ -325,9 +325,12 @@ class VoebbClient:
     async def _more_pages(
         self, page: Page, results: list[SearchResult], pages: int
     ) -> tuple[Page, list[SearchResult], int]:
-        """Follow 'nächster' up to ``pages`` times. Stops at the hit count, on the last
-        page, or when a page brings nothing new - never loops. Returns the last page read,
-        all results and that page's number."""
+        """Follow 'nächster' up to ``pages`` times, stopping at the advertised hit count.
+        Never loops: a list that ends early, or a page that brings nothing new, raises
+        ParseError instead of returning a short list that looks complete (the games scan
+        prunes titles missing from a complete scan). Returns the last page read, all
+        results and that page's number. "Show more" uses :meth:`search_page`, which ends
+        quietly instead."""
         total = parse_hit_count(page.soup)
         seen = {r.position for r in results}
         number = 1

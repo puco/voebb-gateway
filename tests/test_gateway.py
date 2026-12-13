@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -465,6 +466,25 @@ async def test_orders_reserve_daily_capacity_before_submitting(service, settings
         assert [e["kind"] for e in await service.store.recent_events()] == ["order_unknown"]
         assert await service.orders_today() == 1
         assert (await service.account()).source == "live"
+    finally:
+        await service.store.close()
+
+
+async def test_any_order_is_confirmed_by_the_account_counters(service, settings, fake):
+    """No success wording, but one more order in the counters than just before: confirmed."""
+    settings.allow_order = True
+    before = (await fake.account()).summary
+
+    async def order(item_id, pickup_branch, *, confirm):
+        after = replace(before, orders=(before.orders or 0) + 1)
+        return OrderPreview(item_id, "A title", pickup_branch, summary=after)
+
+    fake.order = order
+    await service.store.open()
+    try:
+        result = await service.order_item("AK1", dry_run=False)
+        assert result["verified"] is True and result["preview"].pickup_branch
+        assert [e["kind"] for e in await service.store.recent_events()] == ["ordered"]
     finally:
         await service.store.close()
 

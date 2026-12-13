@@ -148,6 +148,16 @@ so connectors survive restarts and upgrades. Removing someone from the group cut
 their next request; deleting `data/mcp-oauth/` (or changing the signing key) disconnects everyone.
 Note: every MCP OAuth user can use all configured library cards - same as the token.
 
+**ChatGPT** (not tested yet) connects the same way as claude.ai: OAuth with dynamic client
+registration, no fixed header, so steps 1-2 above are all the gateway needs (it does not
+restrict which redirect URLs a client registers). In ChatGPT, add a custom MCP server with URL
+`https://voebb.<domain>/mcp` and authentication **OAuth**, client id/secret empty. Where that
+lives has moved between ChatGPT versions (Settings → Connectors → Advanced → Developer mode in
+older guides, the Plugins page in newer ones), and which plans may call write tools differs:
+on a read-only plan, reading loans, search, the wishlist and history still works; renewals,
+wishlist changes and read marks do not. If the login stops halfway, `docker logs voebb-gateway`
+shows at which step.
+
 ## 7. Security checklist
 
 - [ ] `.env` mode 600, never committed; token ≥ 32 random chars, rotate if leaked (restart).

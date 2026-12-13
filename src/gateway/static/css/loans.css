@@ -85,6 +85,7 @@
 .lc-due { position: absolute; left: .5rem; top: .5rem; padding: .1rem .5rem; border-radius: 999px; font: 700 .75rem/1.5 var(--font-ui);
   font-variant-numeric: tabular-nums; color: #fff; background: #28241dcc; }
 .lc-due.bad { background: var(--bad); } .lc-due.warn { background: var(--warn); }
+.lc-due.bad, .lc-due.warn { color: var(--paper-card); }  /* dark mode: dark on the light tones */
 .lc-media { position: absolute; right: .5rem; top: .5rem; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px;
   border-radius: 50%; background: #28241dcc; color: #fff; }
 .lc-media .ico { width: 13px; height: 13px; }
@@ -97,6 +98,7 @@
 .lc-foot { display: flex; align-items: center; gap: .4rem; margin-top: auto; padding-top: .4rem; min-height: 2.2rem; }
 .lc-state { min-width: 0; margin-right: auto; }
 .lc-state .bad { color: var(--bad); font-weight: 600; } .lc-state .warn { color: var(--warn); font-weight: 600; }
+.lc-state > .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lc-actions button { width: 2rem; height: 2rem; border-radius: 50%; color: var(--ink-muted); }
 .lc-actions button.on { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 

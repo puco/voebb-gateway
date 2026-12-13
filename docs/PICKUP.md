@@ -41,7 +41,9 @@ Guards enforced in `VoebbService.order_item` (not just in prompts):
 5. Before submission, the gateway reserves a daily slot and excludes repeats for the same card
    and record that day. It sends the final POST once. Refusals release the slot. An uncertain
    result keeps its slot and tells you to check the VÖBB account. Only confirmed orders send
-   an `ordered` notification.
+   an `ordered` notification. Confirmed means VÖBB's wording says so, or the account
+   counters (orders, reservations, Bereitstellungen) went up against the account read just
+   before the POST - for every kind of order, not only Magazin ones.
 6. Never triggered by the poller. From HA only via an explicit user action (e.g. an
    actionable notification button).
 

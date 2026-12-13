@@ -247,7 +247,8 @@ class Throttle:
                 self._slot_background = False
 
     def charge(self, extra: int) -> None:
-        """Count additional hits made inside the current slot (followed redirects)."""
+        """Count hits that did not get a slot of their own (test fakes; real redirects take
+        a slot each in ``AdisSession._request``)."""
         if extra > 0:
             self._state.used += extra
             if self._slot_background:

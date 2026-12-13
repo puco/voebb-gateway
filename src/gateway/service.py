@@ -810,10 +810,11 @@ class VoebbService:
         except VoebbError:
             await self.store.finish_order(event_id, "order_refused", verified=False)
             raise
+        # The page after "Weiter" has not been captured yet (ROADMAP M4), so the wording
+        # check rarely fires; more orders/reservations/Bereitstellungen than in the account
+        # read just before the POST confirm any kind of order.
         verified = placed.placed or (
-            kind == "magazin"
-            and current is not None
-            and self._order_counters_increased(current, placed)
+            current is not None and self._order_counters_increased(current, placed)
         )
         outcome = "ordered" if verified else "order_unknown"
         message = placed.message

@@ -386,7 +386,7 @@ dialog.palette::backdrop { background: #1c1a1566; backdrop-filter: blur(2px); }
 /* ------------------------------------------------------------- toasts, banner */
 .offline-banner { view-transition-name: banner; position: sticky; top: 0; z-index: 60; padding: .45rem 1rem; text-align: center; font-size: .85rem; font-weight: 600;
   background: var(--ink); color: var(--paper); }
-.offline-banner.ok { background: var(--ok); color: #fff; }
+.offline-banner.ok { background: var(--ok); color: var(--paper-card); }
 .toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 90; display: flex; gap: 1rem; align-items: center;
   max-width: min(92vw, 30rem); padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--ink); color: var(--paper);
   box-shadow: var(--shadow-pop); animation: toast-in var(--t) var(--ease); }

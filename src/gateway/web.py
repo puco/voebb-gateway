@@ -1985,9 +1985,17 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         request: Request, user: User, service: Service, branch: Annotated[str, Form()]
     ) -> Response:
         """Renew everything that stays home on this trip, one VÖBB renewal per card.
-        Renewed loans stay home; the others go back to "still to find" with the reason."""
-        async with service.trip_lock(site_key(branch)):
-            state = await _trip_keep(service, branch)
+        Renewed loans stay home; the others go back to "still to find" with the reason.
+
+        Two locks: the renew lock (one renewal run per library at a time, so a second click
+        finds the loans already renewed) is held throughout; the bag lock only for reading
+        and writing the trip state, never during the VÖBB requests - bag ticks made while
+        the renewal runs go through at once."""
+        back = RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303)
+        site = site_key(branch)
+        async with service.trip_lock(f"renew:{site}"):
+            async with service.trip_lock(site):
+                state = await _trip_keep(service, branch)
             keep = set(state["keep"])
             todo: dict[str, list[Any]] = {}
             for p in await _people(service):
@@ -1997,9 +2005,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                         todo.setdefault(p["name"], []).append(loan)
             if not todo:
                 flash(request, _("Nothing to renew."), "warn")
-                return RedirectResponse(
-                    f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303
-                )
+                return back
             outcome: dict[str, dict[str, Any]] = {}
             for name, loans in todo.items():
                 if not service.settings.allow_renew_for(name):
@@ -2033,32 +2039,32 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     sum(r.success for r in results),
                     len(loans),
                 )
-            state["results"].update(outcome)
             failed = {k for k, r in outcome.items() if not r["ok"]}
-            state["keep"] = [k for k in state["keep"] if k not in failed]  # these must go back
-            await _trip_keep_put(service, branch, state)
-            ok = len(outcome) - len(failed)
-            if failed:
-                flash(
-                    request,
-                    _(
-                        "{ok} renewed and can stay home; {bad} could not be renewed - pack them.",
-                        ok=ok,
-                        bad=len(failed),
-                    ),
-                    "warn",
-                )
-            else:
-                flash(
-                    request,
-                    ngettext(
-                        "{n} renewed - it can stay home.", "{n} renewed - they can stay home.", ok
-                    ),
-                    "ok",
-                )
-            return RedirectResponse(
-                f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303
+            async with service.trip_lock(site):  # the state as it is now: ticks may have come in
+                state = await _trip_keep(service, branch)
+                state["results"].update(outcome)
+                state["keep"] = [k for k in state["keep"] if k not in failed]  # these go back
+                await _trip_keep_put(service, branch, state)
+        ok = len(outcome) - len(failed)
+        if failed:
+            flash(
+                request,
+                _(
+                    "{ok} renewed and can stay home; {bad} could not be renewed - pack them.",
+                    ok=ok,
+                    bad=len(failed),
+                ),
+                "warn",
             )
+        else:
+            flash(
+                request,
+                ngettext(
+                    "{n} renewed - it can stay home.", "{n} renewed - they can stay home.", ok
+                ),
+                "ok",
+            )
+        return back
 
     @router.get("/cover/{isbn}")
     async def cover(request: Request, user: User, isbn: str, missing: str = "") -> Response:

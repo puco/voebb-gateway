@@ -108,4 +108,5 @@ final "Weiter" is not captured yet, so `placed` is inferred and verified via acc
   `VOEBB_PUBLIC_HOSTS`, otherwise clients get HTTP 421.
 - httpx: we url-encode form bodies ourselves (`content=`) to keep repeated fields ordered.
 - aDIS signals an expired session by serving the start page (no error) → `SessionExpired`.
-- Followed redirects count against the budget (`Throttle.charge`).
+- Redirects are followed by hand in `AdisSession._request`: every hop takes its own
+  `Throttle.slot()` (budget and gap); a 307/308 on a non-idempotent POST is refused, not replayed.

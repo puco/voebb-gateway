@@ -44,7 +44,7 @@
     {% else %}
     <div class="jacket" style="--jacket: {{ name|jacket }}"><b>{{ name[:60] }}</b>
       {% if loan.author|length > 1 %}<span>{{ loan.author[:40] }}</span>{% endif %}</div>{% endif %}
-    <span class="lc-due {{ dc }}" title="{{ due_rel(loan) }}">{{ ddmm(loan.due_date) }}</span>
+    <span class="lc-due {{ dc }}" title="{{ due_rel(loan) }} · {{ loan.library|branch_short }}">{{ ddmm(loan.due_date) }}</span>
     {% if console %}{{ _pb(console, "lc-corner") }}
     {% else %}<span class="lc-media" title="{{ loan.media_type }}">{{ media_icon(loan.media_type, 13) }}</span>{% endif %}
     {% if show_person %}<span class="who-tag">{{ p.display_name }}</span>{% endif %}
@@ -54,7 +54,7 @@
     <span class="lc-sub muted small"><span class="dk">{% if loan.author|length > 1 %}{{ loan.author }}{% else %}{{ loan.media_type }}{% endif %}</span>
       <span class="ph {{ dc }}">{% if show_person %}{{ p.display_name }} · {% endif %}{{ due_rel(loan, short=true) or ddmm(loan.due_date) }}</span></span>
     <div class="lc-foot">
-      {% set st = loan_state(loan, isbn or "") %}<span class="lc-state">{% if st|trim %}{{ st }}{% else %}<span class="muted small dk {{ dc }}">{{ due_rel(loan) }}</span>{% endif %}</span>
+      {% set st = loan_state(loan, isbn or "") %}<span class="lc-state">{% if st|trim %}{{ st }}{% else %}<span class="muted small dk"><span class="{{ dc }}">{{ due_rel(loan) }}</span>{% if loan.library %} · {{ loan.library|branch_short }}{% endif %}</span>{% endif %}</span>
       {% if caller %}<span class="lc-actions">{{ caller() }}</span>{% endif %}
     </div>
   </div>

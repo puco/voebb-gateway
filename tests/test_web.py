@@ -1108,6 +1108,32 @@ def test_trip_keep_at_home_and_renew_all(web, ok):
     assert len(calls) == 1  # renewing again does not ask VÖBB again
 
 
+def test_trip_renew_leaves_the_bag_free_while_voebb_answers(web):
+    """The renewal's VÖBB requests run without the bag lock: ticks are not held up."""
+    from gateway.places import site_key
+    from voebb.models import RenewResult
+
+    login(web)
+    _only_martin_has_loans(web)
+    branch = _trip_branch(web)
+    service = web.app.state.service
+    held: list[bool] = []
+
+    async def renew(barcodes=None, *, check_only=False):
+        held.append(service.trip_lock(site_key(branch)).locked())
+        return [RenewResult(b, "t", None, True, "", check_only) for b in barcodes or []]
+
+    web.fakes["martin"].renew = renew
+    url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
+    page = web.get(url).text
+    token = csrf(web, url)
+    key = page.split('action="/web/trip/keep"', 1)[1].split('name="key" value="', 1)[1]
+    web.post("/web/trip/keep", data={"csrf": token, "branch": branch, "key": key.split('"')[0]})
+    web.post("/web/trip/renew", data={"csrf": token, "branch": branch})
+    assert held == [False]
+    assert "1 renewed - it can stay home." in web.get(url).text
+
+
 def test_trip_renew_respects_the_cards_switch(web):
     """anna has VOEBB_ACCOUNT_ANNA_ALLOW_RENEW=false: nothing reaches VÖBB, it must be packed."""
     from voebb import Account
