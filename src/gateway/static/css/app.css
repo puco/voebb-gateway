@@ -428,10 +428,9 @@ html:active-view-transition-type(push)::view-transition-old(page) { animation: 2
 html:active-view-transition-type(push)::view-transition-new(page) { animation: 260ms var(--ease) both push-new; }
 html:active-view-transition-type(back)::view-transition-old(page) { animation: 240ms var(--ease) both back-old; z-index: 2; }
 html:active-view-transition-type(back)::view-transition-new(page) { animation: 240ms var(--ease) both back-new; }
-/* same-page updates (htmx swaps, the bag): the page stays put, only named rows move */
-html.vt-swap::view-transition-old(page), html.vt-swap::view-transition-new(page),
-html:active-view-transition-type(swap)::view-transition-old(page),
-html:active-view-transition-type(swap)::view-transition-new(page) { animation: none; }
+/* Keep the header in the fixed-size root snapshot during same-page updates.
+   A separate page snapshot stretches as long lists shrink. Named rows still move. */
+html:is(.vt-swap, :active-view-transition-type(swap)) main.main { view-transition-name: none; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes tab-in { from { opacity: 0; transform: scale(.985); } }
 /* desktop: a short slide; phones get the full-width native push below */
@@ -439,8 +438,11 @@ html:active-view-transition-type(swap)::view-transition-new(page) { animation: n
 @keyframes push-new { from { opacity: 0; transform: translateX(32px); } }
 @keyframes back-old { to { opacity: 0; transform: translateX(32px); } }
 @keyframes back-new { from { opacity: 0; transform: translateX(-24px); } }
-/* the page fades in on first load only when there was no view transition */
-html:active-view-transition main.main > * { animation: none; }
+/* The entrance plays once per page. pagereveal marks pages that arrived with a transition
+   (data-vt), app.js marks pages after their first htmx swap (data-swapped): a swapped-in
+   panel is a new child of main and would fade in like a fresh page. Never toggle this off
+   again - that restarts the entrance of everything when the rule stops applying. */
+html:is([data-vt], [data-swapped]) main.main > * { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }

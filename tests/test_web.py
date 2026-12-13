@@ -1203,6 +1203,23 @@ def test_pwa_service_worker_manifest_and_offline_page(web):
     assert 'id="offline-banner"' in page and "data-offline=" in page
 
 
+def test_local_css_edits_change_the_cached_url_without_restart(web, tmp_path, monkeypatch):
+    assets = tmp_path / "static"
+    assets.mkdir()
+    monkeypatch.setattr("gateway.web.STATIC", assets)
+    css = assets / "app.css"
+
+    def stylesheet():
+        html = web.get("http://localhost/web/offline").text
+        return re.search(r"/web/static/css/app\.css\?v=[a-f0-9]+", html).group()
+
+    css.write_text("body {}")
+    original = stylesheet()
+    assert stylesheet() == original
+    css.write_text("body { color: teal; }")
+    assert stylesheet() != original
+
+
 def test_logout_clears_the_offline_copies(web):
     login(web)
     r = web.post("/web/logout", data={"csrf": csrf(web)})

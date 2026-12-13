@@ -125,6 +125,7 @@
       sheetOpen = sec ? name : "";
       if (sec) sec.classList.add("open");
       scrim.hidden = !sec;
+      if (!sec) scrim.style.animation = "";  // the next open fades the backdrop in again
       document.documentElement.classList.toggle("sheet-lock", !!sec);
     };
     root.classList.add("js-sheets");
@@ -146,8 +147,10 @@
       };
       sec.addEventListener("pointerup", end); sec.addEventListener("pointercancel", end);
     }
-    if (sheetOpen && phone.matches) openSheet(sheetOpen);  // stays open across an htmx swap
-    else openSheet("");
+    if (sheetOpen && phone.matches) {  // stays open across an htmx swap
+      scrim.style.animation = "none";  // a new backdrop: fading it in again would flash the page
+      openSheet(sheetOpen);
+    } else openSheet("");
 
     if (!onlineBound) {
       onlineBound = true;

@@ -210,14 +210,19 @@ JACKETS = ("#3d5a80", "#7a4b94", "#2f6f5e", "#9a4a2f", "#5b544a", "#2e5e8c", "#8
 TEMPLATES.env.filters["jacket"] = lambda text: JACKETS[
     zlib.crc32(nfc(text or "").casefold().encode()) % len(JACKETS)
 ]
-# cache-busting for /web/static (the service worker serves static files cache-first)
-TEMPLATES.env.globals["asset_v"] = hashlib.sha256(
-    b"".join(
-        f"{f.relative_to(STATIC)}:{f.stat().st_size}:{f.stat().st_mtime_ns}".encode()
-        for f in sorted(STATIC.rglob("*"))
-        if f.is_file()
-    )
-).hexdigest()[:10]
+
+
+def _asset_version() -> str:
+    """Cache key for /web/static, which the service worker serves cache-first."""
+    digest = hashlib.sha256()
+    for path in sorted(STATIC.rglob("*")):
+        if path.is_file():
+            info = path.stat()
+            digest.update(f"{path.relative_to(STATIC)}:{info.st_size}:{info.st_mtime_ns}".encode())
+    return digest.hexdigest()[:10]
+
+
+TEMPLATES.env.globals["asset_v"] = _asset_version()
 TEMPLATES.env.filters["money"] = money
 # a game's console ("Nintendo Switch") from its title, "" for anything else (cover badges)
 TEMPLATES.env.globals["platform_of"] = lambda title: platform_label(split_platform(title or "")[1])
@@ -447,6 +452,9 @@ def render(
     flash_message = (
         context.pop("flash") if "flash" in context else request.session.pop("flash", None)
     )
+    # Uvicorn's dev reloader watches Python files, so CSS edits can outlive the startup key.
+    if request.url.hostname in {"localhost", "127.0.0.1", "::1"}:
+        context["asset_v"] = _asset_version()
     return TEMPLATES.TemplateResponse(
         request,
         template,

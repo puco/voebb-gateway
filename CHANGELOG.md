@@ -7,6 +7,9 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+- Visit: ticking a loan into the bag, "stays home", "return it after all", "Renew all" and "Empty the bag" no longer make the page blink. The page's entrance fade played again when a row finished moving, and for every panel updated in place; on phones the dark backdrop behind an open sheet faded in again. Long lists also no longer stretch the header while they shrink.
+
 ## [0.3.0] - 2026-12-13
 
 ### The visit release

@@ -314,6 +314,85 @@ def test_visit_return_actions_swap_in_place(browser, base_url):
         ctx.close()
 
 
+def test_bag_move_keeps_page_steady(browser, isolated_url):
+    """A shrinking list must neither resize the header snapshot nor replay its entrance."""
+    ctx, page, _errors = open_page(browser, isolated_url, "desktop", "light")
+    try:
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto(isolated_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        page.add_style_tag(content=".pack-row { min-height: 180px !important; }")
+        page.evaluate("""async () => {
+          const sections = [...document.querySelectorAll("main.main > *")];
+          await Promise.all(sections.flatMap(el => el.getAnimations()).map(a => a.finished));
+          const start = document.startViewTransition.bind(document);
+          document.startViewTransition = options => {
+            const transition = start(options);
+            transition.ready.then(() => {
+              window.pageLayer = getComputedStyle(document.querySelector("main")).viewTransitionName;
+              const moved = document.querySelector(".bag-row:not([hidden])");
+              window.rowLayer = getComputedStyle(moved).viewTransitionName;
+            });
+            return transition;
+          };
+          window.entrances = [];
+          document.addEventListener("animationstart", e => {
+            if (e.animationName === "rise" && e.target.matches("main.main > *"))
+              entrances.push(e.target.className);
+          });
+        }""")
+        height = page.locator("main").bounding_box()["height"]
+        page.locator(".pack-row:not([hidden]) button.tick.bag").first.click()
+        page.locator(".bag-bar.bump").wait_for()  # set when the view transition finishes
+        page.locator(".bag-icon").evaluate(
+            "el => Promise.all(el.getAnimations().map(a => a.finished))"
+        )
+        page.wait_for_function("document.querySelector('.bag-num').textContent === '1'")
+        assert page.locator("main").bounding_box()["height"] < height
+        assert page.evaluate("window.pageLayer") == "none"
+        assert page.evaluate("window.rowLayer") not in (None, "none")
+        assert page.evaluate("window.entrances") == []
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("device", ["desktop", "phone"])
+def test_stays_home_swaps_without_replaying_the_entrance(browser, isolated_url, device):
+    """'Stays home' and 'return it after all' swap the panel in place (htmx). The new panel is
+    a fresh child of <main> and must not fade in like a newly loaded page (desktop); an open
+    sheet's new backdrop must not fade in again either (phone)."""
+    ctx, page, _errors = open_page(browser, isolated_url, device, "light")
+    try:
+        page.emulate_media(reduced_motion="no-preference")
+        page.goto(isolated_url + "/web/trip?branch=ZLB:+Amerika-Gedenkbibliothek+(AGB)&tab=return")
+        page.evaluate("""async () => {
+          const sections = [...document.querySelectorAll("main.main > *")];
+          await Promise.all(sections.flatMap(el => el.getAnimations()).map(a => a.finished));
+          window.replays = [];
+          document.addEventListener("animationstart", e => {
+            if ((e.animationName === "rise" && e.target.matches("main.main > *"))
+                || (e.animationName === "fade-in" && e.target.matches(".trip-scrim")))
+              replays.push(e.target.className || e.target.id);
+          });
+        }""")
+        for n in (1, 2):
+            page.locator(".pack-row:not([hidden]) button.tick.keep").first.click()
+            page.wait_for_function(f"document.querySelectorAll('.keep-sheet li').length === {n}")
+        if device == "phone":
+            page.locator('[data-sheet="keep"]').click()
+            page.locator(".trip-scrim").evaluate(
+                "el => Promise.all(el.getAnimations().map(a => a.finished))"
+            )
+            page.evaluate("window.replays = []")  # opening it by hand fades the backdrop in
+        page.locator(".keep-sheet li button.tick").first.click()
+        page.wait_for_function("document.querySelectorAll('.keep-sheet li').length === 1")
+        page.wait_for_timeout(500)  # past the view transition and an entrance's length
+        if device == "phone":
+            assert page.locator(".keep-sheet").evaluate("el => el.classList.contains('open')")
+        assert page.evaluate("window.replays") == []
+    finally:
+        ctx.close()
+
+
 def test_concurrent_bag_edits_are_all_saved(browser, isolated_url):
     ctx, page, _errors = open_page(browser, isolated_url, "desktop", "light")
     try:

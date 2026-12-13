@@ -146,6 +146,7 @@
     swapTimer = setTimeout(() => html.classList.remove("vt-swap"), 800);
   });
   document.addEventListener("htmx:beforeSwap", (e) => {
+    document.documentElement.dataset.swapped = "";  // no page entrance for swapped-in parts (app.css)
     const r = e.detail.serverResponse;
     if (typeof r === "string") e.detail.serverResponse = r.replaceAll(' loading="lazy"', "");
   });
