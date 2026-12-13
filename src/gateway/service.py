@@ -54,6 +54,7 @@ from .store import Store, WishlistEntry, pending_key
 log = logging.getLogger(__name__)
 
 MIN_REFRESH_SECONDS = 120  # a forced refresh within this window returns the cache
+STARTED_AT = datetime.now(UTC)  # process start (imported once at startup): gateway uptime
 
 ACCOUNT = TypeAdapter(Account)
 ITEM = TypeAdapter(ItemDetail)
@@ -813,6 +814,14 @@ class VoebbService:
             "circuit_open": stats.circuit_open,
             "paused_until": stats.open_until,
             "last_request_at": stats.last_request_at,
+            # how fast voebb.de answers: the last requests since the gateway started
+            "latency_ms": {
+                "median": _ms(stats.latency_median),
+                "p95": _ms(stats.latency_p95),
+                "samples": stats.latency_samples,
+            },
+            "started_at": STARTED_AT,
+            "uptime_seconds": int((datetime.now(UTC) - STARTED_AT).total_seconds()),
             "account_cache_age_minutes": ages.get(self.settings.default_account),
             "accounts": ages,
             "credentials_configured": self.settings.has_credentials,
@@ -820,3 +829,7 @@ class VoebbService:
             "recent_events": await self.store.recent_events(10),
             "canary": (c.value if (c := await self.store.cache_get("canary")) else None),
         }
+
+
+def _ms(seconds: float | None) -> int | None:
+    return None if seconds is None else round(seconds * 1000)

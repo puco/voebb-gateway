@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -271,6 +272,7 @@ class AdisSession:
         while True:
             error: NetworkError | None = None
             async with self.throttle.slot(background=BACKGROUND.get()):
+                started = time.perf_counter()
                 try:
                     response = await self.http.request(
                         method, url, content=content, headers=headers
@@ -279,6 +281,7 @@ class AdisSession:
                     self.throttle.failure()
                     error = NetworkError(f"{method} {url} failed: {err!r}")
                 else:
+                    self.throttle.record_latency(time.perf_counter() - started)
                     if response.history:  # redirects are real hits too
                         self.throttle.charge(len(response.history))
                     if response.status_code in RETRY_STATUSES:

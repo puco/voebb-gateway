@@ -603,6 +603,21 @@ def test_status_page_renders(web):
     login(web)
     r = web.get("/web/status")
     assert r.status_code == 200 and "of 50" in r.text  # budget from the throttle
+    assert "up for " in r.text and "no requests since the gateway started" in r.text
+
+
+def test_status_shows_uptime_and_voebb_latency(web):
+    login(web)
+    throttle = web.fakes["martin"].throttle
+    for seconds in (0.2, 0.3, 0.4, 2.5):
+        throttle.record_latency(seconds)
+    page = web.get("/web/status").text
+    assert "median 350 ms · p95 2.5 s" in page and "last 4 requests" in page
+    page = web.get("/web/status", headers={"Accept-Language": "de"}).text
+    assert "Median 350 ms · p95 2,5 s" in page and "läuft seit" in page
+    status = web.get("/api/v1/status", headers={"Authorization": f"Bearer {TOKEN}"}).json()
+    assert status["latency_ms"] == {"median": 350, "p95": 2500, "samples": 4}
+    assert status["uptime_seconds"] >= 0 and status["started_at"]
 
 
 def test_wishlist_from_discover_finds_the_voebb_record(web):

@@ -332,6 +332,7 @@
  "Rescan": "Prehľadať znova",
  "Reservations and orders waiting at the library (\"Bereitstellungen\"). Bring the card or the pickup code.": "Rezervácie a objednávky, ktoré čakajú v knižnici („Bereitstellungen“). Vezmi preukaz alebo kód na vyzdvihnutie.",
  "Reserved": "Rezervované",
+ "Response time": "Čas odozvy",
  "Return": "Vrátiť",
  "Return it after all": "Predsa vrátiť",
  "Returned": "Vrátené",
@@ -509,6 +510,11 @@
  "journal issue": "číslo časopisu",
  "last 14 days · full height = daily budget": "posledných 14 dní · plná výška = denný limit",
  "last check {when}": "posledná kontrola {when}",
+ "last {n} request": [
+  "posledný {n} dopyt",
+  "posledné {n} dopyty",
+  "posledných {n} dopytov"
+ ],
  "lent": "požičané",
  "lent until {date}": "požičané do {date}",
  "library card expired": "preukaz vypršal",
@@ -518,6 +524,7 @@
  "looking it up in VÖBB…": "hľadá sa vo VÖBB…",
  "map": "mapa",
  "media combination": "kombinácia médií",
+ "median {median} · p95 {p95}": "medián {median} · p95 {p95}",
  "mp3": "MP3",
  "musical instrument": "hudobný nástroj",
  "my consoles": "moje konzoly",
@@ -526,6 +533,7 @@
  "next due {date}": "najbližšie vrátenie {date}",
  "no card": "bez preukazu",
  "no card - borrows on others' cards": "bez preukazu - požičiava si na iné preukazy",
+ "no requests since the gateway started": "od spustenia gatewaya žiadne dopyty",
  "no service desk": "bez obsluhy",
  "nobody yet": "zatiaľ nikto",
  "none set": "žiadne nastavené",
@@ -596,6 +604,7 @@
  "to select": "vybrať",
  "today": "dnes",
  "until {time}": "do {time}",
+ "up for {duration}": "beží {duration}",
  "valid until {date}": "platný do {date}",
  "vinyl record": "gramofónová platňa",
  "voebb.de failed several times in a row, so live lookups pause for a while.": "voebb.de niekoľkokrát po sebe zlyhal, preto sú živé dopyty na chvíľu pozastavené.",
@@ -615,6 +624,8 @@
   "{branch}: nájdených {n} hier."
  ],
  "{card}'s card": "preukaz {card}",
+ "{d} d {h} h": "{d} d {h} h",
+ "{h} h {m} min": "{h} h {m} min",
  "{library} this week": "{library} tento týždeň",
  "{name}'s card expired - pack it": "Preukaz ({name}) vypršal – zbaliť",
  "{n} author": [
@@ -719,6 +730,7 @@
   "{n} ďalšie vynechané: najviac {max} naraz z Objavovania.",
   "{n} ďalších vynechaných: najviac {max} naraz z Objavovania."
  ],
+ "{n} ms": "{n} ms",
  "{n} of {max} orders today": "dnes {n} z {max} objednávok",
  "{n} of {max} today (household)": "dnes {n} z {max} (domácnosť)",
  "{n} on the shelf now": [
@@ -791,6 +803,7 @@
   "{n} vrátené knihy: kto ich čítal?",
   "{n} vrátených kníh: kto ich čítal?"
  ],
+ "{n} s": "{n} s",
  "{n} stays home": [
   "{n} zostáva doma",
   "{n} zostávajú doma",

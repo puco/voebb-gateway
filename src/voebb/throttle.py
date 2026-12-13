@@ -14,6 +14,9 @@ Invariants (see docs/TRAFFIC_POLICY.md - these are the project's hard rules):
 5. State survives restarts (optional JSON state file) - a crash-looping
    container must not reset its budget and hammer the site.
 
+It also keeps the durations of the last ``LATENCY_SAMPLES`` answered requests in memory
+(median / p95 in ``stats()``), reported by AdisSession via ``record_latency()``.
+
 Nothing in this module talks HTTP; AdisSession calls ``slot()`` and reports
 ``success()`` / ``failure()``.
 """
@@ -25,8 +28,10 @@ import json
 import logging
 import os
 import random
+import statistics
 import time
-from collections.abc import AsyncIterator, Callable
+from collections import deque
+from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -52,6 +57,7 @@ class ThrottleState:
 
 
 HISTORY_DAYS = 30
+LATENCY_SAMPLES = 200  # answered requests kept for median / p95 (memory only)
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,9 @@ class ThrottleStats:
     last_request_at: datetime | None
     background_used: int = 0
     history: tuple[tuple[str, int, int], ...] = ()  # past days, oldest first
+    latency_median: float | None = None  # seconds, over the last LATENCY_SAMPLES requests
+    latency_p95: float | None = None
+    latency_samples: int = 0
 
 
 class Throttle:
@@ -108,6 +117,7 @@ class Throttle:
         self._last_end: float | None = None
         self._last_request_at: datetime | None = None
         self._slot_background = False
+        self._latencies: deque[float] = deque(maxlen=LATENCY_SAMPLES)
         self._state = self._load()
 
     # ------------------------------------------------------------------ state
@@ -157,6 +167,7 @@ class Throttle:
     def stats(self) -> ThrottleStats:
         self._roll_day()
         open_until = self._open_until()
+        median, p95 = latency_summary(self._latencies)
         return ThrottleStats(
             day=self._state.day,
             used=self._state.used,
@@ -169,6 +180,9 @@ class Throttle:
             last_request_at=self._last_request_at,
             background_used=self._state.background_used,
             history=tuple((d, int(u), int(b)) for d, u, b in self._state.history),
+            latency_median=median,
+            latency_p95=p95,
+            latency_samples=len(self._latencies),
         )
 
     # ----------------------------------------------------------------- checks
@@ -235,6 +249,11 @@ class Throttle:
 
     # --------------------------------------------------------------- outcomes
 
+    def record_latency(self, seconds: float) -> None:
+        """How long one answered request took (any status; not timeouts/resets)."""
+        if seconds >= 0:
+            self._latencies.append(seconds)
+
     def success(self) -> None:
         if self._state.consecutive_failures or self._state.trips:
             self._state.consecutive_failures = 0
@@ -259,6 +278,15 @@ class Throttle:
             if current is None or until > current:
                 self._state.open_until = until.isoformat()
         self._save()
+
+
+def latency_summary(samples: Iterable[float]) -> tuple[float | None, float | None]:
+    """(median, p95) in seconds; p95 by nearest rank. (None, None) without samples."""
+    ordered = sorted(samples)
+    if not ordered:
+        return None, None
+    rank = max(1, -(-95 * len(ordered) // 100))  # ceil(0.95 n)
+    return statistics.median(ordered), ordered[rank - 1]
 
 
 def today_berlin() -> date:

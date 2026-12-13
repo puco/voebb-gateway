@@ -742,7 +742,34 @@ def _status_view(settings: Settings, service: VoebbService, gateway: dict) -> di
             "pause_min": round(throttle.cooldown / 60),
             "max_h": round(throttle.max_cooldown / 3600),
         },
+        "uptime": _duration(gateway.get("uptime_seconds") or 0),
+        "latency": {
+            "median": _millis(stats.latency_median),
+            "p95": _millis(stats.latency_p95),
+            "samples": stats.latency_samples,
+        },
     }
+
+
+def _duration(seconds: int) -> str:
+    """'3 d 4 h' / '2 h 15 min' / '7 min' (gateway uptime)."""
+    minutes = seconds // 60
+    days, hours_, mins = minutes // 1440, minutes // 60 % 24, minutes % 60
+    if days:
+        return _("{d} d {h} h", d=days, h=hours_)
+    if hours_:
+        return _("{h} h {m} min", h=hours_, m=mins)
+    return _("{n} min", n=mins)
+
+
+def _millis(seconds: float | None) -> str:
+    """'420 ms' / '1.3 s' (decimal comma in German and Slovak); '' when unknown."""
+    if seconds is None:
+        return ""
+    if seconds < 1:
+        return _("{n} ms", n=round(seconds * 1000))
+    text = f"{seconds:.1f}"
+    return _("{n} s", n=text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text)
 
 
 def _weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:

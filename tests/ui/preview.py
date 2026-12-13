@@ -179,6 +179,8 @@ def build_app(data_dir: Path, port: int):
     )
     seed_traffic(settings.throttle_state_path)
     throttle = Throttle(daily_budget=300, state_file=settings.throttle_state_path)
+    for n in range(120):  # made-up voebb.de response times for the Status page
+        throttle.record_latency(0.25 + (n * 37 % 100) / 250 + (1.4 if n % 25 == 0 else 0))
     fakes = {"martin": PreviewClient(throttle), "anna": PreviewClient(throttle, shift=1)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
     discovery = FakeDiscovery(
