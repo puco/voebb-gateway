@@ -32,6 +32,7 @@ PAGES = [
     "/web/discover",
     "/web/wishlist",
     "/web/games",
+    "/web/games?all=1",
     "/web/reading",
     "/web/readers",
     "/web/cards",

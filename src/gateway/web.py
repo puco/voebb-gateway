@@ -61,7 +61,7 @@ from .covers import CoverService
 from .covers import _sniff as sniff_image
 from .directory import week_on
 from .discovery import DiscoveryService, is_print
-from .games import GamesService, group_titles, platform_label
+from .games import GamesService, copy_view, group_titles, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job, Jobs
@@ -1149,18 +1149,13 @@ async def _live_games(service: VoebbService, q: str) -> list[dict[str, Any]]:
         }
         if i < GAME_ITEM_CHECKS and r.item_id:
             try:
-                item = (await service.item(r.item_id)).data
+                page = await service.item(r.item_id)
             except (TrafficLimited, VoebbError) as err:
                 log.info("game search: item %s not opened: %s", r.item_id, err)
             else:
                 hit["copies"] = [
-                    {
-                        "short": short_name(c.branch),
-                        "location": c.location,
-                        "shelf_mark": c.shelf_mark,
-                        "available": c.available,
-                    }
-                    for c in sorted(item.copies, key=lambda c: (not c.available, c.branch))
+                    copy_view(c, fresh=page.source != "stale")
+                    for c in sorted(page.data.copies, key=lambda c: (not c.available, c.branch))
                 ]
         out.append(hit)
     return out

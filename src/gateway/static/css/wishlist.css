@@ -124,6 +124,8 @@ ul.gm-places { list-style: none; margin: .1rem 0 0; padding: 0; display: flex; f
 .gm-places a { color: inherit; text-decoration: underline; text-decoration-color: var(--paper-line); text-underline-offset: 2px; }
 .gm-places li.off .dot { background: var(--paper-line); }
 .gm-places li.off .shelf { opacity: .75; }
+.gm-due { font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.gm-due.bad { color: var(--bad); }
 .gm-missing { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; margin-bottom: 1rem; border: 1.5px dashed var(--ink-faint); border-radius: var(--radius); color: var(--ink-muted); }
 .gm-missing b { color: var(--ink); }
 .gm-missing p { margin: .1rem 0 0; font-size: .85rem; }

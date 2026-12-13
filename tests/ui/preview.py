@@ -303,6 +303,13 @@ async def seed(db_path: Path) -> None:
         await store.games_upsert(branch, rows, now)
         await store.game_scan_started(branch, now)
         await store.game_scan_finished(branch, hits=len(rows), complete=True)
+    for item_id, title, branch, mark in [  # lent games whose item page is cached: due dates
+        ("PG2", "Mario Kart 8 Deluxe [Nintendo Switch]", WASSERTURM, "Spi 220 Mar"),
+        ("PG4", "Hogwarts Legacy [PlayStation 5]", AGB, "Spi 230 Hog"),
+    ]:
+        item = ItemDetail(item_id=item_id, title=title, media_type="Konsolenspiel",
+                          copies=(lent(branch, mark, 5 + len(mark) % 7),))  # fmt: skip
+        await store.cache_put(f"item:{item_id}", item, 30 * day)
     await store.wishlist_add("martin", "PG1", title="Mario Kart 8 Deluxe")
     await store.close()
 
