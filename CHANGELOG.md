@@ -1,0 +1,89 @@
+# Changelog
+
+All notable changes to voebb-gateway. Versions follow [Semantic Versioning](https://semver.org/);
+while the version is below 1.0, a minor release may change behaviour. Each release is a git tag
+`vX.Y.Z` and publishes the container image `ghcr.io/puco/voebb-gateway:X.Y.Z` (and `:latest`),
+see [docs/RELEASING.md](docs/RELEASING.md).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-13
+
+### The paper release
+
+0.1.0 did everything a household needs, but looked like an admin panel: a busy top bar with
+eleven links, blue buttons, tables. 0.2.0 redraws the whole web app as something you would
+keep on the kitchen table: **paper and ink**. Lists sit on torn-edge sheets of paper with a
+faint grain, statuses are rubber stamps in Oswald, tilted a little differently for every book
+(IN THE BAG, CAN'T RENEW, ON THE SHELF, READ BY BEN), shelf marks look like the label on a
+spine. The design was drawn first (docs/DESIGN.pen, with a binding style guide) and then
+built page by page, in light and dark.
+
+**On a phone it now feels like an app.** A bottom tab bar (Loans, Visit, Wishlist, Search,
+More), a More sheet you swipe down to close, rows that use the whole width, 44 px tap
+targets, and page transitions like a native app: detail pages slide in from the right and
+back out again, tabs cross-fade. Main places start loading the moment your finger touches
+them. **On a desktop** a collapsible rail replaces the top bar, and `/` (or Ctrl+K) opens a
+palette to jump to any page or search the catalogue from anywhere.
+
+What else changed, area by area:
+
+- **Loans** are grouped into Overdue / This week / Later, with chips per card and for
+  "overdue", "this week" and "in the bag". Renewing redirects after the post, so a reload
+  never renews twice. Games show their console (SWITCH, PS5) on the cover and never offer
+  "read".
+- **Visit** (was Trip) starts with a chooser of libraries showing what you would return, find
+  and pick up there. Return packs the bag with stamps and a meter, Find lists wishes on the
+  shelf, in the Magazin (order sheet right there) and lent, Pick up shows the pickup code per
+  card.
+- **Find**: one big search box, format chips, dense result rows with availability dots, a
+  heart that adds to the wishlist without reloading, an item page with "Plan a visit", book
+  pages with all editions, Discover, and series with READ / ON LOAN / NEXT stamps.
+- **Wishlist** is grouped by reader with status stamps and filter chips; **Games** get
+  platform tiles and every copy; **Reading** shows what each reader read and a new
+  **"Borrowed before"** strip of covers from the loan history.
+- **Household, Libraries, Status**: reader sheets with inline editing; the library map is now
+  paper too (OpenStreetMap tiles printed onto the grain, pins in the app's colours); Status
+  shows the request budget as a ring, a 14-day chart and the breaker's real settings. The
+  page footer moved to Status.
+- **New app icon**: books on a shelf with an amber bookmark, for the browser tab and the home
+  screen.
+
+**For Claude (MCP)**: read marks can carry the date a book was read (`mark_read(read_on=…)`),
+and `mark_read_bulk` saves up to 200 at once - made for photographing a child's paper reading
+log (Leseausweis): Claude transcribes it, shows what it understood (new, date added, already
+marked), and saves after you confirm.
+
+### Added
+- Paper design system (`static/css/app.css`): tokens for light and dark, grain, deckled sheets,
+  stamps, chips, segmented controls; area styles in `static/css/<area>.css`.
+- Collapsible desktop rail, phone tab bar with a swipe-down More sheet, `/` search palette,
+  dark-mode switch (remembered per device).
+- Typed cross-document page transitions (push / back / tab), reduced motion respected.
+- Self-hosted fonts (Noto Sans, Oswald, JetBrains Mono), a Lucide icon sprite, htmx for partial
+  updates (wishlist heart, order sheet), jinja2-fragments.
+- "Borrowed before" on the Reading page; console badges on game covers.
+- MCP: `read_on` on `mark_read`, new `mark_read_bulk`; `reading_history` returns `read_on`.
+- Playwright checks of every main page on phone and desktop, light and dark (`pytest -m ui`).
+- Release process: CHANGELOG, version tags, GitHub releases (docs/RELEASING.md).
+
+### Changed
+- Pushing to `main` no longer publishes `:latest`; only a version tag does (`:X.Y.Z`, `:X.Y`,
+  `:latest`). `main` still publishes `:main` and `:sha-<commit>` for testing.
+- Trip is called Visit; In the library merged into Visit's Pick up tab.
+- Returned games are never asked "who read it?".
+- Static files are cache-busted by content; the service worker cache moved to v2.
+
+### Removed
+- The site footer on every page (now on Status).
+
+## [0.1.0] - 2026-12-12
+
+First version running in the homelab: several cards, loans and renewals, catalogue search and
+item pages, wishlist with availability alerts, trip planning with the bag, pickup planner,
+Magazin orders, discovery and series, games index, PWA with offline mode, MCP server for
+Claude and REST API for Home Assistant, all behind one polite throttle.
+
+[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/puco/voebb-gateway/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/puco/voebb-gateway/releases/tag/v0.1.0

@@ -84,7 +84,6 @@
 <main class="main {% block main_class %}{% endblock %}" id="main">
   {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.message }}</div>{% endif %}
   {% block content %}{% endblock %}
-  <footer class="site">voebb-gateway · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a> · <a href="{{ build.url }}" target="_blank" rel="noopener" title="{{ build.built_text }}">{{ build.label }}</a></footer>
 </main>
 </div>
 

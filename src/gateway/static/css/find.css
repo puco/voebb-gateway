@@ -59,11 +59,6 @@ form.read button.on { color: var(--ok); border-color: color-mix(in srgb, var(--o
 .read-stamp .stamp { font-size: 10px; }
 .read-note { display: block; font-size: .84rem; color: var(--ink-muted); line-height: 1.35; }
 
-/* console badge on covers */
-.platform-badge { position: absolute; left: .4rem; top: .4rem; z-index: 2; padding: .05rem .4rem; border-radius: 4px; font-size: .68rem; font-weight: 700;
-  letter-spacing: .02em; color: #fff; background: var(--ink); box-shadow: 0 1px 3px #0004; }
-:root[data-theme="dark"] .platform-badge { color: var(--paper); }
-.platform-badge.switch { background: #e60012; color: #fff; } .platform-badge.ps { background: #0070d1; color: #fff; } .platform-badge.xbox { background: #107c10; color: #fff; }
 
 /* select mode (Search / Discover): ticks and the bulk bar only while it is on */
 .pick-mode { cursor: pointer; color: var(--ink-muted); }

@@ -64,10 +64,8 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# A console game's system on its cover: Switch red, PlayStation blue, Xbox green. #}
+{# a game's console on its cover (_platform.html) #}
 {% macro platform_badge(title) -%}
-{%- set p = platform_of(title) -%}
-{%- if p -%}
-<span class="platform-badge {{ 'switch' if 'Switch' in p or 'Wii' in p or '3DS' in p else 'ps' if 'PlayStation' in p else 'xbox' if 'Xbox' in p else '' }}" title="{{ p }}">{{ p.replace('Nintendo ', '').replace('PlayStation ', 'PS') }}</span>
-{%- endif -%}
+{%- from "_platform.html" import platform_badge as _pb -%}
+{{ _pb(platform_of(title), "on-cover") }}
 {%- endmacro %}

@@ -19,10 +19,6 @@
 .tick:hover { color: var(--brand); border-color: var(--brand); background: transparent; }
 .tick.on { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .tick.on:hover { background: var(--brand-strong); color: var(--on-brand); }
-/* a game's console on a cover */
-.platform-badge { position: absolute; left: 5px; top: 5px; z-index: 1; padding: 0 5px; border-radius: 3px; font: 700 10px/1.6 var(--font-ui);
-  letter-spacing: .02em; color: #fff; background: var(--ink); box-shadow: 0 1px 2px #0003; white-space: nowrap; }
-.platform-badge.switch { background: #e60012; } .platform-badge.ps { background: #0070d1; } .platform-badge.xbox { background: #107c10; }
 
 /* ---- Loans: header, refresh ---- */
 .loans-head { margin-bottom: .8rem; }

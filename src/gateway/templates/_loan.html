@@ -29,10 +29,10 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# small solid badge with a game's console, on a cover #}
+{# a game's console on its cover (_platform.html) #}
 {% macro platform_badge(title) -%}
-{%- set label = platform_of(title) -%}
-{%- if label %}{% set l = label|lower %}<span class="platform-badge {{ 'switch' if 'switch' in l or 'wii' in l or '3ds' in l else 'ps' if 'playstation' in l else 'xbox' if 'xbox' in l else '' }}">{{ label|replace("Nintendo ", "")|replace("PlayStation ", "PS") }}</span>{% endif %}
+{%- from "_platform.html" import platform_badge as _pb -%}
+{{ _pb(platform_of(title), "on-cover") }}
 {%- endmacro %}
 
 {# One loan as a cover card (Loans "Cards" view). The caller adds actions. #}

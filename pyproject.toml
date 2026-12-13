@@ -1,6 +1,6 @@
 [project]
 name = "voebb-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted MCP + REST gateway for a VÖBB (Berlin public libraries) account"
 readme = "README.md"
 requires-python = ">=3.13"

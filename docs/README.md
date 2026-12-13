@@ -17,6 +17,7 @@ Start with the [project README](../README.md) for what the gateway does. Working
 
 | Doc | What it covers |
 |---|---|
+| [RELEASING.md](RELEASING.md) | how a release is made: version, CHANGELOG, tag, image tags, GitHub release |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | deployment contract (image, port, volume, health check, env, network) and a runbook with verification steps |
 | [WEB.md](WEB.md) | the household web app: OIDC login, every page (Loans, Trip, In the library, Libraries, …), phone layout, languages, local development, demo |
 | [MCP_TOOLS.md](MCP_TOOLS.md) | MCP tool catalogue for Claude, costs per tool, rules for new tools |

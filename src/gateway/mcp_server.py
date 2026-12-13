@@ -41,6 +41,7 @@ from .discovery import Discovered, DiscoveryService
 from .games import GamesService
 from .readlog import mark_key
 from .service import ActionNotAllowed, VoebbService
+from .version import build_info
 
 INSTRUCTIONS = """\
 Gateway to VÖBB library cards (Verbund der Öffentlichen Bibliotheken Berlins, the Berlin
@@ -202,7 +203,7 @@ def build_mcp(
     discovery: DiscoveryService | None = None,
     games: GamesService | None = None,
 ) -> FastMCP:
-    mcp = FastMCP("voebb", instructions=INSTRUCTIONS, version="0.1.0")
+    mcp = FastMCP("voebb", instructions=INSTRUCTIONS, version=build_info()["version"])
     names = service.account_names
     default = service.settings.default_account
     # Generated from the settings so the model sees the valid values as an enum.

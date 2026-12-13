@@ -317,7 +317,7 @@ def test_games_get_no_read_button_and_a_platform_badge(web):
         fake.search = search  # type: ignore[method-assign]
     login(web)
     page = web.get("/web/search", params={"q": "pikmin", "view": "cards"}).text
-    assert 'class="platform-badge switch"' in page and ">Switch<" in page
+    assert 'class="platform-badge switch on-cover"' in page and ">Switch<" in page
     assert page.count('action="/web/read"') == 1  # the book only, not the game
     page = web.get("/web/search", params={"q": "pikmin", "view": "list"}).text
     assert page.count('action="/web/read"') == 1
@@ -1094,13 +1094,14 @@ def test_loans_page_shows_what_is_in_the_bag(web):
     assert bag.count('class="loan-row"') == 2  # (both fake cards hold this copy)
 
 
-def test_version_in_footer_and_on_status(web):
+def test_version_and_source_link_only_on_status(web):
     from gateway.version import build_info
 
     login(web)
     label = build_info()["label"]
-    assert label in web.get("/web/").text
-    assert "Version" in web.get("/web/status").text
+    assert label not in web.get("/web/").text  # no footer on every page
+    status = web.get("/web/status").text
+    assert label in status and "github.com/puco/voebb-gateway" in status
 
 
 def test_pwa_service_worker_manifest_and_offline_page(web):
@@ -1248,7 +1249,9 @@ def test_games_cannot_be_marked_read_and_show_their_console(web):
     for view in ("list", "cards"):
         page = web.get("/web/", params={"view": view}).text
         assert page.count('action="/web/read"') == 1  # the book only, not the game
-    assert 'class="platform-badge switch">Switch<' in page  # cards view: console on the cover
+    assert (
+        'class="platform-badge switch on-cover">Switch<' in page
+    )  # cards view: console on the cover
 
 
 def test_loans_quick_filters_and_groups(web):

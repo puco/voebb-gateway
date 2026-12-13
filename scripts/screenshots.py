@@ -36,38 +36,39 @@ def chrome() -> str | None:
     return None
 
 
-def save(
-    page: Page, name: str, *, full: bool = False, max_height: int = 2000, colors: int = 256
-) -> None:
-    """PNG with an adaptive 256-colour palette (UI screenshots stay well under 300 KB)."""
-    page.wait_for_timeout(400)  # fonts, images, view transitions
+def save(page: Page, name: str, *, full: bool = False, max_height: int = 2000) -> None:
+    """Lossy WebP (the paper grain makes PNGs ~400 KB; WebP keeps them near 100 KB)."""
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(500)  # fonts, images
     raw = page.screenshot(full_page=full)
     image = Image.open(io.BytesIO(raw)).convert("RGB")
     if image.height > max_height:
         image = image.crop((0, 0, image.width, max_height))
-    image = image.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    path = OUT / f"{name}.png"
-    image.save(path, optimize=True)
+    path = OUT / f"{name}.webp"
+    image.save(path, "WEBP", quality=80, method=6)
     print(f"{path.relative_to(OUT.parent.parent)}  {path.stat().st_size // 1024} KB")
 
 
 def phone(page: Page, base: str) -> None:
-    page.goto(base + "/web/?view=cards&sort=due")
+    page.goto(base + "/web/?view=list&sort=due")
     save(page, "phone-loans")
-    page.click("button.filter-open")
-    save(page, "phone-loans-filter")
-    page.keyboard.press("Escape")
     page.goto(base + WASSERTURM)
-    save(page, "phone-trip")
-    page.goto(base + "/web/pickup")
-    page.evaluate("document.querySelectorAll('section')[1].scrollIntoView()")
-    page.evaluate("window.scrollBy(0, -8)")
-    save(page, "phone-in-the-library")
+    save(page, "phone-visit")
+    page.goto(base + "/web/wishlist")
+    save(page, "phone-wishlist")
     page.goto(base + "/web/item/AK90000101?account=anna")
     save(page, "phone-item")
     page.goto(base + "/web/?view=cards")
-    page.click("details.more summary")
+    page.click(".tabbar [data-more]")
+    page.wait_for_timeout(300)  # the sheet slides up
     save(page, "phone-more")
+
+
+def phone_dark(page: Page, base: str) -> None:
+    page.goto(base + "/web/?view=cards&sort=due")
+    save(page, "phone-loans-dark")
+    page.goto(base + WASSERTURM + "&tab=pickup")
+    save(page, "phone-pickup-dark")
 
 
 def desktop(page: Page, base: str) -> None:
@@ -76,18 +77,27 @@ def desktop(page: Page, base: str) -> None:
     page.goto(base + "/web/?view=cards")
     save(page, "desktop-loans-cards", full=True, max_height=1100)
     page.goto(base + WASSERTURM)
-    save(page, "desktop-trip", full=True, max_height=1300)
-    page.goto(base + "/web/pickup")
-    save(page, "desktop-in-the-library", full=True, max_height=1100)
+    save(page, "desktop-visit", full=True, max_height=1200)
+    page.goto(base + "/web/search?q=Leuchtturm")
+    save(page, "desktop-search", full=True, max_height=1100)
+    page.goto(base + "/web/wishlist?view=cards")
+    save(page, "desktop-wishlist", full=True, max_height=1100)
     page.goto(base + SERIES)
     save(page, "desktop-series", full=True, max_height=1100)
-    page.goto(base + "/web/libraries?view=list")
-    save(page, "desktop-libraries")
-    page.goto(base + "/web/libraries?view=map")
+    page.goto(base + "/web/reading")
+    save(page, "desktop-reading", full=True, max_height=1100)
+    page.goto(base + "/web/libraries")
     page.wait_for_timeout(2500)  # map tiles
-    save(page, "desktop-libraries-map", max_height=720, colors=64)
+    save(page, "desktop-libraries")
+    page.goto(base + "/web/cards")
+    page.keyboard.press("/")
+    page.keyboard.type("wi")
+    save(page, "desktop-palette")
+
+
+def desktop_dark(page: Page, base: str) -> None:
     page.goto(base + "/web/status")
-    save(page, "desktop-status", full=True, max_height=1100)
+    save(page, "desktop-status-dark", full=True, max_height=1100)
 
 
 def main() -> None:
@@ -98,8 +108,16 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chrome(), headless=True)
-        for setup, shoot in ((PHONE, phone), (DESKTOP, desktop)):
-            context = browser.new_context(**setup, locale="en-GB", timezone_id="Europe/Berlin")
+        shots = ((PHONE, phone, "light"), (PHONE, phone_dark, "dark"), (DESKTOP, desktop, "light"),
+                 (DESKTOP, desktop_dark, "dark"))  # fmt: skip
+        for setup, shoot, scheme in shots:
+            context = browser.new_context(
+                **setup,
+                locale="en-GB",
+                timezone_id="Europe/Berlin",
+                color_scheme=scheme,
+                reduced_motion="reduce",  # no half-faded page transitions in the pictures
+            )
             page = context.new_page()
             page.goto(f"{args.base}/web/lang/{args.lang}")
             shoot(page, args.base)

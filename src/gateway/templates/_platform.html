@@ -1,10 +1,10 @@
 {# A console game's system badge (cover corner, platform tile): short name, platform colour
-   (css/wishlist.css .platform-badge). label = games.platform_label / platform_of(title). #}
+   (css/app.css .platform-badge; cls "on-cover" = top-left corner of a cover). label = games.platform_label / platform_of(title). #}
 {% macro platform_badge(label, cls="") -%}
 {%- if label -%}
 {%- set l = label|lower -%}
-{%- set kind = "switch" if "switch" in l else "ps" if "playstation" in l else "xbox" if "xbox" in l else "other" -%}
-{%- set text = "Switch 2" if "switch 2" in l else "Switch" if "switch" in l else label|replace("PlayStation ", "PS")|replace("Xbox Series", "Xbox")|replace("Xbox One", "Xbox") -%}
+{%- set kind = "switch" if "switch" in l or "wii" in l or "3ds" in l else "ps" if "playstation" in l else "xbox" if "xbox" in l else "other" -%}
+{%- set text = "Switch 2" if "switch 2" in l else "Switch" if "switch" in l else label|replace("Nintendo ", "")|replace("PlayStation ", "PS")|replace("Xbox Series", "Xbox")|replace("Xbox One", "Xbox") -%}
 <span class="platform-badge {{ kind }}{{ ' ' ~ cls if cls }}">{{ text }}</span>
 {%- endif -%}
 {%- endmacro %}

@@ -34,9 +34,22 @@ jobs:
       # live tests are excluded by default (pyproject addopts) - CI never touches voebb.de
       - run: uv run pytest -q
 
+  # A tag must match the version in pyproject.toml and have a CHANGELOG section.
+  release-check:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag, pyproject version and CHANGELOG agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"$version\"" pyproject.toml || { echo "pyproject.toml is not $version"; exit 1; }
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "CHANGELOG.md has no [$version] section"; exit 1; }
+
   # Pull requests: the image must build and start. main / tags: the same, then push.
   image:
-    needs: test
+    needs: [test, release-check]
+    if: ${{ !failure() && !cancelled() }}  # release-check is skipped outside tags
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,11 +94,13 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
+          # main -> :main + :sha-<commit> (testing); tag vX.Y.Z -> :X.Y.Z, :X.Y, :latest (release)
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
             type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
       - name: Build and push (amd64 - the homelab is x86)
         if: github.event_name == 'push'
         uses: docker/build-push-action@v7
@@ -99,3 +114,29 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Tag vX.Y.Z: a GitHub release whose notes are that version's CHANGELOG section.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[0-9.]+\]: / { next }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          printf '\n---\nImage: `ghcr.io/%s:%s` (also `:latest`)\n' "${GITHUB_REPOSITORY}" "$version" >> notes.md
+          title="voebb-gateway $version"
+          story="$(grep -m1 '^### ' notes.md | sed 's/^### //')"
+          [ -n "$story" ] && title="$title - $story"
+          gh release create "$GITHUB_REF_NAME" --title "$title" --notes-file notes.md --verify-tag

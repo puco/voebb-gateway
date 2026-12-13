@@ -18,12 +18,14 @@ import socket
 import tempfile
 import threading
 import time
+import zlib
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
+from starlette.responses import Response
 
 from books import BookInfo, BookLookup
 from gateway.app import build_service, create_app
@@ -184,7 +186,36 @@ def build_app(data_dir: Path, port: int):
     )
     covers = CoverService(settings, service, discovery, FakeFetcher())  # type: ignore[arg-type]
     discovery_service = DiscoveryService(settings, service, BookLookup([FindProvider()]))
-    return create_app(settings, service=service, covers=covers, discovery=discovery_service)
+    app = create_app(settings, service=service, covers=covers, discovery=discovery_service)
+
+    @app.middleware("http")
+    async def made_up_covers(request, call_next):
+        """Covers in the preview are drawn here (no artwork from anywhere): a coloured
+        jacket with a few title bars, stable per cover key - so screenshots show covers."""
+        if not request.url.path.startswith("/web/cover/"):
+            return await call_next(request)
+        return Response(fake_cover(request.url.path), media_type="image/svg+xml")
+
+    return app
+
+
+JACKETS = ["#0a7d6f", "#b5530f", "#3d5a80", "#7a4b94", "#a23b3b", "#c9a227", "#2f6b3b", "#5b544a"]
+
+
+def fake_cover(key: str) -> bytes:
+    n = zlib.crc32(key.encode())
+    bg, fg = JACKETS[n % len(JACKETS)], "#fffcf5"
+    w1, w2, y = 60 + n % 40, 40 + (n >> 8) % 50, 40 + (n >> 4) % 60
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300">'
+        f'<rect width="200" height="300" fill="{bg}"/>'
+        f'<rect x="0" y="0" width="10" height="300" fill="#0002"/>'
+        f'<rect x="28" y="{y}" width="{w1 + 60}" height="14" rx="3" fill="{fg}"/>'
+        f'<rect x="28" y="{y + 24}" width="{w2 + 40}" height="14" rx="3" fill="{fg}" opacity=".85"/>'
+        f'<rect x="28" y="250" width="{w2}" height="9" rx="3" fill="{fg}" opacity=".6"/>'
+        f'<circle cx="{100 + n % 50}" cy="{170 + n % 40}" r="{28 + n % 20}" fill="{fg}" opacity=".18"/>'
+        "</svg>"
+    ).encode()
 
 
 WASSERTURM = "Pankow: Bibliothek am Wasserturm"

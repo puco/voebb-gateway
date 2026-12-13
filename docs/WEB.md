@@ -3,7 +3,7 @@
 `https://<your-host>/web/` (English / Deutsch / Slovenčina, works on phones) - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, **Discover** (book search in
 DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), **Series**,
-wishlists, **Trip** (one library visit: return, find, pick up), **Libraries** (hours
+wishlists, **Visit** (one library visit: return, find, pick up), **Libraries** (hours
 and map), cards, gateway status.
 Server-rendered (Jinja2, no JavaScript build), served by the same container as `/mcp` and
 `/api`. Code: `src/gateway/web.py`, templates in `src/gateway/templates/`.
@@ -88,7 +88,7 @@ picked in "Wishlist for" (session), else the default card.
 
 ## In the library (the visit page)
 
-There is one page per library visit: `/web/trip?branch=…` ("Trip" in the nav). It has three
+There is one page per library visit: `/web/trip?branch=…` ("Visit" in the nav). It has three
 tabs, which switch without a reload and show as `?tab=return|find|pickup`. The chosen library
 and tab are remembered for the session. `/web/pickup` (the old "In the library" page)
 redirects to the Find tab.
@@ -182,7 +182,7 @@ hours and the notice, with the week, special weeks, return box and phone in the 
 
 ## Trip to a library
 
-![Trip page (demo data): service-desk notice, still to find with shelf marks, the bag](screenshots/desktop-trip.png)
+![Visit page (demo data): service-desk notice, still to find with shelf marks, the bag](screenshots/desktop-visit.webp)
 
 `/web/trip` ("Visit" in the nav): pick the branch you are going to. "Still to pack"
 lists every household loan borrowed there with its **shelf mark** as a spine label, sorted by

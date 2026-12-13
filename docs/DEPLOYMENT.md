@@ -7,11 +7,11 @@ contract (what the service needs and guarantees); section 2 is a step-by-step ru
 
 | Item | Value |
 |---|---|
-| Image | `ghcr.io/puco/voebb-gateway:latest` (public, linux/amd64). Every push to `main` publishes `:latest`, `:main` and `:sha-<short commit>` - pin a `sha-` tag to roll back. |
+| Image | `ghcr.io/puco/voebb-gateway:latest` (public, linux/amd64) = the newest **release**. A release tag `vX.Y.Z` publishes `:X.Y.Z`, `:X.Y` and `:latest`; every push to `main` publishes only `:main` and `:sha-<short commit>` (for trying things out). What changed: [CHANGELOG.md](../CHANGELOG.md); how to release: [RELEASING.md](RELEASING.md). |
 | Process | one ASGI server (uvicorn) as uid **10001**, non-root, `python -m gateway` |
 | Port | **8080/tcp** HTTP (change with `VOEBB_PORT`). No TLS inside - terminate TLS in the tunnel / reverse proxy. |
 | Health | `GET /healthz` → 200 `{"ok":true,...}`, no auth. Built-in Docker `HEALTHCHECK` every 60 s. |
-| Version | `GET /version` → `{"version","commit","built","url"}`, no auth (CI bakes the commit into the image). Also in `/healthz` (`commit`), the web footer and the Status page. |
+| Version | `GET /version` → `{"version","commit","built","url"}`, no auth (CI bakes the commit into the image). Also in `/healthz` (`commit`) and on the web app's Status page. |
 | State | volume **`/data`** (SQLite `gateway.sqlite3` + WAL files, `throttle.json`, `covers/` image cache, `mcp-oauth/` encrypted OAuth state when MCP OAuth is on - a few MB). Must be writable by uid 10001. Back it up. |
 | Replicas | **exactly 1.** Never scale out or run blue/green side by side: the request budget towards voebb.de and the SQLite file are per instance - two instances double the traffic to the library and race on the database. |
 | Resources | ~115 MiB RAM idle, negligible CPU. 256 MiB limit is plenty. |
@@ -51,7 +51,7 @@ docker logs voebb-gateway | grep 'voebb-gateway up'   # lists accounts, public h
 no request to the library; the first live login happens on the first account read or poll.
 
 **Upgrade:** `docker compose pull && docker compose up -d` (stop-then-start; never run the old
-and new container at the same time). **Rollback:** set `image:` to a `:sha-<commit>` tag.
+and new container at the same time). Read the [CHANGELOG](../CHANGELOG.md) first. **Rollback:** set `image:` to the previous release, e.g. `:0.1.0` (or a `:sha-<commit>` tag).
 
 **Backup:** copy `data/` while the container is stopped, or online with
 `sqlite3 data/gateway.sqlite3 ".backup data/backup.sqlite3"`. Losing it only loses wishlists,

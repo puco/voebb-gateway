@@ -11,12 +11,9 @@
 .pdot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink); flex: none; }
 
 /* console system badge (wishlist cards, game tiles) */
-.platform-badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font: 700 10px/1.5 var(--font-ui);
-  letter-spacing: .06em; text-transform: uppercase; color: #fff; background: var(--ink); white-space: nowrap; width: fit-content; }
-.platform-badge.switch, .pdot.switch { background: #e60012; }
-.platform-badge.ps, .pdot.ps { background: #0070d1; }
-.platform-badge.xbox, .pdot.xbox { background: #107c10; }
-.platform-badge.other { color: var(--paper-card); }
+.pdot.switch { background: #e60012; }
+.pdot.ps { background: #0070d1; }
+.pdot.xbox { background: #107c10; }
 
 /* "For" picker (Search, Discover, book and series pages) */
 form.who label { display: inline-flex; align-items: center; gap: .35rem; height: 2rem; padding: 0 .2rem 0 .65rem; border-radius: 999px;

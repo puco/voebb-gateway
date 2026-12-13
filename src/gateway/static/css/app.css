@@ -156,6 +156,14 @@ form.inline { display: inline; }
   background: var(--mark-bg); color: var(--mark-fg); white-space: nowrap; }
 .shelf.big { font-size: .95rem; padding: .1rem .5rem; }
 
+/* a console game's system: Switch red, PlayStation blue, Xbox green (templates/_platform.html) */
+.platform-badge { display: inline-block; width: fit-content; padding: 1px 6px; border-radius: 3px; font: 700 10px/1.5 var(--font-ui);
+  letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #fff; background: var(--ink); }
+.platform-badge.other { color: var(--paper-card); }
+.platform-badge.switch { background: #e60012; color: #fff; } .platform-badge.ps { background: #0070d1; color: #fff; }
+.platform-badge.xbox { background: #107c10; color: #fff; }
+.platform-badge.on-cover { position: absolute; left: 5px; top: 5px; z-index: 2; box-shadow: 0 1px 2px #0004; }
+
 /* status dots */
 .dot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink-faint); flex: none; }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }

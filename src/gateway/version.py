@@ -1,7 +1,7 @@
 """Which build is running: package version + git commit + build time.
 
 The container gets the commit and build time as build args (Dockerfile, CI); a local
-checkout asks git instead. Shown at /version, in /healthz, the web footer and on Status."""
+checkout asks git instead. Shown at /version, in /healthz and on the Status page."""
 
 from __future__ import annotations
 

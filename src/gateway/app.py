@@ -193,7 +193,7 @@ def create_app(
         await service.notifier.aclose()
         await service.store.close()
 
-    app = FastAPI(title="voebb-gateway", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="voebb-gateway", version=build_info()["version"], lifespan=lifespan)
     app.state.service = service
     app.state.discovery = discovery
     app.state.poller = poller

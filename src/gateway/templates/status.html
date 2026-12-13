@@ -104,5 +104,5 @@
     {% else %}<p class="muted">{{ _("None yet.") }}</p>{% endif %}
   </section>
 </div>
-<p class="muted small status-foot">{{ _("Version") }} {{ build.label }}{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
+<p class="muted small status-foot">voebb-gateway · {{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener">{{ build.label }}</a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %} · <a href="https://github.com/puco/voebb-gateway" target="_blank" rel="noopener">{{ _("Source on GitHub") }}</a></p>
 {% endblock %}

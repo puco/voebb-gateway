@@ -8,10 +8,16 @@ tells you when a wished-for book is on the shelf, and lets **Claude** (via MCP) 
 traffic guard, so it stays polite to voebb.de.
 
 <p align="center">
-  <img src="docs/screenshots/phone-loans.png" width="240" alt="Loans as cover cards on a phone">
-  <img src="docs/screenshots/phone-trip.png" width="240" alt="Trip to a library: what to return there, with the bag">
-  <img src="docs/screenshots/phone-in-the-library.png" width="240" alt="Wishlist titles on a shelf, grouped by library">
+  <img src="docs/screenshots/phone-loans.webp" width="200" alt="Loans of three cards grouped into overdue, this week and later">
+  <img src="docs/screenshots/phone-visit.webp" width="200" alt="Visiting a library: what to return there, packed into the bag">
+  <img src="docs/screenshots/phone-wishlist.webp" width="200" alt="Wishlist by reader with ON THE SHELF and LENT stamps">
+  <img src="docs/screenshots/phone-pickup-dark.webp" width="200" alt="Pick up tab in dark mode with the pickup code">
 </p>
+
+Drawn as **paper and ink**: lists on torn-edge sheets, statuses as rubber stamps, shelf marks
+like spine labels, in light and dark. On a phone it behaves like an app (tab bar, swipe-down
+sheets, native page transitions); on a desktop a rail and a `/` search palette. What is new in
+each version: [CHANGELOG.md](CHANGELOG.md).
 
 > Unofficial, personal-use project. Not affiliated with VÖBB or a|S|tec.
 > All screenshots show the built-in [demo](#try-the-demo) with invented people and books.
@@ -20,18 +26,17 @@ traffic guard, so it stays polite to voebb.de.
 
 **For the household (web app at `/web`)**
 
-- **Loans for several cards**: one list for the whole family, each loan tagged with its card,
-  with cover thumbnails, due-date badges (red overdue, orange within 3 days), sorting and
-  filters (card, branch, media type). Shown as a compact list or as a "bookcase" of covers.
+- **Loans for several cards**: one list for the whole family, grouped into Overdue / This week
+  / Later, each loan tagged with its card, with covers, due dates, stamps (CAN'T RENEW, IN THE
+  BAG), chips per card and filters (branch, media type). As a list or a bookcase of covers;
+  games show their console (SWITCH, PS5) on the cover.
 - **Renewals**: "Check renewals" asks VÖBB first what can be renewed, then you confirm per loan.
-- **Trip to the library**: pick the branch you are going to. Everything borrowed there shows
-  up as cover cards with the **shelf mark** as a spine label, sorted the way the shelves are.
-  Tap a card to pack it into the bag (with undo). The bag lives on the server for 3 days, so
-  you can pack on one phone and check on another. Loans from other branches can come along,
-  and the page adds up the return-transport fees. It also says whether the service desk is
-  staffed and which items need it (games, Tonies, laptops).
-- **In the library**: reservations ready for pickup per card (with the pickup code), and
-  wishlist titles that are on a shelf right now, grouped by branch with today's hours.
+- **Visit a library**: pick the branch you are going to and get three tabs. **Return**: what
+  was borrowed there, with the **shelf mark** as a spine label; tap to pack it into the bag
+  (kept on the server for 3 days, so one phone packs and another checks), plus return fees
+  for loans from other branches and a note when the service desk is needed (games, Tonies).
+  **Find**: wishlist titles on that library's shelves, in its Magazin (order to the pickup
+  shelf) or lent. **Pick up**: what is waiting, with each card's pickup code.
 - **Wishlist and availability alerts**: wishes per person, watched at that person's favourite
   libraries. The background poller checks them in rotation and alerts you (Home Assistant
   webhook or ntfy) when one becomes available. A book VÖBB doesn't have yet can be wished
@@ -39,23 +44,29 @@ traffic guard, so it stays polite to voebb.de.
 - **Search and item pages**: catalogue search, copies per branch with shelf marks and
   distances, split into "on the shelf at your libraries" and "only at other libraries", plus a
   pickup plan with VÖBB's fees.
+- **Reading**: what each reader has read (with the date, if known) and a strip of everything
+  borrowed before; returned books ask "who read it?".
+- **Games**: every console and board game at your libraries, with platform tiles.
 - **Discover and Series**: book search in the German National Library and Open Library (costs
   no VÖBB requests), similar books, followed authors with weekly new-release alerts, and a
   series overview that marks which volumes are on loan, on the shelf nearby, or missing.
-- **Libraries**: every VÖBB branch, nearest first, as a list or a map, with today's opening
-  state and the week's hours. Service-desk hours are tracked too, because many branches are
+- **Libraries**: every VÖBB branch, nearest first, next to a paper-style map, with today's
+  opening state and the week's hours. Service-desk hours are tracked too, because many branches are
   open longer than they are staffed (Open Library).
-- **Phone first**: a bottom tab bar (Loans, Trip, In the library, Search, More), bottom sheets
-  for filters, finger-sized buttons, no sideways scrolling at 390 px. Server-rendered; the
-  core flows also work without JavaScript.
+- **Phone first, like an app**: a bottom tab bar (Loans, Visit, Wishlist, Search, More), a
+  swipe-down More sheet, 44 px tap targets, push/back page transitions, prefetching, offline
+  mode as an installable PWA. Server-rendered with a little htmx; the core flows also work
+  without JavaScript.
+- **Desktop**: a collapsible rail and a `/` (or Ctrl+K) palette to jump anywhere or search.
 - **English, German and Slovak**, switchable on every page.
 - **Login with OIDC** (for example Pocket ID, with a group check), or no login on the home
   network for a kitchen tablet.
 
 **For assistants and automations**
 
-- **MCP server for Claude** (`/mcp`, Streamable HTTP): about 20 tools for loans, renewals
-  (dry run first), search, wishlist, pickup planning, book discovery and series. See
+- **MCP server for Claude** (`/mcp`, Streamable HTTP): about 25 tools for loans, renewals
+  (dry run first), search, wishlist, pickup planning, book discovery, series and reading
+  history - including saving a whole photographed reading log with dates (`mark_read_bulk`). See
   [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md).
 - **REST API for Home Assistant** (`/api/v1`): sensors for loans, next due date, items ready
   for pickup and wishlist hits, per person or for the whole family. A ready-made HA package
@@ -78,26 +89,29 @@ poller (due, wishlist) ┘        └─► HA webhook / ntfy alerts
 
 ## Screenshots
 
-| Loans (desktop list) | Trip to a library: still to find + bag |
+| Loans as a bookcase | Visit: return, with the bag |
 |---|---|
-| ![Loans of three cards as a list with covers, due dates, card and branch](docs/screenshots/desktop-loans.png) | ![Trip page with service-desk notice, cover cards with shelf marks and the bag panel](docs/screenshots/desktop-trip.png) |
-| **In the library** | **Series overview** |
-| ![Ready for pickup per card and wishlist titles on a shelf by branch](docs/screenshots/desktop-in-the-library.png) | ![A series with volumes on loan, on the shelf, lent or elsewhere](docs/screenshots/desktop-series.png) |
-| **Libraries** | **Libraries map** |
-| ![All branches nearest first with opening state and service-desk notice](docs/screenshots/desktop-libraries.png) | ![Map of all VÖBB branches](docs/screenshots/desktop-libraries-map.png) |
+| ![Loan cards with covers, due-date stamps and console badges](docs/screenshots/desktop-loans-cards.webp) | ![Return tab: still to pack with shelf marks, the bag on the right](docs/screenshots/desktop-visit.webp) |
+| **Search** | **Wishlist** |
+| ![Search results with format chips, availability and wishlist hearts](docs/screenshots/desktop-search.webp) | ![Wishlist cards by reader with stamps](docs/screenshots/desktop-wishlist.webp) |
+| **Series** | **Libraries** |
+| ![A series with READ, ON LOAN and NEXT stamps](docs/screenshots/desktop-series.webp) | ![Branches nearest first beside a paper-style map](docs/screenshots/desktop-libraries.webp) |
+| **`/` palette** | **Status, dark** |
+| ![Search palette over the cards page](docs/screenshots/desktop-palette.webp) | ![Request budget ring and 14-day chart in dark mode](docs/screenshots/desktop-status-dark.webp) |
 
 On a phone:
 
 <p>
-  <img src="docs/screenshots/phone-more.png" width="200" alt="The More sheet above the tab bar">
-  <img src="docs/screenshots/phone-loans-filter.png" width="200" alt="Sort and filter as a bottom sheet">
-  <img src="docs/screenshots/phone-item.png" width="200" alt="Item page with copies per branch">
+  <img src="docs/screenshots/phone-item.webp" width="200" alt="Item page with copies per library">
+  <img src="docs/screenshots/phone-more.webp" width="200" alt="The More sheet above the tab bar">
+  <img src="docs/screenshots/phone-loans-dark.webp" width="200" alt="Loans as cover cards in dark mode">
 </p>
 
 ## Quick start
 
-The image is public: `ghcr.io/puco/voebb-gateway:latest` (amd64, rebuilt on every push to
-`main`). Run exactly one instance per set of cards.
+The image is public: `ghcr.io/puco/voebb-gateway:latest` (amd64) is the newest release;
+`:0.2.0` pins one. `:main` follows every push to `main`. Run exactly one instance per set of
+cards.
 
 ```bash
 # in a directory with this repo's compose.yaml, and .env.example copied to .env:
@@ -141,7 +155,7 @@ uv sync
 uv run python scripts/demo.py            # http://localhost:8097/web/
 ```
 
-The demo invents a household (Anna, Ben, Lea) with loans, wishes, a half-packed trip bag and
+The demo invents a household (Anna, Ben, Lea) with loans, wishes, a half-packed bag and
 a book series, and replaces VÖBB, the metadata services and the cover images with in-memory
 fakes. Only the Libraries map loads tiles from OpenStreetMap. `scripts/screenshots.py`
 re-creates the pictures in `docs/screenshots/` from it.
@@ -151,6 +165,7 @@ re-creates the pictures in `docs/screenshots/` from it.
 ```bash
 uv sync
 uv run pytest -q                          # offline tests (fixtures, respx)
+uv run pytest -m ui                       # Playwright: every page, phone + desktop, light + dark
 uv run ruff check . && uv run ruff format .
 cp .env.example .env                      # card number, password, VOEBB_API_TOKEN
 uv run python -m gateway                  # or the uvicorn --reload command in docs/WEB.md
@@ -162,10 +177,11 @@ the docs are indexed in [docs/README.md](docs/README.md).
 
 ## Status
 
-Working against the live site: several cards, loans and renewals, catalogue search and
-item pages, wishlist with alerts, pickup planner, discovery, series, the web app with Trip
-and In the library, MCP and REST (230 offline tests). Next: the homelab deployment (M2),
-then ordering and reservations (M4). See [docs/ROADMAP.md](docs/ROADMAP.md).
+Version **0.2.0** ([CHANGELOG](CHANGELOG.md)), running in a homelab against the live site:
+several cards, loans and renewals, search and item pages, Visit with the bag and Magazin
+orders, wishlist with alerts, reading log, discovery, series, games, MCP and REST (about 360
+offline tests plus Playwright checks). Next: game covers, then reservations. See
+[docs/ROADMAP.md](docs/ROADMAP.md); releases are made as in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Credits
 
