@@ -50,7 +50,10 @@
     const bump = () => { bar.classList.remove("bump"); void bar.offsetWidth; bar.classList.add("bump"); };
     const animate = (change) => {
       if (reduce || !document.startViewTransition) { change(); bump(); return; }
-      document.startViewTransition(change).finished.finally(bump);
+      let vt;
+      try { vt = document.startViewTransition({ update: change, types: ["swap"] }); }  // page stays put
+      catch (_) { vt = document.startViewTransition(change); }  // browsers without transition types
+      vt.finished.finally(bump);
     };
     const totals = (s) => {
       $(".bag-count", bar).textContent = s.count_text;

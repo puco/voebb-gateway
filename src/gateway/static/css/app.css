@@ -407,6 +407,10 @@ html:active-view-transition-type(push)::view-transition-old(page) { animation: 2
 html:active-view-transition-type(push)::view-transition-new(page) { animation: 260ms var(--ease) both push-new; }
 html:active-view-transition-type(back)::view-transition-old(page) { animation: 240ms var(--ease) both back-old; z-index: 2; }
 html:active-view-transition-type(back)::view-transition-new(page) { animation: 240ms var(--ease) both back-new; }
+/* same-page updates (htmx swaps, the bag): the page stays put, only named rows move */
+html.vt-swap::view-transition-old(page), html.vt-swap::view-transition-new(page),
+html:active-view-transition-type(swap)::view-transition-old(page),
+html:active-view-transition-type(swap)::view-transition-new(page) { animation: none; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes tab-in { from { opacity: 0; transform: scale(.985); } }
 /* desktop: a short slide; phones get the full-width native push below */

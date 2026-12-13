@@ -115,6 +115,20 @@
     });
   }
 
+  // ---- htmx swaps are same-page updates: no page fade (css .vt-swap), and swapped-in covers
+  // load at once - lazy images would pop in after the transition and look like a reload.
+  let swapTimer;
+  document.addEventListener("htmx:beforeTransition", () => {
+    const html = document.documentElement;
+    html.classList.add("vt-swap");
+    clearTimeout(swapTimer);
+    swapTimer = setTimeout(() => html.classList.remove("vt-swap"), 800);
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const r = e.detail.serverResponse;
+    if (typeof r === "string") e.detail.serverResponse = r.replaceAll(' loading="lazy"', "");
+  });
+
   // ---- buttons that post and come back to the same page keep the scroll position
   const KEY = "scroll-back", here = location.pathname + location.search;
   document.addEventListener("submit", (e) => {
