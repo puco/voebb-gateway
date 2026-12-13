@@ -1080,7 +1080,7 @@ def test_trip_keep_at_home_and_renew_all(web, ok):
     url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
     page = web.get(url).text
     token = csrf(web, url)
-    key = page.split('action="/web/trip/keep">', 1)[1].split('name="key" value="', 1)[1]
+    key = page.split('action="/web/trip/keep"', 1)[1].split('name="key" value="', 1)[1]
     key = key.split('"', 1)[0]
     web.post("/web/trip/bag", data={"csrf": token, "branch": branch, "key": key, "put": "in"})
     r = web.post("/web/trip/keep", data={"csrf": token, "branch": branch, "key": key})
@@ -1124,7 +1124,7 @@ def test_trip_renew_respects_the_cards_switch(web):
     url = "/web/trip?" + urllib.parse.urlencode({"branch": branch})
     token = csrf(web, url)
     page = web.get(url).text
-    key = page.split('action="/web/trip/keep">', 1)[1].split('name="key" value="', 1)[1]
+    key = page.split('action="/web/trip/keep"', 1)[1].split('name="key" value="', 1)[1]
     key = key.split('"', 1)[0]
     web.post("/web/trip/keep", data={"csrf": token, "branch": branch, "key": key})
     web.post("/web/trip/renew", data={"csrf": token, "branch": branch})

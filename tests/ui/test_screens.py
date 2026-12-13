@@ -277,3 +277,24 @@ def test_wishlist_check_now_shows_progress_then_the_result(browser, base_url):
     finally:
         for ctx, _page, _errors in opened.values():
             ctx.close()
+
+
+def test_visit_return_actions_swap_in_place(browser, base_url):
+    """Stays home / return it after all / empty the bag swap the Return panel (htmx), no reload."""
+    ctx, page, errors = open_page(browser, base_url, "desktop", "light")
+    try:
+        page.goto(base_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        page.wait_for_load_state("networkidle")
+        page.evaluate("window.__same_page = true")
+        page.locator(".pack-row:not([hidden]) button.tick.keep").first.click()
+        page.locator(".keep-sheet li").first.wait_for()
+        page.locator(".keep-sheet li button.tick").first.click()
+        page.locator(".keep-sheet").wait_for(state="detached")
+        page.locator(".pack-row:not([hidden]) button.tick.bag").first.click()  # bag JS re-bound
+        page.wait_for_function("document.querySelector('.bag-n').textContent === '1'")
+        page.locator(".bag-bar form.clear button").click()
+        page.wait_for_function("document.querySelector('.bag-n').textContent === '0'")
+        assert page.evaluate("window.__same_page === true")
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()

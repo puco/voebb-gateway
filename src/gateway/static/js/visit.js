@@ -23,8 +23,12 @@
   });
 
   // ---- the bag
-  const root = $(".trip-layout");
-  if (root) {
+  // Bound again after htmx swaps the Return panel (stays home, renew, empty the bag).
+  let onlineBound = false, resync = () => {};
+  const initBag = () => {
+    const root = $(".trip-layout");
+    if (!root || root.dataset.bound) return;
+    root.dataset.bound = "1";
     const bar = $("#bag"), toast = $("#toast"), texts = $("#visit-texts").dataset;
     const bagList = $(".bag-rows"), undoBtn = $(".undo-last");
     const sel = (k) => `[data-key="${CSS.escape(k)}"]`;
@@ -101,8 +105,11 @@
       syncChip();
     };
     if (document.readyState === "complete") pending(); else addEventListener("load", pending);
-    addEventListener("online", () => setTimeout(syncChip, 1500));
-  }
+    if (!onlineBound) { onlineBound = true; addEventListener("online", () => setTimeout(() => resync(), 1500)); }
+    resync = syncChip;  // the current panel's chip
+  };
+  initBag();
+  document.addEventListener("htmx:afterSettle", initBag);
 
   // ---- Find: "Check now" runs in the background; the list is swapped in as answers arrive
   const find = $("#find-panel");

@@ -134,7 +134,7 @@
     </div>
     <span class="chip tone-warn bag-fees" {{ '' if extra_fees else 'hidden' }}>{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
     <span class="chip sync-chip" hidden data-text="{{ _('{n} waiting to sync') }}">{{ icon("wifi-off", 13) }} <span></span></span>
-    <form class="clear" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
+    <form class="clear" method="post" action="/web/trip/bag" hx-post="/web/trip/bag" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button" {{ '' if bag else 'hidden' }}>
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
       <button class="small" name="clear" value="true">{{ _("Empty the bag") }}</button></form>
   </section>
@@ -158,7 +158,7 @@
               {% if needs_service(loan) %}<span class="warn">{{ _("service desk") }}</span>{% endif %}</span>
             {% if r and not r.ok %}<span class="warn small renew-failed">{{ _("Not renewed - pack it.") }}{% if r.message %} <span class="muted">{{ r.message }}</span>{% endif %}</span>{% endif %}
           </div>
-          {% if loan.barcode and not loan.renewal_blocked and not (r and not r.ok) %}<form method="post" action="/web/trip/keep">
+          {% if loan.barcode and not loan.renewal_blocked and not (r and not r.ok) %}<form method="post" action="/web/trip/keep" hx-post="/web/trip/keep" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button">
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
             <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="in">
             <button class="tick keep" title="{{ _('Keep it at home and renew it') }}" aria-label="{{ _('Keep it at home and renew it') }}">{{ icon("house", 17) }}</button>
@@ -191,7 +191,7 @@
       <section class="sheet flush bag-sheet">
         <div class="sheet-head"><span class="sec-label">{{ icon("shopping-bag", 13) }} {{ _("In the bag") }} · <span class="bag-n">{{ bagged|length }}</span></span>
           <button type="button" class="ghost small undo-last" hidden>{{ _("Undo") }}</button>
-          <form class="clear ph" method="post" action="/web/trip/bag" {{ '' if bag else 'hidden' }}>
+          <form class="clear ph" method="post" action="/web/trip/bag" hx-post="/web/trip/bag" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button" {{ '' if bag else 'hidden' }}>
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
             <button class="ghost small" name="clear" value="true">{{ _("Empty the bag") }}</button></form></div>
         <ul class="rows bag-rows">
@@ -213,13 +213,13 @@
         <div class="sheet-head"><span class="sec-label">{{ icon("house", 13) }} {{ _("Stays home") }} · {{ n_kept }}</span><span class="muted small dk">{{ _("Renew these instead of returning them") }}</span></div>
         <ul class="rows">
           {% for p, loan in kept %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}
-          <li class="{{ 'renewed' if r and r.ok }}">
+          <li class="{{ 'renewed' if r and r.ok }}" style="view-transition-name:{{ vt(loan) }}">
             {{ thumb(loan, zoom=false) }}
             <div class="t"><span class="title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
               <span class="sub"><span>{{ who_due(p, loan) }}</span>
                 {% if r and r.ok %}{{ stamp(_("Renewed · {date}", date=ddmm(loan.due_date)), "ok", k) }}{% else %}<span class="muted">{{ _("not renewed yet") }}</span>{% endif %}</span>
               {% if p.card_expired and not (r and r.ok) %}<span class="bad small">{{ _("{name}'s card expired - pack it", name=p.display_name) }}</span>{% endif %}</div>
-            <form method="post" action="/web/trip/keep">
+            <form method="post" action="/web/trip/keep" hx-post="/web/trip/keep" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button">
               <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
               <input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="put" value="out">
               <button class="tick" title="{{ _('Return it after all') }}" aria-label="{{ _('Return it after all') }}">{{ icon("undo-2", 17) }}</button>
@@ -229,7 +229,7 @@
         </ul>
         <div class="keep-foot">
           <span class="muted small">{{ _("What cannot be renewed goes back to the list - then it has to go into the bag.") }}</span>
-          {% if renew_pending %}<form method="post" action="/web/trip/renew">
+          {% if renew_pending %}<form method="post" action="/web/trip/renew" hx-post="/web/trip/renew" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button">
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
             <button class="primary renew-all">{{ icon("refresh-cw", 15) }} {{ ngettext("Renew {n} item", "Renew all {n} items", renew_pending|length) }}</button>
           </form>{% endif %}

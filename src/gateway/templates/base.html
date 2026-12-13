@@ -82,7 +82,7 @@
 </aside>
 {% endif %}
 <main class="main {% block main_class %}{% endblock %}" id="main">
-  {% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.message }}</div>{% endif %}
+  <div id="flash-slot">{% if flash %}<div class="flash {{ flash.kind }}" role="status">{{ flash.message }}</div>{% endif %}</div>
   {% block content %}{% endblock %}
 </main>
 </div>
