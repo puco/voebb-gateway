@@ -6,7 +6,7 @@
 <div class="cover-strip">
   {% for b in results[:10] %}
   <a class="strip-book" href="/web/book?{{ {'isbn': b.isbn, 'title': b.title, 'author': b.authors[0] if b.authors else ''}|urlencode }}">
-    <span class="cov"><span class="ph">{{ icon("book", 22) }}</span>{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</span>
+    <span class="cov"><span class="ph">{{ icon("book", 22) }}</span>{% if b.isbn %}<img src="/web/cover/{{ b.isbn }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}</span>
     <span class="t">{{ b.title }}</span>
   </a>
   {% endfor %}

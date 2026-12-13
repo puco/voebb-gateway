@@ -75,13 +75,8 @@
 .lc-cover { position: relative; aspect-ratio: 2 / 3; background: var(--paper-sunk); border-radius: 2px 2px 0 0; overflow: hidden; }
 .lc-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .lc-cover a.zoom { display: block; height: 100%; }
-/* no cover: a plain cloth jacket with the title; games: the console's colour and a pad */
-.lc-jacket { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: .45rem; padding: 1rem 1rem 1rem 1.5rem;
-  color: #fffcf5; background: linear-gradient(90deg, #0003 0 7px, transparent 7px), var(--jacket, #5b544a); }
-.lc-jacket .jk-rule { width: 85%; height: 1.5px; background: #fffcf5b3; } .lc-jacket .jk-rule.short { width: 2.5rem; margin-top: .2rem; }
-.lc-jacket .jk-title { font: 700 1.15rem/1.12 var(--font-stamp); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.lc-jacket .jk-author { font-size: .72rem; color: #fffcf5cc; }
+/* no cover: the cloth .jacket (app.css); games: the console's colour and a pad */
+.lc-jacket { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fffcf5; }
 .lc-jacket.game { align-items: center; padding: 0; background: linear-gradient(160deg, #5b544a, #28241d); }
 .lc-jacket.game svg { box-sizing: content-box; padding: .7rem; border-radius: 14px; background: #ffffff26; }
 .lc-jacket.game.switch, .lc-jacket.game.nintendo { background: linear-gradient(160deg, #e60012, #9b0010); }
@@ -193,8 +188,8 @@
   .lc-media .ico { width: 11px; height: 11px; }
   .platform-badge.lc-corner { right: .3rem; top: .35rem; font-size: 8px; padding: 0 4px; }
   .lc-cover .who-tag { display: none; }
-  .lc-jacket { padding: .5rem .5rem .5rem .9rem; gap: .3rem; }
-  .lc-jacket .jk-title { font-size: .82rem; } .lc-jacket .jk-author { font-size: .6rem; }
+  .lcard .jacket { padding: .5rem .5rem .5rem .9rem; gap: .3rem; }
+  .lcard .jacket b { font-size: .82rem; } .lcard .jacket span { font-size: .6rem; }
   .lc-jacket.game svg { width: 20px; height: 20px; padding: .5rem; border-radius: 10px; }
   .lc-body { padding: .4rem .45rem .7rem; gap: .05rem; }
   .lc-title { font-size: .8rem; line-height: 1.2; }

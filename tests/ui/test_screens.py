@@ -480,3 +480,40 @@ def test_loan_cards_follow_the_design(browser, base_url, device):
         assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()
+
+
+def test_bag_ticks_online_flash_no_banner(browser, isolated_url):
+    """A tick on its way is not "waiting": no offline banner, no sync chip, nothing jumps.
+    A failed send shows the chip and is retried on its own."""
+    ctx, page, _errors = open_page(browser, isolated_url, "phone", "light")
+    try:
+        page.goto(isolated_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        page.evaluate("""() => {
+          window.__seen = [];
+          const watch = (el) => new MutationObserver(() => { if (!el.hidden) __seen.push(el.className); })
+            .observe(el, { attributes: true, attributeFilter: ["hidden"] });
+          watch(document.getElementById("offline-banner"));
+          watch(document.querySelector(".sync-chip"));
+        }""")
+        for _ in range(3):
+            page.locator(".pack-row:not([hidden]) button.tick.bag").first.tap()
+            page.wait_for_timeout(150)
+        page.wait_for_function("document.querySelector('.bag-num').textContent === '3'")
+        assert page.evaluate("__seen") == []
+        calls = []
+
+        def flaky(route):
+            calls.append(1)
+            if len(calls) == 1:
+                route.fulfill(status=503)
+            else:
+                route.continue_()
+
+        page.route("**/web/trip/bag", flaky)
+        page.locator(".pack-row:not([hidden]) button.tick.bag").first.tap()
+        page.locator(".sync-chip").wait_for()  # the send failed: now it is waiting
+        page.locator(".sync-chip").wait_for(state="hidden", timeout=8000)  # retried by itself
+        assert len(calls) == 2
+        page.wait_for_function("document.querySelector('.bag-num').textContent === '4'")
+    finally:
+        ctx.close()

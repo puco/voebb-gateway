@@ -338,7 +338,7 @@ label.pick input { width: 1.15rem; height: 1.15rem; }
 .follows { margin-top: 1rem; padding: .85rem 1.1rem; }
 .follows-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin-bottom: .6rem; }
 .follows-head .ico { color: var(--brand); transform: translateY(3px); }
-.follows-head .note { font-size: .8rem; }
+.follows-head .note { font-size: .8rem; font-weight: 400; }
 .follow-chips { gap: .45rem; }
 .chip.follow { gap: .25rem; padding-right: .3rem; }
 .chip.follow > a { color: inherit; font-weight: 700; margin-right: .2rem; }
@@ -355,15 +355,17 @@ label.pick input { width: 1.15rem; height: 1.15rem; }
 .book-card > label.pick { position: absolute; top: .55rem; right: .45rem; z-index: 3; min-height: 2.2rem; border-radius: 8px; background: var(--paper-card); box-shadow: 0 1px 4px #0003; }
 .book-card .cov { position: relative; display: block; aspect-ratio: 2 / 3; margin-top: 7px; overflow: hidden; background: var(--paper-sunk); }
 .book-card .cov img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.book-card .cov .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1rem;
-  text-align: center; font-weight: 600; font-size: .88rem; color: var(--ink-muted); background: linear-gradient(160deg, var(--paper-sunk), var(--paper-line)); }
 .book-card .body { flex: 1; display: flex; flex-direction: column; gap: .2rem; padding: .65rem .8rem .9rem; }
-.book-card .title { font-weight: 650; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.book-card .sub { color: var(--ink-muted); font-size: .82rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book-card .title { font-weight: 650; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.book-card .sub { color: var(--ink-muted); font-size: .82rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.book-card .subtitle { display: none; }  /* in the title's tooltip */
 .book-card .stamps:empty { display: none; }
 .book-card .stamps .read-stamp { margin: .15rem .3rem 0 0; }
+/* one row as in DESIGN.pen "Discover": Check VÖBB + wish; marking as read: "Select" (bulk bar) or the book page */
 .book-card .acts { display: flex; gap: .35rem; align-items: center; margin-top: auto; padding-top: .55rem; }
-.book-card .acts .check { flex: 1; min-width: 0; }
+.book-card .acts .check { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 0 .5rem; gap: .25rem; font-size: .8rem; }
+.book-card .acts .check span { overflow: hidden; text-overflow: ellipsis; }
+.book-card .acts form.read { display: none; }
 .book-card .wish.look-icon .wish-btn, .book-card .wish.look-icon.is-on .wish-btn { width: 1.9rem; height: 1.9rem; border-radius: var(--radius-sm); }
 .book-card form.read button { width: 1.9rem; height: 1.9rem; }
 
@@ -386,15 +388,14 @@ label.pick input { width: 1.15rem; height: 1.15rem; }
   .book-card::before { mask: none; -webkit-mask: none; border-radius: 0; }
   .book-card::after { display: none; }
   .book-card .cov { flex: none; width: 38px; height: 56px; aspect-ratio: auto; margin: 0; border-radius: 2px; box-shadow: 0 1px 2px #28241d33; }
-  .book-card .cov .ph > span { display: none; }
-  .book-card .cov .ph { padding: 0; }
+  .book-card .cov .jacket { padding: 0; }
+  .book-card .cov .jacket > *, .book-card .cov .jacket::before, .book-card .cov .jacket::after { display: none; }
   .book-card .body { padding: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .5rem; }
   .book-card .body > :not(.acts) { grid-column: 1; }
-  .book-card .acts { grid-column: 2; grid-row: 1 / span 4; flex-direction: column; padding: 0; margin: 0; gap: .3rem; }
+  .book-card .acts { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 0; margin: 0; gap: .35rem; }
+  .book-card .sub { -webkit-line-clamp: 2; }
   .book-card .acts .check span { display: none; }
-  .book-card .acts .check, .book-card .wish.look-icon .wish-btn, .book-card .wish.look-icon.is-on .wish-btn, .book-card form.read button { width: 2.4rem; height: 2.4rem; padding: 0; flex: none; border-radius: 10px; }
-  .book-card .acts form.read { display: none; }
-  .book-card .subtitle { display: none; }
+  .book-card .acts .check, .book-card .wish.look-icon .wish-btn, .book-card .wish.look-icon.is-on .wish-btn { width: 2.2rem; height: 2.2rem; padding: 0; flex: none; border-radius: 10px; justify-content: center; }
   .book-card > label.pick { position: static; box-shadow: none; background: none; align-self: center; }
 
   .detail-meta.authors { font-size: .92rem; }
@@ -497,7 +498,3 @@ label.pick input { width: 1.15rem; height: 1.15rem; }
 @media (max-width: 760px) { .series-check .muted { display: none; } .series-check .button { width: 100%; } .vols .vol .acts:empty { display: none; } }
 .avail .txt-s { display: none; }
 @media (max-width: 760px) { .hits .avail:has(.txt-s) > .txt { display: none; } .hits .avail .txt-s { display: inline; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-.book-card .acts .check { overflow: hidden; padding: 0 .55rem; gap: .3rem; }
-.book-card .acts .check span { overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 761px) { .book-card .acts { flex-wrap: wrap; } .book-card .acts .check { flex: 1 0 100%; } .book-card .acts form.wish, .book-card .acts form.read { flex: 1; } .book-card .acts form.wish button, .book-card .acts form.read button { width: 100%; } .book-card .wish.look-icon.is-on { flex: 1; justify-content: center; } }
-@media (min-width: 761px) { .book-card .acts .wish.look-icon .wish-btn { width: 100%; } }

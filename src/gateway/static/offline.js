@@ -7,7 +7,11 @@
  *
  * Hook for the trip page (window.voebbOffline):
  *   voebbOffline.postBag(formData)  -> enqueue and send when possible
- *   voebbOffline.pendingBag(branch) -> [{key, put}] ticks still waiting (re-apply them to the UI)
+ *   voebbOffline.pendingBag(branch) -> [{key, put}] ticks not confirmed yet, in flight included
+ *                                      (re-apply them to the UI)
+ *   voebbOffline.waiting(branch)    -> the ticks that could not be sent (offline, or the last
+ *                                      try failed); only these show the banner and the chip, so
+ *                                      a tick on its way does not flash anything
  * Texts come translated from the banner element's data attributes (base.html).
  */
 (() => {
@@ -38,13 +42,17 @@
   };
   const at = Number(document.body.dataset.offlineAt || 0);
   let rejected = false;
+  let stalled = false;  // the last send failed (no answer, timeout, 5xx): retried on a timer
   const when = (ms) => {
     const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
     const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return today ? time : d.toLocaleDateString([], { day: "2-digit", month: "2-digit" }) + " " + time;
   };
+  const stuck = () => (navigator.onLine && !stalled ? [] : queue());
+  let okTimer;
   const status = () => {
-    const waiting = queue().length;
+    clearTimeout(okTimer);
+    const waiting = stuck().length;
     if (rejected) {
       show(text("rejected"), "off");
     } else if (at) {
@@ -83,17 +91,25 @@
   const sameChange = (a, b) => a.id
     ? a.id === b.id
     : !b.id && sameLoan(a, b) && a.put === b.put && a.csrf === b.csrf;
-  let flushing = false;
+  let flushing = false, retryTimer, retryIn = 0;
+  const retryLater = () => {
+    stalled = true;
+    retryIn = Math.min(retryIn ? retryIn * 2 : 2000, 60000);
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => flush(true), retryIn);
+  };
   const flush = async (announce = false) => {
     if (flushing || !navigator.onLine) return;
     flushing = true;
+    clearTimeout(retryTimer);
     let sent = 0;
     try {
       for (let items = queue(); items.length; items = queue()) {
         const change = items[0];
         let res;
-        try { res = await send(change); } catch { break; }
-        if (res.status >= 500) break;
+        try { res = await send(change); } catch { retryLater(); break; }
+        if (res.status >= 500) { retryLater(); break; }
+        stalled = false; retryIn = 0;
         const state = res.ok ? await res.json().catch(() => null) : null;
         const accepted = typeof state?.in_bag === "boolean";
         const remaining = queue().filter((item) => !sameChange(change, item));
@@ -107,7 +123,11 @@
     } finally {
       flushing = false;
       status();
-      if (announce && sent && !rejected && !queue().length) show(text("sent", { n: sent }), "ok");
+      dispatchEvent(new CustomEvent("voebb:bag-sync", { detail: {} }));  // chip after a retry
+      if (announce && sent && !rejected && !queue().length) {
+        show(text("sent", { n: sent }), "ok");
+        okTimer = setTimeout(status, 4000);
+      }
     }
   };
 
@@ -121,6 +141,9 @@
     },
     pendingBag(branch) {
       return queue().filter((t) => t.branch === branch).map((t) => ({ key: t.key, put: t.put }));
+    },
+    waiting(branch) {
+      return stuck().filter((t) => t.branch === branch).map((t) => ({ key: t.key, put: t.put }));
     },
   };
 

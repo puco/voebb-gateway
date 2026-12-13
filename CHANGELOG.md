@@ -27,6 +27,9 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).
 
 ### Fixed
+- Visit: ticking a loan into the bag no longer flashes the "waiting to be sent" banner and chip (the page jumped on every tap). Only ticks that really could not be sent count as waiting, and they are retried on their own instead of waiting for the next tap.
+- Discover follows its design again: one line for author and year, Check VÖBB and the wish button in one row, cloth jackets with the title instead of empty boxes, compact rows on phones. The Followed authors note no longer shows as a stray bubble (a Visit style leaked in), and missing covers no longer lay a grey placeholder over the jacket.
+- Discover lists the books that match first: a search for an author's name starts with their own books instead of the newest titles that merely mention the name.
 - Orders keep the selected pickup site and share an atomic household limit. Uncertain submissions are recorded and shown separately from confirmed orders. Household renewals validate the selection and report each card's result.
 - Visit saves concurrent bag changes and keeps the selected tab during partial updates. Offline replay reports refused changes, and slow first-time visits wait for the requested page.
 - Each upstream redirect counts against the traffic budget and observes the configured request gap. Notifications support Unicode titles, and cover updates reuse successful account polls.

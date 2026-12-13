@@ -182,7 +182,7 @@ class DiscoveryService:
         limit = criteria.pop("limit", 10)
         depth = max(limit, 10)
         normalized = {k: str(v).casefold() for k, v in criteria.items() if v}
-        key = f"meta:search:{depth}:" + json.dumps(normalized, sort_keys=True)
+        key = f"meta:search2:{depth}:" + json.dumps(normalized, sort_keys=True)  # 2: ranked
         if (entry := await self.store.cache_get(key)) and entry.fresh:
             return BOOKS.validate_python(entry.value)[:limit]
         books = await self.lookup.search(**criteria, limit=depth)

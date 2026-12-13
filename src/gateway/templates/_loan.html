@@ -41,10 +41,9 @@
     {% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
     {% elif kind in ("console", "game") %}
     <div class="lc-jacket game {{ (console|lower).split(' ')[0] if console }}">{{ icon("gamepad-2", 26) }}</div>
-    {% else %}{% set hues = ["#3d5a80", "#7a4b94", "#2f6f5e", "#9a4a2f", "#5b544a", "#2e5e8c", "#8a3b55"] %}
-    <div class="lc-jacket" style="--jacket: {{ hues[(name|length * 7 + loan.author|length) % hues|length] }}">
-      <span class="jk-rule"></span><b class="jk-title">{{ name[:60] }}</b>
-      {% if loan.author|length > 1 %}<span class="jk-author">{{ loan.author[:40] }}</span>{% endif %}<span class="jk-rule short"></span></div>{% endif %}
+    {% else %}
+    <div class="jacket" style="--jacket: {{ name|jacket }}"><b>{{ name[:60] }}</b>
+      {% if loan.author|length > 1 %}<span>{{ loan.author[:40] }}</span>{% endif %}</div>{% endif %}
     <span class="lc-due {{ dc }}" title="{{ due_rel(loan) }}">{{ ddmm(loan.due_date) }}</span>
     {% if console %}{{ _pb(console, "lc-corner") }}
     {% else %}<span class="lc-media" title="{{ loan.media_type }}">{{ media_icon(loan.media_type, 13) }}</span>{% endif %}

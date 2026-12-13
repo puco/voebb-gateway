@@ -78,11 +78,11 @@
     <article class="book-card sheet">
       {{ pick("book", bk, false, b.title) }}
       <a class="cov" href="{{ link }}" tabindex="-1" aria-hidden="true">
-        <span class="ph">{{ icon("book", 26) }}<span>{{ b.title[:70] }}</span></span>
-        {% if b.isbn %}<img src="/web/cover/{{ b.isbn }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+        <span class="jacket" style="--jacket: {{ b.title|jacket }}"><b>{{ b.title[:70] }}</b>{% if b.authors %}<span>{{ b.authors[0] }}</span>{% endif %}</span>
+        {% if b.isbn %}<img src="/web/cover/{{ b.isbn }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
       </a>
       <div class="body">
-        <a class="title" href="{{ link }}">{{ b.title }}</a>
+        <a class="title" href="{{ link }}"{% if b.subtitle %} title="{{ b.title }} : {{ b.subtitle }}"{% endif %}>{{ b.title }}</a>
         {% if b.subtitle %}<span class="sub subtitle">{{ b.subtitle }}</span>{% endif %}
         <span class="sub">{{ b.authors|join(', ') }}{% if b.year %} · {{ b.year }}{% endif %}{% if b.series %} · {{ b.series }}{% if b.series_number %} {{ b.series_number }}{% endif %}{% endif %}</span>
         <div class="stamps">{{ read_stamps(bk, "", b.isbn or b.title) }}</div>

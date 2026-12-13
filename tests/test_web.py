@@ -429,7 +429,8 @@ def test_discover_search_costs_no_voebb_requests(web):
     r = web.get("/web/discover", params={"author": "Kafka"})
     assert r.status_code == 200 and "Die Verwandlung" in r.text
     assert "/web/book?isbn=9783580633257" in r.text
-    assert f'src="/web/cover/{KAFKA.isbn}"' in r.text
+    assert f'src="/web/cover/{KAFKA.isbn}?missing=404"' in r.text  # no placeholder over the jacket
+    assert 'class="jacket" style="--jacket: #' in r.text  # under it: a cloth jacket with the title
     assert "search" not in web.fakes["martin"].calls  # metadata only
 
 

@@ -205,6 +205,11 @@ def _read_sort(marks: list[dict[str, Any]]) -> list[dict[str, Any]]:
 TEMPLATES.env.filters["read_on"] = read_on_text
 TEMPLATES.env.filters["km"] = km_text
 TEMPLATES.env.filters["tilt"] = stamp_tilt
+# cloth colours for books without a cover (.jacket in css/app.css): the same title, the same colour
+JACKETS = ("#3d5a80", "#7a4b94", "#2f6f5e", "#9a4a2f", "#5b544a", "#2e5e8c", "#8a3b55")
+TEMPLATES.env.filters["jacket"] = lambda text: JACKETS[
+    zlib.crc32(nfc(text or "").casefold().encode()) % len(JACKETS)
+]
 # cache-busting for /web/static (the service worker serves static files cache-first)
 TEMPLATES.env.globals["asset_v"] = hashlib.sha256(
     b"".join(

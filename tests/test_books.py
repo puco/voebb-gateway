@@ -246,3 +246,18 @@ def test_openlibrary_live_search_parses():
     books = parse_openlibrary_search(json.loads((FIX / "openlibrary_live_search.json").read_text()))
     assert [b.title for b in books] == ["Unterleuten", "Unterleuten"]
     assert books[0].isbn == "9783630874876" and books[0].openlibrary_work == "OL20051146W"
+
+
+def test_relevance_puts_the_authors_own_books_first():
+    from books.lookup import relevance
+
+    mention = BookInfo("Der Polarkreis", ("Liza Marklund",), subtitle="Kriminalroman")
+    about = BookInfo("Als Astrid Lindgren mit Erich Kästner tanzte", ("Roswitha Budeus-Budde",))
+    own = BookInfo("Emil und die Detektive", ("Erich Kästner",))
+    assert relevance(mention, "Kästner") == 0
+    assert relevance(own, "kastner") == 2  # accents and case do not matter
+    assert relevance(about, "Kästner") == 2
+    assert relevance(own, "Erich Kästner Emil") == 1  # title has some of the words
+    assert relevance(own, "9783791530123") == 0  # an ISBN search keeps the providers' order
+    ranked = sorted([mention, about, own], key=lambda b: -relevance(b, "Kästner"))
+    assert ranked == [about, own, mention]

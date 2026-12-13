@@ -67,7 +67,7 @@
       const fees = $(".bag-fees", bar); fees.textContent = s.fees_text; fees.hidden = !s.fees_text;
     };
     const syncChip = () => {
-      const n = (window.voebbOffline?.pendingBag(root.dataset.branch) || []).length;
+      const n = (window.voebbOffline?.waiting(root.dataset.branch) || []).length;  // not in flight
       const chip = $(".sync-chip", bar);
       chip.hidden = !n;
       $("span", chip).textContent = chip.dataset.text.replace("{n}", n);
@@ -155,6 +155,7 @@
       addEventListener("voebb:bag-sync", (e) => resync(e.detail));
     }
     resync = ({ change, state }) => {
+      if (!change) { syncChip(); return; }
       if (change.branch !== root.dataset.branch) return;
       const waiting = window.voebbOffline.pendingBag(root.dataset.branch);
       if (state && !waiting.some((t) => t.key === change.key)) show(change.key, state.in_bag);

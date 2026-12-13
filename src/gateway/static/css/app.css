@@ -164,6 +164,15 @@ form.inline { display: inline; }
 .platform-badge.xbox { background: #107c10; color: #fff; }
 .platform-badge.on-cover { position: absolute; left: 5px; top: 5px; z-index: 2; box-shadow: 0 1px 2px #0004; }
 
+/* a plain cloth jacket for a book without a cover (loan cards, Discover; colour: the |jacket filter) */
+.jacket { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: .45rem; padding: 1rem 1rem 1rem 1.5rem;
+  text-align: left; color: #fffcf5; background: linear-gradient(90deg, #0003 0 7px, transparent 7px), var(--jacket, #5b544a); }
+.jacket::before, .jacket::after { content: ""; flex: none; width: 85%; height: 1.5px; background: #fffcf5b3; }
+.jacket::after { width: 2.5rem; margin-top: .2rem; }
+.jacket b { font: 700 1.15rem/1.12 var(--font-stamp); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.jacket span { font-size: .72rem; color: #fffcf5cc; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
 /* loading bar: the installed app (home screen) has no browser progress indicator */
 .nav-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 200; height: 3px; pointer-events: none; overflow: hidden;
   opacity: 0; transition: opacity .2s ease; view-transition-name: nav-progress; }

@@ -7,13 +7,37 @@ Order: DNB (authoritative for German titles) -> Open Library (editions, covers, 
 from __future__ import annotations
 
 import logging
+import unicodedata
 
 from . import isbn as isbnlib
-from .models import BookInfo, merge
+from .models import BookInfo, merge, nfc
 from .providers import DnbSru, GoogleBooks, OpenLibrary, Provider, ProviderError
 from .ratelimit import RateLimited
 
 log = logging.getLogger(__name__)
+
+
+def _fold(text: str) -> str:
+    """Casefolded, without accents: "Kästner" and "Kastner" compare equal."""
+    decomposed = unicodedata.normalize("NFKD", nfc(text).casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def relevance(book: BookInfo, *terms: str) -> int:
+    """How well a record matches the search words: 2 when its authors contain all of
+    them, 2 when its title does, 1 when the title has some. Providers answer in their own
+    order (DNB: newest first), so without this a name search lists every new book that
+    merely mentions the name before the person's own books."""
+    words = [w for w in _fold(" ".join(terms)).split() if len(w) > 1 and not w.isdigit()]
+    if not words:
+        return 0
+    authors, title = _fold(" ".join(book.authors)), _fold(f"{book.title} {book.subtitle}")
+    score = 2 * all(w in authors for w in words)
+    if all(w in title for w in words):
+        score += 2
+    elif any(w in title for w in words):
+        score += 1
+    return score
 
 
 class BookLookup:
@@ -94,7 +118,10 @@ class BookLookup:
                 merged[key] = merge(merged[key], book) if key in merged else book
         if not merged and asked and failed == asked:
             raise ProviderError("all metadata providers failed")
-        return list(merged.values())[:limit]
+        books = sorted(  # stable: equal matches keep the providers' order
+            merged.values(), key=lambda b: -relevance(b, query, title, author)
+        )
+        return books[:limit]
 
     async def series_volumes(self, series_ids: list[str], *, limit: int = 100) -> list[BookInfo]:
         """Volumes DNB links to the given series records (free; empty without DNB)."""
