@@ -13,6 +13,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
+# Slimmer venv: no bundled test suites, no debug symbols in the C extensions.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutils >/dev/null \
+ && find /app/.venv -depth -type d \( -name tests -o -name test \) -path "*/site-packages/*" -exec rm -rf {} + \
+ && find /app/.venv -name "*.so" -exec strip --strip-unneeded {} + \
+ && rm -rf /var/lib/apt/lists/*
 
 # Same Debian release and Python as the build stage: the venv links to /usr/local/bin/python.
 FROM python:${PYTHON_VERSION}-slim-trixie AS runtime
