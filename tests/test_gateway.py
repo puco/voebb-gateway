@@ -17,6 +17,7 @@ from voebb import (
     ItemDetail,
     NotSupportedYet,
     ParseError,
+    SearchResult,
     Throttle,
 )
 from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
@@ -98,6 +99,62 @@ def settings(tmp_path) -> Settings:
     )
 
 
+JANUSZ = "Pankow: Janusz-Korczak-Bibliothek"
+WASSERTURM = "Pankow: Bibliothek am Wasserturm"
+SCHAEFFER = "Mitte: Philipp-Schaeffer-Bibliothek"
+
+
+class PagedClient(FakeClient):
+    """A catalogue with long result lists: 50 hits unscoped, 30 per branch scope (22 a
+    page, like VÖBB). Item AK<n> is on the shelf in Janusz-Korczak when n % 3 == 0, in
+    Wasserturm when n % 5 == 0; AK7 shows no availability (eMedia). Tracks which page the
+    'session' shows, so a following page costs 2 like the real client."""
+
+    def __init__(self, throttle: Throttle) -> None:
+        super().__init__(throttle)
+        self.log: list[tuple[str, str, int]] = []  # (query, scope, page)
+        self.at: tuple[str, str, int] | None = None
+
+    def _hits(self, scope: str, number: int) -> list[SearchResult]:
+        total = 50 if scope == "" else 30
+        out = []
+        for n in range((number - 1) * 22 + 1, min(number * 22, total) + 1):
+            if n == 7:
+                available, label = None, "siehe Vollanzeige"
+            elif scope == "":
+                available, label = n % 2 == 0, ""
+            else:
+                available = n % (3 if scope == JANUSZ else 5 if scope == WASSERTURM else 7) == 0
+                label = ""
+            out.append(
+                SearchResult(n, f"Titel {n}", item_id=f"AK{n}", available=available,
+                             availability=label or ("Verfügbar" if available else "Entliehen"))
+            )  # fmt: skip
+        return out
+
+    async def search(self, query, formats=None, limit=20, *, scope="", max_pages=1):
+        self._hit("search")
+        self.log.append((query, scope, 1))
+        self.at = (query, scope, 1)
+        return self._hits(scope, 1)[:limit]
+
+    async def search_page(self, query, formats=None, number=2, *, scope=""):
+        self._hit("page")
+        self.log.append((query, scope, number))
+        self.throttle.charge(self.search_page_cost(query, formats, number, scope=scope))
+        self.at = (query, scope, number)
+        return self._hits(scope, number)
+
+    def search_page_cost(self, query, formats=None, number=2, *, scope=""):
+        if self.at == (query, scope, number - 1):
+            return 2
+        return 3 + 2 * bool(formats) + 2 * (number - 1)
+
+    async def search_scopes(self):
+        self._hit("scopes")
+        return ["Überall suchen", "Bibliotheksbestand", WASSERTURM, JANUSZ, SCHAEFFER]
+
+
 @pytest.fixture
 def fake(settings) -> FakeClient:
     return FakeClient(Throttle(daily_budget=50, state_file=settings.throttle_state_path))
@@ -163,6 +220,65 @@ async def test_wishlist_becomes_available_is_detected(service, fake):
         assert events[0]["kind"] == "wishlist_available"
     finally:
         await service.store.close()
+
+
+@pytest.fixture
+async def paged(settings):
+    client = PagedClient(Throttle(daily_budget=60, state_file=settings.throttle_state_path))
+    service = build_service(settings, client=client)  # type: ignore[arg-type]
+    await service.store.open()
+    try:
+        yield service, client
+    finally:
+        await service.store.close()
+
+
+async def test_search_pages_are_cached_one_by_one(paged):
+    service, client = paged
+    assert await service.search_cost("kafka", pages=2) == 5  # nothing cached: 3 + 2
+    first = await service.search("kafka", limit=22)
+    assert [r.position for r in first.data] == list(range(1, 23))
+    assert await service.search_cost("kafka", pages=1) == 0
+    assert await service.search_cost("kafka", pages=2) == 2  # VÖBB still shows page 1
+    assert await service.search_cost("kafka", pages=2, walk=True) == 5
+    two = await service.search("Kafka ", limit=44, pages=2)  # same key: query is normalised
+    assert [r.position for r in two.data] == list(range(1, 45))
+    assert client.log == [("kafka", "", 1), ("Kafka", "", 2)]
+    three = await service.search("kafka", limit=99, pages=5)  # page 3 is short: the end
+    assert len(three.data) == 50 and client.log[-1] == ("kafka", "", 3)
+    assert await service.search_cost("kafka", pages=5) == 0  # the end is known
+    again = await service.search("kafka", limit=99, pages=3)
+    assert len(again.data) == 50 and len(client.log) == 3  # all from the cache
+    assert again.source == "cache"
+
+
+async def test_search_pages_are_capped(paged, settings):
+    service, client = paged
+    settings.search_max_pages = 2
+    result = await service.search("kafka", limit=999, pages=10)
+    assert len(result.data) == 44 and [p for *_, p in client.log] == [1, 2]
+
+
+async def test_search_refuses_more_pages_than_the_budget_allows(paged):
+    service, client = paged
+    service.throttle.daily_budget = 4
+    with pytest.raises(BudgetExhausted):
+        await service.search("kafka", pages=2)  # needs 5: refused before any request
+    assert client.log == []
+
+
+async def test_scoped_searches_are_cached_per_scope(paged):
+    service, client = paged
+    lists = await service.search_in("kafka", None, [JANUSZ, WASSERTURM])
+    assert set(lists) == {JANUSZ, WASSERTURM}
+    assert all(r.available == (r.position % 3 == 0) for r in lists[JANUSZ].data if r.position != 7)
+    await service.search_in("kafka", None, [JANUSZ, WASSERTURM])  # cached
+    assert client.calls["search"] == 2
+    # the next page: Wasserturm (still open at VÖBB) first, then Janusz searched again
+    await service.search_in("kafka", None, [JANUSZ, WASSERTURM], pages=2)
+    assert client.log[-2:] == [("kafka", WASSERTURM, 2), ("kafka", JANUSZ, 2)]
+    unscoped = await service.search("kafka")
+    assert unscoped.data[0].available is False  # its own cache entry, not a scope's
 
 
 # ---------------------------------------------------------------------- REST

@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon, media_icon %}
-{% from "_ui.html" import cover, stamp %}
-{% from "_bulk.html" import bulk_bar, pick, pick_toggle with context %}
-{% from "_read.html" import read_stamps, read_toggle with context %}
-{% from "_find.html" import wish, who_picker, avail, platform_badge with context %}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp %}
+{% from "_bulk.html" import bulk_bar, pick_toggle with context %}
+{% from "_find.html" import who_picker with context %}
+{% from "_search_rows.html" import qs, hit_row, hit_card, more_row, hit_count, shelf_note with context %}
 {% block title %}{{ _("Search") }}{% endblock %}
 {% block main_class %}find{{ ' wide' if view == 'cards' }}{% endblock %}
-{% macro qs() %}{% set d = {'q': q, 'format': format, 'view': view} %}{% set _x = d.update(kwargs) %}?{{ d|urlencode }}{% endmacro %}
 {% block content %}
 <div class="find-bar">
   <form class="find-search" method="get" action="/web/search" role="search">
@@ -16,15 +15,20 @@
       {% if q %}<a class="clear" href="/web/search" title="{{ _('Clear') }}" aria-label="{{ _('Clear') }}">{{ icon("x", 18) }}</a>{% endif %}
       <kbd>/</kbd></label>
     {% if format %}<input type="hidden" name="format" value="{{ format }}">{% endif %}
+    {% if shelf %}<input type="hidden" name="shelf" value="1">{% endif %}
     <button class="primary">{{ _("Search") }}</button>
   </form>
   <div class="find-tools">
     <nav class="chips scroll" aria-label="{{ _('Format') }}">
+      {% if shelf_branches %}<a class="chip shelf-chip {{ 'on' if shelf }}" href="{{ qs(shelf='' if shelf else '1') }}" {{ 'aria-current=true' if shelf }}
+        title="{{ _('Only titles on the shelf at: {branches}', branches=shelf_branches|map('branch_short')|join(', ')) }}">{{ icon("check" if shelf else "map-pin", 14) }}{{ _("At my libraries") }}</a>
+      <span class="chip-sep" aria-hidden="true"></span>{% endif %}
       <a class="chip {{ 'on' if not format }}" href="{{ qs(format='') }}">{{ _("All formats") }}</a>
       {% for key, label, ic in format_chips %}<a class="chip {{ 'on' if format == key }}" href="{{ qs(format=key) }}">{{ icon(ic, 14) }}{{ label }}</a>{% endfor %}
       {% if format in other_formats %}<a class="chip on" href="{{ qs(format=format) }}">{{ _(format.replace('_', ' ')) }}</a>{% endif %}
       <form class="chip more-formats" method="get" action="/web/search">
         <input type="hidden" name="q" value="{{ q }}">
+        {% if shelf %}<input type="hidden" name="shelf" value="1">{% endif %}
         <select name="format" onchange="this.form.submit()" aria-label="{{ _('More formats') }}">
           <option value="">{{ _("More formats") }}</option>
           {% for f in other_formats %}<option value="{{ f }}" {{ 'selected' if f == format }}>{{ _(f.replace('_', ' ')) }}</option>{% endfor %}
@@ -32,20 +36,26 @@
       </form>
     </nav>
     <nav class="seg views" aria-label="{{ _('View') }}">
-      <a href="{{ qs(view='list') }}" class="{{ 'on' if view == 'list' }}" {{ 'aria-current=true' if view == 'list' }}>{{ icon("list", 15) }}<span>{{ _("List") }}</span></a>
-      <a href="{{ qs(view='cards') }}" class="{{ 'on' if view == 'cards' }}" {{ 'aria-current=true' if view == 'cards' }}>{{ icon("layout-grid", 15) }}<span>{{ _("Cards") }}</span></a>
+      <a href="{{ qs(view='list', pages=pages if pages > 1 else '') }}" class="{{ 'on' if view == 'list' }}" {{ 'aria-current=true' if view == 'list' }}>{{ icon("list", 15) }}<span>{{ _("List") }}</span></a>
+      <a href="{{ qs(view='cards', pages=pages if pages > 1 else '') }}" class="{{ 'on' if view == 'cards' }}" {{ 'aria-current=true' if view == 'cards' }}>{{ icon("layout-grid", 15) }}<span>{{ _("Cards") }}</span></a>
     </nav>
   </div>
 </div>
 
 {% if results is not none %}
 <div class="find-meta">
-  <span class="sec-label">{{ ngettext("{n} result", "{n} results", results|length) }}</span>
-  <span class="muted as-of">{{ as_of|tx }}</span>
+  {{ hit_count(results|length) }}
+  <span class="muted as-of">{{ as_of|tx if as_of }}</span>
   {{ who_picker() }}
 </div>
+{% if shelf_info %}{{ shelf_note() }}{% endif %}
 {% if not results %}
-<section class="sheet"><p class="empty">{{ stamp(_("Nothing found"), "muted", q) }}<br>{{ _("Try fewer words, another spelling or all formats.") }}</p></section>
+<section class="sheet"><p class="empty">{{ stamp(_("Nothing found"), "muted", q) }}<br>
+  {% if shelf %}{{ _("Nothing on the shelf at your libraries among the hits checked.") }}
+  <a href="{{ qs(shelf='') }}">{{ _("Show every library") }}</a>{% else %}{{ _("Try fewer words, another spelling or all formats.") }}{% endif %}</p>
+  {% if more %}<p class="more-row"><a class="button soft" href="{{ qs(pages=pages + 1) }}">{{ icon("chevron-down", 16) }}<span>{{ _("Show more results") }}</span></a>
+    <span class="muted cost">{{ ngettext("about {n} VÖBB request", "about {n} VÖBB requests", more_cost) }}</span></p>{% endif %}
+</section>
 {% else %}
 <section class="results{{ ' sheet flush' if view != 'cards' }}">
   {% if people %}<div class="{{ 'sheet-head' if view != 'cards' else 'results-head' }}">
@@ -53,42 +63,15 @@
   </div>{% endif %}
   {% if view == 'cards' %}
   <div class="hit-grid">
-    {% for r in results %}
-    {% set bk = {'item_id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author} %}
-    <article class="hit-card sheet {{ 'is-off' if r.available is false }}">
-      {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
-      <a class="cov" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">
-        <span class="ph">{{ media_icon(r.media_type, 28) }}<span>{{ r.title[:70] }}</span></span>
-        {% if r.isbn %}<img src="/web/cover/{{ r.isbn }}?missing=404" alt="" loading="lazy" onerror="this.remove()">{% endif %}
-        {{ platform_badge(r.title) }}
-        <span class="media-chip">{{ media_icon(r.media_type, 13) }}{{ r.media_type or _("Book") }}</span>
-      </a>
-      <div class="body">
-        <a class="title" href="/web/item/{{ r.item_id }}">{{ r.title }}</a>
-        <span class="sub">{{ r.author }}{% if r.year %}{{ ' · ' if r.author }}{{ r.year }}{% endif %}</span>
-        {{ avail(r, splits_by_item.get(r.item_id)) }}
-        <div class="stamps">{{ read_stamps(bk, r.media_type, r.item_id) }}</div>
-        <div class="acts">{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished, look="full") if r.item_id }}{{ read_toggle(bk, media=r.media_type) }}</div>
-      </div>
-    </article>
+    {% for r in results %}{{ hit_card(r, loop.index) }}
     {% endfor %}
+    {{ more_row(results|length) }}
   </div>
   {% else %}
   <ul class="rows hits">
-    {% for r in results %}
-    {% set bk = {'item_id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author} %}
-    <li class="find-hit {{ 'is-off' if r.available is false }}">
-      {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
-      <a class="cov" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ r.isbn if r.isbn else "", "s", r.media_type) }}</a>
-      <div class="t">
-        <a class="title" href="/web/item/{{ r.item_id }}">{{ media_icon(r.media_type) }}<span>{{ r.title }}</span>{{ read_stamps(bk, r.media_type, r.item_id) }}</a>
-        <span class="sub by">{{ r.author }}{% if r.year %}{{ ' · ' if r.author }}{{ r.year }}{% endif %}{% if r.media_type %} · {{ r.media_type }}{% endif %}</span>
-        <span class="sub">{{ avail(r, splits_by_item.get(r.item_id)) }}</span>
-      </div>
-      <div class="acts">{{ read_toggle(bk, media=r.media_type) }}{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished) if r.item_id }}</div>
-      <a class="chev" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">{{ icon("chevron-right", 18) }}</a>
-    </li>
+    {% for r in results %}{{ hit_row(r, loop.index) }}
     {% endfor %}
+    {{ more_row(results|length) }}
   </ul>
   {% endif %}
 </section>

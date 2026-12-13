@@ -96,6 +96,24 @@ label.pick input { width: 1.15rem; height: 1.15rem; }
 .hits li.is-off .cov { opacity: .7; }
 .hits .wish .stamp { margin-right: .3rem; }
 
+/* "At my libraries" chip, its note, and "Show more results" at the end of the list */
+.chip-sep { flex: none; align-self: center; width: 1px; height: 1.3rem; background: var(--paper-line); }
+.shelf-note { display: flex; gap: .45rem; align-items: baseline; margin: -.15rem 0 .6rem; font-size: .84rem; color: var(--ink-muted); line-height: 1.4; }
+.shelf-note .ico { flex: none; transform: translateY(2px); color: var(--ok); }
+.more-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .8rem; padding: .9rem 1rem 1rem; }
+.rows.hits > li.more-row { padding-block: .9rem 1rem; gap: .3rem .8rem; }
+.rows.hits > li.more-row.end { padding-block: .7rem; }
+.hit-grid > .more-row { grid-column: 1 / -1; }
+.more-row .button { gap: .45rem; }
+.more-row .cost { font-size: .8rem; }
+.more-row.end { padding-block: .7rem; font-size: .84rem; }
+.more-row .spin { display: none; }
+.more-row .htmx-request { pointer-events: none; opacity: .75; }
+.more-row .htmx-request .spin { display: inline; animation: spin 1s linear infinite; }
+.more-error { display: inline-flex; gap: .4rem; align-items: center; color: var(--warn); font-size: .86rem; font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .more-row .htmx-request .spin { animation: none; } }
+
 /* cards view */
 .hit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: .4rem 1rem; }
 .hit-card { display: flex; flex-direction: column; padding: 0; margin: 0 0 .6rem; }
