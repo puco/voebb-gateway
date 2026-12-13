@@ -100,6 +100,20 @@ def test_main_pages_render_and_fit(browser, base_url, device, scheme):
         ctx.close()
 
 
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_error_page_offers_try_again(browser, base_url, device):
+    ctx, page, _ = open_page(browser, base_url, device, "light")
+    try:
+        response = page.goto(base_url + "/web/who?account=nobody")
+        assert response and response.status == 502
+        retry = page.locator("[data-retry]")
+        assert retry.is_visible() and retry.get_attribute("href") == "/web/who?account=nobody"
+        assert page.locator("[data-history-back]").is_visible()
+        page.screenshot(path=SHOTS / f"{device}-light-error.png", full_page=True)
+    finally:
+        ctx.close()
+
+
 def test_slash_opens_the_palette_and_jumps(browser, base_url):
     ctx, page, _ = open_page(browser, base_url, "desktop", "light")
     try:

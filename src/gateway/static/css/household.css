@@ -245,6 +245,9 @@ main.solo-main > footer.site { margin-top: 2rem; }
 .solo-ico.bad { color: var(--bad); }
 .solo-lead { font-size: 1rem; }
 .solo-msg { width: 100%; text-align: left; font: .86rem/1.5 var(--font-mono); padding: .7rem .85rem; border-radius: var(--radius-sm); background: var(--paper-sunk); border: 1px solid var(--paper-line); overflow-wrap: anywhere; }
+.solo-hint { display: flex; align-items: flex-start; gap: .45rem; width: 100%; text-align: left; font-size: .9rem; color: var(--ink); }
+.solo-hint .ico { flex: none; margin-top: .2rem; color: var(--ink-muted); }
+.solo-home { font-size: .85rem; color: var(--ink-muted); }
 .solo-actions { display: flex; flex-direction: column; gap: .5rem; width: 100%; margin-top: .3rem; }
 .solo-actions > * { width: 100%; height: 2.75rem; }
 .solo-actions.three { flex-direction: row; flex-wrap: wrap; }

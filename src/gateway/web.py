@@ -44,7 +44,15 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
 from books.models import nfc
-from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
+from voebb import (
+    BACKGROUND,
+    BudgetExhausted,
+    CircuitOpen,
+    Format,
+    NetworkError,
+    TrafficLimited,
+    VoebbError,
+)
 from voebb.parsers import split_platform
 
 from . import hours
@@ -1093,25 +1101,74 @@ def friendly(fn: Callable[..., Awaitable[Response]]) -> Callable[..., Awaitable[
 
     @functools.wraps(fn)
     async def wrapper(request: Request, *args: Any, **kwargs: Any) -> Response:
+        hint = ""
         try:
             return await fn(request, *args, **kwargs)
+        except CircuitOpen as err:
+            message = _(
+                "voebb.de failed several times in a row, so live lookups pause for a while."
+            )
+            hint = _resume_hint(err.retry_at)
+        except BudgetExhausted as err:
+            message = _("Today's budget of requests to voebb.de is used up.")
+            hint = _resume_hint(err.retry_at)
         except TrafficLimited as err:
             message = _("VÖBB is not being asked right now: {reason}.", reason=err)
-            if err.retry_at:
-                message += " " + _(
-                    "Live lookups resume around {time}.", time=f"{err.retry_at:%H:%M}"
-                )
+            hint = _resume_hint(err.retry_at)
         except ActionNotAllowed as err:
             message = _("This action is switched off in the gateway settings: {reason}", reason=err)
         except ProviderError as err:
             message = _("Book metadata services are unreachable right now ({reason}).", reason=err)
+        except NetworkError as err:
+            message = _("voebb.de is not answering right now ({reason}).", reason=err)
+            # this failure may just have opened the breaker: then say until when
+            stats = _service(request).throttle.stats()
+            hint = (
+                _resume_hint(stats.open_until)
+                if stats.circuit_open
+                else _("It is usually back within a few minutes.")
+            )
         except VoebbError as err:
             message = _("VÖBB request failed: {reason}", reason=f"{type(err).__name__}: {err}")
         except ValueError as err:
             message = _(str(err))
-        return render(request, "error.html", status=502, message=message)
+        return render(
+            request,
+            "error.html",
+            status=502,
+            message=message,
+            hint=hint,
+            retry=await _retry_url(request),
+        )
 
     return wrapper
+
+
+def _resume_hint(when: datetime | None) -> str:
+    """'Live lookups resume around 14:30.' / '... tomorrow at 00:00.' ('' if unknown)."""
+    if when is None:
+        return ""
+    local = when.astimezone(hours.BERLIN)
+    if local.date() > datetime.now(hours.BERLIN).date():
+        return _("Live lookups resume tomorrow at {time}.", time=f"{local:%H:%M}")
+    return _("Live lookups resume around {time}.", time=f"{local:%H:%M}")
+
+
+async def _retry_url(request: Request) -> str:
+    """Error page "Try again": the same URL for a GET; for a failed POST the page the form
+    was on (Referer, else the form's ``next``) - never a re-post."""
+    if request.method in ("GET", "HEAD"):
+        url = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return _safe_next(url)
+    referer = urlsplit(request.headers.get("referer", ""))
+    if referer.path and referer.netloc in ("", request.url.netloc):
+        return _safe_next(referer.path + (f"?{referer.query}" if referer.query else ""))
+    try:
+        form = await request.form()  # cached by Starlette after the route parsed it
+    except Exception:  # a broken body: fall back to the overview
+        return "/web/"
+    next_url = form.get("next")
+    return _safe_next(next_url if isinstance(next_url, str) else "")
 
 
 # ------------------------------------------------------------------- router
@@ -1172,7 +1229,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         except (OAuthError, ValueError) as err:
             log.warning("OIDC login failed: %s", err)
             return render(
-                request, "error.html", status=400, message=_("Login failed: {reason}", reason=err)
+                request,
+                "error.html",
+                status=400,
+                message=_("Login failed: {reason}", reason=err),
+                retry="/web/login",
             )
         groups = claims.get("groups") or []
         if settings.oidc_allowed_group and settings.oidc_allowed_group not in groups:

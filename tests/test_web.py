@@ -8,6 +8,8 @@ import json
 import re
 import time
 import urllib.parse
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +21,7 @@ from gateway.config import ConfigError, Settings
 from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
 from gateway.pickup import split_available
-from voebb import Throttle
+from voebb import CircuitOpen, NetworkError, Throttle
 
 from .test_accounts import ENV
 from .test_covers import ISBN, JPEG, FakeDiscovery
@@ -240,6 +242,42 @@ def test_renew_switch_off_is_respected(web):
     r = web.post("/web/renew", data={"csrf": token, "account": "anna", "barcodes": ["1"]})
     assert r.status_code == 502 and "disabled" in r.text
     assert web.fakes["anna"].calls["renew"] == 1  # only the check reached VÖBB
+
+
+def test_error_page_try_again_reloads_a_get(web):
+    login(web)
+    for fake in web.fakes.values():
+        fake.fail_with = NetworkError("GET https://www.voebb.de/x -> HTTP 503")
+    r = web.get("/web/search", params={"q": "kafka nix"})
+    assert r.status_code == 502
+    assert "voebb.de is not answering right now" in r.text
+    assert "usually back within a few minutes" in r.text
+    assert 'href="/web/search?q=kafka+nix" data-retry' in r.text  # Try again = same URL
+    assert "data-history-back" in r.text  # Go back stays
+
+
+def test_error_page_says_when_live_lookups_resume(web):
+    login(web)
+    until = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=20)
+    for fake in web.fakes.values():
+        fake.fail_with = CircuitOpen("paused", retry_at=until)
+    r = web.get("/web/search", params={"q": "kafka"}, headers={"Accept-Language": "de"})
+    assert r.status_code == 502 and "pausieren die Live-Abfragen eine Weile" in r.text
+    local = until.astimezone(ZoneInfo("Europe/Berlin"))
+    assert f"{local:%H:%M}" in r.text
+
+
+def test_error_page_after_a_post_goes_back_to_the_form_page(web):
+    login(web)
+    token = csrf(web)
+    data = {"csrf": token, "account": "anna", "barcodes": ["1"]}
+    r = web.post("/web/renew", data=data, headers={"Referer": "http://testserver/web/?due=week"})
+    assert r.status_code == 502 and 'href="/web/?due=week" data-retry' in r.text
+    # a foreign Referer is ignored: the form's next or the overview, never off-site
+    r = web.post("/web/renew", data=data, headers={"Referer": "https://evil.example/web/x"})
+    assert 'href="/web/" data-retry' in r.text
+    r = web.post("/web/read", data={"csrf": token, "account": "nobody", "next": "/web/reading"})
+    assert r.status_code == 502 and 'href="/web/reading" data-retry' in r.text
 
 
 def test_search_item_and_wishlist(web):
