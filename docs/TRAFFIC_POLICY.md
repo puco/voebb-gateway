@@ -47,6 +47,9 @@ fresh login + loans 9. Every aDIS form step is a POST plus a redirect.
 in its state file. `/web/status` draws them as bars (interactive vs. background, full width =
 daily budget); `/api/v1/status` and the MCP `gateway_status` tool return `requests_today`,
 `background_today` and `requests_by_day`; `/healthz` has today's count for an uptime monitor.
+Response times: `AdisSession._exchange` reports every answered request's duration to
+`Throttle.record_latency()`; the last 200 stay in memory (not in the state file) and come out as
+`latency_ms` (median, p95) next to `uptime_seconds` on the same endpoints and on `/web/status`.
 
 **Daily canary** (`poller._canary_loop`, `service.canary`): at `VOEBB_CANARY_TIME` (06:50) one
 search (`VOEBB_CANARY_QUERY`) and one item page (`VOEBB_CANARY_ITEM`) are read live - about 5

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import time
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from gateway.app import build_service, create_app
 from gateway.config import Settings
-from gateway.games import GamesService, match_scopes
+from gateway.games import GamesService, copy_view, match_scopes
 from gateway.service import ActionNotAllowed
-from voebb import Format, NetworkError, Throttle
+from voebb import Copy, Format, ItemDetail, NetworkError, Throttle
 from voebb.parsers import parse_scope_options, parse_search_results
 
 from .conftest import soup
@@ -223,3 +224,38 @@ def test_web_games_page(tmp_path):
         assert (
             web.get("/web/game-cover/5056635612175").headers["content-type"].startswith("image/svg")
         )  # not fetched yet: placeholder
+
+
+def test_web_games_page_shows_due_dates_from_cached_item_pages(tmp_path):
+    soon, long_ago = date.today() + timedelta(days=6), date.today() - timedelta(days=30)
+    lent = lambda due: Copy(WASSERTURM, "Spi 1", "Ausgeliehen", False, due)  # noqa: E731
+    with web_client(tmp_path, preferred_branches="Wasserturm") as web:
+        games = web.app.state.games  # type: ignore[attr-defined]
+        rows = [
+            {"item_id": f"AK{n}", "title": f"Lent {n}", "platform": "switch", "available": False}
+            for n in (1, 2, 3)
+        ]
+        store = games.store
+        web.portal.call(store.games_upsert, WASSERTURM, rows, time.time())  # type: ignore[attr-defined]
+        web.portal.call(store.game_scan_started, WASSERTURM, time.time())  # type: ignore[attr-defined]
+        web.portal.call(lambda: store.game_scan_finished(WASSERTURM, hits=3, complete=True))  # type: ignore[attr-defined]
+        pages = [  # item id, copy, ttl: a fresh page; an old one with a passed date
+            ("AK1", lent(soon), 3600),
+            ("AK2", lent(long_ago), -3600),
+        ]
+        for item_id, copy, ttl in pages:
+            item = ItemDetail(item_id=item_id, title=item_id, copies=(copy,))
+            web.portal.call(store.cache_put, f"item:{item_id}", item, ttl)  # type: ignore[attr-defined]
+        login(web, "/web/games")
+        page = web.get("/web/games", params={"all": "1"}).text
+        assert page.count('class="gm-due') == 1  # AK1 only; AK3 has no cached item page
+        assert f"lent until {soon:%d.%m.}" in page and f"{long_ago:%d.%m.}" not in page
+        assert "item" not in web.fakes["martin"].calls  # no extra request  # type: ignore[attr-defined]
+
+
+def test_copy_view_due_date():
+    past = date.today() - timedelta(days=2)
+    lent = Copy(WASSERTURM, available=False, due_date=past)
+    assert copy_view(lent)["due"] == past  # a fresh page: overdue is real
+    assert copy_view(lent, fresh=False)["due"] is None  # an old page: probably back by now
+    assert copy_view(Copy(WASSERTURM, available=True, due_date=past))["due"] is None

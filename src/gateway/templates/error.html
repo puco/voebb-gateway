@@ -4,15 +4,22 @@
 {% block title %}{{ _("Problem") }}{% endblock %}
 {% block main_class %}solo-main{% endblock %}
 {% block content %}
+{# retry: the same URL after a failed GET, the form's page after a failed POST (never a re-post) #}
 <section class="sheet solo">
   <span class="solo-ico bad">{{ icon("triangle-alert", 30) }}</span>
   {{ stamp(_("Problem"), "bad", "problem", "big") }}
   <h1>{{ _("Something went wrong") }}</h1>
   <p class="solo-msg">{{ message }}</p>
+  {% if hint %}<p class="solo-hint">{{ icon("clock", 15) }}<span>{{ hint }}</span></p>{% endif %}
   <div class="solo-actions">
+    {% if retry %}
+    <a class="button primary" href="{{ retry }}" data-retry>{{ icon("refresh-cw", 16) }}{{ _("Try again") }}</a>
+    {% else %}
     <a class="button primary" href="/web/">{{ icon("arrow-left", 16) }}{{ _("Back to the overview") }}</a>
+    {% endif %}
     <button type="button" data-history-back>{{ icon("undo-2", 16) }}{{ _("Go back") }}</button>
   </div>
+  {% if retry %}<a class="solo-home" href="/web/">{{ _("Back to the overview") }}</a>{% endif %}
 </section>
 <script>document.querySelector("[data-history-back]").onclick = () => history.back();</script>
 {% endblock %}

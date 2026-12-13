@@ -14,7 +14,12 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - **Game covers**: console games show their box art from IGDB on the games page, in loans and on the wishlist. Optional: set `VOEBB_IGDB_CLIENT_ID` / `VOEBB_IGDB_CLIENT_SECRET` from a free Twitch app (docs/COVERS.md); without them games keep their platform tiles. Matched carefully (same platform, same title - no cover rather than a wrong one) and stored on the gateway, so family devices never contact IGDB.
 - Wishlist: every wish shows when it was last checked, on phones and in the cards view too.
 
+- Reading: each read book shows when it was read (day, month or year), the list is sorted by it, and the date can be set or changed inline.
+- Status: how long the gateway has been running and how fast voebb.de answers (median and p95 of recent requests); also in `/api/v1/status` (`uptime_seconds`, `latency_ms`).
+- Games: lent games show when they are due back ("lent until 18.12.") where VÖBB's item page is already cached, at no extra cost.
+
 ### Changed
+- Error page: "Try again" reloads the page, or after a failed form goes back to the form's page; VÖBB outages, a paused breaker or a used-up budget say when live lookups resume.
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).
 
 ## [0.2.0] - 2026-12-13

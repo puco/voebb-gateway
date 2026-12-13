@@ -44,7 +44,15 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from books import ProviderError
 from books.models import nfc
-from voebb import BACKGROUND, BudgetExhausted, Format, TrafficLimited, VoebbError
+from voebb import (
+    BACKGROUND,
+    BudgetExhausted,
+    CircuitOpen,
+    Format,
+    NetworkError,
+    TrafficLimited,
+    VoebbError,
+)
 from voebb.client import PAGE_SIZE
 from voebb.parsers import split_platform
 
@@ -54,7 +62,7 @@ from .covers import ISBN13, CoverService
 from .covers import _sniff as sniff_image
 from .directory import week_on
 from .discovery import DiscoveryService, is_print
-from .games import GamesService, group_titles, in_scope, match_scopes, platform_label
+from .games import GamesService, copy_view, group_titles, in_scope, match_scopes, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job, Jobs
@@ -68,7 +76,7 @@ from .places import (
     site_key,
     site_of,
 )
-from .readlog import ReadLog, borrowed_before, mark_key
+from .readlog import ReadLog, borrowed_before, check_read_on, mark_key
 from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
@@ -141,6 +149,60 @@ def money(euros: float) -> str:
     return text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text
 
 
+def _month_names() -> list[str]:
+    return [
+        _("Jan"), _("Feb"), _("Mar"), _("Apr"), _("May"), _("Jun"),
+        _("Jul"), _("Aug"), _("Sep"), _("Oct"), _("Nov"), _("Dec"),
+    ]  # fmt: skip
+
+
+def read_on_text(value: str) -> str:
+    """A read mark's date by its precision: '12 Mar 2026' / 'Mar 2026' / '2026' (localised)."""
+    parts = (value or "").split("-")
+    try:
+        if len(parts) == 3:
+            return _(
+                "{day} {month} {year}",
+                day=int(parts[2]),
+                month=_month_names()[int(parts[1]) - 1],
+                year=parts[0],
+            )
+        if len(parts) == 2:
+            return _("{month} {year}", month=_month_names()[int(parts[1]) - 1], year=parts[0])
+    except (ValueError, IndexError):
+        return value
+    return parts[0]
+
+
+DE_DATE = re.compile(r"(?:(\d{1,2})\.\s*)?(\d{1,2})\.\s*(\d{4})")
+
+
+def parse_read_on(text: str) -> str:
+    """What people type into the read date field -> YYYY-MM-DD / YYYY-MM / YYYY.
+    ISO as is; '12.3.2026' and '3.2026' (German order) too. Validated like the MCP tools
+    (no future dates); ValueError with a translated message."""
+    text = text.strip()
+    if match := DE_DATE.fullmatch(text):
+        day, month, year = match.groups()
+        text = f"{year}-{int(month):02d}" + (f"-{int(day):02d}" if day else "")
+    try:
+        return check_read_on(text)
+    except ValueError as err:
+        if "future" in str(err):
+            raise ValueError(_("{date} is in the future.", date=text)) from err
+        raise ValueError(
+            _("'{date}' is not a date: use YYYY-MM-DD, YYYY-MM or YYYY.", date=text)
+        ) from err
+
+
+def _read_sort(marks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Newest read first (a month or year counts as its start, so it follows the days in
+    it), then the undated ones, last marked first."""
+    marks = sorted(marks, key=lambda m: m.get("marked_at") or 0, reverse=True)
+    return sorted(marks, key=lambda m: m.get("read_on") or "", reverse=True)
+
+
+TEMPLATES.env.filters["read_on"] = read_on_text
 TEMPLATES.env.filters["km"] = km_text
 TEMPLATES.env.filters["tilt"] = stamp_tilt
 # cache-busting for /web/static (the service worker serves static files cache-first)
@@ -835,7 +897,34 @@ def _status_view(settings: Settings, service: VoebbService, gateway: dict) -> di
             "pause_min": round(throttle.cooldown / 60),
             "max_h": round(throttle.max_cooldown / 3600),
         },
+        "uptime": _duration(gateway.get("uptime_seconds") or 0),
+        "latency": {
+            "median": _millis(stats.latency_median),
+            "p95": _millis(stats.latency_p95),
+            "samples": stats.latency_samples,
+        },
     }
+
+
+def _duration(seconds: int) -> str:
+    """'3 d 4 h' / '2 h 15 min' / '7 min' (gateway uptime)."""
+    minutes = seconds // 60
+    days, hours_, mins = minutes // 1440, minutes // 60 % 24, minutes % 60
+    if days:
+        return _("{d} d {h} h", d=days, h=hours_)
+    if hours_:
+        return _("{h} h {m} min", h=hours_, m=mins)
+    return _("{n} min", n=mins)
+
+
+def _millis(seconds: float | None) -> str:
+    """'420 ms' / '1.3 s' (decimal comma in German and Slovak); '' when unknown."""
+    if seconds is None:
+        return ""
+    if seconds < 1:
+        return _("{n} ms", n=round(seconds * 1000))
+    text = f"{seconds:.1f}"
+    return _("{n} s", n=text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text)
 
 
 def _weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:
@@ -1215,18 +1304,13 @@ async def _live_games(service: VoebbService, q: str) -> list[dict[str, Any]]:
         }
         if i < GAME_ITEM_CHECKS and r.item_id:
             try:
-                item = (await service.item(r.item_id)).data
+                page = await service.item(r.item_id)
             except (TrafficLimited, VoebbError) as err:
                 log.info("game search: item %s not opened: %s", r.item_id, err)
             else:
                 hit["copies"] = [
-                    {
-                        "short": short_name(c.branch),
-                        "location": c.location,
-                        "shelf_mark": c.shelf_mark,
-                        "available": c.available,
-                    }
-                    for c in sorted(item.copies, key=lambda c: (not c.available, c.branch))
+                    copy_view(c, fresh=page.source != "stale")
+                    for c in sorted(page.data.copies, key=lambda c: (not c.available, c.branch))
                 ]
         out.append(hit)
     return out
@@ -1248,25 +1332,74 @@ def friendly(fn: Callable[..., Awaitable[Response]]) -> Callable[..., Awaitable[
 
     @functools.wraps(fn)
     async def wrapper(request: Request, *args: Any, **kwargs: Any) -> Response:
+        hint = ""
         try:
             return await fn(request, *args, **kwargs)
+        except CircuitOpen as err:
+            message = _(
+                "voebb.de failed several times in a row, so live lookups pause for a while."
+            )
+            hint = _resume_hint(err.retry_at)
+        except BudgetExhausted as err:
+            message = _("Today's budget of requests to voebb.de is used up.")
+            hint = _resume_hint(err.retry_at)
         except TrafficLimited as err:
             message = _("VÖBB is not being asked right now: {reason}.", reason=err)
-            if err.retry_at:
-                message += " " + _(
-                    "Live lookups resume around {time}.", time=f"{err.retry_at:%H:%M}"
-                )
+            hint = _resume_hint(err.retry_at)
         except ActionNotAllowed as err:
             message = _("This action is switched off in the gateway settings: {reason}", reason=err)
         except ProviderError as err:
             message = _("Book metadata services are unreachable right now ({reason}).", reason=err)
+        except NetworkError as err:
+            message = _("voebb.de is not answering right now ({reason}).", reason=err)
+            # this failure may just have opened the breaker: then say until when
+            stats = _service(request).throttle.stats()
+            hint = (
+                _resume_hint(stats.open_until)
+                if stats.circuit_open
+                else _("It is usually back within a few minutes.")
+            )
         except VoebbError as err:
             message = _("VÖBB request failed: {reason}", reason=f"{type(err).__name__}: {err}")
         except ValueError as err:
             message = _(str(err))
-        return render(request, "error.html", status=502, message=message)
+        return render(
+            request,
+            "error.html",
+            status=502,
+            message=message,
+            hint=hint,
+            retry=await _retry_url(request),
+        )
 
     return wrapper
+
+
+def _resume_hint(when: datetime | None) -> str:
+    """'Live lookups resume around 14:30.' / '... tomorrow at 00:00.' ('' if unknown)."""
+    if when is None:
+        return ""
+    local = when.astimezone(hours.BERLIN)
+    if local.date() > datetime.now(hours.BERLIN).date():
+        return _("Live lookups resume tomorrow at {time}.", time=f"{local:%H:%M}")
+    return _("Live lookups resume around {time}.", time=f"{local:%H:%M}")
+
+
+async def _retry_url(request: Request) -> str:
+    """Error page "Try again": the same URL for a GET; for a failed POST the page the form
+    was on (Referer, else the form's ``next``) - never a re-post."""
+    if request.method in ("GET", "HEAD"):
+        url = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return _safe_next(url)
+    referer = urlsplit(request.headers.get("referer", ""))
+    if referer.path and referer.netloc in ("", request.url.netloc):
+        return _safe_next(referer.path + (f"?{referer.query}" if referer.query else ""))
+    try:
+        form = await request.form()  # cached by Starlette after the route parsed it
+    except Exception:  # a broken body: fall back to the overview
+        return "/web/"
+    next_url = form.get("next")
+    return _safe_next(next_url if isinstance(next_url, str) else "")
 
 
 # ------------------------------------------------------------------- router
@@ -1327,7 +1460,11 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         except (OAuthError, ValueError) as err:
             log.warning("OIDC login failed: %s", err)
             return render(
-                request, "error.html", status=400, message=_("Login failed: {reason}", reason=err)
+                request,
+                "error.html",
+                status=400,
+                message=_("Login failed: {reason}", reason=err),
+                retry="/web/login",
             )
         groups = claims.get("groups") or []
         if settings.oidc_allowed_group and settings.oidc_allowed_group not in groups:
@@ -2997,10 +3134,56 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "reading.html",
             pending=pending,
             shown=shown,
-            marks=await service.store.read_marks(shown),
+            marks=_read_sort(await service.store.read_marks(shown)),
             borrowed=borrowed_before(await _history(service), cards),
             several_cards=len(cards) > 1,
         )
+
+    @router.post("/read/date", dependencies=[CSRF])
+    @friendly
+    async def read_date(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        key: Annotated[str, Form()],
+        read_on: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/reading",
+    ) -> Response:
+        """Reading page: when a book was read (day, month or year; empty clears it).
+        htmx swaps the row in place; without JS it is a normal form post + redirect."""
+        name = service.resolve_reader(account)
+        found = [m for m in await service.store.read_marks(name) if m["key"] == key]
+        if not found:
+            raise ValueError(_("No such book found."))
+        mark, error, value = found[0], "", ""
+        try:
+            value = parse_read_on(read_on)
+        except ValueError as err:
+            error = str(err)
+        else:
+            await service.store.set_read_on(name, key, value)
+            mark = {**mark, "read_on": value}
+        if request.headers.get("HX-Request"):
+            return render(
+                request,
+                "_read_mark.html",
+                m=mark,
+                shown=name,
+                here=_safe_next(next),
+                date_error=error,
+                typed=read_on if error else "",
+            )
+        title = mark["title"] or mark["isbn"] or mark["item_id"]
+        if error:
+            flash(request, error, "warn")
+        elif value:
+            flash(
+                request, _("'{title}': read {date}.", title=title, date=read_on_text(value)), "ok"
+            )
+        else:
+            flash(request, _("'{title}': date removed.", title=title))
+        return RedirectResponse(_safe_next(next), 303)
 
     @router.post("/returned", dependencies=[CSRF])
     @friendly

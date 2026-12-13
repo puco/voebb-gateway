@@ -138,6 +138,13 @@ cached item pages (`add_copies`, `in_scope` maps a copy's branch to the search s
 copies come from the item cache. Nothing found → an optional live search (`Format.CONSOLE_GAME`,
 ~3 requests + 2 per opened item page, max 3).
 
+**Due dates (2026-12-13):** the scan's result list only says "lent" (an availability icon, no
+date), so a lent copy's due date comes from its item page ("Ausgeliehen - Fällig am: 18.12.2026"
+→ `Copy.due_date`). The games page shows "lent until 18.12." where that page is in the item
+cache (`games.copy_view`: from a fresh page always, from an older one only while the date is
+ahead) - no extra requests. Places without a cached item page stay "lent" until someone opens the
+game (item page, live game search or wishlist check fill the cache).
+
 ### Still open
 
 - Live end-of-list page (disabled "nächster") not captured; detection is tested on a patched

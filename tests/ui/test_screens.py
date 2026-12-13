@@ -34,6 +34,7 @@ PAGES = [
     "/web/discover",
     "/web/wishlist",
     "/web/games",
+    "/web/games?all=1",
     "/web/reading",
     "/web/readers",
     "/web/cards",
@@ -116,6 +117,40 @@ def test_search_show_more_appends_the_next_page(browser, base_url, device):
         assert page.locator(".more-row.end").is_visible()
         page.locator("#hit-23").scroll_into_view_if_needed()
         page.screenshot(path=SHOTS / f"{device}-light-search-more.png")
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_error_page_offers_try_again(browser, base_url, device):
+    ctx, page, _ = open_page(browser, base_url, device, "light")
+    try:
+        response = page.goto(base_url + "/web/who?account=nobody")
+        assert response and response.status == 502
+        retry = page.locator("[data-retry]")
+        assert retry.is_visible() and retry.get_attribute("href") == "/web/who?account=nobody"
+        assert page.locator("[data-history-back]").is_visible()
+        page.screenshot(path=SHOTS / f"{device}-light-error.png", full_page=True)
+    finally:
+        ctx.close()
+
+
+def test_read_date_is_set_inline(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, "desktop", "light")
+    try:
+        page.goto(base_url + "/web/reading?reader=anna")
+        page.wait_for_load_state("networkidle")
+        row = page.locator(".rd-read .rd-row", has_text="Die Wilden Hühner")
+        row.locator(".rd-when summary").click()
+        row.locator("input[name=read_on]").fill("3.2024")
+        page.evaluate("window.__same_page = true")
+        row.locator(".rd-when button").click()
+        swapped = page.locator(".rd-read .rd-row", has_text="Die Wilden Hühner")
+        swapped.locator(".rd-on", has_text="read Mar 2024").wait_for()
+        assert page.evaluate("window.__same_page === true")  # htmx swap, no reload
+        page.wait_for_timeout(400)  # htmx's view transition of the swap (~220 ms)
+        page.screenshot(path=SHOTS / "desktop-light-reading-anna.png", full_page=True)
         assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()

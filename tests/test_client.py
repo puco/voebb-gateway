@@ -138,6 +138,19 @@ async def test_forbidden_is_not_retried(throttle):
         await client.search("kafka")
     assert route.call_count == 1
     assert throttle.stats().consecutive_failures == 1
+    assert throttle.stats().latency_samples == 1  # an answer, even an error, has a duration
+
+
+@respx.mock
+async def test_answered_requests_report_their_duration(throttle):
+    client = VoebbClient(throttle)
+    respx.get(START_URL).mock(return_value=page("start.html"))
+    respx.post(APP_URL).mock(return_value=page("search.html"))
+    await client.search("kafka")
+    stats = throttle.stats()
+    assert stats.latency_samples == 2  # start page + search
+    assert stats.latency_median is not None and 0 <= stats.latency_p95 < 5
+    await client.aclose()
 
 
 @respx.mock

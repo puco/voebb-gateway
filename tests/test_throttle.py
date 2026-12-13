@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from voebb import BudgetExhausted, CircuitOpen, Throttle
-from voebb.throttle import BERLIN
+from voebb.throttle import BERLIN, LATENCY_SAMPLES
 
 
 class FakeClock:
@@ -161,3 +161,20 @@ async def test_history_keeps_past_days_with_background_share(tmp_path):
     stats = make(clock, tmp_path, daily_budget=20).stats()  # survives a restart
     assert stats.history == (("2026-12-11", 4, 2),)
     assert (stats.used, stats.background_used) == (1, 0)
+
+
+def test_latency_median_and_p95_over_the_last_requests():
+    clock = FakeClock()
+    throttle = make(clock)
+    assert throttle.stats().latency_median is None and throttle.stats().latency_samples == 0
+    for ms in range(1, 101):  # 1..100 ms
+        throttle.record_latency(ms / 1000)
+    stats = throttle.stats()
+    assert stats.latency_samples == 100
+    assert stats.latency_median == pytest.approx(0.0505)
+    assert stats.latency_p95 == pytest.approx(0.095)
+    for _ in range(LATENCY_SAMPLES):  # a ring buffer: old samples fall out
+        throttle.record_latency(2.0)
+    stats = throttle.stats()
+    assert stats.latency_samples == LATENCY_SAMPLES
+    assert stats.latency_median == stats.latency_p95 == 2.0

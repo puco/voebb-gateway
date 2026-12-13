@@ -1,0 +1,32 @@
+{# One "has read" row on the Reading page; also the htmx answer of /web/read/date. #}
+{% from "_icons.html" import icon %}
+{% from "_ui.html" import stamp, cover %}
+{% set link = "/web/book?" ~ {'isbn': m.isbn, 'title': m.title, 'author': m.author}|urlencode %}
+<li class="rd-row">
+  {% if m.isbn or m.title %}<a href="{{ link }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ m.isbn if m.isbn else "", "s") }}</a>{% else %}{{ cover("", "s") }}{% endif %}
+  <div class="t">
+    <span class="title">{% if m.isbn or m.title %}<a href="{{ link }}">{{ m.title or m.isbn }}</a>{% else %}<span>{{ m.item_id }}</span>{% endif %}</span>
+    {% if m.author %}<span class="sub rd-author">{{ m.author }}</span>{% endif %}
+    <span class="sub">{{ stamp(_("Read"), "brand", m.key, "rd-stamp-s") }}{{ m.marked_at|ddts }}{% if m.marked_by %} · {{ m.marked_by }}{% endif %}</span>
+    <details class="rd-when" {{ 'open' if date_error }}>
+      <summary title="{{ _('When was it read?') }}">{{ icon("calendar", 14) }}
+        {%- if m.read_on %}<span class="rd-on">{{ _("read {date}", date=m.read_on|read_on) }}</span>{% else %}<span class="rd-add">{{ _("add the date") }}</span>{% endif %}</summary>
+      <form method="post" action="/web/read/date" hx-post="/web/read/date" hx-target="closest li" hx-swap="outerHTML">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+        <input type="hidden" name="account" value="{{ shown }}"><input type="hidden" name="key" value="{{ m.key }}">
+        <input name="read_on" value="{{ typed or m.read_on }}" size="11" maxlength="10" inputmode="numeric" autocomplete="off"
+          placeholder="{{ today.isoformat() }}" aria-label="{{ _('When was it read? YYYY-MM-DD, YYYY-MM or YYYY') }}"
+          title="{{ _('YYYY-MM-DD, YYYY-MM or YYYY - empty removes the date') }}"{% if date_error %} aria-invalid="true"{% endif %}>
+        <button class="small">{{ _("Save") }}</button>
+      </form>
+      {% if date_error %}<span class="rd-err" role="alert">{{ date_error }}</span>{% endif %}
+    </details>
+  </div>
+  {{ stamp(_("Read"), "brand", m.key, "rd-stamp") }}
+  <form method="post" action="/web/read">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+    <input type="hidden" name="account" value="{{ shown }}"><input type="hidden" name="undo" value="{{ m.key }}">
+    <input type="hidden" name="title" value="{{ m.title }}">
+    <button class="small rd-remove" title="{{ _('Marked as read - click to undo') }}"><span>{{ _("Remove") }}</span>{{ icon("x", 15) }}</button>
+  </form>
+</li>

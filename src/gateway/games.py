@@ -26,7 +26,7 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from voebb import BACKGROUND, Format, TrafficLimited, VoebbError
+from voebb import BACKGROUND, Copy, Format, TrafficLimited, VoebbError
 from voebb.parsers import split_platform
 from voebb.session import item_url
 
@@ -398,29 +398,31 @@ class GamesService:
         }
 
     async def add_copies(self, groups: list[dict[str, Any]]) -> None:
-        """Section and shelf mark per place from item pages already in the cache (old ones
-        too: where a game stands does not change). 0 requests; places without a cached
-        page keep an empty ``copies`` list."""
-        pages: dict[str, Any] = {}
+        """Section, shelf mark and due date per place from item pages already in the cache
+        (old ones too: where a game stands does not change). 0 requests; places without a
+        cached page keep an empty ``copies`` list.
+
+        The result list a scan reads only says "lent", so a due date needs the item page:
+        it is shown while that page is fresh, or from an older page while the date is
+        still ahead (a copy returned since then shows the scan's state on the next visit
+        of its item page)."""
+        pages: dict[str, tuple[Any, bool]] = {}
+        today = date.today()
         for group in groups:
             for place in group["places"]:
                 item_id = place["item_id"]
                 if item_id not in pages:
                     entry = await self.store.cache_get(f"item:{item_id}")
                     try:
-                        pages[item_id] = ITEM.validate_python(entry.value) if entry else None
+                        item = ITEM.validate_python(entry.value) if entry else None
                     except ValueError:
-                        pages[item_id] = None
-                if (item := pages[item_id]) is None:
+                        item = None
+                    pages[item_id] = (item, bool(entry and entry.fresh))
+                item, fresh = pages[item_id]
+                if item is None:
                     continue
                 place["copies"] = [
-                    {
-                        "branch": c.branch,
-                        "short": short_name(c.branch),
-                        "location": c.location,
-                        "shelf_mark": c.shelf_mark,
-                        "available": c.available,
-                    }
+                    copy_view(c, fresh=fresh, today=today)
                     for c in item.copies
                     if in_scope(c.branch, place["branch"])
                 ]
@@ -474,6 +476,22 @@ class GamesService:
             none.unlink(missing_ok=True)
             fetched += 1
         return fetched
+
+
+def copy_view(copy: Copy, *, fresh: bool = True, today: date | None = None) -> dict[str, Any]:
+    """A copy as the games page shows it. ``due``: when a lent copy is due back (from the
+    item page; None if VÖBB gives none, or the page is old and the date has passed)."""
+    due = copy.due_date if not copy.available else None
+    if due and not fresh and due < (today or date.today()):
+        due = None
+    return {
+        "branch": copy.branch,
+        "short": short_name(copy.branch),
+        "location": copy.location,
+        "shelf_mark": copy.shelf_mark,
+        "available": copy.available,
+        "due": due,
+    }
 
 
 def _iso(ts: float | None) -> str | None:

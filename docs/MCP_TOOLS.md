@@ -31,7 +31,7 @@ are shared.
 | `wishlist_list()` | read-only, local | 0 | last known availability |
 | `wishlist_add(item_id \| isbn/title, author?, note?, branches?)` | local write | 0 | checked by the poller; without `item_id` the VÖBB record is looked up in the background |
 | `wishlist_remove(item_id)` | local write | 0 | |
-| `gateway_status()` | read-only, local | 0 | budget, breaker, recent events |
+| `gateway_status()` | read-only, local | 0 | budget, breaker, uptime, voebb.de latency, recent events |
 | `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |
 | `order_item(item_id, pickup_branch?, dry_run=true)` | destructive, **costs money** | 3–8 | opt-in `VOEBB_ALLOW_ORDER`, fee & daily caps; flow stubbed until M4 |
 | `list_reservations()` | read-only | 4–9 on miss | parser stubbed until M4 |

@@ -139,6 +139,8 @@ ul.gm-places { list-style: none; margin: .1rem 0 0; padding: 0; display: flex; f
 .gm-places a { color: inherit; text-decoration: underline; text-decoration-color: var(--paper-line); text-underline-offset: 2px; }
 .gm-places li.off .dot { background: var(--paper-line); }
 .gm-places li.off .shelf { opacity: .75; }
+.gm-due { font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.gm-due.bad { color: var(--bad); }
 .gm-missing { display: flex; align-items: center; gap: .9rem; padding: .9rem 1.1rem; margin-bottom: 1rem; border: 1.5px dashed var(--ink-faint); border-radius: var(--radius); color: var(--ink-muted); }
 .gm-missing b { color: var(--ink); }
 .gm-missing p { margin: .1rem 0 0; font-size: .85rem; }
@@ -171,6 +173,16 @@ ul.gm-libs, ul.gm-watch { list-style: none; margin: 0; padding: 0; display: flex
 .rd-who { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
 .rd-who select { height: 1.9rem; font-size: .85rem; max-width: 10rem; }
 .rd-who .icon-only { width: 1.9rem; }
+.rd-when { font-size: .82rem; color: var(--ink-muted); }
+.rd-when summary { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; list-style: none; border-radius: var(--radius-sm); }
+.rd-when summary::-webkit-details-marker { display: none; }
+.rd-when summary:hover .rd-add, .rd-when summary:hover .rd-on { text-decoration: underline; text-decoration-color: var(--paper-line); text-underline-offset: 2px; }
+.rd-on { color: var(--ink); font-weight: 600; }
+.rd-add { font-style: italic; }
+.rd-when form { display: flex; align-items: center; gap: .35rem; margin-top: .3rem; }
+.rd-when input { width: 7.5rem; height: 1.9rem; padding: 0 .45rem; font: .85rem var(--font-mono); }
+.rd-when input[aria-invalid="true"] { border-color: var(--bad); }
+.rd-err { display: block; margin-top: .2rem; color: var(--bad); }
 .rd-stamp { align-self: center; }
 .rd-stamp-s { display: none; }
 .rd-row > form { align-self: center; }

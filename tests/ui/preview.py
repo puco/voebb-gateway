@@ -224,6 +224,8 @@ def build_app(data_dir: Path, port: int):
     )
     seed_traffic(settings.throttle_state_path)
     throttle = Throttle(daily_budget=300, state_file=settings.throttle_state_path)
+    for n in range(120):  # made-up voebb.de response times for the Status page
+        throttle.record_latency(0.25 + (n * 37 % 100) / 250 + (1.4 if n % 25 == 0 else 0))
     fakes = {"martin": PreviewClient(throttle), "anna": PreviewClient(throttle, shift=1)}
     service = build_service(settings, clients=fakes)  # type: ignore[arg-type]
     discovery = FakeDiscovery(
@@ -327,7 +329,7 @@ async def seed(db_path: Path) -> None:
         )
     await store.db.commit()
     await store.read_mark("anna", "t:pippi", title="Guck mal, Pippi Langstrumpf",
-                          author="Astrid Lindgren", marked_by="Martin")  # fmt: skip
+                          author="Astrid Lindgren", marked_by="Martin", read_on="2025-11")  # fmt: skip
     await store.read_mark("anna", "t:huehner", title="Die Wilden Hühner", author="Cornelia Funke",
                           marked_by="Anna")  # fmt: skip
     games = [  # branch, item id, title, platform, available
@@ -347,6 +349,14 @@ async def seed(db_path: Path) -> None:
         await store.games_upsert(branch, rows, now)
         await store.game_scan_started(branch, now)
         await store.game_scan_finished(branch, hits=len(rows), complete=True)
+    for item_id, title, branch, mark in [  # lent games whose item page is cached: due dates
+        ("PG2", "Mario Kart 8 Deluxe [Nintendo Switch]", WASSERTURM, "Spi 220 Mar"),
+        ("PG4", "Hogwarts Legacy [PlayStation 5]", AGB, "Spi 230 Hog"),
+    ]:
+        item = ItemDetail(item_id=item_id, title=title, media_type="Konsolenspiel",
+                          copies=(Copy(branch=branch, shelf_mark=mark, available=False,
+                                       due_date=date.today() + timedelta(days=5 + len(mark) % 7)),))  # fmt: skip
+        await store.cache_put(f"item:{item_id}", item, 30 * day)
     await store.wishlist_add("martin", "PG1", title="Mario Kart 8 Deluxe")
     await store.close()
 

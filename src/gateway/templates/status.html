@@ -11,7 +11,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button title="{{ _('One search and one item page, about 5 requests') }}" aria-label="{{ _('Check VÖBB pages now') }}">{{ icon("refresh-cw", 16) }}<span class="lbl-long">{{ _("Check VÖBB pages now") }}</span></button>
   </form>
-  <p class="sub">{{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %}</p>
+  <p class="sub">{{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %} · <span class="st-uptime" title="{{ gateway.started_at.astimezone().strftime('%d.%m.%Y %H:%M') }}">{{ _("up for {duration}", duration=view.uptime) }}</span></p>
 </header>
 
 <div class="status-grid">
@@ -55,6 +55,10 @@
     <span class="phone-stamp">{% if c and not c.ok and not c.skipped %}{{ stamp(_("Check failed"), "bad", "voebb") }}{% elif s.circuit_open %}{{ stamp(_("Paused"), "warn", "voebb") }}{% else %}{{ stamp(_("Reachable"), "ok", "voebb") }}{% endif %}</span>
     <dl class="kv">
       <dt>{{ _("Last request") }}</dt><dd>{{ s.last_request_at|when if s.last_request_at else "–" }}</dd>
+      <dt>{{ _("Response time") }}</dt><dd class="st-latency">
+        {%- if view.latency.samples %}{{ _("median {median} · p95 {p95}", median=view.latency.median, p95=view.latency.p95) }}<small class="muted">{{ ngettext("last {n} request", "last {n} requests", view.latency.samples) }}</small>
+        {%- else %}<span class="muted">{{ _("no requests since the gateway started") }}</span>{% endif -%}
+      </dd>
       <dt>{{ _("Daily page check") }}</dt><dd>
         {%- if not c %}<span class="muted">{{ _("not run yet") }}</span>
         {%- elif c.ok %}<span class="ok">{{ _("OK") }}</span> · {{ c.at|when }}

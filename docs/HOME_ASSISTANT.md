@@ -39,6 +39,28 @@ rest:
         json_attributes: [games, as_of]
 ```
 
+**Gateway health**: `GET /api/v1/status` (no VÖBB request) also returns `uptime_seconds` and
+`started_at` (since the gateway process started) and `latency_ms` – how fast voebb.de answers:
+`median` and `p95` in milliseconds over the last answered requests (up to 200, kept in memory, so
+`null` with `samples: 0` right after a restart):
+
+```yaml
+rest:
+  - resource: http://voebb-gateway:8080/api/v1/status
+    headers: { Authorization: !secret voebb_auth_header }
+    scan_interval: 300
+    sensor:
+      - name: "VÖBB response time"
+        value_template: "{{ value_json.latency_ms.median }}"
+        unit_of_measurement: "ms"
+        json_attributes_path: "$.latency_ms"
+        json_attributes: [p95, samples]
+      - name: "VÖBB gateway uptime"
+        value_template: "{{ value_json.uptime_seconds }}"
+        unit_of_measurement: "s"
+        device_class: duration
+```
+
 ### Gateway → HA alerts
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts

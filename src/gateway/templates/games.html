@@ -21,11 +21,13 @@
 </form>
 {% endif %}
 {%- endmacro %}
-{% macro place(c_short, location, mark, available, href="") -%}
+{% macro place(c_short, location, mark, available, href="", due=none) -%}
+{# due: a lent copy's due date, only known from a cached item page (the scan says "lent") #}
 <li class="{{ 'on' if available else 'off' }}"><span class="dot {{ 'ok' if available }}"></span>
   {% if mark %}<span class="shelf">{{ mark }}</span>{% endif %}
-  <span>{% if href %}<a href="{{ href }}">{{ c_short }}</a>{% else %}{{ c_short }}{% endif %}{% if location %} · {{ location }}{% endif %}</span>
-  <span class="sr-only">{% if available %}{{ _("on the shelf") }}{% elif available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span>
+  <span>{% if href %}<a href="{{ href }}">{{ c_short }}</a>{% else %}{{ c_short }}{% endif %}{% if location %} · {{ location }}{% endif %}
+    {%- if due and not available %} · <span class="gm-due {{ 'bad' if due < today }}">{{ _("lent until {date}", date=due|ddmm) }}</span>{% endif %}</span>
+  {% if not (due and not available) %}<span class="sr-only">{% if available %}{{ _("on the shelf") }}{% elif available is none %}{{ _("see item page") }}{% else %}{{ _("lent") }}{% endif %}</span>{% endif %}
 </li>
 {%- endmacro %}
 
@@ -81,7 +83,7 @@
           <span class="muted gm-plat">{{ g.platform_label }}{% if g.year %} · {{ g.year }}{% endif %}</span></div>
         <ul class="gm-places">
           {% for b in g.places %}
-          {% if b.copies %}{% for c in b.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available) }}{% endfor %}
+          {% if b.copies %}{% for c in b.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available, due=c.due) }}{% endfor %}
           {% else %}{{ place(b.short, "", "", b.available, "/web/item/" ~ b.item_id if g.item_ids|length > 1 else "") }}{% endif %}
           {% endfor %}
         </ul>
@@ -116,7 +118,7 @@
       <li class="gm-hit">
         <div class="t">
           <a class="title" href="/web/item/{{ h.item_id }}">{{ icon("console") }}<span>{{ h.title }}</span></a>
-          {% if h.copies %}<ul class="gm-places">{% for c in h.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available) }}{% endfor %}</ul>
+          {% if h.copies %}<ul class="gm-places">{% for c in h.copies %}{{ place(c.short, c.location, c.shelf_mark, c.available, due=c.due) }}{% endfor %}</ul>
           {% else %}<span class="sub">{% if h.platform %}{{ h.platform }} · {% endif %}<span class="{{ 'ok' if h.available else '' }}">{{ h.availability }}</span> · <a href="/web/item/{{ h.item_id }}">{{ _("where?") }}</a></span>{% endif %}
         </div>
         {% if h.item_id %}{{ wish(h.item_id, h.title, h.item_id in wished) }}{% endif %}
