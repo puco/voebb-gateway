@@ -4,6 +4,7 @@ Independent of src/voebb: discovery and enrichment never cost VÖBB requests.
 """
 
 from .covers import Cover, CoverFetcher
+from .igdb import GameMatch, Igdb
 from .isbn import extract, normalize
 from .lookup import BookLookup
 from .models import BookInfo, normalize_title, surname
@@ -16,7 +17,9 @@ __all__ = [
     "Cover",
     "CoverFetcher",
     "DnbSru",
+    "GameMatch",
     "GoogleBooks",
+    "Igdb",
     "OpenLibrary",
     "ProviderError",
     "RateLimited",

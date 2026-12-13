@@ -109,7 +109,9 @@ docs/MULTI_ACCOUNT.md ("As built").
 - ✅ `games` / `game_scans` tables (schema v4) + weekly background scans (one branch per tick, background budget)
 - ✅ `list_games` / `refresh_games` tools, `GET /api/v1/games`, `/web/games` with ♡ wishlist
 - ✅ Games can be ordered ("Bestellwunsch möglich"), 4-week loan; no special case in `plan_pickup`
-- ⬜ Game covers: VÖBB's `/vlb/cover/<ean>` refused direct requests (403/404) - off by default
+- ✅ Game covers from IGDB (optional Twitch app credentials, docs/COVERS.md "Game covers");
+  VÖBB's `/vlb/cover/<ean>` refused direct requests (403/404) and stays off by default
+- ⬜ Game covers: verify IGDB matching against the live index (built and tested offline only)
 - ⬜ HA package sensor for `/api/v1/games` (example in docs/HOME_ASSISTANT.md)
 
 ## M5 – Hardening & sharing ⬜

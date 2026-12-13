@@ -10,7 +10,8 @@ The result list's availability label refers to the chosen branch, so one scan gi
 * the poller scans one due branch per tick (weekly per branch, background budget).
 * ``refresh`` rescans one branch on request, at most once a day per branch.
 * covers: the catalogue's own images (``/vlb/cover/<ean>``), fetched once per title through
-  the throttle, capped per day; DNB / Open Library have no game covers.
+  the throttle, capped per day (off by default: VÖBB refuses them); DNB / Open Library
+  have no game covers. The covers people see come from IGDB (``covers.CoverService``).
 """
 
 from __future__ import annotations

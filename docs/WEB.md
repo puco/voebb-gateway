@@ -249,8 +249,9 @@ now, "All" adds the lent ones; a library picker when several are indexed. Each c
 platform, every indexed library with "on the shelf"/"lent", and ♡ Wishlist (the normal
 wishlist of the person chosen in the picker; ♥ Watching when it is already on it). The page
 costs no VÖBB request; the list is rebuilt weekly in the background, "Rescan" next to a
-library refreshes it now (at most once a day). Without covers (docs/GAMES.md) a card shows a
-console tile. The title opens the item page (2 requests) with copies everywhere and the
+library refreshes it now (at most once a day). With IGDB credentials a card shows the game's
+box art ([COVERS.md](COVERS.md) "Game covers"); without them, or when IGDB has no sure match,
+a console tile. The title opens the item page (2 requests) with copies everywhere and the
 pickup plan – most games can be ordered to another branch.
 
 **Search:** the box filters the index by title (case and accents ignored: "pokemon" finds

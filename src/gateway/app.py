@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from books import BookLookup, CoverFetcher, DnbSru, GoogleBooks, OpenLibrary, RateLimiter
+from books import BookLookup, CoverFetcher, DnbSru, GoogleBooks, Igdb, OpenLibrary, RateLimiter
 from voebb import Credentials, Throttle, VoebbClient
 from voebb.throttle import BERLIN
 
@@ -127,7 +127,17 @@ def build_covers(
             settings.metadata_min_interval_seconds, daily_cap=settings.metadata_daily_cap
         ),
     )
-    return CoverService(settings, service, discovery, fetcher)
+    igdb = None
+    if settings.igdb_client_id and (secret := settings.igdb_client_secret.get_secret_value()):
+        igdb = Igdb(  # game covers (docs/COVERS.md); its own limiter, not the VÖBB budget
+            client_id=settings.igdb_client_id,
+            client_secret=secret,
+            user_agent=settings.user_agent,
+            limiter=RateLimiter(
+                settings.igdb_min_interval_seconds, daily_cap=settings.igdb_daily_cap
+            ),
+        )
+    return CoverService(settings, service, discovery, fetcher, igdb)
 
 
 def create_app(
