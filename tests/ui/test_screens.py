@@ -114,6 +114,26 @@ def test_error_page_offers_try_again(browser, base_url, device):
         ctx.close()
 
 
+def test_read_date_is_set_inline(browser, base_url):
+    ctx, page, errors = open_page(browser, base_url, "desktop", "light")
+    try:
+        page.goto(base_url + "/web/reading?reader=anna")
+        page.wait_for_load_state("networkidle")
+        row = page.locator(".rd-read .rd-row", has_text="Die Wilden Hühner")
+        row.locator(".rd-when summary").click()
+        row.locator("input[name=read_on]").fill("3.2024")
+        page.evaluate("window.__same_page = true")
+        row.locator(".rd-when button").click()
+        swapped = page.locator(".rd-read .rd-row", has_text="Die Wilden Hühner")
+        swapped.locator(".rd-on", has_text="read Mar 2024").wait_for()
+        assert page.evaluate("window.__same_page === true")  # htmx swap, no reload
+        page.wait_for_timeout(400)  # htmx's view transition of the swap (~220 ms)
+        page.screenshot(path=SHOTS / "desktop-light-reading-anna.png", full_page=True)
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()
+
+
 def test_slash_opens_the_palette_and_jumps(browser, base_url):
     ctx, page, _ = open_page(browser, base_url, "desktop", "light")
     try:

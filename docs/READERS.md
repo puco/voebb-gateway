@@ -47,6 +47,11 @@ Three different things, deliberately not tied 1:1:
 - **Reading page** (`/web/reading`): the questions above, then one reader's read books with
   date and who marked them, removable, and "Borrowed before": what went back from that
   reader's cards (newest first, one per book, `readlog.borrowed_before`, no request).
+  Each read book shows when it was read (`read_on`, by precision: "12 Mar 2026" / "Mar 2026"
+  / "2026") and is sorted by it, newest first, undated last. The date is set inline
+  (`POST /web/read/date`, htmx swaps the row; a plain form post without JS): YYYY-MM-DD,
+  YYYY-MM, YYYY or German 12.3.2026 / 3.2026, no future dates (`readlog.check_read_on`, the
+  same check as `mark_read`); empty removes it.
 - **Games are played, not read:** returned console/board games are never asked about (they
   are set to `skip`), and "Borrowed before" leaves them out (`readlog.is_game`).
 - Notices ("Laura read it", "Katka borrowed it", "has it now") come from `gateway/readlog.py`:

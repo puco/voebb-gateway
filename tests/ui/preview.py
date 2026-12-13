@@ -283,7 +283,7 @@ async def seed(db_path: Path) -> None:
         )
     await store.db.commit()
     await store.read_mark("anna", "t:pippi", title="Guck mal, Pippi Langstrumpf",
-                          author="Astrid Lindgren", marked_by="Martin")  # fmt: skip
+                          author="Astrid Lindgren", marked_by="Martin", read_on="2025-11")  # fmt: skip
     await store.read_mark("anna", "t:huehner", title="Die Wilden Hühner", author="Cornelia Funke",
                           marked_by="Anna")  # fmt: skip
     games = [  # branch, item id, title, platform, available

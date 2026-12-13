@@ -75,7 +75,7 @@ from .places import (
     site_key,
     site_of,
 )
-from .readlog import ReadLog, borrowed_before, mark_key
+from .readlog import ReadLog, borrowed_before, check_read_on, mark_key
 from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
@@ -148,6 +148,60 @@ def money(euros: float) -> str:
     return text.replace(".", ",") if CURRENT.get() in ("de", "sk") else text
 
 
+def _month_names() -> list[str]:
+    return [
+        _("Jan"), _("Feb"), _("Mar"), _("Apr"), _("May"), _("Jun"),
+        _("Jul"), _("Aug"), _("Sep"), _("Oct"), _("Nov"), _("Dec"),
+    ]  # fmt: skip
+
+
+def read_on_text(value: str) -> str:
+    """A read mark's date by its precision: '12 Mar 2026' / 'Mar 2026' / '2026' (localised)."""
+    parts = (value or "").split("-")
+    try:
+        if len(parts) == 3:
+            return _(
+                "{day} {month} {year}",
+                day=int(parts[2]),
+                month=_month_names()[int(parts[1]) - 1],
+                year=parts[0],
+            )
+        if len(parts) == 2:
+            return _("{month} {year}", month=_month_names()[int(parts[1]) - 1], year=parts[0])
+    except (ValueError, IndexError):
+        return value
+    return parts[0]
+
+
+DE_DATE = re.compile(r"(?:(\d{1,2})\.\s*)?(\d{1,2})\.\s*(\d{4})")
+
+
+def parse_read_on(text: str) -> str:
+    """What people type into the read date field -> YYYY-MM-DD / YYYY-MM / YYYY.
+    ISO as is; '12.3.2026' and '3.2026' (German order) too. Validated like the MCP tools
+    (no future dates); ValueError with a translated message."""
+    text = text.strip()
+    if match := DE_DATE.fullmatch(text):
+        day, month, year = match.groups()
+        text = f"{year}-{int(month):02d}" + (f"-{int(day):02d}" if day else "")
+    try:
+        return check_read_on(text)
+    except ValueError as err:
+        if "future" in str(err):
+            raise ValueError(_("{date} is in the future.", date=text)) from err
+        raise ValueError(
+            _("'{date}' is not a date: use YYYY-MM-DD, YYYY-MM or YYYY.", date=text)
+        ) from err
+
+
+def _read_sort(marks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Newest read first (a month or year counts as its start, so it follows the days in
+    it), then the undated ones, last marked first."""
+    marks = sorted(marks, key=lambda m: m.get("marked_at") or 0, reverse=True)
+    return sorted(marks, key=lambda m: m.get("read_on") or "", reverse=True)
+
+
+TEMPLATES.env.filters["read_on"] = read_on_text
 TEMPLATES.env.filters["km"] = km_text
 TEMPLATES.env.filters["tilt"] = stamp_tilt
 # cache-busting for /web/static (the service worker serves static files cache-first)
@@ -2826,10 +2880,56 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             "reading.html",
             pending=pending,
             shown=shown,
-            marks=await service.store.read_marks(shown),
+            marks=_read_sort(await service.store.read_marks(shown)),
             borrowed=borrowed_before(await _history(service), cards),
             several_cards=len(cards) > 1,
         )
+
+    @router.post("/read/date", dependencies=[CSRF])
+    @friendly
+    async def read_date(
+        request: Request,
+        user: User,
+        service: Service,
+        account: Annotated[str, Form()],
+        key: Annotated[str, Form()],
+        read_on: Annotated[str, Form()] = "",
+        next: Annotated[str, Form()] = "/web/reading",
+    ) -> Response:
+        """Reading page: when a book was read (day, month or year; empty clears it).
+        htmx swaps the row in place; without JS it is a normal form post + redirect."""
+        name = service.resolve_reader(account)
+        found = [m for m in await service.store.read_marks(name) if m["key"] == key]
+        if not found:
+            raise ValueError(_("No such book found."))
+        mark, error, value = found[0], "", ""
+        try:
+            value = parse_read_on(read_on)
+        except ValueError as err:
+            error = str(err)
+        else:
+            await service.store.set_read_on(name, key, value)
+            mark = {**mark, "read_on": value}
+        if request.headers.get("HX-Request"):
+            return render(
+                request,
+                "_read_mark.html",
+                m=mark,
+                shown=name,
+                here=_safe_next(next),
+                date_error=error,
+                typed=read_on if error else "",
+            )
+        title = mark["title"] or mark["isbn"] or mark["item_id"]
+        if error:
+            flash(request, error, "warn")
+        elif value:
+            flash(
+                request, _("'{title}': read {date}.", title=title, date=read_on_text(value)), "ok"
+            )
+        else:
+            flash(request, _("'{title}': date removed.", title=title))
+        return RedirectResponse(_safe_next(next), 303)
 
     @router.post("/returned", dependencies=[CSRF])
     @friendly

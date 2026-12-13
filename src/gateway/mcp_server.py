@@ -13,10 +13,9 @@ Design rules for tools (keep them when adding new ones):
 # server in build_mcp(), and FastMCP must resolve them from the enclosing scope.
 
 import functools
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
@@ -39,7 +38,7 @@ from voebb import (
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
-from .readlog import mark_key
+from .readlog import check_read_on, mark_key
 from .service import ActionNotAllowed, VoebbService
 from .version import build_info
 
@@ -84,27 +83,12 @@ How to use it well:
 
 FormatName = Literal[tuple(f.name.lower() for f in Format)]  # type: ignore[valid-type]
 
-READ_ON = re.compile(r"\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?")
 ReadOn = Annotated[
     str,
     Field(
         description="when it was read: YYYY-MM-DD, or YYYY-MM / YYYY if that is all that is known"
     ),
 ]
-
-
-def check_read_on(value: str) -> str:
-    """'' or a valid ISO date (day or month may be left out), not in the future."""
-    value = (value or "").strip()
-    if not value:
-        return ""
-    if not READ_ON.fullmatch(value):
-        raise ValueError(f"read_on {value!r}: use YYYY-MM-DD, YYYY-MM or YYYY")
-    if len(value) == 10:
-        date.fromisoformat(value)  # 2025-02-30 -> ValueError
-    if value > date.today().isoformat()[: len(value)]:
-        raise ValueError(f"read_on {value!r} is in the future")
-    return value
 
 
 class ReadBook(BaseModel):

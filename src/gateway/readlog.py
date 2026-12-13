@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from books import isbn as isbn_utils
@@ -17,7 +18,22 @@ from books.models import nfc, normalize_title, surname
 from .covers import author_surname, parse_loan_title
 
 NOW, BORROWED, MARKED = "now", "borrowed", "marked"
+READ_ON = re.compile(r"\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?")
 _RANK = {NOW: 0, BORROWED: 1, MARKED: 2}
+
+
+def check_read_on(value: str) -> str:
+    """'' or a valid ISO date (day or month may be left out), not in the future."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if not READ_ON.fullmatch(value):
+        raise ValueError(f"read_on {value!r}: use YYYY-MM-DD, YYYY-MM or YYYY")
+    if len(value) == 10:
+        date.fromisoformat(value)  # 2025-02-30 -> ValueError
+    if value > date.today().isoformat()[: len(value)]:
+        raise ValueError(f"read_on {value!r} is in the future")
+    return value
 
 
 @dataclass(frozen=True)

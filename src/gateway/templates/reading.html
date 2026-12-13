@@ -10,9 +10,6 @@
 </nav>
 {% endif %}
 {%- endmacro %}
-{% macro book_link(m) -%}
-/web/book?{{ {'isbn': m.isbn, 'title': m.title, 'author': m.author}|urlencode }}
-{%- endmacro %}
 
 {% block main_class %}rd-page{% endblock %}
 {% block content %}
@@ -63,23 +60,7 @@
     {{ readers_seg("rd-seg-head") }}</div>
   {% if marks %}
   <ul class="rows">
-    {% for m in marks %}
-    <li class="rd-row">
-      {% if m.isbn or m.title %}<a href="{{ book_link(m) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ m.isbn if m.isbn else "", "s") }}</a>{% else %}{{ cover("", "s") }}{% endif %}
-      <div class="t">
-        <span class="title">{% if m.isbn or m.title %}<a href="{{ book_link(m) }}">{{ m.title or m.isbn }}</a>{% else %}<span>{{ m.item_id }}</span>{% endif %}</span>
-        {% if m.author %}<span class="sub rd-author">{{ m.author }}</span>{% endif %}
-        <span class="sub">{{ stamp(_("Read"), "brand", m.key, "rd-stamp-s") }}{{ m.marked_at|ddts }}{% if m.marked_by %} · {{ m.marked_by }}{% endif %}</span>
-      </div>
-      {{ stamp(_("Read"), "brand", m.key, "rd-stamp") }}
-      <form method="post" action="/web/read">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
-        <input type="hidden" name="account" value="{{ shown }}"><input type="hidden" name="undo" value="{{ m.key }}">
-        <input type="hidden" name="title" value="{{ m.title }}">
-        <button class="small rd-remove" title="{{ _('Marked as read - click to undo') }}"><span>{{ _("Remove") }}</span>{{ icon("x", 15) }}</button>
-      </form>
-    </li>
-    {% endfor %}
+    {% for m in marks %}{% include "_read_mark.html" %}{% endfor %}
   </ul>
   {% else %}<p class="empty">{{ _("Nothing marked as read yet. Use ✓ Read in Search or Discover, or answer \"who read it?\" for returned books.") }}</p>{% endif %}
 </section>
