@@ -7,6 +7,30 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### The visit release
+
+0.2.0 made the app look like paper. 0.3.0 makes it work where it is used most: in the
+library, phone in one hand, bag on the other shoulder. **Visit** shows the bag and the "stays
+home" pile as badges on top that open as bottom sheets, newest first, so nothing needs
+scrolling to the end. Ticking, "stays home", renewing and emptying the bag update in place
+instead of reloading the page, ticks made without signal are sent again by themselves, and a
+thin loading bar shows that a slow tap is on its way.
+
+**Finding things got more direct.** Search loads the next 22 hits when asked and can show
+only what is on the shelf at your own libraries. The wishlist's "Check now" asks VÖBB about
+the wishes with live progress and says so when the day's budget runs short. Discover puts an
+author's own books first. **Covers**: console games get their box art from IGDB (optional),
+loan cards have a real design, and books without a cover get a cloth jacket with the title
+instead of an empty box.
+
+**Underneath**, orders got safer before the first real one: the household's daily limit is
+reserved before submitting, an uncertain outcome is recorded and shown as one, and the
+account counters confirm an order of any kind. Every redirect from voebb.de takes its own
+slot in the traffic budget. The image is about 25 MB smaller, and Status shows uptime and how
+fast voebb.de answers.
+
 ### Added
 - Search: "Show more results" at the end of the list loads the next 22 hits (usually 2 VÖBB requests; pages already loaded are free and survive a reload).
 - Search: an "At my libraries" chip shows only titles on the shelf at your preferred libraries, and says how many hits were checked and which libraries were not.
@@ -116,6 +140,7 @@ item pages, wishlist with availability alerts, trip planning with the bag, picku
 Magazin orders, discovery and series, games index, PWA with offline mode, MCP server for
 Claude and REST API for Home Assistant, all behind one polite throttle.
 
-[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/puco/voebb-gateway/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puco/voebb-gateway/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/puco/voebb-gateway/releases/tag/v0.1.0
