@@ -14,6 +14,12 @@ copy's barcode, cache key ``cover:<barcode>``):
 
 Images are fetched by ISBN from DNB's MVB cover service / Open Library (never voebb.de)
 and kept on disk in ``<data_dir>/covers``; the browser only ever talks to the gateway.
+
+**Console games** have no ISBN. With IGDB credentials, a game's cover is looked up on
+IGDB by title + platform (cache key ``gamecover:<platform>:<title>``) when a page shows
+the game - never from the poller, at most ``igdb_lookups_per_page`` new titles per page
+view, in the background. Its cover key is ``igdb-<image_id>``, served by the same image
+route and disk cache as the ISBN covers. Board games stay on their tiles.
 """
 
 from __future__ import annotations
@@ -29,10 +35,14 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from books import ProviderError, RateLimited
+from books import Igdb, ProviderError, RateLimited
 from books.covers import CoverFetcher
+from books.igdb import PLATFORMS as IGDB_PLATFORMS
+from books.igdb import clean_title
+from books.igdb import normalize as normalize_game
 from books.models import nfc
 from voebb import BACKGROUND, Loan, TrafficLimited, VoebbError
+from voebb.parsers import split_platform
 
 from .config import Settings
 from .discovery import DiscoveryService
@@ -46,6 +56,21 @@ META_RETRY = 14 * 24 * 3600  # "no ISBN found" via metadata is retried after thi
 IMAGE_RETRY = 14 * 24 * 3600  # "no image for this ISBN" is retried after this
 SEARCH_COST, ITEM_COST = 3, 2
 MAX_ITEMS_PER_LOAN = 3
+GAME_KEY = re.compile(r"^igdb-([a-z0-9]{2,40})$")  # cover key of an IGDB game cover
+GAME_HIT_TTL = 400 * 24 * 3600
+GAME_MISS_TTL = 30 * 24 * 3600  # "no cover on IGDB" is retried after this
+
+
+def game_of(title: str) -> tuple[str, str] | None:
+    """(title, platform code) of a console game IGDB can know, else None (books, board
+    games, platforms without a mapping): 'Pikmin 4 : [Nintendo Switch]' -> ('Pikmin 4',
+    'switch')."""
+    clean, code = split_platform(title or "")
+    return (clean, code) if code in IGDB_PLATFORMS and normalize_game(clean) else None
+
+
+def game_cache_key(title: str, code: str) -> str:
+    return f"gamecover:{code}:{normalize_game(clean_title(title))}"
 
 
 # ------------------------------------------------------------------ loan parsing
@@ -176,11 +201,14 @@ class CoverService:
         voebb: VoebbService,
         discovery: DiscoveryService,
         fetcher: CoverFetcher,
+        igdb: Igdb | None = None,
     ) -> None:
         self.settings = settings
         self.voebb = voebb
         self.discovery = discovery
         self.fetcher = fetcher
+        self.igdb = igdb
+        self._game_task: asyncio.Task | None = None
         self.store = voebb.store
         self.dir = Path(settings.data_dir) / "covers"
         self._lock = asyncio.Lock()  # one resolver at a time
@@ -188,11 +216,14 @@ class CoverService:
         self._task: asyncio.Task | None = None
 
     async def aclose(self) -> None:
-        if self._task and not self._task.done():
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
+        for task in (self._task, self._game_task):
+            if task and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
         await self.fetcher.aclose()
+        if self.igdb:
+            await self.igdb.aclose()
 
     # ------------------------------------------------------------ lookups (read)
 
@@ -206,6 +237,21 @@ class CoverService:
         for loan in loans:
             if loan.barcode and (e := await self.entry(loan.barcode)) and e.isbn:
                 found[loan.barcode] = e.isbn
+        return found
+
+    async def cover_keys(self, loans: Iterable[Loan]) -> dict[str, str]:
+        """barcode -> cover key (an ISBN, or ``igdb-<id>`` for games) for the cover route.
+        No network; unknown game covers are looked up in the background."""
+        loans = list(loans)
+        found = await self.isbns_for(loans)
+        if self.games_enabled:
+            games = {
+                loan.barcode: game
+                for loan in loans
+                if loan.barcode and (game := game_of(loan.title))
+            }
+            keys = await self.game_keys(games.values())
+            found |= {b: keys[g] for b, g in games.items() if g in keys}
         return found
 
     async def _save(self, barcode: str, entry: CoverEntry) -> None:
@@ -342,14 +388,83 @@ class CoverService:
         used = await self.store.cache_get(key)
         await self.store.cache_put(key, (used.value if used else 0) + n, 2 * 86400)
 
+    # --------------------------------------------------------------- game covers
+
+    @property
+    def games_enabled(self) -> bool:
+        return bool(self.settings.covers_enabled and self.igdb and self.igdb.enabled)
+
+    async def game_keys(self, games: Iterable[tuple[str, str]]) -> dict[tuple[str, str], str]:
+        """(title, platform) -> ``igdb-<image_id>`` for games whose cover is known (no
+        network). Games not looked up yet are resolved in the background (``kick_games``)."""
+        if not self.games_enabled:
+            return {}
+        found: dict[tuple[str, str], str] = {}
+        unknown: list[tuple[str, str]] = []
+        for game in dict.fromkeys(games):
+            if game[1] not in IGDB_PLATFORMS:
+                continue
+            cached = await self.store.cache_get(game_cache_key(*game))
+            image_id = (cached.value or {}).get("image_id") if cached else ""
+            if image_id:
+                found[game] = f"igdb-{image_id}"
+            if cached is None or not cached.fresh:
+                unknown.append(game)
+        if unknown:
+            self.kick_games(unknown)
+        return found
+
+    def kick_games(self, games: list[tuple[str, str]]) -> None:
+        """Look up a page's unknown games in the background (one batch at a time)."""
+        if not self.games_enabled or (self._game_task and not self._game_task.done()):
+            return
+        limit = self.settings.igdb_lookups_per_page
+        self._game_task = asyncio.create_task(self._kicked_games(list(games), limit))
+
+    async def _kicked_games(self, games: list[tuple[str, str]], limit: int) -> None:
+        try:
+            await self.resolve_games(games, limit=limit)
+        except Exception:
+            log.exception("game cover lookup crashed")
+
+    async def resolve_games(self, games: Iterable[tuple[str, str]], *, limit: int) -> int:
+        """Look up at most ``limit`` games on IGDB and fetch their images. Returns how many
+        got a cover. An outage or our own cap stops the batch and caches nothing."""
+        if not (self.games_enabled and self.igdb):
+            return 0
+        found = tried = 0
+        for title, code in dict.fromkeys(games):
+            if tried >= limit:
+                break
+            key = game_cache_key(title, code)
+            cached = await self.store.cache_get(key)
+            if cached is not None and cached.fresh:
+                continue
+            tried += 1
+            try:
+                match = await self.igdb.find_cover(title, code)
+            except (ProviderError, RateLimited) as err:
+                log.info("game cover lookup stopped: %s", err)
+                break
+            if match is None:
+                await self.store.cache_put(key, {"image_id": ""}, GAME_MISS_TTL)
+                continue
+            value = {"image_id": match.image_id, "igdb_id": match.game_id, "name": match.name}
+            await self.store.cache_put(key, value, GAME_HIT_TTL)
+            found += 1
+            await self.image(f"igdb-{match.image_id}")  # the next page view is instant
+        return found
+
     # -------------------------------------------------------------------- images
 
-    def _paths(self, isbn: str) -> tuple[Path, Path]:
-        return self.dir / f"{isbn}.img", self.dir / f"{isbn}.none"
+    def _paths(self, key: str) -> tuple[Path, Path]:
+        return self.dir / f"{key}.img", self.dir / f"{key}.none"
 
     async def image(self, isbn: str) -> tuple[bytes, str] | None:
-        """Cover bytes + content type for ``isbn`` (disk cache, then DNB / Open Library)."""
-        if not ISBN13.match(isbn):
+        """Cover bytes + content type for a cover key: an ISBN-13 (disk cache, then DNB /
+        Open Library) or ``igdb-<image_id>`` (disk cache, then IGDB's image server)."""
+        game = GAME_KEY.match(isbn)
+        if not (ISBN13.match(isbn) or game):
             return None
         img, none = self._paths(isbn)
         lock = self._image_locks.setdefault(isbn, asyncio.Lock())
@@ -359,8 +474,13 @@ class CoverService:
                 return data, _sniff(data)
             if none.exists() and time.time() - none.stat().st_mtime < IMAGE_RETRY:
                 return None
+            if game and not (self.games_enabled and self.igdb):
+                return None
             try:
-                cover = await self.fetcher.fetch(isbn)
+                if game and self.igdb:
+                    cover = await self.igdb.fetch_image(game[1])
+                else:
+                    cover = await self.fetcher.fetch(isbn)
             except (ProviderError, RateLimited) as err:
                 log.info("cover image %s not fetched: %s", isbn, err)
                 return None  # temporary: no negative marker

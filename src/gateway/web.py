@@ -49,7 +49,7 @@ from voebb.parsers import split_platform
 
 from . import hours
 from .config import Settings, is_lan_ip
-from .covers import CoverService
+from .covers import ISBN13, CoverService
 from .covers import _sniff as sniff_image
 from .directory import week_on
 from .discovery import DiscoveryService, is_print
@@ -247,6 +247,23 @@ def _games(request: Request) -> GamesService:
 
 def _covers(request: Request) -> CoverService | None:
     return getattr(request.app.state, "covers", None)
+
+
+async def _game_covers(request: Request, rows: list[dict[str, Any]]) -> None:
+    """Fill ``cover`` (``igdb-<id>``) of rows whose ``game`` (title, platform code) has a
+    known IGDB cover. No network: unknown games are looked up in the background, capped
+    per page view (docs/COVERS.md)."""
+    cover_service = _covers(request)
+    if not (cover_service and cover_service.games_enabled):
+        return
+    # a game record's "ISBN" is usually its EAN, which no book cover source knows
+    wanted = [r for r in rows if r.get("game") and not ISBN13.match(r.get("cover") or "")]
+    if not wanted:
+        return
+    keys = await cover_service.game_keys(r["game"] for r in wanted)
+    for row in wanted:
+        if row["game"] in keys:
+            row["cover"] = keys[row["game"]]
 
 
 COVER_CACHE = {"Cache-Control": "private, max-age=2592000, immutable"}
@@ -1028,6 +1045,7 @@ def _wish_row(
         "title": title or e.pending_isbn or e.item_id,
         # console games: the system badge (the record's title says "[Nintendo Switch]")
         "platform": platform_label(code) if code else "",
+        "game": (title, code) if code and title else None,  # IGDB cover lookup
         "entry": e,
         "status": status,
         "places": places[:WISH_PLACES],
@@ -1278,7 +1296,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
             loans = [loan for p in people for loan in p.get("loans", [])]
-            covers = await cover_service.isbns_for(loans)
+            covers = await cover_service.cover_keys(loans)
             if len(covers) < len([loan for loan in loans if loan.barcode]):
                 cover_service.kick(loans)  # metadata only, never VÖBB; shows on next load
         everything = [(p, loan) for p in people for loan in p.get("loans", [])]
@@ -1524,7 +1542,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         ]
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
-            covers = await cover_service.isbns_for([loan for _p, loan in loans])
+            covers = await cover_service.cover_keys([loan for _p, loan in loans])
         packed_here = sum(1 for _p, loan in here if _loan_key(loan) in bag)
         choices: dict[str, str] = {}
         for _p, loan in loans:
@@ -1784,7 +1802,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         }
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
-            covers = await cover_service.isbns_for(list(loans.values()))
+            covers = await cover_service.cover_keys(list(loans.values()))
         return {
             "account": name,
             "display_name": service.display_name(name),
@@ -2237,6 +2255,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         for e in entries:
             item = None if e.pending else await service.peek_item(e.item_id)
             rows.append(_wish_row(service, e, item, service.reader_branches(e.account)))
+        await _game_covers(request, rows)
         mine = [r for r in rows if not reader or r["entry"].account == reader]
         counts = {f: sum(r["status"] in WISH_FILTERS[f] for r in mine) for f in WISH_FILTERS}
         shown = [r for r in mine if not status or r["status"] in WISH_FILTERS[status]]
@@ -2545,6 +2564,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         )
         titles = group_titles(index["games"])
         await games.add_copies(titles)
+        for g in titles:
+            g["game"], g["cover"] = (g["title"], g["platform"]), ""
+        await _game_covers(request, titles)  # IGDB (cached; new ones in the background)
         catalogue: list[dict[str, Any]] | None = None
         if live and len(q) >= 2 and not titles:
             catalogue = await _live_games(service, q)
@@ -2578,6 +2600,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             q=q,
             catalogue=catalogue,
             covers={g["ean"] for g in index["games"] if g["ean"] and games.has_cover(g["ean"])},
+            igdb_credit=bool((cs := _covers(request)) and cs.games_enabled),
         )
 
     @router.get("/game-cover/{ean}")

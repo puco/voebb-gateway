@@ -214,6 +214,13 @@ class Settings(BaseSettings):
     covers_enabled: bool = True
     covers_voebb_daily_requests: int = 20  # exact-edition matching; 0 = metadata covers only
     covers_recheck_days: int = 30
+    # Game covers from IGDB (Twitch app credentials, docs/COVERS.md "Game covers").
+    # Empty = off: console games keep their platform tiles.
+    igdb_client_id: str = ""
+    igdb_client_secret: SecretStr = SecretStr("")
+    igdb_min_interval_seconds: float = 0.5  # IGDB allows 4 req/s
+    igdb_daily_cap: int = 500  # our own safety net (API + image requests)
+    igdb_lookups_per_page: int = 12  # new title lookups started by one page view
     # --- console games index (docs/GAMES.md) ------------------------------------------
     games_enabled: bool = True  # weekly background scan of the game branches
     # Platforms kept in the index: switch, switch2, ps4, ps5, xbox_one, xbox_series, ...

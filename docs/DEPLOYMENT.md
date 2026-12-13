@@ -81,6 +81,7 @@ startup and exits with a clear message (never echoing secrets) when something is
 | `VOEBB_POLLER_ENABLED` | default `true` | background account polls (07:40/18:20, staggered per card) and wishlist checks |
 | `VOEBB_DAILY_BUDGET` | default 300 | max requests/day to voebb.de for the whole household |
 | `VOEBB_COVERS_VOEBB_DAILY_REQUESTS` | default 20 | loan covers: VÖBB requests/day for exact-edition matching, see [COVERS.md](COVERS.md) |
+| `VOEBB_IGDB_CLIENT_ID`, `VOEBB_IGDB_CLIENT_SECRET` | optional | console game covers from IGDB (a free Twitch app, setup in [COVERS.md](COVERS.md) "Game covers"). Unset = games keep their platform tiles. |
 | `VOEBB_ALLOW_ORDER` | default `false` | orders cost money; keep off (ordering is not implemented yet) |
 
 ## 4. Public access

@@ -67,7 +67,9 @@
     {% for g in titles %}{% set here_av = g.available_at|length > 0 %}
     <article class="gcard sheet {{ 'is-off' if not here_av }}">
       <a class="gm-tile {{ kind(g.platform) }}" href="/web/item/{{ g.item_id }}" tabindex="-1" aria-hidden="true">
-        {% if g.ean and g.ean in covers %}<img src="/web/game-cover/{{ g.ean }}" alt="" loading="lazy">{% else %}{{ icon("console", 26) }}{% endif %}
+        {{ icon("console", 26) }}{# under the cover; shows when there is none (IGDB, docs/COVERS.md) #}
+        {% if g.cover %}<img src="/web/cover/{{ g.cover }}?missing=404" alt="" loading="lazy" onerror="this.remove()">
+        {% elif g.ean and g.ean in covers %}<img src="/web/game-cover/{{ g.ean }}" alt="" loading="lazy">{% endif %}
         {{ platform_badge(g.platform_label) }}
       </a>
       <div class="gm-body">
@@ -155,6 +157,7 @@
   </ul>
   {% endif %}
   <p class="muted small gm-note">{{ _("Your preferred libraries are scanned weekly. A Switch, Switch OLED or Lite plays Switch games only; Switch 2 titles are listed when VOEBB_GAME_PLATFORMS includes switch2.") }}</p>
+  {% if igdb_credit %}<p class="muted small gm-note"><a href="https://www.igdb.com" rel="noopener noreferrer" target="_blank">{{ _("Game covers: IGDB.com") }}</a></p>{% endif %}
 </aside>
 </div>
 {% endblock %}

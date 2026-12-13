@@ -95,6 +95,9 @@ for recommendations; optionally add an open game database later (out of scope fo
   URL got 403 (`/m`, without referer) and 404 JSON (`/s`, with referer) – so game covers are
   **off by default** (`VOEBB_GAME_COVERS_DAILY_REQUESTS=0`); the page shows a console tile.
   The fetch path (through the throttle, once per title, daily cap) is there to experiment.
+  **Since 2026-12-13:** covers come from IGDB when `VOEBB_IGDB_CLIENT_ID` / `_SECRET` are set
+  (games page, loans, wishlist; board games keep their tiles) - see COVERS.md "Game covers".
+  An IGDB cover wins over a VÖBB one.
 
 ### Code
 
@@ -139,6 +142,7 @@ copies come from the item cache. Nothing found → an optional live search (`For
 
 - Live end-of-list page (disabled "nächster") not captured; detection is tested on a patched
   fixture, and the loop also stops at the hit count or when a page brings nothing new.
-- Game covers (see above).
+- Game covers: IGDB matching (COVERS.md "Game covers") is tested offline only; check the hit
+  rate on the live index (German VÖBB titles vs. IGDB's English names).
 - Whether "Nintendo Switch" misses Switch games catalogued without the platform in the title
   (none seen); add more `VOEBB_GAME_SEED_QUERIES` if so.

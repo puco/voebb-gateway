@@ -26,7 +26,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/voebb/session.py` | Form state machine, `Page`, the *only* HTTP call site | |
 | `src/voebb/parsers.py` | **All** VÖBB selectors | |
 | `src/voebb/client.py` | Flows: search, get_item, account, renew | |
-| `src/books/` | Book metadata: ISBN utils, DNB/Open Library/Google providers, merging | httpx, lxml only |
+| `src/books/` | Book metadata: ISBN utils, DNB/Open Library/Google providers, merging; IGDB game covers (`igdb.py`) | httpx, lxml only |
 | `src/gateway/service.py` | Cache, single-flight, stale fallback, wishlist, orders, history | voebb |
 | `src/gateway/pickup.py` | Pickup planner (pure) | voebb models |
 | `src/gateway/discovery.py` | Discovery: metadata cache, VÖBB matching, followed authors | books, service |
@@ -36,7 +36,7 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/gateway/web.py`, `templates/` | Household web app, OIDC login (docs/WEB.md) | service |
 | `src/gateway/games.py` | Games index: branch-scoped scans, `list_games` (docs/GAMES.md) | service |
 | `src/gateway/readlog.py` | "Read before" notices: loan history + read marks, matched by record/ISBN/title (docs/WEB.md) | covers |
-| `src/gateway/covers.py` | Loan covers: metadata ISBN + exact VÖBB match, image cache (docs/COVERS.md) | service, discovery |
+| `src/gateway/covers.py` | Loan covers: metadata ISBN + exact VÖBB match, IGDB game covers, image cache (docs/COVERS.md) | service, discovery, books |
 | `src/gateway/poller.py` | Background polling (marked BACKGROUND) | service |
 | `tests/fixtures/adis/` | Real, anonymised VÖBB pages | |
 
@@ -94,7 +94,8 @@ See `docs/ROADMAP.md`. Order of work:
 
 1. **M2 deploy** – image published to ghcr on every push to main; homelab runbook in docs/DEPLOYMENT.md (ROADMAP M2).
 2. M4 order flow (docs/PICKUP.md), M6 discovery live verification (docs/DISCOVERY.md).
-   M7 games index is built (docs/GAMES.md "As built"); game covers still open.
+   M7 games index is built (docs/GAMES.md "As built"); game covers come from IGDB
+   (optional, docs/COVERS.md "Game covers"), live matching not verified yet.
 
 Stubs that raise `NotSupportedYet` (→ HTTP 501 / friendly ToolError): `VoebbClient.reservations`.
 `VoebbClient.order` walks the live order form (fixture `order_form.html`); the page after the
