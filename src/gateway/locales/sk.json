@@ -547,6 +547,7 @@
  "home delivery": "Doručenie domov",
  "hours unknown": "otváracie hodiny neznáme",
  "in the Magazin": "v sklade (Magazin)",
+ "in the bag": "v taške",
  "in {n} day": [
   "o {n} deň",
   "o {n} dni",
@@ -646,6 +647,11 @@
  "skipped": "preskočená",
  "someone else…": "niekto iný…",
  "stale": "zastarané",
+ "stays home": [
+  "zostáva doma",
+  "zostávajú doma",
+  "zostáva doma"
+ ],
  "tabletop game": "spoločenská hra",
  "this edition": "toto vydanie",
  "to open": "otvoriť",
@@ -866,11 +872,6 @@
   "{n} vrátených kníh: kto ich čítal?"
  ],
  "{n} s": "{n} s",
- "{n} stays home": [
-  "{n} zostáva doma",
-  "{n} zostávajú doma",
-  "{n} zostáva doma"
- ],
  "{n} this week": [
   "{n} tento týždeň",
   "{n} tento týždeň",

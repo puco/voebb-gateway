@@ -18,6 +18,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Games: lent games show when they are due back ("lent until 18.12.") where VÖBB's item page is already cached, at no extra cost.
 
 ### Changed
+- Visit on the phone: the bag and "stays home" are badges on top ("3/11 in the bag", "2 stay home") that open the list as a bottom sheet, newest first - no more scrolling to the end. Library notes and the service-desk notices are one line each (tap to read). The header shows the opening state and today's hours on one line under the name.
 - Visit → Return: "stays home", "return it after all", "Renew all" and "Empty the bag" update the panel in place (htmx) with the row sliding to its new place, instead of reloading the page. Renew results appear as a message on top.
 - Error page: "Try again" reloads the page, or after a failed form goes back to the form's page; VÖBB outages, a paused breaker or a used-up budget say when live lookups resume.
 - Container image about 25 MB smaller: plain uvicorn (no uvloop/httptools/watchfiles - nothing to gain at one request every few seconds), no bundled test suites, stripped C extensions. Same memory use (~110 MiB).

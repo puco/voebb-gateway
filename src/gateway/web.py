@@ -996,6 +996,8 @@ async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: st
         "count_text": _("{packed} of {total} in the bag", packed=packed, total=total),
         "fees_text": _("+ {fees} return fees", fees=money(fees)) if fees else "",
         "percent": round(100 * packed / total) if total else 0,
+        "packed": packed,
+        "total": total,
     }
 
 

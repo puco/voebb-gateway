@@ -47,7 +47,7 @@
         <option value="">{{ _("Other library…") }}</option>
       </select><noscript><button>{{ _("Show") }}</button></noscript></form>
     <p class="sub">{% if open_state %}<b class="{{ 'ok' if open_state.startswith(_('Open')) else 'bad' }}">{{ open_state }}</b>{% if week and week.days[weekday] %} · {{ _("Today") }} {{ day_hours(week, staffed, weekday) }}{% endif %}{% endif %}
-      {% if place.address %} · <a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a>{% endif %}</p>
+      {% if place.address %}<span class="addr"> · <a href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lon }}#map=17/{{ place.lat }}/{{ place.lon }}" target="_blank" rel="noopener">{{ place.address }}</a></span>{% endif %}</p>
   </div>
   {% if open_state %}<span class="vh-until">{{ icon("clock", 15) }} {{ open_state }}</span>{% endif %}
 </header>
@@ -57,19 +57,21 @@
   {% endfor %}
 </nav>
 
-{% set notices %}
-  {% if place.notice %}<p class="notice small">{{ icon("info", 14) }} {{ place.notice }}</p>{% endif %}
+{% set notices %}{% if place.notice or (service and not service_now) or service_loans or expired_cards %}
+<div class="notes">
+  {% if place.notice %}<details class="note"><summary>{{ icon("info", 14) }}<span class="nt">{{ place.notice }}</span></summary></details>{% endif %}
   {% if service and not service_now and open_state.startswith(_('Open')) %}
-  <p class="notice small"><b class="warn">{{ service }}</b> – {{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p>
+  <details class="note"><summary>{{ icon("info", 14) }}<span class="nt"><b class="warn">{{ service }}</b></span></summary>
+    <p>{{ _("Without the service desk you can borrow and return at the machines, but not: board and console games, Tonies, laptops and other special items; making or renewing library cards; paying fees.") }}</p></details>
   {% endif %}
   {% if service_loans and not service_now %}
-  <p class="notice small">{{ icon("triangle-alert", 14) }} {{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}
-    {% for loan in service_loans %}<b>{{ loan.title }}</b>{{ ', ' if not loop.last }}{% endfor %}</p>
+  <details class="note warn"><summary>{{ icon("triangle-alert", 14) }}<span class="nt">{{ ngettext("{n} item to return needs the service desk:", "{n} items to return need the service desk:", service_loans|length) }}
+    {% for loan in service_loans %}<b>{{ loan.title }}</b>{{ ', ' if not loop.last }}{% endfor %}</span></summary></details>
   {% endif %}
   {% if expired_cards and service %}
-  <p class="notice bad small">{{ icon("id-card", 14) }} {{ _("Expired card ({people}): renewing it needs the service desk.", people=expired_cards|join(', ')) }}</p>
+  <p class="note bad">{{ icon("id-card", 14) }}<span class="nt">{{ _("Expired card ({people}): renewing it needs the service desk.", people=expired_cards|join(', ')) }}</span></p>
   {% endif %}
-{% endset %}
+</div>{% endif %}{% endset %}
 
 <div class="tab-panel" data-tab="find" {{ 'hidden' if tab != 'find' }}>
   <div id="find-panel" data-branch="{{ branch }}">{% include "_visit_find.html" %}</div>
@@ -126,12 +128,13 @@
 <div class="tab-panel" data-tab="return" {{ 'hidden' if tab != 'return' }}>
 <div class="trip-layout" data-branch="{{ branch }}" data-csrf="{{ csrf }}">
   <section class="sheet bag-bar" id="bag">
-    <span class="bag-icon" aria-hidden="true">{{ icon("shopping-bag", 20) }}</span>
-    <div class="bb-t">
-      <span class="bb-line"><b class="bag-count">{{ _("{packed} of {total} in the bag", packed=packed, total=total) }}</b>
-        {% if n_kept %}<span class="muted"> · {{ ngettext("{n} stays home", "{n} stay home", n_kept) }}{% if renew_pending %} ({{ _("not renewed yet") }}){% endif %}</span>{% endif %}</span>
-      <span class="meter"><span style="width:{{ percent }}%"></span></span>
-    </div>
+    <a class="bb-badge bag-badge{{ ' done' if total and packed == total else ' some' if packed }}" href="#bag-list" data-sheet="bag"
+       title="{{ _('{packed} of {total} in the bag', packed=packed, total=total) }}">
+      <span class="bag-icon" aria-hidden="true">{{ icon("shopping-bag", 17) }}</span>
+      <span class="bb-n"><b class="bag-num">{{ packed }}</b><span class="bag-of">/{{ total }}</span></span><span class="lbl">{{ _("in the bag") }}</span></a>
+    {% if n_kept %}<a class="bb-badge keep-badge" href="#keep" data-sheet="keep">{{ icon("house", 16) }}
+      <span class="bb-n"><b>{{ n_kept }}</b></span><span class="lbl">{{ ngettext("stays home", "stay home", n_kept) }}</span>
+      {% if renew_pending %}<span class="pending" title="{{ _('not renewed yet') }}"></span>{% endif %}</a>{% endif %}
     <span class="chip tone-warn bag-fees" {{ '' if extra_fees else 'hidden' }}>{% if extra_fees %}{{ _("+ {fees} return fees", fees=extra_fees|money) }}{% endif %}</span>
     <span class="chip sync-chip" hidden data-text="{{ _('{n} waiting to sync') }}">{{ icon("wifi-off", 13) }} <span></span></span>
     <form class="clear" method="post" action="/web/trip/bag" hx-post="/web/trip/bag" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button" {{ '' if bag else 'hidden' }}>
@@ -187,13 +190,16 @@
       {% endif %}
     </section>
 
+    <div class="trip-scrim" hidden></div>
     <div class="trip-side">
-      <section class="sheet flush bag-sheet">
+      <section class="sheet flush bag-sheet" id="bag-list" aria-label="{{ _('In the bag') }}">
+        <span class="grab" aria-hidden="true"></span>
         <div class="sheet-head"><span class="sec-label">{{ icon("shopping-bag", 13) }} {{ _("In the bag") }} · <span class="bag-n">{{ bagged|length }}</span></span>
           <button type="button" class="ghost small undo-last" hidden>{{ _("Undo") }}</button>
           <form class="clear ph" method="post" action="/web/trip/bag" hx-post="/web/trip/bag" hx-target="closest .tab-panel" hx-select=".tab-panel[data-tab=return]" hx-select-oob="#flash-slot" hx-swap="outerHTML" hx-disabled-elt="find button" {{ '' if bag else 'hidden' }}>
             <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="branch" value="{{ branch }}">
-            <button class="ghost small" name="clear" value="true">{{ _("Empty the bag") }}</button></form></div>
+            <button class="ghost small" name="clear" value="true">{{ _("Empty the bag") }}</button></form>
+          <button type="button" class="ghost icon-only sheet-close" aria-label="{{ _('Close') }}">{{ icon("x", 18) }}</button></div>
         <ul class="rows bag-rows">
           {% for p, loan in bagged + unbagged %}{% set k = loan_key(loan) %}
           <li class="bag-row" data-key="{{ k }}" style="view-transition-name:{{ vt(loan) }}" {{ '' if k in bag else 'hidden' }}>
@@ -209,8 +215,10 @@
       </section>
 
       {% if kept %}
-      <section class="sheet flush keep-sheet" id="keep">
-        <div class="sheet-head"><span class="sec-label">{{ icon("house", 13) }} {{ _("Stays home") }} · {{ n_kept }}</span><span class="muted small dk">{{ _("Renew these instead of returning them") }}</span></div>
+      <section class="sheet flush keep-sheet" id="keep" aria-label="{{ _('Stays home') }}">
+        <span class="grab" aria-hidden="true"></span>
+        <div class="sheet-head"><span class="sec-label">{{ icon("house", 13) }} {{ _("Stays home") }} · {{ n_kept }}</span><span class="muted small dk">{{ _("Renew these instead of returning them") }}</span>
+          <button type="button" class="ghost icon-only sheet-close" aria-label="{{ _('Close') }}">{{ icon("x", 18) }}</button></div>
         <ul class="rows">
           {% for p, loan in kept %}{% set k = loan_key(loan) %}{% set r = renew_results.get(k) %}
           <li class="{{ 'renewed' if r and r.ok }}" style="view-transition-name:{{ vt(loan) }}">

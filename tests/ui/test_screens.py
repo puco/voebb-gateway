@@ -298,3 +298,27 @@ def test_visit_return_actions_swap_in_place(browser, base_url):
         assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()
+
+
+def test_visit_bag_badge_opens_the_bag_sheet_on_phones(browser, base_url):
+    """Phones: the bag lives behind the badge on top, as a bottom sheet above the tab bar."""
+    ctx, page, errors = open_page(browser, base_url, "phone", "light")
+    try:
+        page.goto(base_url + "/web/trip?branch=Pankow:+Bibliothek+am+Wasserturm&tab=return")
+        page.wait_for_load_state("networkidle")
+        assert not page.locator(".bag-sheet").is_visible()
+        page.locator(".pack-row:not([hidden]) button.tick.bag").first.tap()
+        page.wait_for_function("document.querySelector('.bag-num').textContent === '1'")
+        page.locator(".bag-badge").tap()
+        sheet = page.locator(".bag-sheet.open")
+        sheet.wait_for()
+        page.wait_for_timeout(350)  # slides up
+        box, bar = sheet.bounding_box(), page.locator(".tabbar").bounding_box()
+        assert box["y"] + box["height"] <= bar["y"] + 1  # not hidden behind the tab bar
+        assert page.locator(".bag-sheet .bag-row:not([hidden])").count() == 1
+        page.screenshot(path=SHOTS / "phone-light-visit-bag-sheet.png")
+        page.locator(".bag-sheet .sheet-close").tap()
+        page.wait_for_function("!document.querySelector('.bag-sheet').classList.contains('open')")
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()

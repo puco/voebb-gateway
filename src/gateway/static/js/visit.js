@@ -24,7 +24,7 @@
 
   // ---- the bag
   // Bound again after htmx swaps the Return panel (stays home, renew, empty the bag).
-  let onlineBound = false, resync = () => {};
+  let onlineBound = false, resync = () => {}, sheetOpen = "";
   const initBag = () => {
     const root = $(".trip-layout");
     if (!root || root.dataset.bound) return;
@@ -56,9 +56,13 @@
       vt.finished.finally(bump);
     };
     const totals = (s) => {
-      $(".bag-count", bar).textContent = s.count_text;
+      const badge = $(".bag-badge", bar);
+      badge.title = s.count_text;
+      $(".bag-num", badge).textContent = s.packed;
+      $(".bag-of", badge).textContent = "/" + s.total;
+      badge.classList.toggle("some", s.packed > 0 && s.packed < s.total);
+      badge.classList.toggle("done", s.total > 0 && s.packed === s.total);
       const fees = $(".bag-fees", bar); fees.textContent = s.fees_text; fees.hidden = !s.fees_text;
-      $(".meter span", bar).style.width = s.percent + "%";
     };
     const syncChip = () => {
       const n = (window.voebbOffline?.pendingBag(root.dataset.branch) || []).length;
@@ -108,7 +112,41 @@
       syncChip();
     };
     if (document.readyState === "complete") pending(); else addEventListener("load", pending);
-    if (!onlineBound) { onlineBound = true; addEventListener("online", () => setTimeout(() => resync(), 1500)); }
+    // phones: the bag and "stays home" are bottom sheets opened from the badges on top
+    const scrim = $(".trip-scrim");
+    const phone = matchMedia("(max-width: 900px)");
+    const openSheet = (name) => {
+      $$(".trip-side > section.open").forEach((x) => x.classList.remove("open"));
+      const sec = name && $(name === "bag" ? ".bag-sheet" : ".keep-sheet");
+      sheetOpen = sec ? name : "";
+      if (sec) sec.classList.add("open");
+      scrim.hidden = !sec;
+      document.documentElement.classList.toggle("sheet-lock", !!sec);
+    };
+    root.classList.add("js-sheets");
+    root.addEventListener("click", (e) => {
+      const badge = e.target.closest("[data-sheet]");
+      if (badge && phone.matches) { e.preventDefault(); openSheet(badge.dataset.sheet); return; }
+      if (e.target.closest(".sheet-close") || e.target === scrim) openSheet("");
+    });
+    for (const sec of $$(".trip-side > section")) {  // swipe down on the grab bar / head closes
+      let y0 = null;
+      const head = (e) => e.target.closest(".grab, .sheet-head") && !e.target.closest("button, a, form");
+      sec.addEventListener("pointerdown", (e) => { if (head(e)) { y0 = e.clientY; sec.style.transition = "none"; } });
+      sec.addEventListener("pointermove", (e) => { if (y0 !== null) sec.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+      const end = (e) => {
+        if (y0 === null) return;
+        const dy = e.clientY - y0; y0 = null;
+        sec.style.transition = ""; sec.style.transform = "";
+        if (dy > 80) openSheet("");
+      };
+      sec.addEventListener("pointerup", end); sec.addEventListener("pointercancel", end);
+    }
+    if (sheetOpen && phone.matches) openSheet(sheetOpen);  // stays open across an htmx swap
+    else openSheet("");
+
+    if (!onlineBound) {
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetOpen) { sheetOpen = ""; $(".trip-scrim")?.click(); } }); onlineBound = true; addEventListener("online", () => setTimeout(() => resync(), 1500)); }
     resync = syncChip;  // the current panel's chip
   };
   initBag();

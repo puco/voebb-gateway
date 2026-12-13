@@ -541,6 +541,7 @@
  "home delivery": "Lieferung nach Hause",
  "hours unknown": "Öffnungszeiten unbekannt",
  "in the Magazin": "im Magazin",
+ "in the bag": "in der Tasche",
  "in {n} day": [
   "in {n} Tag",
   "in {n} Tagen"
@@ -637,6 +638,10 @@
  "skipped": "übersprungen",
  "someone else…": "jemand anderes…",
  "stale": "veraltet",
+ "stays home": [
+  "bleibt zu Hause",
+  "bleiben zu Hause"
+ ],
  "tabletop game": "Gesellschaftsspiel",
  "this edition": "diese Ausgabe",
  "to open": "öffnen",
@@ -821,10 +826,6 @@
   "{n} zurückgegebene Bücher: wer hat sie gelesen?"
  ],
  "{n} s": "{n} s",
- "{n} stays home": [
-  "{n} bleibt zu Hause",
-  "{n} bleiben zu Hause"
- ],
  "{n} this week": [
   "{n} diese Woche",
   "{n} diese Woche"
