@@ -109,7 +109,7 @@
   {% if key %}<h2 class="sec-label group-label">{{ {'overdue': _("Overdue"), 'week': _("This week"), 'later': _("Later")}[key] }} · {{ rows|length }}</h2>{% endif %}
   <div class="loan-cards">
     {% for p, loan in rows %}
-    {% call loan_card(p, loan, show_person=many and not card) %}{{ loan_read(p, loan, full=true) }}{% endcall %}
+    {% call loan_card(p, loan, show_person=many and not card) %}{{ loan_read(p, loan) }}{% endcall %}
     {% endfor %}
   </div>
 {% endfor %}

@@ -1,6 +1,7 @@
 {# Loan pieces shared by the Loans page (list rows, cards) and the visit page. Import with context. #}
 {% from "_icons.html" import icon, media_icon, media_name %}
 {% from "_ui.html" import stamp, cover %}
+{% from "_platform.html" import platform_badge as _pb %}
 
 {# bad: overdue · warn: due within 3 days · "" otherwise #}
 {% macro due_class(loan) -%}
@@ -29,28 +30,34 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# a game's console on its cover (_platform.html) #}
-{% macro platform_badge(title) -%}
-{%- from "_platform.html" import platform_badge as _pb -%}
-{{ _pb(platform_of(title), "on-cover") }}
-{%- endmacro %}
-
-{# One loan as a cover card (Loans "Cards" view). The caller adds actions. #}
+{# One loan as a cover card (Loans "Cards" view, DESIGN.pen "Loans · Cards"). The caller adds actions (the read tick).
+   Cover: due date top-left, media or console top-right, whose card bottom-left. No cover: a plain jacket with the title. #}
 {% macro loan_card(p, loan, show_person=false) -%}
-{% set isbn = covers.get(loan.barcode) %}
-<article class="lcard {{ 'is-' ~ due_class(loan) if due_class(loan) }}" id="loan-{{ loan.barcode }}">
+{% set isbn = covers.get(loan.barcode) %}{% set dc = due_class(loan) %}{% set kind = media_name(loan.media_type)|trim %}
+{% set name = loan.title.split(" : [")[0].split(" [")[0] %}
+{% set console = platform_of(loan.title) if kind in ("console", "game") else "" %}
+<article class="lcard {{ 'is-' ~ dc if dc }}" id="loan-{{ loan.barcode }}">
   <div class="lc-cover">
     {% if isbn %}<a class="zoom" href="/web/cover/{{ isbn }}" aria-label="{{ _('Show cover') }}"><img src="/web/cover/{{ isbn }}" alt="" loading="lazy"></a>
-    {% else %}<div class="lc-nocover">{{ media_icon(loan.media_type, 22) }}<span>{{ loan.title[:60] }}</span></div>{% endif %}
-    {{ platform_badge(loan.title) }}
-    <div class="lc-due {{ due_class(loan) }}"><b>{{ ddmm(loan.due_date) }}</b><span>{{ due_rel(loan, short=true) }}</span></div>
+    {% elif kind in ("console", "game") %}
+    <div class="lc-jacket game {{ (console|lower).split(' ')[0] if console }}">{{ icon("gamepad-2", 26) }}</div>
+    {% else %}{% set hues = ["#3d5a80", "#7a4b94", "#2f6f5e", "#9a4a2f", "#5b544a", "#2e5e8c", "#8a3b55"] %}
+    <div class="lc-jacket" style="--jacket: {{ hues[(name|length * 7 + loan.author|length) % hues|length] }}">
+      <span class="jk-rule"></span><b class="jk-title">{{ name[:60] }}</b>
+      {% if loan.author|length > 1 %}<span class="jk-author">{{ loan.author[:40] }}</span>{% endif %}<span class="jk-rule short"></span></div>{% endif %}
+    <span class="lc-due {{ dc }}" title="{{ due_rel(loan) }}">{{ ddmm(loan.due_date) }}</span>
+    {% if console %}{{ _pb(console, "lc-corner") }}
+    {% else %}<span class="lc-media" title="{{ loan.media_type }}">{{ media_icon(loan.media_type, 13) }}</span>{% endif %}
+    {% if show_person %}<span class="who-tag">{{ p.display_name }}</span>{% endif %}
   </div>
   <div class="lc-body">
-    <span class="lc-title">{{ media_icon(loan.media_type) }}<span>{{ loan.title }}</span></span>
-    {% if loan.author|length > 1 %}<span class="muted small lc-author">{{ loan.author }}</span>{% endif %}
-    <span class="lc-meta">{% if show_person %}<span class="who-tag">{{ p.display_name }}</span>{% endif %}<span class="muted small">{{ icon("map-pin", 13) }} {{ loan.library|branch(p.name) }}</span></span>
-    <span class="lc-state">{{ loan_state(loan, isbn or "") }}</span>
-    {% if caller %}<div class="lc-actions">{{ caller() }}</div>{% endif %}
+    <span class="lc-title" title="{{ loan.title }}">{{ name }}</span>
+    <span class="lc-sub muted small"><span class="dk">{% if loan.author|length > 1 %}{{ loan.author }}{% else %}{{ loan.media_type }}{% endif %}</span>
+      <span class="ph {{ dc }}">{% if show_person %}{{ p.display_name }} · {% endif %}{{ due_rel(loan, short=true) or ddmm(loan.due_date) }}</span></span>
+    <div class="lc-foot">
+      {% set st = loan_state(loan, isbn or "") %}<span class="lc-state">{% if st|trim %}{{ st }}{% else %}<span class="muted small dk {{ dc }}">{{ due_rel(loan) }}</span>{% endif %}</span>
+      {% if caller %}<span class="lc-actions">{{ caller() }}</span>{% endif %}
+    </div>
   </div>
 </article>
 {%- endmacro %}

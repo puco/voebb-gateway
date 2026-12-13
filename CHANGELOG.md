@@ -19,6 +19,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Games: lent games show when they are due back ("lent until 18.12.") where VÖBB's item page is already cached, at no extra cost.
 
 ### Changed
+- Loans → Cards follows a real design now (DESIGN.pen "Loans · Cards"): due date and media or console in the cover's corners, whose card at the bottom, a round read tick; titles without a cover get a plain cloth jacket with the title, games the console's colour. On phones three cards per row with "Ben · in 3 days" under the title. VÖBB's "[Musikinstrument]"-style suffixes are left out.
 - A thin loading bar on top while the next page or an update is on its way - the app opened from the home screen has no browser progress indicator, so a slow tap no longer looks stuck.
 - Visit on the phone: the bag and "stays home" are badges on top ("3/11 in the bag", "2 stay home") that open the list as a bottom sheet, newest first - no more scrolling to the end. Library notes and the service-desk notices are one line each (tap to read). The header shows the opening state and today's hours on one line under the name.
 - Visit → Return: "stays home", "return it after all", "Renew all" and "Empty the bag" update the panel in place (htmx) with the row sliding to its new place, instead of reloading the page. Renew results appear as a message on top.

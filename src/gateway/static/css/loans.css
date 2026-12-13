@@ -66,31 +66,43 @@
 .loan-row .act button.on { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 .loan-row a.zoom { display: block; flex: none; }
 
-/* ---- Loans: cards view ---- */
-.loan-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-.lcard { position: relative; display: flex; flex-direction: column; isolation: isolate; filter: var(--shadow-sheet); }
+/* ---- Loans: cards view (DESIGN.pen "Loans · Cards") ---- */
+.loan-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 1.1rem; margin-bottom: 1.1rem; }
+.lcard { min-width: 0; position: relative; display: flex; flex-direction: column; isolation: isolate; filter: var(--shadow-sheet); }
 .lcard::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--paper-card); border-radius: 2px;
   -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 6px) no-repeat, url(../img/deckle-bottom.svg) bottom left / 160px 7px repeat-x;
   mask: linear-gradient(#000, #000) top / 100% calc(100% - 6px) no-repeat, url(../img/deckle-bottom.svg) bottom left / 160px 7px repeat-x; }
 .lc-cover { position: relative; aspect-ratio: 2 / 3; background: var(--paper-sunk); border-radius: 2px 2px 0 0; overflow: hidden; }
 .lc-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .lc-cover a.zoom { display: block; height: 100%; }
-.lc-nocover { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; padding: 1rem;
-  text-align: center; font-weight: 600; font-size: .85rem; color: var(--ink-muted); }
-.lc-due { position: absolute; left: 6px; bottom: 6px; display: flex; flex-direction: column; padding: .15rem .45rem; border-radius: 4px; line-height: 1.15;
-  background: var(--paper-card); color: var(--ink); box-shadow: 0 1px 3px #0003; font-variant-numeric: tabular-nums; }
-.lc-due b { font-size: .95rem; } .lc-due span { font-size: .7rem; color: var(--ink-muted); }
-.lc-due.bad { background: var(--bad); color: #fff; } .lc-due.warn { background: var(--warn); color: #fff; }
-.lc-due.bad span, .lc-due.warn span { color: #fffd; }
-.lc-body { display: flex; flex-direction: column; gap: .25rem; padding: .6rem .7rem 1rem; flex: 1; }
-.lc-title { display: flex; gap: .3rem; font-weight: 600; font-size: .92rem; line-height: 1.25; }
-.lc-title .ico { margin-top: .15rem; }
-.lc-title > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.lc-author { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.lc-meta { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; margin-top: auto; padding-top: .3rem; }
-.lc-meta .km { display: none; }
-.lc-state:empty { display: none; }
-.lc-actions { margin-top: .35rem; } .lc-actions form, .lc-actions button { width: 100%; }
+/* no cover: a plain cloth jacket with the title; games: the console's colour and a pad */
+.lc-jacket { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: .45rem; padding: 1rem 1rem 1rem 1.5rem;
+  color: #fffcf5; background: linear-gradient(90deg, #0003 0 7px, transparent 7px), var(--jacket, #5b544a); }
+.lc-jacket .jk-rule { width: 85%; height: 1.5px; background: #fffcf5b3; } .lc-jacket .jk-rule.short { width: 2.5rem; margin-top: .2rem; }
+.lc-jacket .jk-title { font: 700 1.15rem/1.12 var(--font-stamp); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-jacket .jk-author { font-size: .72rem; color: #fffcf5cc; }
+.lc-jacket.game { align-items: center; padding: 0; background: linear-gradient(160deg, #5b544a, #28241d); }
+.lc-jacket.game svg { box-sizing: content-box; padding: .7rem; border-radius: 14px; background: #ffffff26; }
+.lc-jacket.game.switch, .lc-jacket.game.nintendo { background: linear-gradient(160deg, #e60012, #9b0010); }
+.lc-jacket.game.ps, .lc-jacket.game.playstation { background: linear-gradient(160deg, #0070d1, #003a78); }
+.lc-jacket.game.xbox { background: linear-gradient(160deg, #1f9a1f, #0b5a0b); }
+.lc-due { position: absolute; left: .5rem; top: .5rem; padding: .1rem .5rem; border-radius: 999px; font: 700 .75rem/1.5 var(--font-ui);
+  font-variant-numeric: tabular-nums; color: #fff; background: #28241dcc; }
+.lc-due.bad { background: var(--bad); } .lc-due.warn { background: var(--warn); }
+.lc-media { position: absolute; right: .5rem; top: .5rem; display: flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  border-radius: 50%; background: #28241dcc; color: #fff; }
+.lc-media .ico { width: 13px; height: 13px; }
+.platform-badge.lc-corner { position: absolute; right: .5rem; top: .55rem; box-shadow: 0 0 0 1px #ffffffb3, 0 1px 2px #0004; }
+.lc-cover .who-tag { position: absolute; left: .5rem; bottom: .5rem; background: var(--paper-card); }
+.lc-body { min-width: 0; display: flex; flex-direction: column; gap: .15rem; padding: .6rem .75rem .95rem; flex: 1; }
+.lc-title { font-weight: 600; font-size: .92rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lc-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-sub .ph { display: none; }
+.lc-foot { display: flex; align-items: center; gap: .4rem; margin-top: auto; padding-top: .4rem; min-height: 2.2rem; }
+.lc-state { min-width: 0; margin-right: auto; }
+.lc-state .bad { color: var(--bad); font-weight: 600; } .lc-state .warn { color: var(--warn); font-weight: 600; }
+.lc-actions button { width: 2rem; height: 2rem; border-radius: 50%; color: var(--ink-muted); }
 .lc-actions button.on { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 
 /* ---- Renew: check + result ---- */
@@ -175,7 +187,23 @@
   .loan-row .title > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
   .loan-row .due small { font-size: .74rem; }
   .loan-row .act button { width: 2.4rem; height: 2.4rem; }
-  .loan-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .loan-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; margin-inline: -.2rem; }
+  .lc-due { left: .3rem; top: .3rem; padding: 0 .35rem; font-size: .66rem; }
+  .lc-media { width: 20px; height: 20px; top: auto; bottom: .3rem; right: .3rem; }
+  .lc-media .ico { width: 11px; height: 11px; }
+  .platform-badge.lc-corner { right: .3rem; top: .35rem; font-size: 8px; padding: 0 4px; }
+  .lc-cover .who-tag { display: none; }
+  .lc-jacket { padding: .5rem .5rem .5rem .9rem; gap: .3rem; }
+  .lc-jacket .jk-title { font-size: .82rem; } .lc-jacket .jk-author { font-size: .6rem; }
+  .lc-jacket.game svg { width: 20px; height: 20px; padding: .5rem; border-radius: 10px; }
+  .lc-body { padding: .4rem .45rem .7rem; gap: .05rem; }
+  .lc-title { font-size: .8rem; line-height: 1.2; }
+  .lc-sub { font-size: .7rem; }
+  .lc-sub .ph { display: inline; } .lc-sub .ph.bad { color: var(--bad); font-weight: 600; }
+  .lc-foot { min-height: 0; padding-top: .2rem; }
+  .lc-foot .stamp { font-size: 9px; padding: 0 4px; }
+  .lc-state .muted { display: none; }
+  .lc-actions { display: none; }
   .renew-sheet .rows > li { grid-template-columns: 1.6rem 30px minmax(0, 1fr) auto; }
   .renew-sheet .rows > li { row-gap: .1rem; padding-block: .5rem; }
   .renew-sheet .rows > li > :nth-child(1), .renew-sheet .rows > li > :nth-child(2) { grid-row: 1 / 3; }

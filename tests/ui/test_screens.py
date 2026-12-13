@@ -373,3 +373,29 @@ def test_renew_select_all(browser, base_url, device):
         assert not [e for e in errors if "Failed to load resource" not in e]
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("device", list(DEVICES))
+def test_loan_cards_follow_the_design(browser, base_url, device):
+    """DESIGN.pen "Loans · Cards": due date on the cover, console badge, jacket without a cover;
+    phones: three columns and no read tick, desktop: a round read tick."""
+    ctx, page, errors = open_page(browser, base_url, device, "light")
+    try:
+        page.goto(base_url + "/web/?view=cards")
+        cards = page.locator(".lcard")
+        assert cards.count() > 3
+        tops = page.evaluate(
+            """[...[...document.querySelectorAll('.loan-cards')].find(g => g.children.length > 2)
+                .children].slice(0, 3).map(c => Math.round(c.getBoundingClientRect().top))"""
+        )
+        if device == "phone":
+            assert len(set(tops)) == 1  # three in a row
+        assert page.locator(".lcard .lc-due").first.inner_text().count(".") == 2  # 12.12.
+        assert page.locator(".lc-corner").count() >= 1 and page.locator(".lc-jacket").count() >= 1
+        tick = page.locator(".lcard .lc-actions button").first
+        assert tick.is_visible() == (device != "phone")
+        width = page.evaluate("document.documentElement.scrollWidth - innerWidth")
+        assert width <= 0
+        assert not [e for e in errors if "Failed to load resource" not in e]
+    finally:
+        ctx.close()

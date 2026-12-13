@@ -1303,8 +1303,9 @@ def test_games_cannot_be_marked_read_and_show_their_console(web):
         page = web.get("/web/", params={"view": view}).text
         assert page.count('action="/web/read"') == 1  # the book only, not the game
     assert (
-        'class="platform-badge switch on-cover">Switch<' in page
-    )  # cards view: console on the cover
+        'class="platform-badge switch lc-corner">Switch<' in page
+    )  # cards view: console in the cover's corner
+    assert 'class="lc-jacket game nintendo"' in page  # no cover: the console's colour
 
 
 def test_loans_quick_filters_and_groups(web):
