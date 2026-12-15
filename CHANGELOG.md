@@ -9,6 +9,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Fixed
 - Visit: ticking a loan into the bag, "stays home", "return it after all", "Renew all" and "Empty the bag" no longer make the page blink. The page's entrance fade played again when a row finished moving, and for every panel updated in place; on phones the dark backdrop behind an open sheet faded in again. Long lists also no longer stretch the header while they shrink.
+- Status: the page failed with an internal server error once the gateway had asked VÖBB anything since its start (the time of the last request). Times on the Status, Wishlist and other pages are now always Berlin time; the container runs on UTC and showed them an hour early.
 
 ## [0.3.0] - 2026-12-13
 

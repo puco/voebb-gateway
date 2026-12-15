@@ -607,6 +607,31 @@ def test_status_page_renders(web):
     assert "up for " in r.text and "no requests since the gateway started" in r.text
 
 
+def test_status_page_after_a_real_request_shows_berlin_time(tmp_path):
+    """The throttle reports the last request as a datetime (the store's times are
+    timestamps): the page broke as soon as the poller had asked VÖBB once. Times are
+    Berlin time even when the server runs on UTC, as the container does."""
+    at = datetime(2026, 12, 14, 23, 5, tzinfo=UTC)  # 00:05 on the 15th in Berlin
+    throttle = Throttle(daily_budget=50, now=lambda: at, sleep=_no_sleep, min_interval=0)
+
+    async def one_request():
+        async with throttle.slot():
+            pass
+
+    asyncio.run(one_request())
+    with web_client(tmp_path) as web:
+        login(web)
+        for fake in web.fakes.values():
+            fake.throttle = throttle
+        web.app.state.service.throttle = throttle
+        page = web.get("/web/status").text
+    assert "<dd>15.12. 00:05</dd>" in page
+
+
+async def _no_sleep(seconds: float) -> None:
+    pass
+
+
 def test_status_shows_uptime_and_voebb_latency(web):
     login(web)
     throttle = web.fakes["martin"].throttle

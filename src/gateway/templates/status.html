@@ -11,7 +11,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button title="{{ _('One search and one item page, about 5 requests') }}" aria-label="{{ _('Check VÖBB pages now') }}">{{ icon("refresh-cw", 16) }}<span class="lbl-long">{{ _("Check VÖBB pages now") }}</span></button>
   </form>
-  <p class="sub">{{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %} · <span class="st-uptime" title="{{ gateway.started_at.astimezone().strftime('%d.%m.%Y %H:%M') }}">{{ _("up for {duration}", duration=view.uptime) }}</span></p>
+  <p class="sub">{{ _("Version") }} <a href="{{ build.url }}" target="_blank" rel="noopener"><code>{{ build.label }}</code></a>{% if build.built %} · {{ _("built {when}", when=build.built_text) }}{% endif %} · <span class="st-uptime" title="{{ gateway.started_at|when_full }}">{{ _("up for {duration}", duration=view.uptime) }}</span></p>
 </header>
 
 <div class="status-grid">

@@ -91,16 +91,26 @@ def stamp_tilt(seed: object) -> str:
 
 
 TEMPLATES = Jinja2Blocks(directory=Path(__file__).parent / "templates")
-TEMPLATES.env.filters["when"] = lambda ts: datetime.fromtimestamp(ts).strftime("%d.%m. %H:%M")
+
+
+def _berlin_time(value: float | datetime | None, fmt: str) -> str:
+    """A timestamp or a datetime as Berlin time ('' when unknown). Never the server's own
+    zone: the container runs on UTC. The throttle reports datetimes, the store timestamps."""
+    if value is None or value == "":
+        return ""
+    if isinstance(value, datetime):
+        when = value if value.tzinfo else value.replace(tzinfo=hours.BERLIN)
+        return when.astimezone(hours.BERLIN).strftime(fmt)
+    return datetime.fromtimestamp(value, hours.BERLIN).strftime(fmt)
+
+
+TEMPLATES.env.filters["when"] = lambda value: _berlin_time(value, "%d.%m. %H:%M")
+TEMPLATES.env.filters["when_full"] = lambda value: _berlin_time(value, "%d.%m.%Y %H:%M")
 TEMPLATES.env.filters["branch_short"] = short_name
 STATIC = Path(__file__).parent / "static"
-TEMPLATES.env.filters["datestamp"] = lambda ts: (
-    datetime.fromtimestamp(ts).strftime("%d.%m.%Y") if ts else ""
-)
+TEMPLATES.env.filters["datestamp"] = lambda ts: _berlin_time(ts or None, "%d.%m.%Y")
 TEMPLATES.env.filters["ddmm"] = lambda d: d.strftime("%d.%m.") if d else ""
-TEMPLATES.env.filters["ddts"] = lambda ts: (
-    datetime.fromtimestamp(ts).strftime("%d.%m.") if ts else ""
-)
+TEMPLATES.env.filters["ddts"] = lambda ts: _berlin_time(ts or None, "%d.%m.")
 TEMPLATES.env.filters["tx"] = translate_generated  # English text from service/pickup planner
 TEMPLATES.env.globals.update(
     _=_,
