@@ -7,6 +7,15 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15
+
+### The steady visit
+
+A fix release for two things that got in the way right after 0.3.0. **Visit stays still**:
+ticking a loan into the bag, "stays home" and renewing no longer make the page flash, on the
+phone or on a big screen. **Status opens again**: the page failed with an error as soon as the
+gateway had talked to VÖBB, which with polling on is always.
+
 ### Fixed
 - Visit: ticking a loan into the bag, "stays home", "return it after all", "Renew all" and "Empty the bag" no longer make the page blink. The page's entrance fade played again when a row finished moving, and for every panel updated in place; on phones the dark backdrop behind an open sheet faded in again. Long lists also no longer stretch the header while they shrink.
 - Status: the page failed with an internal server error once the gateway had asked VÖBB anything since its start (the time of the last request). Times on the Status, Wishlist and other pages are now always Berlin time; the container runs on UTC and showed them an hour early.
@@ -144,7 +153,8 @@ item pages, wishlist with availability alerts, trip planning with the bag, picku
 Magazin orders, discovery and series, games index, PWA with offline mode, MCP server for
 Claude and REST API for Home Assistant, all behind one polite throttle.
 
-[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/puco/voebb-gateway/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/puco/voebb-gateway/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puco/voebb-gateway/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/puco/voebb-gateway/releases/tag/v0.1.0
