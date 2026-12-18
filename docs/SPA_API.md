@@ -1,0 +1,158 @@
+# SPA API (`/web/api`)
+
+Backend for the coming React SPA (Vite + TanStack Router + TanStack Query, TypeScript), to be
+served at `/app`. The server-rendered pages under `/web` keep working during the migration;
+both use the same service, view models (`gateway/viewmodels.py`) and jobs.
+
+Code: `src/gateway/spa_api.py` (routes, Pydantic models), `src/gateway/jobs.py` (jobs),
+`src/gateway/events.py` (event bus), `src/gateway/viewmodels.py` (what the pages show).
+
+## Why it looks like this
+
+The server renders in 6-29 ms. What is slow is VÖBB: 2.5-3.5 s between requests, ~9 requests
+to read one card. So:
+
+1. **Reads never wait for VÖBB when there is something to show.** `GET` routes read through
+   the stale-while-revalidate path of `VoebbService._cached(swr=True)`: an expired entry
+   (younger than `stale_grace`) is answered at once with `source: "stale"`,
+   `refreshing: true`, and one background refresh runs (BACKGROUND budget, single-flight, a
+   failure pauses that key for 5 minutes - never a loop). When it lands, an `invalidate`
+   event tells the SPA to refetch. Only data that was never read (or is older than
+   `stale_grace`) is read live inside the request.
+2. **Everything a click asks of VÖBB is a job.** The POST answers `202` with the job at once;
+   progress comes over the event stream. Jobs persist (`jobs` table), so the job buttons
+   survive view changes and reloads.
+3. **Clicks go first.** The throttle serves a person's request before waiting background
+   requests (docs/TRAFFIC_POLICY.md), and the job runner runs interactive jobs before
+   background ones.
+
+## Auth and CSRF
+
+- Same login as the web app: the session cookie `voebb_web` (path `/web`, so it covers
+  `/web/api`) from OIDC, or the home-network no-login mode (docs/WEB.md). Without it every
+  route answers **401** `{"detail": "login required"}` with `X-Login-Url:
+  /web/login?next=/app/` - the SPA sends the browser there (no redirect from the API).
+  Outside the allowed group: **403**.
+- `/web/api` never accepts the bearer token, and `/api/v1` / `/mcp` never accept the
+  cookie (auth.py: `/web/...` is session-authenticated, everything else bearer).
+- **CSRF:** every POST/PUT/DELETE needs the session's token in an `X-CSRF-Token` header
+  (`GET /web/api/session` returns it as `csrf_token`); missing or wrong: **403**. The
+  cookie is also SameSite=Lax.
+- Errors are JSON: `HTTPException`s as `{"detail": ...}`; gateway errors as
+  `{"error", "detail"}` with the same codes as `/api/v1` (`traffic_limited` 503 with
+  `Retry-After`, `not_allowed` 403, `unknown_account` 404, `invalid_input` 422,
+  `voebb_error` 502, ...).
+
+## Routes
+
+| Route | What | VÖBB |
+|---|---|---|
+| `GET /web/api/session` | user (+ linked reader), readers, cards (with `allow_renew`, `allow_order`, preferred branches), `language`, `languages`, `csrf_token`, `features` (`allow_renew`, `allow_order` = on for any card, `covers`, `games`, order caps), `version`, `event_id` | 0 |
+| `GET /web/api/events` | the event stream (below) | 0 |
+| `GET /web/api/jobs?active=1&limit=50` | jobs, newest first; `active=1`: queued + running in run order | 0 |
+| `GET /web/api/jobs/{id}` | one job (404 if unknown or pruned) | 0 |
+| `POST /web/api/jobs/{id}/cancel` | cancel a **queued** job; 409 once it runs | 0 |
+| `GET /web/api/loans` | every card's loans (by due date) with `due_group`, `renewal_blocked`, `renewable` (not blocked and allowed for the card), `cover` (key for `GET /web/cover/{cover}`), `in_bag` (branch of the visit bag it is packed in), `stays_home`; per card `as_of`, `source`, `refreshing`, `warning`/`error`, summary (counters, pickup code, validity); `counts` (overdue, week, bag), `next_due` | SWR |
+| `POST /web/api/loans/refresh` | job `refresh_loans`: read every card again (~9 requests each). Body optional `{"origin": "/app/loans"}`. Joins a running refresh (also the web page's) | ~9/card |
+| `GET /web/api/visit?branch=` | the Visit page: `return` (loans to bring back, `kept` = stay home, `extra` = other libraries' loans packed anyway, `bag` in packing order, `renew_results`, packed/total/percent, fees), `find` (everyone's wishes at this site: shelf by shelf mark, magazin, lent, unknown, `elsewhere`, `oldest`, the site's "Check now" `job`), `pickup` (cards with items ready + pickup code, orders placed here, waiting reservations). Without `branch`: `sites` to choose from (loans, overdue, wishes on the shelf, km) | SWR |
+| `POST /web/api/renew` | job `renew`. Body `{"card": "anna", "barcodes": ["…"] \| null, "dry_run": true}`; `null` = every loan, `[]` = 422. `dry_run=false` needs `VOEBB_ALLOW_RENEW` for the card (403 before any job). Never retried; the same request while queued/running joins it. Result: `{dry_run, renewed, results: [{barcode, title, success, due_date, message}]}` | open the loans + renew (login if the session expired) |
+| `GET /web/api/openapi.json` | OpenAPI of these routes only (session auth) | 0 |
+
+The bag and "stays home" toggles, "Check now" and the rest stay on the form routes of the web
+app (`POST /web/trip/bag`, `/web/trip/check`, ...) until they get JSON routes here.
+
+### TypeScript types
+
+Every route has a Pydantic response model. Generate the SPA's types from
+`/web/api/openapi.json` (logged in; e.g. `openapi-typescript`). The routes are also in the
+app's main `/openapi.json` (bearer token). Note `VisitOut.return` (Python field `return_`).
+
+## Jobs
+
+A job is one action on VÖBB for someone, tracked from click to result:
+
+| Field | |
+|---|---|
+| `id` | time-sortable (microseconds since 1970, 16 digits) |
+| `kind`, `icon` | see below; `icon` is the suggested button icon (lucide) |
+| `key` | jobs with the same key are joined: a second click / tab / phone gets the running job |
+| `args` | for the label: `branch`, `site`, `reader`, `card`, `display_name`, `count`, `dry_run` |
+| `account` | the card or reader it is for (`""` = several) |
+| `state` | `queued` → `running` → `done` \| `failed`; `queued` → `cancelled` |
+| `done` / `total` | progress (titles checked, cards read); `total` 0 = unknown |
+| `result`, `error` | per kind; `error` set = `failed` |
+| `origin` | the SPA route that started it (body `origin` or header `X-Origin`) |
+| `created_at`, `started_at`, `finished_at` | Unix seconds |
+
+**Kinds**
+
+| kind | started by | key | result | icon |
+|---|---|---|---|---|
+| `refresh_loans` | `POST /web/api/loans/refresh`, web "Refresh" | `loans` | `returned[]`, `new[]` (`title`, `who`, `card`), `errors[]` | `rotate-cw` |
+| `check_wishes` | web Visit / Wishlist "Check now" | `wish:<site>` / `wishlist:<reader\|all>` | `new`, `errors`, `wanted`, `limited` (`budget` \| `paused` \| `batch`) | `search-check` |
+| `renew` | `POST /web/api/renew` | `renew:<card>:<check\|renew>:<hash>` | see Routes | `refresh-ccw` |
+| `order` | planned (Magazin orders) | – | – | `package` |
+| `scan_games` | planned (games rescan) | – | – | `gamepad-2` |
+
+**Rules (gateway.jobs.JobRunner)**
+
+- One job at a time, in the order asked for; interactive jobs before background ones
+  (background jobs run with `BACKGROUND` set: the poller's budget share). VÖBB access is
+  serial anyway (one throttle).
+- Only `queued` jobs can be cancelled. A running VÖBB flow is never stopped halfway.
+- **Restart:** jobs a previous process left `queued` or `running` are marked `failed` with
+  `error: "gateway restarted"` and never run again - a renewal or an order must not repeat
+  (hard rules 2 and 9). The SPA shows them as failed; the person decides.
+- Finished jobs are kept 3 days (`KEEP_DAYS`), then pruned.
+- A job runs in a copy of the submitting request's context: messages in its result use that
+  request's language.
+
+**Job buttons (FAB):** one small round button per active or recently finished job: the
+kind's icon inside a circular progress ring (`done / total`; indeterminate while `total` is
+0 or the job is queued). The running job shows progress, queued ones wait beside it (tap:
+cancel). Finished: ✓ (`done`) or ✗ (`failed`, `cancelled`) with the result on tap. On load,
+take `GET /web/api/jobs?active=1` plus the recently finished ones from `GET /web/api/jobs`.
+
+## Event stream
+
+`GET /web/api/events` - Server-Sent Events (`text/event-stream`, FastAPI's native
+`EventSourceResponse`; headers `Cache-Control: no-cache`, `X-Accel-Buffering: no` so proxies
+don't buffer). Open it with `new EventSource("/web/api/events")` (same origin: the cookie goes
+along).
+
+| event | data | |
+|---|---|---|
+| `hello` | `{"last_id", "boot_id"}` | first, on every connect; `retry: 3000`. Has an `id` only on a fresh connect (no Last-Event-ID), so a reconnect resumes from there |
+| `job` | the job (all fields above) | on every change: queued, started, each step, finished, cancelled |
+| `invalidate` | `{"keys": ["account:anna", "wishlist:anna", "item:AK123", ...]}` | cached data changed: refetch queries that show it. Keys follow the cache: `account:<card>`, `wishlist:<reader>`, `item:<id>`, `search:...`, `reservations:<card>` |
+| `reset` | `{}` | missed events cannot be replayed: refetch everything |
+
+- **Ids** are integers, increasing; they start at the boot time in milliseconds, so ids
+  from an earlier process are always lower.
+- **Resume:** the browser sends `Last-Event-ID` on reconnect (or pass `?last=<id>`). The
+  last 500 events are kept in memory: missed ones are replayed in order; an id older than
+  that, or from before a restart, gets one `reset`. A client that falls more than 1000
+  events behind also gets a `reset`.
+- **Keep-alive:** FastAPI writes a `: ping` comment after 15 s without events, so idle
+  connections survive proxies (Cloudflare tunnel) - the SPA needs nothing for it.
+- **Suggested client mapping (TanStack Query):** `job` → `setQueryData(["job", id])` and
+  update the jobs list; `invalidate` → `invalidateQueries` for the views that show those
+  keys (`account:*` → loans, visit; `wishlist:*` → wishlist, visit); `reset` → invalidate
+  everything. Connect first, then fetch: nothing falls between.
+
+## Migration notes
+
+- `/web` pages and `/web/api` share the session, the CSRF token (header vs. form field),
+  the jobs (a refresh started on the old Loans page shows as a job in the SPA and the other
+  way round) and the view models. Move a page by building its view in the SPA on the
+  matching route, then retire the Jinja template.
+- The old pages' JSON status endpoints (`GET /web/loans/refresh`, `/web/trip/check`,
+  `/web/wishlist/check`) keep their shape (`running`, `done`, `total`, `result`, `error`,
+  `started_at` = when it was asked for) plus `id` and `state`.
+- The old renew pages (`/web/renew/check`, `/web/renew`) stay synchronous; the SPA uses
+  `POST /web/api/renew` (first `dry_run: true`, then the ticked barcodes with
+  `dry_run: false`).
+- Next routes to add, same pattern: wishlist (read: SWR item pages; "Check now" → job
+  `check_wishes`), bag / stays home / renew-all of the visit, order (job `order`, the
+  existing guards of `order_magazin`), games rescan (job `scan_games`, background), search.
+- Serving the SPA at `/app` (static files + history fallback) is not built yet.

@@ -12,9 +12,16 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - Wishlist: wishes of a series stay together in volume order, where the first of them was added, so the next volume to read comes first. A wish shows its series and number ("Woodwalkers · vol. 5") and links to the Series page.
 - Search and book pages: a volume shows its own title with "Woodwalkers · vol. 5" under it, linking to the series; a series' own record ("Mehrteiliges Werk") gets "All volumes" instead of a wish button.
 - MCP: `wishlist_add` takes `series` and `series_number`; `series_overview` returns each volume's series.
+- Returned books: when the gateway reads a card and books have disappeared from it, the library has registered them as returned. Home Assistant and ntfy now get one `loans_returned` notice per card read, with the titles and whose card it is, so nobody has to check whether the return machine really booked them.
+- Games: the index remembers how many titles VÖBB itself lists for each library. When a library has more games than the scan reads (`VOEBB_GAME_MAX_PAGES`), Claude and Home Assistant now see that the list is incomplete ("VÖBB lists 2131, index has 220") instead of taking it as everything.
+- A JSON API with a live event stream for the coming new web app (docs/SPA_API.md). Refreshing all cards, "Check now" on the Visit and Wishlist pages and renewals through it are tracked as jobs that survive a reload; one runs at a time, in the order they were asked for.
 
 ### Changed
 - Series: a continuation such as "Woodwalkers - die Rückkehr", numbered from 1 again, is shown as its own group after the main series instead of being mixed into it, and a volume no longer shows up twice when one record repeats the series name in its title. Volume numbers missing from the metadata are taken from VÖBB's titles.
+- A click no longer waits behind the background checks: when both wait for the next request to VÖBB, the person's request goes first. The pause between requests and the daily budget stay as they were.
+
+### Fixed
+- Wishes added from Home Assistant (`POST /api/v1/wishlist`) without a list of libraries alerted when a copy was on the shelf anywhere in Berlin. They now alert for the person's own libraries, like wishes added in the web app or by Claude; an empty list still means any library.
 
 ## [0.3.1] - 2026-12-15
 
