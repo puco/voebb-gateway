@@ -356,6 +356,7 @@ class KeepOut(BaseModel):
 
 class BranchIn(BaseModel):
     branch: str
+    reader: str = Field("", description="Whose shelf misses count ('' = default reader)")
 
 
 # ------------------------------------------------- wishlist, search, item, series, games
@@ -946,7 +947,7 @@ async def visit_view(
                     branch=v["branch"],
                     loans=len(here),
                     overdue=sum(due_group(loan) == "overdue" for loan in here),
-                    shelf=len((await wishes_at(service, v["branch"]))["shelf"]),
+                    shelf=len((await wishes_at(service, v["branch"], reader))["shelf"]),
                     km=places.km(v["branch"]),
                 )
             )
@@ -1040,7 +1041,7 @@ async def visit_check(
 ) -> JobOut:
     """ "Check now" for a site: ask VÖBB about the wishes that may be on the shelf there, as a
     job ``check_wishes`` (~2 requests per title, at most 40); joins a running check."""
-    total, work = await visit_check_work(service, body.branch)
+    total, work = await visit_check_work(service, body.branch, body.reader)
     job = await runner.submit(
         "check_wishes",
         work,

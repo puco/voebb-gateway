@@ -629,6 +629,12 @@ export interface components {
         BranchIn: {
             /** Branch */
             branch: string;
+            /**
+             * Reader
+             * @description Whose shelf misses count ('' = default reader)
+             * @default
+             */
+            reader: string;
         };
         /**
          * CardLoansOut

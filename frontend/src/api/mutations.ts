@@ -57,7 +57,9 @@ export function registerMutations(qc: QueryClient): void {
     onMutate: async (v: BagVars) => {
       await qc.cancelQueries({ queryKey: ["visit"] });
       const before = snapshot(qc);
-      qc.setQueryData<Visit>(["visit", v.branch], (old) => (old ? applyBag(old, v.key, v.put === "in") : old));
+      qc.setQueriesData<Visit>({ queryKey: ["visit", v.branch] }, (old) =>
+        old?.return ? applyBag(old, v.key, v.put === "in") : old,
+      );
       qc.setQueryData<Loans>(["loans"], (old) =>
         old
           ? { ...old, loans: old.loans.map((l) => (l.key === v.key ? { ...l, in_bag: v.put === "in" ? v.branch : null } : l)) }
@@ -76,7 +78,9 @@ export function registerMutations(qc: QueryClient): void {
     onMutate: async (v: KeepVars) => {
       await qc.cancelQueries({ queryKey: ["visit"] });
       const before = snapshot(qc);
-      qc.setQueryData<Visit>(["visit", v.branch], (old) => (old ? applyKeep(old, v.key, v.put === "in") : old));
+      qc.setQueriesData<Visit>({ queryKey: ["visit", v.branch] }, (old) =>
+        old?.return ? applyKeep(old, v.key, v.put === "in") : old,
+      );
       return before;
     },
     onError: (_e, _v, before) => before && restore(qc, before as Snapshot),

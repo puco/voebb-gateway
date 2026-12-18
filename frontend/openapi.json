@@ -73,6 +73,12 @@
      "branch": {
       "title": "Branch",
       "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "description": "Whose shelf misses count ('' = default reader)",
+      "title": "Reader",
+      "type": "string"
      }
     },
     "required": [

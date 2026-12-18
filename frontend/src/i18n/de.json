@@ -1,27 +1,53 @@
 {
+ "Add to the wishlist": "Auf die Merkliste",
+ "At your libraries": "In deinen Bibliotheken",
+ "At your libraries.": "In deinen Bibliotheken.",
  "Bring it back after all": "Doch zurückbringen",
  "Can {who}'s loans be renewed?": "Kann {who} verlängern?",
  "Change": "Wechseln",
+ "Check VÖBB ({n} volumes at most)": "Im VÖBB prüfen (höchstens {n} Bände)",
+ "Check the return": "Rückgabe prüfen",
  "Check the wishlist": "Merkliste prüfen",
  "Check wishes at {site}": "Wünsche prüfen: {site}",
  "Choose library": "Bibliothek wählen",
+ "Dark": "Dunkel",
+ "Find a game": "Spiel suchen",
+ "Follow {series}": "{series} folgen",
  "From other libraries": "Aus anderen Bibliotheken",
  "From the stacks (ask at the desk)": "Aus dem Magazin (an der Theke fragen)",
+ "Games index and watch list": "Spieleverzeichnis und Beobachtungsliste",
+ "How many next volumes to watch.": "Wie viele nächste Bände beobachtet werden.",
+ "Include lent": "Auch ausgeliehene",
  "It stays home": "Bleibt zu Hause",
  "Jobs": "Aufträge",
  "Lent out": "Ausgeliehen",
+ "Light": "Hell",
+ "Look": "Aussehen",
+ "Looks like this series is read in order - turn that on in Follow.": "Diese Reihe wird wohl der Reihe nach gelesen - das lässt sich unter Folgen einschalten.",
+ "No copies in VÖBB.": "Keine Exemplare im VÖBB.",
+ "No games in the index yet.": "Noch keine Spiele im Verzeichnis.",
  "No libraries yet.": "Noch keine Bibliotheken.",
+ "No series followed yet.": "Noch keiner Reihe gefolgt.",
+ "No volumes found for this series.": "Keine Bände zu dieser Reihe gefunden.",
  "No wishes for this library.": "Keine Wünsche für diese Bibliothek.",
+ "No wishes here.": "Hier keine Wünsche.",
  "Not checked yet": "Noch nicht geprüft",
+ "Not on the shelf": "Nicht im Regal",
  "Nothing on loan.": "Nichts ausgeliehen.",
  "Nothing running.": "Nichts läuft gerade.",
  "Nothing to pick up here.": "Hier ist nichts abzuholen.",
  "Nothing to return here.": "Hier ist nichts zurückzugeben.",
+ "Only the next volumes matter; later ones wait.": "Nur die nächsten Bände zählen, spätere warten.",
+ "Open a series from a title (its series tag) and follow it.": "Öffne eine Reihe über einen Titel (sein Reihen-Etikett) und folge ihr.",
  "Open in VÖBB": "Im VÖBB öffnen",
  "Ordered here": "Hierher bestellt",
+ "Other libraries": "Andere Bibliotheken",
  "Out of the bag": "Aus der Tasche",
  "Put into the bag": "In die Tasche",
+ "Read in order": "Der Reihe nach lesen",
+ "Readers": "Leser",
  "Refresh loans": "Ausleihen aktualisieren",
+ "Remove from the wishlist": "Von der Merkliste nehmen",
  "Renew all · {who}": "Alle verlängern · {who}",
  "Renew {n}": [
   "{n} verlängern",
@@ -35,35 +61,81 @@
  "Renewing": "Wird verlängert",
  "Renewing is off for this card": "Verlängern ist für diesen Ausweis aus",
  "Return check": "Rückgabe-Kontrolle",
+ "Returned everything? Check that VÖBB booked it back.": "Alles zurückgegeben? Prüfen, ob VÖBB es zurückgebucht hat.",
+ "Search the VÖBB catalogue.": "Im VÖBB-Katalog suchen.",
+ "Show more": "Mehr zeigen",
+ "Stop watching": "Nicht mehr beobachten",
  "Swipe right: into the bag · swipe left: renew": "Nach rechts wischen: in die Tasche · nach links: verlängern",
+ "System": "System",
+ "Tell me about new volumes": "Neue Bände melden",
+ "Tell me when it is on the shelf": "Melden, wenn es im Regal steht",
  "The card has expired.": "Der Ausweis ist abgelaufen.",
+ "The index fills from library scans.": "Das Verzeichnis füllt sich durch Bibliotheks-Scans.",
+ "The series you follow": "Reihen, denen du folgst",
+ "Title, author, ISBN ...": "Titel, Autor, ISBN ...",
+ "Unfollow": "Nicht mehr folgen",
  "Update the games list": "Spieleliste aktualisieren",
+ "VÖBB will be asked again at {time}": "VÖBB wird um {time} noch einmal gefragt",
  "VÖBB won't renew it now": "VÖBB verlängert es gerade nicht",
  "Waiting for the connection": "Wartet auf die Verbindung",
+ "Watch": "Beobachten",
+ "Watch ahead": "Vorausschauen",
+ "When a new volume appears.": "Wenn ein neuer Band erscheint.",
  "Which library are you going to?": "In welche Bibliothek geht ihr?",
+ "Wish {n} unread": [
+  "{n} ungelesenen wünschen",
+  "Alle {n} ungelesenen wünschen"
+ ],
+ "after {n}": "nach {n}",
+ "all lent": "alle ausgeliehen",
+ "all read": "alle gelesen",
  "as of {time}": "Stand {time}",
+ "available somewhere": "irgendwo verfügbar",
  "cancelled": "abgebrochen",
+ "checking ...": "prüfe ...",
  "checking ... {done} of {total}": "prüfe ... {done} von {total}",
+ "classic page": "klassische Seite",
  "confirmed": "bestätigt",
  "done": "erledigt",
  "failed": "fehlgeschlagen",
+ "in order": "der Reihe nach",
  "just now": "gerade eben",
  "last time": "letztes Mal",
  "let go to drop": "loslassen zum Ablegen",
+ "next": "als Nächstes",
+ "next: {title}": "als Nächstes: {title}",
  "no changes": "keine Änderungen",
  "no live connection": "keine Live-Verbindung",
+ "no numbered volume left": "kein nummerierter Band mehr offen",
+ "no renewing": "kein Verlängern",
+ "no volumes known": "keine Bände bekannt",
+ "not at your libraries": "nicht in deinen Bibliotheken",
+ "not checked": "nicht geprüft",
+ "not checked lately": "länger nicht geprüft",
  "not confirmed yet": "noch nicht bestätigt",
  "nothing new": "nichts Neues",
  "offline": "offline",
  "oldest check {ago}": "älteste Prüfung {ago}",
+ "on a shelf elsewhere": "anderswo im Regal",
+ "on the shelf at {branch}": "im Regal: {branch}",
+ "orders": "bestellt",
+ "read": "gelesen",
+ "read by {who}": "gelesen von {who}",
  "refreshing ...": "wird aktualisiert …",
  "refused": "abgelehnt",
  "renewed": "verlängert",
+ "renews": "verlängert",
  "returned today, probably on the returns trolley": "heute zurückgegeben, wohl noch auf dem Rückgabewagen",
  "running": "läuft",
  "waiting": "wartet",
+ "watched": "beobachtet",
+ "wished": "gewünscht",
  "{done} of {total}": "{done} von {total}",
  "{fee} each": "je {fee}",
+ "{n} booked back": [
+  "{n} zurückgebucht",
+  "{n} zurückgebucht"
+ ],
  "{n} can be renewed": [
   "{n} verlängerbar",
   "{n} verlängerbar"
@@ -71,6 +143,22 @@
  "{n} earlier today": [
   "{n} früher heute",
   "{n} früher heute"
+ ],
+ "{n} hit": [
+  "{n} Treffer",
+  "{n} Treffer"
+ ],
+ "{n} in the stacks": [
+  "{n} im Magazin",
+  "{n} im Magazin"
+ ],
+ "{n} lent or elsewhere": [
+  "{n} ausgeliehen oder anderswo",
+  "{n} ausgeliehen oder anderswo"
+ ],
+ "{n} more next time.": [
+  "{n} weiterer beim nächsten Mal.",
+  "{n} weitere beim nächsten Mal."
  ],
  "{n} more wish is only in other libraries.": [
   "{n} weiterer Wunsch ist nur in anderen Bibliotheken.",
@@ -84,9 +172,17 @@
   "{n} neu im Regal",
   "{n} neu im Regal"
  ],
+ "{n} not verified": [
+  "{n} nicht bestätigt",
+  "{n} nicht bestätigt"
+ ],
  "{n} offline": [
   "{n} offline",
   "{n} offline"
+ ],
+ "{n} on the shelf": [
+  "{n} im Regal",
+  "{n} im Regal"
  ],
  "{n} refused": [
   "{n} abgelehnt",
@@ -112,8 +208,23 @@
   "{n} läuft",
   "{n} laufen"
  ],
+ "{n} still on loan": [
+  "{n} noch ausgeliehen",
+  "{n} noch ausgeliehen"
+ ],
+ "{n} title added.": [
+  "{n} Titel hinzugefügt.",
+  "{n} Titel hinzugefügt."
+ ],
  "{n} waiting": [
   "{n} wartet",
   "{n} warten"
- ]
+ ],
+ "{n} wish was never checked.": [
+  "{n} Wunsch wurde nie geprüft.",
+  "{n} Wünsche wurden nie geprüft."
+ ],
+ "{who} borrowed it before": "{who} hatte es schon ausgeliehen",
+ "{who} has it now": "{who} hat es gerade",
+ "{who} marked it as read": "{who} hat es als gelesen markiert"
 }

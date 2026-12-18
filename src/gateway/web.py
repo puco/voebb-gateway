@@ -1349,7 +1349,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         if tab in ("return", "find", "pickup"):
             request.session["visit_tab"] = tab
         tab = request.session.get("visit_tab", "return")
-        v = await visit(service, branch, people=people)  # shared with GET /web/api/visit
+        v = await visit(service, branch, people=people, reader=_who(request, service))
         site, wishes = v.site, v.wishes
         wish_job = _job_view(_jobs(request).get("wish:" + site_key(branch)))
         common = {

@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { visitQuery } from "../api/queries";
-import type { Job, Loan, Visit, WishAt } from "../api/types";
+import { returnCheckQuery, visitQuery } from "../api/queries";
+import { post } from "../api/client";
+import type { Job, Loan, ShelfMiss, Visit, WishAt } from "../api/types";
+import { readerName, useReader } from "../hooks/reader";
+import { upsertJob } from "../jobs/model";
+import { jobsKey } from "../jobs/JobsProvider";
 import { useRenewQueue } from "../hooks/renew";
 import { renewRefusal, useCards } from "../hooks/session";
 import { useI18n } from "../i18n";
@@ -32,7 +36,8 @@ export function VisitPage() {
 /** The first screen: where are you going? Sites with loans first, then by distance. */
 function ChooseLibrary() {
   const { t, nt } = useI18n();
-  const { data, isPending } = useQuery(visitQuery(""));
+  const { reader } = useReader();
+  const { data, isPending } = useQuery(visitQuery("", reader));
   const last = localStorage.getItem(LAST);
   const sites = data?.sites ?? [];
   return (
@@ -70,7 +75,8 @@ function ChooseLibrary() {
 function SiteVisit({ branch, tab }: { branch: string; tab: VisitTab }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { data, error } = useQuery(visitQuery(branch));
+  const { reader } = useReader();
+  const { data, error } = useQuery(visitQuery(branch, reader));
   const setTab = (next: VisitTab) => void navigate({ to: "/visit", search: { branch, tab: next }, replace: true });
   const counts = {
     return: data?.return ? data.return.total : undefined,
@@ -197,8 +203,64 @@ function ReturnTab({ visit }: { visit: Visit }) {
           </div>
         </>
       ) : null}
+      <ReturnCheckCard branch={visit.branch} />
       <LoanSheet loan={open} cards={cards} onClose={() => setOpen(null)} renewAdd={renew.add} branch={visit.branch} />
     </>
+  );
+}
+
+type CheckRow = { account: string; key: string; title: string; due_date?: string | null };
+
+/** After returning at the machines: did VÖBB book everything back? (job return_check:
+ * one login per card; a second look is scheduled by the server when needed). */
+function ReturnCheckCard({ branch }: { branch: string }) {
+  const { t, nt, time } = useI18n();
+  const qc = useQueryClient();
+  const { jobs } = useJobs();
+  const { data } = useQuery(returnCheckQuery(branch));
+  const start = useMutation<Job, Error, void>({
+    mutationFn: () => post<Job>("/visit/return-check", { branch }),
+    onSuccess: (job) => {
+      qc.setQueryData<Job[]>(jobsKey, (list) => upsertJob(list, job));
+      void qc.invalidateQueries({ queryKey: ["visit", branch, "return-check"] });
+    },
+  });
+  const job = data?.job ? (jobs.find((j) => j.id === data.job!.id) ?? data.job) : undefined;
+  const running = !!job && isActive(job);
+  const r = data?.result as
+    | { booked: CheckRow[]; still_on_loan: CheckRow[]; unverified: CheckRow[]; recheck_at?: number | null }
+    | null
+    | undefined;
+  return (
+    <section className="check-card">
+      <Section title={t("Return check")} />
+      <div className="pad">
+        {r && !running ? (
+          <>
+            <p className={r.still_on_loan.length ? "warn" : "ok"}>
+              {nt("{n} booked back", "{n} booked back", r.booked.length)}
+              {r.still_on_loan.length ? " · " + nt("{n} still on loan", "{n} still on loan", r.still_on_loan.length) : ""}
+              {r.unverified.length ? " · " + nt("{n} not verified", "{n} not verified", r.unverified.length) : ""}
+            </p>
+            {r.still_on_loan.length ? (
+              <ul className="check-list">
+                {r.still_on_loan.map((row) => (
+                  <li key={row.account + row.key}>{row.title}</li>
+                ))}
+              </ul>
+            ) : null}
+            {r.recheck_at ? <p className="muted small">{t("VÖBB will be asked again at {time}", { time: time(r.recheck_at) })}</p> : null}
+          </>
+        ) : (
+          <p className="muted small">
+            {running ? t("checking ...") : t("Returned everything? Check that VÖBB booked it back.")}
+          </p>
+        )}
+        <button className="btn small" disabled={running || start.isPending} onClick={() => start.mutate()}>
+          <Icon name="package-check" size={15} /> {t("Check the return")}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -208,16 +270,13 @@ function money(euros: number, lang: string): string {
 
 // -------------------------------------------------------------------- find
 
-/** Fields the Find help adds later (returned recently, marked not on the shelf). Rendered
- * when the API sends them; nothing is made up here. */
-type FindExtras = { returned_recently?: boolean; not_on_shelf_at?: number | null };
-
 function FindTab({ visit }: { visit: Visit }) {
   const i18n = useI18n();
   const { t, nt } = i18n;
   const qc = useQueryClient();
   const { jobs } = useJobs();
-  const check = useMutation<Job, Error, { branch: string }>({ mutationKey: ["check"] });
+  const { reader } = useReader();
+  const check = useMutation<Job, Error, { branch: string; reader: string }>({ mutationKey: ["check"] });
   const f = visit.find;
   if (!f) return null;
   const live = f.job ? (jobs.find((j) => j.id === f.job!.id) ?? f.job) : undefined;
@@ -225,7 +284,7 @@ function FindTab({ visit }: { visit: Visit }) {
   const asOf = f.oldest ? ago(f.oldest, i18n) : null;
   const doCheck = () =>
     check.mutate(
-      { branch: visit.branch },
+      { branch: visit.branch, reader },
       { onSuccess: () => void qc.invalidateQueries({ queryKey: ["visit", visit.branch] }) },
     );
   const groups: [string, WishAt[], string][] = [
@@ -258,7 +317,7 @@ function FindTab({ visit }: { visit: Visit }) {
             <Section title={`${label} · ${list.length}`} tone={tone === "ok" ? "brand" : undefined} />
             <ul className="sheet-list">
               {list.map((w) => (
-                <WishRow key={w.item_id} wish={w as WishAt & FindExtras} branch={visit.branch} />
+                <WishRow key={w.item_id} wish={w} branch={visit.branch} canMiss={label === groups[0][0]} />
               ))}
             </ul>
           </section>
@@ -277,12 +336,19 @@ function ago(ts: number, { t, nt }: ReturnType<typeof useI18n>): string {
   return nt("{n} day ago", "{n} days ago", Math.round(hours / 24));
 }
 
-function WishRow({ wish: w, branch }: { wish: WishAt & FindExtras; branch: string }) {
+function WishRow({ wish: w, branch, canMiss }: { wish: WishAt; branch: string; canMiss: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
+  const qc = useQueryClient();
+  const { reader, readers } = useReader();
   const copy = w.copies.find((c) => c.branch === branch) ?? w.copies[0];
+  const miss = useMutation<ShelfMiss, Error, void>({
+    mutationFn: () => post<ShelfMiss>("/visit/not-on-shelf", { item_id: w.item_id, branch: copy?.branch ?? branch, reader }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["visit", branch] }),
+  });
+  const next = miss.data?.next_branch;
   return (
-    <li className="row">
+    <li className={"row" + (w.not_on_shelf ? " dim" : "")}>
       <Link to="/item/$id" params={{ id: w.item_id }} className="row-main">
         <Cover media={w.media} />
         <span className="row-text">
@@ -292,13 +358,27 @@ function WishRow({ wish: w, branch }: { wish: WishAt & FindExtras; branch: strin
           </span>
           <span className="row-sub">
             {w.author ? <span>{w.author}</span> : null}
-            {w.who.length ? <span>{w.who.join(", ")}</span> : null}
+            {w.who.length ? <span>{w.who.map((id) => readerName(readers, id)).join(", ")}</span> : null}
             {w.due ? <span className="muted">{t("due {date}", { date: i18n.date(w.due) })}</span> : null}
             {w.checked_at ? <span className="muted">{t("checked {ago}", { ago: ago(w.checked_at, i18n) })}</span> : null}
             {w.returned_recently ? <Stamp tone="warn">{t("returned today, probably on the returns trolley")}</Stamp> : null}
+            {w.not_on_shelf ? <Stamp tone="bad">{t("Not on the shelf")}</Stamp> : null}
+            {next ? <span className="ok">{t("on the shelf at {branch}", { branch: next })}</span> : null}
+            {miss.error ? <span className="bad">{miss.error.message}</span> : null}
           </span>
         </span>
       </Link>
+      {canMiss && !w.not_on_shelf ? (
+        <button
+          className="icon-btn"
+          aria-label={t("Not on the shelf")}
+          title={t("Not on the shelf")}
+          disabled={miss.isPending}
+          onClick={() => miss.mutate()}
+        >
+          <Icon name={miss.isPending ? "loader" : "search-x"} size={16} className={miss.isPending ? "spinning" : ""} />
+        </button>
+      ) : null}
       {copy?.shelf_mark ? <span className="sig">{copy.shelf_mark}</span> : null}
       {w.url ? (
         <a className="icon-btn" href={w.url} target="_blank" rel="noreferrer" aria-label={t("Open in VÖBB")}>

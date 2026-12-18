@@ -1,7 +1,9 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { LoansPage } from "../pages/Loans";
 import { MorePage } from "../pages/More";
-import { SearchPage } from "../pages/Search";
+import { GamesPage } from "../pages/Games";
+import { SearchPage, validateSearchSearch } from "../pages/Search";
+import { SeriesPage, validateSeriesSearch } from "../pages/Series";
 import { ItemPage } from "../pages/Item";
 import { validateVisitSearch, VisitPage } from "../pages/Visit";
 import { WishlistPage } from "../pages/Wishlist";
@@ -25,10 +27,22 @@ const visit = createRoute({
 });
 const item = createRoute({ getParentRoute: () => root, path: "/item/$id", component: ItemPage });
 const wishlist = createRoute({ getParentRoute: () => root, path: "/wishlist", component: WishlistPage });
-const search = createRoute({ getParentRoute: () => root, path: "/search", component: SearchPage });
+const search = createRoute({
+  getParentRoute: () => root,
+  path: "/search",
+  component: SearchPage,
+  validateSearch: validateSearchSearch,
+});
+const series = createRoute({
+  getParentRoute: () => root,
+  path: "/series",
+  component: SeriesPage,
+  validateSearch: validateSeriesSearch,
+});
+const games = createRoute({ getParentRoute: () => root, path: "/games", component: GamesPage });
 const more = createRoute({ getParentRoute: () => root, path: "/more", component: MorePage });
 
-export const routeTree = root.addChildren([index, loans, visit, item, wishlist, search, more]);
+export const routeTree = root.addChildren([index, loans, visit, item, wishlist, search, series, games, more]);
 
 export const router = createRouter({
   routeTree,

@@ -496,3 +496,19 @@ def test_return_check_is_a_job(api):
     _wait(api, job["id"])
     body = api.get("/web/api/visit/return-check", params={"branch": branch}).json()
     assert body["job"]["id"] == job["id"] and body["result"]["branch"] == branch
+
+
+def test_shelf_misses_are_the_chosen_readers(api):
+    _site_items(api)
+    api.post("/web/api/wishlist", json={"item_id": "AK1", "reader": "anna"})
+    api.portal.call(api.app.state.service.item, "AK1")
+    api.post(
+        "/web/api/visit/not-on-shelf", json={"item_id": "AK1", "branch": AGB, "reader": "anna"}
+    )
+
+    def miss(reader: str) -> bool:
+        body = api.get("/web/api/visit", params={"branch": AGB, "reader": reader}).json()
+        rows = [w for k in ("shelf", "magazin", "lent") for w in body["find"][k]]
+        return next(w for w in rows if w["item_id"] == "AK1")["not_on_shelf"]
+
+    assert miss("anna") is True and miss("martin") is False
