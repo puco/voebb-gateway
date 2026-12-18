@@ -9,6 +9,9 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 - Readers can follow a series through MCP and REST, with edition language, reading progress, in-order watch windows, and pickup runs. The poller reports shelf availability and newly discovered DNB volumes. Subscriptions are stored in schema v10.
+- Visit return check refreshes every card, reconciles the return bag or branch loan list, and follows up once after the branch next opens.
+- Visit Find data includes the catalogue location, shelf mark, last check, and possible recent returns. A shelf miss refreshes the record and looks for another branch.
+- Games watch list for console and board games, with checked shelf marks, due dates and per-reader availability alerts.
 - Series: "Wish all unread volumes" puts every volume the reader has not read, borrowed or wished yet on their wishlist in one click, in reading order. Volumes not checked in VÖBB yet are looked up in the background, at most 20 per click ("Wish the next 20 unread volumes").
 - Wishlist: wishes of a series stay together in volume order, where the first of them was added, so the next volume to read comes first. A wish shows its series and number ("Woodwalkers · vol. 5") and links to the Series page.
 - Search and book pages: a volume shows its own title with "Woodwalkers · vol. 5" under it, linking to the series; a series' own record ("Mehrteiliges Werk") gets "All volumes" instead of a wish button.

@@ -1,6 +1,6 @@
 import sqlite3
 
-from gateway.store import Store
+from gateway.store import SCHEMA_VERSION, Store
 
 
 async def test_cache_purge_keeps_fresh_and_recently_fetched_entries(tmp_path):
@@ -71,7 +71,7 @@ async def test_series_migration_and_reader_ownership(tmp_path):
     await store.open()
     try:
         async with store.db.execute("PRAGMA user_version") as cur:
-            assert (await cur.fetchone())[0] == 10
+            assert (await cur.fetchone())[0] == SCHEMA_VERSION
         assert len(await store.authors("first")) == 1
         assert await store.series_follows() == []
         await store.series_follow("first", "story", "Story", dnb_series_ids=["123"], language="eng")

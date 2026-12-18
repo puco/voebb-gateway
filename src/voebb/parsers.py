@@ -284,6 +284,17 @@ PLATFORMS: tuple[tuple[str, str], ...] = (
     ("nintendo 3ds", "3ds"),
 )
 _BRACKET = re.compile(r"\[(?P<label>[^\]]+)\]")
+_TABLETOP_LABELS = (Format.TABLETOP_GAME.value, "Brettspiel", "Spiel")
+
+
+def game_kind(media_type: str, title: str) -> str:
+    """Catalogue game kind, with a platform code where the title supplies one."""
+    media = " ".join(media_type.strip("[] ").casefold().split())
+    if media == Format.CONSOLE_GAME.value.casefold():
+        return split_platform(title)[1] or "console_game"
+    if media in {label.casefold() for label in _TABLETOP_LABELS}:
+        return "board_game"
+    return ""
 
 
 def split_platform(title: str) -> tuple[str, str]:
@@ -323,8 +334,16 @@ def format_checkbox_ids(soup: BeautifulSoup, formats: Iterable[Format]) -> list[
     for link in branch.select("a.cbtree_leaf_a"):
         label = _FACET_COUNT.sub("", _text(link)).casefold()
         by_label.setdefault(label, attr(link, "id").replace("lnk-", "sub-", 1))
-    wanted = [_FORMAT_FACET_LABELS.get(f, f.value).casefold() for f in formats]
-    return [by_label[label] for label in wanted if label in by_label]
+    wanted = [
+        label.casefold()
+        for f in formats
+        for label in (
+            _TABLETOP_LABELS
+            if f == Format.TABLETOP_GAME
+            else (_FORMAT_FACET_LABELS.get(f, f.value),)
+        )
+    ]
+    return list(dict.fromkeys(by_label[label] for label in wanted if label in by_label))
 
 
 # --------------------------------------------------------------- item detail
@@ -410,6 +429,7 @@ def _copies(soup: BeautifulSoup) -> list[Copy]:
         branch = _text(col(cells, "Bibliothek"))
         if not branch:
             continue
+        location_cell = col(cells, "Standort")
         status_cell = col(cells, "Verfügbarkeit")
         status = _text(status_cell)
         marker = (
@@ -426,8 +446,11 @@ def _copies(soup: BeautifulSoup) -> list[Copy]:
                 status=status,
                 available=available,
                 due_date=None if available else parse_date(status),
-                location=_text(col(cells, "Standort")),
+                location=_text(location_cell),
                 order_info=_text(col(cells, "Bestellmöglichkeit")),
+                location_lines=tuple(_cell_lines(location_cell)) if location_cell else (),
+                area=_text(col(cells, "Bereich")),
+                sub_area=_text(col(cells, "Unterbereich")),
             )
         )
     return copies

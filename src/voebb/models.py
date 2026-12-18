@@ -68,6 +68,16 @@ class Copy:
     due_date: date | None = None
     location: str = ""  # e.g. "Freihand", "Magazin (OG1)"
     order_info: str = ""  # 'Bestellmöglichkeit', e.g. "4 Wochen - Vormerkung möglich"
+    location_lines: tuple[str, ...] = ()  # 'Standort' as separate lines where supplied
+    area: str = ""  # 'Bereich', if supplied separately
+    sub_area: str = ""  # 'Unterbereich', if supplied separately
+
+    @property
+    def lent(self) -> bool:
+        return self.available is False and (
+            self.due_date is not None
+            or any(word in self.status.casefold() for word in ("ausgeliehen", "entliehen"))
+        )
 
 
 @dataclass(frozen=True, slots=True)

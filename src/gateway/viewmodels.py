@@ -8,15 +8,12 @@ translated with the request's language (``gateway.i18n``), like the pages.
 
 from __future__ import annotations
 
-import hashlib
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
-from books.models import nfc
 from voebb import VoebbError
 from voebb.throttle import today_berlin
 
@@ -24,11 +21,21 @@ from . import hours
 from .i18n import CURRENT, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job
-from .pickup import is_magazin, is_preferred
-from .places import same_site, site_key, site_of
-from .series import parse_series_title
-from .service import ACCOUNT, ITEM, VoebbService
-from .store import WishlistEntry
+from .pickup import is_preferred
+from .places import same_site, site_of
+from .service import ACCOUNT, VoebbService
+from .visit import TRIP_TTL as TRIP_TTL  # re-exported for gateway.web
+from .visit import (
+    loan_key,
+    shelf_key,
+    text_key,
+    trip_bag,
+    trip_keep,
+)
+from .visit import trip_cache_key as trip_cache_key
+from .visit import trip_keep_put as trip_keep_put
+from .visit import wish_series as wish_series
+from .visit import wishes_at as _visit_wishes_at
 
 
 def money(euros: float) -> str:
@@ -47,17 +54,6 @@ def due_group(loan: Any) -> str:
     """Loans list sections: overdue / week (due within WEEK_DAYS) / later."""
     d = loan.days_left
     return "later" if d is None or d > WEEK_DAYS else "overdue" if d < 0 else "week"
-
-
-def text_key(text: str) -> tuple[bool, str]:
-    folded = nfc(text).casefold().strip()
-    return (not folded or len(folded) < 2, folded)  # empty / placeholder ("X") last
-
-
-def shelf_key(mark: str) -> tuple:
-    """Natural order of shelf marks: "1.2 LANG" < "1.10 ABC" < "Mus 400 VIOL"; empty last."""
-    parts = re.findall(r"\d+|[^\d\s.]+", nfc(mark or "").casefold())
-    return (not parts, [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts])
 
 
 LOAN_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
@@ -83,9 +79,6 @@ TRIP_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "due": LOAN_SORTS["due"],
     "card": lambda r: (r[0].get("display_name", ""), shelf_key(r[1].shelf_mark)),
 }
-
-
-TRIP_TTL = 3 * 86400  # a packed bag / what stays home is remembered this long
 
 
 async def load_people(service: VoebbService, *, swr: bool = False) -> list[dict[str, Any]]:
@@ -118,11 +111,6 @@ async def load_people(service: VoebbService, *, swr: bool = False) -> list[dict[
     return people
 
 
-def loan_key(loan: Any) -> str:
-    """Identifies a loan in the trip bag (barcode; title + due date as a fallback)."""
-    return loan.barcode or f"{loan.title}|{loan.due_date}"
-
-
 async def bag_state(service: VoebbService, branch: str, bag: list[str], key: str) -> dict:
     """Totals for the trip header after a toggle (same numbers as the page)."""
     loans = [loan for p in await load_people(service) for loan in p.get("loans", [])]
@@ -146,29 +134,6 @@ async def bag_state(service: VoebbService, branch: str, bag: list[str], key: str
     }
 
 
-def trip_cache_key(branch: str) -> str:
-    """Per site: AGB and KiJuBi share one bag (one building, the same return machines)."""
-    return "trip:" + hashlib.sha256(site_key(branch).encode()).hexdigest()[:16]
-
-
-async def trip_bag(service: VoebbService, branch: str) -> list[str]:
-    entry = await service.store.cache_get(trip_cache_key(branch))
-    return list(entry.value) if entry and entry.fresh and isinstance(entry.value, list) else []
-
-
-async def trip_keep(service: VoebbService, branch: str) -> dict[str, Any]:
-    """Loans that stay home on this trip (to be renewed) and how their renewal went:
-    ``{"keep": [key, ...], "results": {key: {"ok": bool, "message": str}}}``."""
-    entry = await service.store.cache_get("keep" + trip_cache_key(branch))
-    value = entry.value if entry and entry.fresh and isinstance(entry.value, dict) else {}
-    return {"keep": list(value.get("keep", [])), "results": dict(value.get("results", {}))}
-
-
-async def trip_keep_put(service: VoebbService, branch: str, state: dict[str, Any]) -> None:
-    state = {"keep": state["keep"][:300], "results": state["results"]}
-    await service.store.cache_put("keep" + trip_cache_key(branch), state, TRIP_TTL)
-
-
 async def packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, str], set[str]]:
     """For the Loans page: which loans are in a trip bag (key -> branch) or stay home."""
     in_bag: dict[str, str] = {}
@@ -177,74 +142,6 @@ async def packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, st
         in_bag |= dict.fromkeys(await trip_bag(service, branch), branch)
         staying |= set((await trip_keep(service, branch))["keep"])
     return in_bag, staying
-
-
-async def wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
-    """Everyone's wishlist at one site, from the cached item pages (no VÖBB request):
-    on the shelf (Freihand, sorted by shelf mark), in the Magazin (order ahead), lent, and
-    titles never checked. Wishes for the same record are merged (who: several readers)."""
-    merged: dict[str, dict[str, Any]] = {}
-    for e in await service.wishlist("all"):
-        if e.pending:
-            continue
-        series, number, own = wish_series(e)
-        w = merged.setdefault(
-            e.item_id,
-            {
-                "item_id": e.item_id,
-                "title": own,
-                "author": e.author,
-                "who": [],
-                "isbn": "",
-                "series": series,
-                "number": number,
-            },
-        )
-        w["who"].append(e.account)
-    out: dict[str, Any] = {"shelf": [], "magazin": [], "lent": [], "unknown": [], "elsewhere": 0}
-    checked: list[float] = []
-    for w in merged.values():
-        entry = await service.store.cache_get(f"item:{w['item_id']}")
-        try:
-            detail = ITEM.validate_python(entry.value) if entry else None
-        except ValueError:
-            detail = None
-        if entry is None or detail is None:
-            out["unknown"].append(w)
-            continue
-        checked.append(entry.fetched_at)
-        if not w["title"] and (part := parse_series_title(detail.title)):
-            w.update(title=part.title, series=w["series"] or part.series, number=part.number)
-        w.update(
-            title=w["title"] or detail.title,
-            author=w["author"] or detail.author,
-            isbn=detail.isbn or "",
-            media=detail.media_type,
-            url=detail.url,
-            checked_at=entry.fetched_at,
-        )
-        copies = [c for c in detail.copies if same_site(c.branch, branch)]
-        if not copies:
-            out["elsewhere"] += 1
-            continue
-        free = [c for c in copies if c.available]
-        shelf = [c for c in free if not is_magazin(c)]
-        if shelf:
-            out["shelf"].append({**w, "copies": shelf})
-        elif free:
-            out["magazin"].append({**w, "copies": free})
-        else:
-            dues = [c.due_date for c in copies if c.due_date]
-            out["lent"].append({**w, "copies": copies, "due": min(dues) if dues else None})
-    by_shelf = lambda w: (shelf_key(w["copies"][0].shelf_mark), text_key(w["title"]))  # noqa: E731
-    out["shelf"].sort(key=by_shelf)
-    out["magazin"].sort(key=by_shelf)
-    out["lent"].sort(key=lambda w: (w["due"] or date.max, text_key(w["title"])))
-    out["oldest"] = min(checked) if checked else None
-    out["to_check"] = [
-        w["item_id"] for k in ("shelf", "magazin", "lent", "unknown") for w in out[k]
-    ]
-    return out
 
 
 ORDER_SHOW_DAYS = 10  # Pick up tab: orders placed through the gateway, this many days back
@@ -282,17 +179,6 @@ def as_of_text(ts: float) -> str:
     when = datetime.fromtimestamp(ts, hours.BERLIN)
     day = "" if when.date() == datetime.now(hours.BERLIN).date() else when.strftime("%d.%m. ")
     return f"{day}{when:%H:%M} ({ago(ts)})"
-
-
-def wish_series(e: WishlistEntry, title: str = "") -> tuple[str, int | None, str]:
-    """(series, number, own title) of a wish: as stored (Series page), else read from its
-    VÖBB title ("Woodwalkers. - [Band 5]. Feindliche Spuren")."""
-    title = title or e.title
-    part = parse_series_title(title)
-    own = part.title if part else title
-    if e.series:
-        return e.series, e.series_number, own
-    return (part.series, part.number, own) if part else ("", None, title)
 
 
 # ------------------------------------------------------------------- visit
@@ -451,3 +337,9 @@ async def refresh_loans(service: VoebbService, job: Job) -> None:
         "new": [row(*after[k]) for k in after if k not in before],
         "errors": errors,
     }
+
+
+async def wishes_at(service: VoebbService, branch: str, reader: str = "") -> dict[str, Any]:
+    """Everyone's wishes at one site from cached item pages (gateway.visit.wishes_at); shelf
+    misses are those of ``reader`` (default reader when empty)."""
+    return await _visit_wishes_at(service, branch, service.resolve_reader(reader))

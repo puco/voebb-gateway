@@ -15,6 +15,7 @@ from gateway.app import build_service, create_app
 from gateway.config import Settings
 from gateway.service import ActionNotAllowed
 from voebb import (
+    BACKGROUND,
     Account,
     BudgetExhausted,
     Copy,
@@ -25,7 +26,12 @@ from voebb import (
     SearchResult,
     Throttle,
 )
-from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
+from voebb.parsers import (
+    parse_account_summary,
+    parse_item_detail,
+    parse_loans,
+    parse_search_results,
+)
 
 from .conftest import soup
 
@@ -177,6 +183,110 @@ def http(settings, service):
 
 
 # ------------------------------------------------------------------- service
+
+
+async def test_visit_shelf_miss_rechecks_and_marks_recent_return(service, fake, monkeypatch):
+    detail = parse_item_detail(soup("item_lent.html"), "AK34395705")
+    (lent,) = detail.copies
+    available = replace(lent, available=True, due_date=None, status="Verfügbar")
+    other = replace(available, branch=JANUSZ)
+    copies = (lent, other)
+
+    async def get_item(_item_id):
+        assert not BACKGROUND.get()
+        fake._hit("item")
+        return replace(detail, copies=copies)
+
+    monkeypatch.setattr(fake, "get_item", get_item)
+    await service.store.open()
+    try:
+        reader = await service.reader_create("Test reader")
+        await service.wishlist_add(detail.item_id)
+        result = await service.wishes_at(lent.branch)
+        assert result["unknown"][0]["checked_at"] is None
+        await service.item(detail.item_id)
+        result = await service.wishes_at(lent.branch)
+        assert not result["lent"][0]["returned_recently"]
+        copies = (available, other)
+        token = BACKGROUND.set(True)
+        try:
+            miss = await service.not_on_shelf("", detail.item_id, lent.branch)
+        finally:
+            BACKGROUND.reset(token)
+        assert miss["source"] == "live"
+        assert miss["next_branch"] == JANUSZ
+        assert miss["copies"][0].returned_recently and miss["copies"][0].not_on_shelf
+        assert miss["copies"][0].location_lines == ("Freihand Berliner Lernzentrum",)
+        assert (await service.not_on_shelf("", detail.item_id, lent.branch))["source"] == "cache"
+        assert fake.calls["item"] == 2  # a repeated miss does not repeat the live request
+        shelf = (await service.wishes_at(lent.branch))["shelf"][0]
+        assert shelf["returned_recently"] and shelf["not_on_shelf"]
+        assert shelf["checked_at"] == miss["checked_at"] and detail.item_id in shelf["url"]
+        assert not (await service.wishes_at(lent.branch, reader=reader))["shelf"][0]["not_on_shelf"]
+        await service.store.db.execute("UPDATE cache SET expires_at = 0 WHERE key LIKE 'shelf_%'")
+        shelf = (await service.wishes_at(lent.branch))["shelf"][0]
+        assert not shelf["returned_recently"] and not shelf["not_on_shelf"]
+    finally:
+        await service.store.close()
+
+
+async def test_game_watch_shared_check_and_alert(service, fake, monkeypatch):
+    detail = parse_item_detail(soup("item_game.html"), "AK35347153")
+    local = next(c for c in detail.copies if c.branch == JANUSZ)
+    other = next(c for c in detail.copies if c.branch != JANUSZ)
+    due = date(2027, 1, 2)
+    copies = (
+        replace(local, available=False, due_date=due),
+        replace(other, available=False, due_date=due + timedelta(days=1)),
+    )
+    notifications = []
+
+    async def get_item(_item_id):
+        fake._hit("item")
+        return replace(detail, copies=copies)
+
+    async def send(kind, title, message, **data):
+        notifications.append((kind, title, data))
+
+    monkeypatch.setattr(fake, "get_item", get_item)
+    monkeypatch.setattr(service.notifier, "send", send)
+    await service.store.open()
+    try:
+        reader = await service.reader_create("Test reader")
+        item_id = detail.item_id
+        await service.watch_game(item_id, dry_run=True)
+        assert not (await service.list_watched_games())["games"]
+        await service.watch_game(item_id)
+        await service.watch_game(item_id, reader, notify=False)
+        game = (await service.list_watched_games())["games"][0]
+        assert game["kind"] == "switch"
+        assert game["earliest_due_date"] == due and game["outside_copies"] == 1
+        assert not game["on_shelf"] and game["checked_at"]
+        assert fake.calls["item"] == 1
+
+        copies = (replace(local, available=True, due_date=None), copies[1])
+        service.settings.ttl_watched_game = 1
+        for _ in range(2):
+            await service.store.db.execute("UPDATE watched_games SET last_attempt_at = 0")
+            await service.store.db.execute("UPDATE cache SET fetched_at = 0, expires_at = 0")
+            await service.check_watched_games()
+
+        assert fake.calls["item"] == 3  # a single fetch per round for both readers
+        ((kind, title, data),) = notifications
+        assert (kind, title, data["branch"], data["shelf_mark"]) == (
+            "game_available",
+            detail.title,
+            JANUSZ,
+            local.shelf_mark,
+        )
+        events = await service.store.recent_events()
+        assert [e["reader"] for e in events if e["kind"] == "game_available"] == ["default"]
+        assert (await service.list_watched_games(reader))["games"][0]["on_shelf"] == [copies[0]]
+        assert (await service.unwatch_game(item_id, reader, dry_run=True))["would_remove"]
+        assert (await service.unwatch_game(item_id, reader))["removed"]
+        assert (await service.list_watched_games())["count"] == 1
+    finally:
+        await service.store.close()
 
 
 async def test_cache_hit_avoids_live_request(service, fake):
@@ -491,6 +601,9 @@ def test_mcp_initialize_list_and_call(http):
         "follow_series",
         "unfollow_series",
         "list_followed_series",
+        "watch_game",
+        "unwatch_game",
+        "list_watched_games",
     } <= set(tools)
     assert tools["renew_loans"]["annotations"]["destructiveHint"] is True
     assert tools["get_account"]["annotations"]["readOnlyHint"] is True

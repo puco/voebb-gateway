@@ -13,6 +13,7 @@
 * games: one branch scan per tick (every ``game_scan_interval_minutes``, in opening hours)
   when its last scan is older than ``game_refresh_days``, then a few game covers
   (docs/GAMES.md).
+* return checks: one scheduled follow-up after the branch opens, using the job runner.
 * canary: daily, one known search + one known item page (~5 requests) so a VÖBB layout
   change raises an alert before anyone needs the gateway.
 * branch directory: VÖBB's 'Kontakt und Standorte' (hours, service hours, special hours,
@@ -36,6 +37,7 @@ from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
 from .games import GamesService
+from .jobs import JobRunner
 from .places import Places
 from .service import VoebbService
 
@@ -80,6 +82,7 @@ class Poller:
         covers: CoverService | None = None,
         games: GamesService | None = None,
         places: Places | None = None,
+        jobs: JobRunner | None = None,
     ) -> None:
         self.service = service
         self.settings = settings
@@ -87,6 +90,7 @@ class Poller:
         self.covers = covers
         self.games = games
         self.places = places
+        self.jobs = jobs
         self._tasks: list[asyncio.Task] = []
         self._due_alerted: set[tuple[str, str, date | None]] = set()
         self._due_alert_day: date | None = None
@@ -108,6 +112,10 @@ class Poller:
             loops.append(self._canary_loop())
         if self.games and self.settings.games_enabled:
             loops.append(self._games_loop())
+        if self.settings.game_watch_max_per_round:
+            loops.append(self._game_watch_loop())
+        if self.jobs is not None:
+            loops.append(self._return_check_loop(self.jobs))
         self._tasks = [asyncio.create_task(loop) for loop in loops]
 
     async def stop(self) -> None:
@@ -232,6 +240,28 @@ class Poller:
                 except Exception:
                     log.exception("games scan crashed")
             await asyncio.sleep(interval)
+
+    async def _game_watch_loop(self) -> None:
+        BACKGROUND.set(True)
+        interval = self.settings.game_watch_interval_minutes * 60
+        while True:
+            await asyncio.sleep(interval)
+            if in_active_window(datetime.now(BERLIN), self.settings):
+                try:
+                    errors = await self.service.check_watched_games()
+                    if errors:
+                        log.info("games watch could not check: %s", errors)
+                except Exception:
+                    log.exception("games watch round failed")
+
+    async def _return_check_loop(self, jobs: JobRunner) -> None:
+        BACKGROUND.set(True)
+        while True:
+            try:
+                await self.service.queue_due_return_check(jobs)
+            except Exception:
+                log.exception("scheduled return check could not be queued")
+            await asyncio.sleep(60)
 
     async def _canary_loop(self) -> None:
         BACKGROUND.set(True)

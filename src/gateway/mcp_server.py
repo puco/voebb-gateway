@@ -71,8 +71,9 @@ How to use it well:
   branch, reserve, home delivery) with VÖBB fees. Fees are charged even if the book is
   never collected - always show the fee and get an explicit yes before
   order_item(dry_run=false).
-- Console games ("which Switch games can we borrow?"): list_games answers from the games
-  index of the household's branches (0 requests). refresh_games only on explicit request.
+- To track a specific console or board game, find its record with search_catalog and use
+  watch_game. Read its branch availability with list_watched_games. For browsing, list_games
+  reads the console games index (0 requests). refresh_games only on explicit request.
 - renew_loans changes the real library account. Always call it with dry_run=true first,
   show the user which items can be renewed, and only call dry_run=false after the user
   confirms.
@@ -588,6 +589,39 @@ def build_mcp(
         _register_discovery(mcp, discovery, Reader, reader_of)
 
     # -------------------------------------------------------------------- games
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+    @_friendly
+    async def list_watched_games(reader: Reader = "", refresh: bool = False) -> dict:
+        """A reader's watched console and board games, with shelf marks, due dates and
+        check times. Reads cached item pages by default. Refresh is capped per round."""
+        return _dump(await service.list_watched_games(reader_of(reader), refresh=refresh))
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True
+        )
+    )
+    @_friendly
+    async def watch_game(
+        record_id: str, reader: Reader = "", notify: bool = True, dry_run: bool = True
+    ) -> dict:
+        """Watch a game by its catalogue id from search_catalog. Dry run reads the item
+        and previews the watch. Notifications report new shelf availability at the reader's branches."""
+        result = await service.watch_game(
+            record_id, reader_of(reader), notify=notify, dry_run=dry_run
+        )
+        return _dump({**result, "as_of": result["checked_at"]})
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
+        )
+    )
+    @_friendly
+    async def unwatch_game(record_id: str, reader: Reader = "", dry_run: bool = True) -> dict:
+        """Remove a game from a reader's watch list. Dry run reports whether it is watched."""
+        return await service.unwatch_game(record_id, reader_of(reader), dry_run=dry_run)
 
     _register_games(mcp, games or GamesService(service))
 

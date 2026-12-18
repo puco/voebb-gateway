@@ -18,7 +18,9 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 10  # v10: followed series; v9: tracked jobs; v8: games hit count
+SCHEMA_VERSION = (
+    11  # v11: games watch list, return checks; v10: followed series; v9: jobs; v8: games hit count
+)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -61,6 +63,32 @@ CREATE TABLE IF NOT EXISTS game_scans (
     complete     INTEGER NOT NULL DEFAULT 0,     -- all result pages read
     error        TEXT
 );
+"""
+
+WATCH_TABLES = """
+CREATE TABLE IF NOT EXISTS watched_games (
+    account          TEXT NOT NULL,  -- reader id (same convention as wishlist)
+    item_id          TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    notify           INTEGER NOT NULL,
+    created_at       REAL NOT NULL,
+    last_attempt_at  REAL NOT NULL,
+    branch_state     TEXT NOT NULL,  -- JSON: branch -> on the shelf (true/false/null)
+    PRIMARY KEY (account, item_id)
+);
+CREATE INDEX IF NOT EXISTS watched_games_item ON watched_games (item_id);
+"""
+
+RETURN_CHECK_TABLES = """
+CREATE TABLE IF NOT EXISTS return_checks (
+    site        TEXT PRIMARY KEY,
+    result      TEXT NOT NULL,
+    pending     TEXT NOT NULL,
+    recheck_at  REAL
+);
+CREATE INDEX IF NOT EXISTS return_checks_due ON return_checks (recheck_at)
+    WHERE recheck_at IS NOT NULL;
 """
 
 # Readers (v6, docs/READERS.md): the people whose reading and wishes are tracked. Not the
@@ -323,6 +351,8 @@ class Store:
         )
         await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
         await db.executescript(SERIES_TABLES)  # v9 -> v10: a new table only
+        await db.executescript(WATCH_TABLES)  # v10 -> v11: new tables only
+        await db.executescript(RETURN_CHECK_TABLES)
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -605,6 +635,21 @@ class Store:
         async with self.db.execute("SELECT * FROM loan_history") as cur:
             return [dict(row) for row in await cur.fetchall()]
 
+    async def history_for_bag(self, keys: set[str]) -> list[dict[str, Any]]:
+        """Recover packed loans a prior account read already removed from the loan list."""
+        if not keys:
+            return []
+        titles = {key.rpartition("|")[0] for key in keys if "|" in key}
+        key_marks = ", ".join("?" * len(keys))
+        title_marks = ", ".join("?" * len(titles)) or "NULL"
+        async with self.db.execute(
+            f"""SELECT * FROM loan_history WHERE key IN ({key_marks})
+                OR (key = title || '|' || author AND title IN ({title_marks}))
+                ORDER BY last_seen DESC""",
+            (*keys, *titles),
+        ) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
     async def returned_pending(self, limit: int = 30) -> list[dict[str, Any]]:
         """Returned loans nobody has said "who read it?" for yet, newest first."""
         async with self.db.execute(
@@ -674,8 +719,8 @@ class Store:
         await self.db.commit()
 
     async def reader_delete(self, reader_id: str) -> None:
-        """Remove a reader and their wishes, read marks and subscriptions."""
-        for table in ("readers", "wishlist", "read_marks", "followed_authors"):
+        """Remove a reader and their wishes, read marks and author subscriptions."""
+        for table in ("readers", "wishlist", "read_marks", "followed_authors", "watched_games"):
             column = "id" if table == "readers" else "account"
             await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
         await self.db.execute("DELETE FROM followed_series WHERE reader = ?", (reader_id,))
@@ -957,6 +1002,119 @@ class Store:
                 (time.time(), hits, int(complete), advertised, int(truncated), branch),
             )
         await self.db.commit()
+
+    # ------------------------------------------------------------- watched games
+
+    async def watched_games(
+        self, *, reader: str | None = None, item_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        async with self.db.execute(
+            """SELECT * FROM watched_games
+               WHERE (? IS NULL OR account = ?) AND (? IS NULL OR item_id = ?)
+               ORDER BY title COLLATE NOCASE, item_id, account""",
+            (reader, reader, item_id, item_id),
+        ) as cur:
+            return [
+                {
+                    **dict(row),
+                    "notify": bool(row["notify"]),
+                    "branch_state": json.loads(row["branch_state"]),
+                }
+                for row in await cur.fetchall()
+            ]
+
+    async def watch_game(
+        self,
+        reader: str,
+        item_id: str,
+        title: str,
+        kind: str,
+        notify: bool,
+        branch_state: dict[str, bool | None],
+    ) -> float:
+        now = time.time()
+        async with self.db.execute(
+            """INSERT INTO watched_games
+               (account, item_id, title, kind, notify, created_at, last_attempt_at, branch_state)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(account, item_id) DO UPDATE SET
+                   title = excluded.title, kind = excluded.kind, notify = excluded.notify
+               RETURNING created_at""",
+            (reader, item_id, title, kind, notify, now, now, json.dumps(branch_state)),
+        ) as cur:
+            row = await cur.fetchone()
+        await self.db.commit()
+        return row["created_at"]
+
+    async def unwatch_game(self, reader: str, item_id: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM watched_games WHERE account = ? AND item_id = ?", (reader, item_id)
+        )
+        await self.db.commit()
+        return bool(cur.rowcount)
+
+    async def watched_games_due(
+        self, before: float, limit: int, reader: str | None = None
+    ) -> list[str]:
+        async with self.db.execute(
+            """SELECT item_id FROM watched_games WHERE (? IS NULL OR account = ?)
+               GROUP BY item_id HAVING min(last_attempt_at) <= ?
+               ORDER BY min(last_attempt_at), item_id LIMIT ?""",
+            (reader, reader, before, limit),
+        ) as cur:
+            return [row["item_id"] for row in await cur.fetchall()]
+
+    async def watched_game_attempt(self, item_id: str) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET last_attempt_at = ? WHERE item_id = ?", (time.time(), item_id)
+        )
+        await self.db.commit()
+
+    async def watched_game_state(
+        self, reader: str, item_id: str, state: dict[str, bool | None]
+    ) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET branch_state = ? WHERE account = ? AND item_id = ?",
+            (json.dumps(state), reader, item_id),
+        )
+        await self.db.commit()
+
+    # ------------------------------------------------------------ return checks
+
+    async def return_check_get(self, site: str) -> dict[str, Any] | None:
+        async with self.db.execute("SELECT * FROM return_checks WHERE site = ?", (site,)) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            return None
+        return {
+            **dict(row),
+            "result": json.loads(row["result"]),
+            "pending": json.loads(row["pending"]),
+        }
+
+    async def return_check_put(
+        self, site: str, result: dict[str, Any], pending: dict[str, Any], recheck_at: float | None
+    ) -> None:
+        await self.db.execute(
+            """INSERT INTO return_checks (site, result, pending, recheck_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT(site) DO UPDATE SET result = excluded.result,
+                   pending = excluded.pending, recheck_at = excluded.recheck_at""",
+            (
+                site,
+                json.dumps(to_jsonable_python(result)),
+                json.dumps(to_jsonable_python(pending)),
+                recheck_at,
+            ),
+        )
+        await self.db.commit()
+
+    async def return_check_due(self, now: float) -> str | None:
+        async with self.db.execute(
+            "SELECT site FROM return_checks WHERE recheck_at <= ? ORDER BY recheck_at, site LIMIT 1",
+            (now,),
+        ) as cur:
+            row = await cur.fetchone()
+        return row["site"] if row else None
 
     # ------------------------------------------------------------------- jobs
 
