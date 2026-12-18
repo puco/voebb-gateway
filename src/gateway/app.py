@@ -180,6 +180,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with AsyncExitStack() as stack:
             stack.push_async_callback(service.store.close)
+            stack.push_async_callback(service.aclose)  # before the store closes
             stack.push_async_callback(service.notifier.aclose)
             stack.push_async_callback(discovery.aclose)
             for client in service.all_clients():

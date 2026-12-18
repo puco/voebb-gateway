@@ -77,6 +77,14 @@ flowchart LR
 6. On `VoebbError`: log + event (+ alert for parse/auth errors). If a cache entry younger
    than `stale_grace` exists, return it with `source="stale"` and a warning; else raise.
 
+**Stale-while-revalidate (opt-in, `swr=True`; the SPA's JSON API, docs/SPA_API.md):** an
+expired entry younger than `stale_grace` is returned at once (`source="stale"`,
+`refreshing=True`) and one background refresh of that key is started (single-flight,
+`BACKGROUND` budget, through the normal path above). A failed refresh is only logged (and
+feeds the breaker); that key is not revalidated again for `SWR_RETRY_SECONDS` (5 min).
+Every live write of a key (and every expiry after a renewal or an order) is announced to
+`VoebbService.listeners`, which turns it into an `invalidate` event for the SPA.
+
 ## Sessions
 
 - **Public session** (search, item pages): no login, reused while < `session_reuse_seconds` idle.

@@ -6,6 +6,12 @@ Everything that reads VÖBB goes through ``_cached()``:
 * miss / expired / refresh -> ONE live fetch per key at a time (single-flight)
 * live fetch not possible  -> stale cache (up to ``stale_grace``) + a warning
 * forced refresh shortly after a live fetch -> cache (stops agent refresh loops)
+* ``swr=True`` (opt-in, the SPA's JSON API): an expired entry within ``stale_grace`` is
+  returned at once (``source="stale"``, ``refreshing=True``) and ONE background refresh
+  is scheduled (single-flight, BACKGROUND budget, failures only logged + a pause)
+
+Every live write of a cache key is announced to ``listeners`` (key -> None), so the
+event stream can tell the SPA what to refetch.
 
 Callers always get a ``Fetched`` with ``source`` and ``fetched_at`` so the
 model / HA can tell how current the data is.
@@ -29,6 +35,7 @@ from pydantic import TypeAdapter
 
 from books.isbn import normalize
 from voebb import (
+    BACKGROUND,
     Account,
     AuthError,
     BranchInfo,
@@ -62,6 +69,7 @@ from .store import Store, WishlistEntry, pending_key
 log = logging.getLogger(__name__)
 
 MIN_REFRESH_SECONDS = 120  # a forced refresh within this window returns the cache
+SWR_RETRY_SECONDS = 300  # a failed background revalidation of a key waits this long
 STARTED_AT = datetime.now(UTC)  # process start (imported once at startup): gateway uptime
 
 ACCOUNT = TypeAdapter(Account)
@@ -77,6 +85,7 @@ class Fetched[T]:
     fetched_at: datetime
     source: Literal["live", "cache", "stale"]
     warning: str | None = None
+    refreshing: bool = False  # stale-while-revalidate: a background refresh is under way
 
     @property
     def age_minutes(self) -> int:
@@ -143,6 +152,10 @@ class VoebbService:
     _trip_locks: WeakValueDictionary[str, asyncio.Lock] = field(default_factory=WeakValueDictionary)
     _alerted: dict[tuple[str, str], date] = field(default_factory=dict)
     _readers: dict[str, Reader] | None = None  # load_readers(); until then: one per card
+    # called with a cache key whenever its data changed (live fetch, expiry after a write)
+    listeners: list[Callable[[str], object]] = field(default_factory=list)
+    _revalidating: dict[str, asyncio.Task] = field(default_factory=dict)
+    _revalidate_pause: dict[str, float] = field(default_factory=dict)  # key -> monotonic
 
     # ================================================================ accounts
 
@@ -297,6 +310,27 @@ class VoebbService:
         """Serialize bag updates and renewals for the same library site."""
         return self._trip_locks.setdefault(key, asyncio.Lock())
 
+    def changed(self, *keys: str) -> None:
+        """Tell the listeners (event stream) that these cache keys have new data."""
+        for key in keys:
+            for listener in self.listeners:
+                try:
+                    listener(key)
+                except Exception:  # a listener must never break a fetch
+                    log.exception("cache listener failed for %s", key)
+
+    async def expire(self, key: str) -> None:
+        """Mark a cache entry stale after a write (next read is live) and announce it."""
+        await self.store.cache_expire(key)
+        self.changed(key)
+
+    async def aclose(self) -> None:
+        """Cancel background revalidations still running (shutdown)."""
+        tasks = tuple(self._revalidating.values())
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
     async def _cached[T](
         self,
         key: str,
@@ -305,15 +339,20 @@ class VoebbService:
         adapter: TypeAdapter[T],
         *,
         refresh: bool = False,
+        swr: bool = False,
     ) -> Fetched[T]:
         def wrap(
-            entry: Any, source: Literal["cache", "stale"], warning: str | None = None
+            entry: Any,
+            source: Literal["cache", "stale"],
+            warning: str | None = None,
+            refreshing: bool = False,
         ) -> Fetched[T]:
             return Fetched(
                 adapter.validate_python(entry.value),
                 datetime.fromtimestamp(entry.fetched_at, UTC),
                 source,
                 warning,
+                refreshing,
             )
 
         entry = await self.store.cache_get(key)
@@ -321,6 +360,9 @@ class VoebbService:
             return wrap(entry, "cache")
         if entry and entry.fresh and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
             return wrap(entry, "cache", None)
+        if swr and not refresh and entry and entry.age_seconds < self.settings.stale_grace:
+            # expired but usable: answer now, refresh behind the scenes (one at a time)
+            return wrap(entry, "stale", None, self._revalidate(key, ttl, fetch, adapter))
 
         started = time.time()
         lock = self._flights.setdefault(key, asyncio.Lock())
@@ -338,7 +380,42 @@ class VoebbService:
                     return wrap(entry, "stale", str(err))
                 raise
             entry = await self.store.cache_put(key, data, ttl)
+            self.changed(key)
             return Fetched(data, datetime.fromtimestamp(entry.fetched_at, UTC), "live")
+
+    def _revalidate[T](
+        self,
+        key: str,
+        ttl: float,
+        fetch: Callable[[], Awaitable[T]],
+        adapter: TypeAdapter[T],
+    ) -> bool:
+        """Schedule ONE background refresh of ``key`` (stale-while-revalidate). Not when one
+        is already running, nor within SWR_RETRY_SECONDS of a failed one - so a page that
+        keeps reading a stale key never turns into a request loop. True when a refresh is
+        running after this call."""
+        if key in self._revalidating:
+            return True
+        if time.monotonic() < self._revalidate_pause.get(key, 0.0):
+            return False
+
+        async def run() -> None:
+            BACKGROUND.set(True)  # this task's own context: the poller's budget share
+            ok = False
+            try:
+                fetched = await self._cached(key, ttl, fetch, adapter)
+                ok = fetched.source != "stale"  # _cached logged it and fed the breaker
+            except (TrafficLimited, VoebbError) as err:
+                log.info("background refresh of %s skipped: %s", key, err)
+            except Exception:
+                log.exception("background refresh of %s failed", key)
+            finally:
+                self._revalidating.pop(key, None)
+                if not ok:
+                    self._revalidate_pause[key] = time.monotonic() + SWR_RETRY_SECONDS
+
+        self._revalidating[key] = asyncio.create_task(run(), name=f"revalidate:{key}")
+        return True
 
     async def _on_error(self, key: str, err: VoebbError) -> None:
         log.warning("live fetch for %s failed: %s", key, err)
@@ -527,13 +604,16 @@ class VoebbService:
         entry = await self.store.cache_get(f"item:{item_id}")
         return ITEM.validate_python(entry.value) if entry and entry.fresh else None
 
-    async def item(self, item_id: str, *, refresh: bool = False) -> Fetched[ItemDetail]:
+    async def item(
+        self, item_id: str, *, refresh: bool = False, swr: bool = False
+    ) -> Fetched[ItemDetail]:
         return await self._cached(
             f"item:{item_id}",
             self.settings.ttl_item,
             lambda: self.client.get_item(item_id),
             ITEM,
             refresh=refresh,
+            swr=swr,
         )
 
     # ================================================================= account
@@ -543,7 +623,9 @@ class VoebbService:
         entry = await self.store.cache_get(f"account:{self.resolve(account)}")
         return ACCOUNT.validate_python(entry.value) if entry and entry.fresh else None
 
-    async def account(self, account: str = "", *, refresh: bool = False) -> Fetched[Account]:
+    async def account(
+        self, account: str = "", *, refresh: bool = False, swr: bool = False
+    ) -> Fetched[Account]:
         name = self.resolve(account)
         client = self.client_for(name)
 
@@ -567,7 +649,7 @@ class VoebbService:
             return data
 
         return await self._cached(
-            f"account:{name}", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh
+            f"account:{name}", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh, swr=swr
         )
 
     async def _loans_returned(self, account: str, rows: list[dict[str, Any]]) -> None:
@@ -586,14 +668,14 @@ class VoebbService:
         )
 
     async def all_accounts(
-        self, *, refresh: bool = False
+        self, *, refresh: bool = False, swr: bool = False
     ) -> dict[str, Fetched[Account] | VoebbError]:
         """Every configured card, one after the other (never in parallel: each may log in).
         A failing card does not hide the others - its entry is the error."""
         out: dict[str, Fetched[Account] | VoebbError] = {}
         for name in self.settings.account_configs:
             try:
-                out[name] = await self.account(name, refresh=refresh)
+                out[name] = await self.account(name, refresh=refresh, swr=swr)
             except VoebbError as err:
                 out[name] = err
         return out
@@ -607,7 +689,7 @@ class VoebbService:
             raise ActionNotAllowed(f"renewing is disabled for {name!r} (VOEBB_ALLOW_RENEW=false)")
         results = await self.client_for(name).renew(barcodes, check_only=dry_run)
         if not dry_run:
-            await self.store.cache_expire(f"account:{name}")  # next read is live
+            await self.expire(f"account:{name}")  # next read is live
             await self.store.event(
                 "renewed",
                 account=name,
@@ -840,8 +922,8 @@ class VoebbService:
             message = "VÖBB did not confirm the order. Check your account before ordering again."
             placed = replace(placed, message=message)
         await self.store.finish_order(event_id, outcome, verified=verified)
-        await self.store.cache_expire(f"account:{name}")
-        await self.store.cache_expire(f"reservations:{name}")
+        await self.expire(f"account:{name}")
+        await self.expire(f"reservations:{name}")
         if verified:
             with suppress(Exception):
                 await self.notifier.send(

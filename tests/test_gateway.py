@@ -629,3 +629,73 @@ def test_version_is_open_and_names_the_build(http, monkeypatch):
         assert build_info()["built_text"] == "12.12.2026 17:19"  # Berlin time
     finally:
         build_info.cache_clear()
+
+
+# --------------------------------------------------- stale-while-revalidate
+
+
+async def _settle_revalidation(service) -> None:
+    for _ in range(50):
+        if not service._revalidating:
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("background refresh did not finish")
+
+
+async def test_swr_answers_with_the_expired_entry_and_refreshes_once(service, fake):
+    from voebb import BACKGROUND
+
+    seen: list[str] = []
+    service.listeners.append(seen.append)
+    modes: list[bool] = []
+    real = fake.account
+
+    async def account():
+        modes.append(BACKGROUND.get())
+        await asyncio.sleep(0.02)
+        return await real()
+
+    await service.store.open()
+    try:
+        await service.account()
+        assert seen == ["account:default"]  # the live fetch is announced
+        await service.store.cache_expire("account:default")
+        fake.account = account
+        first, second = await asyncio.gather(service.account(swr=True), service.account(swr=True))
+        assert first.source == second.source == "stale"
+        assert first.refreshing and second.refreshing and modes == []  # answered at once
+        await _settle_revalidation(service)
+        assert modes == [True]  # ONE refresh, on the background budget
+        assert fake.calls["account"] == 2
+        assert seen == ["account:default", "account:default"]
+        assert (await service.account(swr=True)).source == "cache"
+    finally:
+        await service.store.close()
+
+
+async def test_swr_is_opt_in_and_only_within_stale_grace(service, fake):
+    await service.store.open()
+    try:
+        await service.account()
+        await service.store.cache_expire("account:default")
+        assert (await service.account()).source == "live"  # default: unchanged, live
+        await service.store.db.execute("UPDATE cache SET expires_at = 0, fetched_at = 1")
+        assert (await service.account(swr=True)).source == "live"  # too old to show
+        assert fake.calls["account"] == 3 and not service._revalidating
+    finally:
+        await service.store.close()
+
+
+async def test_swr_failed_refresh_pauses_instead_of_looping(service, fake):
+    await service.store.open()
+    try:
+        await service.account()
+        await service.store.cache_expire("account:default")
+        fake.fail_with = BudgetExhausted("background budget used up")
+        assert (await service.account(swr=True)).refreshing
+        await _settle_revalidation(service)
+        again = await service.account(swr=True)  # within SWR_RETRY_SECONDS: no new refresh
+        assert again.source == "stale" and not again.refreshing
+        assert not service._revalidating and fake.calls["account"] == 1
+    finally:
+        await service.store.close()
