@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 9  # v9: tracked jobs for the SPA (docs/SPA_API.md); v8: games hit count
+SCHEMA_VERSION = 10  # v10: followed series; v9: tracked jobs; v8: games hit count
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -107,6 +107,32 @@ JOB_COLUMNS = (
     "error", "origin", "created_at", "started_at", "finished_at",
 )  # fmt: skip
 JOB_JSON = ("args", "result")
+
+# Series subscriptions belong to readers, like wishes and followed authors.
+SERIES_TABLES = """
+CREATE TABLE IF NOT EXISTS followed_series (
+    reader TEXT NOT NULL,
+    series_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    dnb_series_ids TEXT NOT NULL DEFAULT '[]',
+    language TEXT NOT NULL DEFAULT '',
+    in_order INTEGER NOT NULL DEFAULT 0,
+    watch_ahead INTEGER NOT NULL DEFAULT 1 CHECK (watch_ahead >= 0),
+    notify_shelf INTEGER NOT NULL DEFAULT 1,
+    notify_new INTEGER NOT NULL DEFAULT 1,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    last_new_check REAL,
+    known_volume_keys TEXT,                       -- NULL = no successful baseline yet
+    shelf_state TEXT NOT NULL DEFAULT '{}',       -- volume key -> last check and shelf branches
+    PRIMARY KEY (reader, series_key)
+);
+"""
+
+SERIES_OPTIONS = (
+    "author", "dnb_series_ids", "language", "in_order", "watch_ahead", "notify_shelf", "notify_new"
+)  # fmt: skip
 
 # Books a person marked as read (v5): read anywhere, not only borrowed through VÖBB. key =
 # ISBN, else VÖBB item id, else "t:<normalised title>|<author surname>" (gateway/readlog.py).
@@ -294,6 +320,7 @@ class Store:
             {"advertised": "INTEGER", "truncated": "INTEGER NOT NULL DEFAULT 0"},
         )
         await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
+        await db.executescript(SERIES_TABLES)  # v9 -> v10: a new table only
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -645,10 +672,11 @@ class Store:
         await self.db.commit()
 
     async def reader_delete(self, reader_id: str) -> None:
-        """Remove a reader and their wishes, read marks and author subscriptions."""
+        """Remove a reader and their wishes, read marks and subscriptions."""
         for table in ("readers", "wishlist", "read_marks", "followed_authors"):
             column = "id" if table == "readers" else "account"
             await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
+        await self.db.execute("DELETE FROM followed_series WHERE reader = ?", (reader_id,))
         await self.db.commit()
 
     # -------------------------------------------------------------- read marks
@@ -735,6 +763,58 @@ class Store:
             (time.time(), json.dumps(known), account, name),
         )
         await self.db.commit()
+
+    # --------------------------------------------------------- followed series
+
+    async def series_follows(
+        self, reader: str | None = None, *, key: str | None = None
+    ) -> list[dict[str, Any]]:
+        filters = {"reader": reader, "series_key": key}
+        where = " AND ".join(
+            f"{column} = ?" for column, value in filters.items() if value is not None
+        )
+        params = tuple(value for value in filters.values() if value is not None)
+        sql = "SELECT * FROM followed_series" + (f" WHERE {where}" if where else "")
+        async with self.db.execute(sql + " ORDER BY reader, series_key", params) as cur:
+            return [
+                {
+                    **dict(row),
+                    "dnb_series_ids": json.loads(row["dnb_series_ids"]),
+                    "in_order": bool(row["in_order"]),
+                    "notify_shelf": bool(row["notify_shelf"]),
+                    "notify_new": bool(row["notify_new"]),
+                    "known_volume_keys": json.loads(row["known_volume_keys"] or "null"),
+                    "shelf_state": json.loads(row["shelf_state"]),
+                }
+                for row in await cur.fetchall()
+            ]
+
+    async def series_follow(self, reader: str, key: str, name: str, **options: Any) -> None:
+        """Insert or update only the specified settings, keeping creation time and poll state."""
+        fields = [field for field in SERIES_OPTIONS if field in options]
+        values = [json.dumps(options[f]) if f == "dnb_series_ids" else options[f] for f in fields]
+        columns = ["reader", "series_key", "name", "created_at", "updated_at", *fields]
+        updates = [f"{f} = excluded.{f}" for f in ("name", "updated_at", *fields)]
+        if "dnb_series_ids" in fields:
+            for f in ("last_new_check", "known_volume_keys"):
+                updates.append(
+                    f"{f} = CASE WHEN dnb_series_ids = excluded.dnb_series_ids THEN {f} END"
+                )
+        now = time.time()
+        await self.db.execute(
+            f"INSERT INTO followed_series ({', '.join(columns)}) "
+            f"VALUES ({', '.join('?' for _ in columns)}) "
+            f"ON CONFLICT(reader, series_key) DO UPDATE SET {', '.join(updates)}",
+            (reader, key, name, now, now, *values),
+        )
+        await self.db.commit()
+
+    async def series_unfollow(self, reader: str, key: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM followed_series WHERE reader = ? AND series_key = ?", (reader, key)
+        )
+        await self.db.commit()
+        return cur.rowcount > 0
 
     # ------------------------------------------------------------------ games
 
