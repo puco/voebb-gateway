@@ -1012,9 +1012,9 @@ def test_bulk_wishlist_from_search_skips_already_wished(web):
 
 
 def test_bulk_wishlist_from_discover_is_capped(web, monkeypatch):
-    from gateway import web as web_module
+    from gateway import viewmodels
 
-    monkeypatch.setattr(web_module, "BULK_DISCOVER_MAX", 2)
+    monkeypatch.setattr(viewmodels, "BULK_DISCOVER_MAX", 2)
     for fake in web.fakes.values():
         fake.search = _no_results  # type: ignore[method-assign]
     login(web)
@@ -1686,7 +1686,8 @@ def test_search_shelf_filter_off_without_preferred_branches(web):
 
 def test_wishlist_keeps_a_series_together_in_volume_order():
     from gateway.store import WishlistEntry
-    from gateway.web import _series_order, _volume_no, _wish_series
+    from gateway.viewmodels import wish_series as _wish_series
+    from gateway.web import _series_order, _volume_no
 
     def row(item_id, added_at, title, series="", number=None, account="first"):
         e = WishlistEntry(
