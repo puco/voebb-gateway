@@ -855,7 +855,7 @@ def test_trip_to_a_library(web):
 
 
 def test_shelf_marks_sort_naturally():
-    from gateway.web import _shelf_key
+    from gateway.viewmodels import shelf_key as _shelf_key
 
     marks = ["Mus 400 VIOL", "1.10 ABC", "", "1.2 LANG", "1.2 BEIS"]
     assert sorted(marks, key=_shelf_key) == ["1.2 BEIS", "1.2 LANG", "1.10 ABC", "Mus 400 VIOL", ""]

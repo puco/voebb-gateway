@@ -33,7 +33,7 @@ DYNAMIC = {
 
 def used_messages() -> tuple[set[str], set[str]]:
     sources = [p.read_text() for p in sorted((ROOT / "templates").glob("*.html"))]
-    sources.append((ROOT / "web.py").read_text())
+    sources += [(ROOT / name).read_text() for name in ("web.py", "viewmodels.py", "spa_api.py")]
     singles, plurals = set(DYNAMIC), set()
     for text in sources:
         for match in CALL.finditer(text):

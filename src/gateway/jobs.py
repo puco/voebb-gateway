@@ -19,6 +19,7 @@ The web pages' JSON status endpoints keep their shape through ``Job.as_dict()``.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 import time
 from collections.abc import Awaitable, Callable, Coroutine
@@ -39,6 +40,19 @@ KEEP_DAYS = 3  # finished jobs stay in the table this long
 RESTARTED = "gateway restarted"
 
 Work = Callable[["Job"], Awaitable[None]]
+
+# job kinds and the icon the SPA's job button suggests for each (lucide names)
+KIND_ICONS = {
+    "refresh_loans": "rotate-cw",
+    "check_wishes": "search-check",
+    "renew": "refresh-ccw",
+    "order": "package",
+    "scan_games": "gamepad-2",
+}
+
+
+def kind_icon(kind: str) -> str:
+    return KIND_ICONS.get(kind, "loader")
 
 
 class JobNotFound(LookupError):
@@ -67,6 +81,8 @@ class Job:
     started_at: float | None = None
     finished_at: float | None = None
     _runner: JobRunner | None = field(default=None, repr=False, compare=False)
+    # the submitting request's context (its language for messages), run in a copy of it
+    _context: contextvars.Context | None = field(default=None, repr=False, compare=False)
 
     @property
     def running(self) -> bool:
@@ -195,6 +211,7 @@ class JobRunner:
             result=dict(result or {}),
             origin=origin[:200],
             _runner=self,
+            _context=contextvars.copy_context(),
         )
         self._jobs[job.id] = job
         if key:
@@ -278,7 +295,10 @@ class JobRunner:
             BACKGROUND.set(job.background)  # this task's own context
             await work(job)
 
-        self._current = asyncio.create_task(call(), name=f"job:{job.kind}:{job.id}")
+        self._current = asyncio.create_task(
+            call(), name=f"job:{job.kind}:{job.id}", context=job._context
+        )
+        job._context = None
         try:
             await self._current
         except asyncio.CancelledError:
