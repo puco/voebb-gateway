@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -15,7 +16,7 @@ from books import BookInfo, ProviderError, surname
 from voebb import ItemDetail, SearchResult, VoebbError
 
 from .discovery import BOOKS, editions_of, is_print, match_results
-from .pickup import is_magazin, is_preferred
+from .pickup import is_preferred
 from .readlog import ReadLog, is_game, title_key
 from .series import (
     PUBLISHER_SERIES,
@@ -31,6 +32,7 @@ from .series import (
     series_progress,
     sub_series_key,
     volume_key,
+    volume_title,
 )
 from .service import ITEM, RESULTS, CacheMiss, Fetched
 
@@ -139,13 +141,17 @@ class SeriesWork:
     matches: dict[str, list[SearchResult]]
     marks: ReadLog
     loans: ReadLog
+    prefixes: set[str]
 
     def progress(self) -> SeriesProgress:
         read = set()
         for volume in self.volumes:
             books = volume.books or [volume.book]
             fields = [
-                dict(title=_own_title(book.title), author=book.authors[0] if book.authors else "")
+                dict(
+                    title=volume_title(book.title, self.prefixes),
+                    author=book.authors[0] if book.authors else "",
+                )
                 for book in books
             ]
             identifiers = (
@@ -167,11 +173,6 @@ class SeriesWork:
             watch_ahead=self.follow.watch_ahead,
             language=self.follow.language,
         )
-
-
-def _own_title(title: str) -> str:
-    part = parse_series_title(title)
-    return part.title if part else title
 
 
 def _item_languages(item: ItemDetail, books: list[BookInfo]) -> tuple[str, ...]:
@@ -220,7 +221,9 @@ def _query(title: str, author: str) -> str:
     return f"{title} {surname(author)}".strip()
 
 
-def _volume_matches(volume: Volume, books: list[BookInfo], hits: list[SearchResult]):
+def _volume_matches(
+    volume: Volume, books: list[BookInfo], hits: list[SearchResult], prefixes: set[str]
+) -> Iterator[SearchResult]:
     exact_isbns = {isbn for b in books for isbn in (b.isbn, *b.isbns) if isbn}
     for hit in hits:
         if not is_print(hit) or SERIES_MEDIA.search(hit.media_type):
@@ -231,10 +234,10 @@ def _volume_matches(volume: Volume, books: list[BookInfo], hits: list[SearchResu
         part = parse_series_title(hit.title)
         if part and volume.number is not None and part.number != volume.number:
             continue
-        title = title_key(_own_title(hit.title))
+        title = title_key(volume_title(hit.title, prefixes))
         for book in books:
             author = surname(book.authors[0]) if book.authors else ""
-            if title == title_key(_own_title(book.title)) and (
+            if title == title_key(volume_title(book.title, prefixes)) and (
                 not author or author in hit.author.casefold()
             ):
                 yield hit
@@ -348,20 +351,42 @@ class SeriesFollowService:
                 break
             books.update(dict.fromkeys(found))
         links = Counter(
-            link for book in books if in_series(book, follow.name) for link in book.series_ids
+            link
+            for book in books
+            if not PUBLISHER_SERIES.search(book.series) and in_series(book, follow.name)
+            for link in book.series_ids
         )
         ids = follow.dnb_series_ids or [link for link, _ in links.most_common(3)]
         return list(books), ids if self.settings.dnb_enabled else []
 
-    async def _linked_books(self, record_id: str) -> list[BookInfo]:
+    async def _linked_books(self, record_id: str, *, cached_only: bool = False) -> list[BookInfo]:
+        key = f"meta:series-partof:{record_id}"
+        if cached_only:  # Older bibliographic records still identify volumes.
+            entry = await self.store.cache_get(key)
+            return BOOKS.validate_python(entry.value) if entry else []
         return (
             await self.voebb._cached(
-                f"meta:series-partof:{record_id}",
+                key,
                 WEEK,
                 lambda: self.discovery.lookup.series_volumes([record_id], strict=True),
                 BOOKS,
             )
         ).data
+
+    async def _series_linked_books(
+        self, follow: SeriesFollow, record_id: str, *, cached_only: bool = False
+    ) -> list[BookInfo]:
+        books = await self._linked_books(record_id, cached_only=cached_only)
+        # A linked series record can have another language's display name. Its ID is
+        # sufficient evidence of membership, and its name alone gives no relation to a sequel.
+        return [
+            replace(book, series=follow.name)
+            if record_id in book.series_ids
+            and not PUBLISHER_SERIES.search(book.series)
+            and not in_series(book, follow.name)
+            else book
+            for book in books
+        ]
 
     async def _remember_item(self, item: ItemDetail) -> None:
         key = f"meta:series-item:{item.item_id}"
@@ -369,6 +394,18 @@ class SeriesFollowService:
         record = replace(item, copies=())
         if not entry or not entry.fresh or ITEM.validate_python(entry.value) != record:
             await self.store.cache_put(key, record, self.settings.ttl_metadata)
+
+    @staticmethod
+    def _matches_key(follow: SeriesFollow, volume: Volume) -> str:
+        author = volume.book.authors[0] if volume.book.authors else follow.author
+        return "meta:series-matches:" + json.dumps(
+            [
+                volume_key(volume, follow.name),
+                author.casefold(),
+                follow.language,
+                volume.book.title,
+            ]
+        )
 
     async def _catalogue_series(
         self, follow: SeriesFollow, checks: CatalogueChecks, *, discover: bool
@@ -408,12 +445,21 @@ class SeriesFollowService:
         return found
 
     async def _prepare(
-        self, follow: SeriesFollow, checks: CatalogueChecks, *, discover: bool = False
+        self,
+        follow: SeriesFollow,
+        checks: CatalogueChecks,
+        *,
+        discover: bool = False,
+        metadata: tuple[list[BookInfo], list[str]] | None = None,
+        background: bool = False,
     ) -> SeriesWork:
-        books, ids = await self._series_metadata(follow)
+        seeds, ids = metadata if metadata is not None else await self._series_metadata(follow)
+        books = list(seeds)
         for record_id in ids:
             try:
-                books.extend(await self._linked_books(record_id))
+                books.extend(
+                    await self._series_linked_books(follow, record_id, cached_only=background)
+                )
             except ProviderError as err:
                 log.info("cannot read DNB series record %s: %s", record_id, err)
         catalogue = await self._catalogue_series(follow, checks, discover=discover)
@@ -433,9 +479,12 @@ class SeriesFollowService:
         matches: dict[str, list[SearchResult]] = {}
         for volume in volumes:
             known = set(volume.books)
-            matches[volume_key(volume, follow.name)] = [
-                hit for book, hit in merged if book in known
-            ]
+            hits = [hit for book, hit in merged if book in known]
+            pinned = await self.store.cache_get(self._matches_key(follow, volume))
+            if pinned and pinned.fresh:
+                hits.extend(RESULTS.validate_python(pinned.value))
+            matches[volume_key(volume, follow.name)] = hits
+            volume.editions = editions_of(hits)
         marks = await self.store.read_marks(follow.reader)
         history = await self.store.history_all()
         # A returned loan is evidence only when the card belongs to this reader alone.
@@ -449,13 +498,21 @@ class SeriesFollowService:
             and not is_game(row["media_type"])
         ]
         loans = [row for row in history if row["returned_at"] is None]
+        prefixes = {sub_series_key(follow.name)} | {
+            sub_series_key(v.series) for v in volumes if v.series
+        }
+
+        def own_titles(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [{**row, "title": volume_title(row["title"], prefixes)} for row in rows]
+
         return SeriesWork(
             replace(follow, dnb_series_ids=ids or follow.dnb_series_ids),
             self.voebb.reader_branches(follow.reader),
             volumes,
             matches,
-            ReadLog(borrowed, marks),
-            ReadLog(loans, []),
+            ReadLog(own_titles(borrowed), own_titles(marks)),
+            ReadLog(own_titles(loans), []),
+            prefixes,
         )
 
     async def _check_volume(
@@ -463,26 +520,50 @@ class SeriesFollowService:
     ) -> Volume:
         matches = list(work.matches.get(volume_key(volume, work.follow.name), []))
         books = volume.books or [volume.book]
-        isbn_languages = {book.isbn: book.language for book in books if book.isbn and book.language}
+        language = work.follow.language
+        match_languages = {}
+        for match in matches:
+            bibliographic = await self.store.cache_get(f"meta:series-item:{match.item_id}")
+            item = (
+                ITEM.validate_python(bibliographic.value)
+                if bibliographic and bibliographic.fresh
+                else ItemDetail(match.item_id, match.title, isbn=match.isbn)
+            )
+            match_languages[match.item_id] = _item_languages(item, books)
+        key = self._matches_key(work.follow, volume)
+        pinned = await self.store.cache_get(key)
+        tried_title = pinned and pinned.fresh
         if not matches or (
-            work.follow.language
-            and not any(isbn_languages.get(match.isbn) == work.follow.language for match in matches)
+            language
+            and not tried_title
+            and not any(language in languages for languages in match_languages.values())
         ):
             book = volume.book
-            query = _query(_own_title(book.title), book.authors[0] if book.authors else "")
+            query = _query(
+                volume_title(book.title, work.prefixes), book.authors[0] if book.authors else ""
+            )
             found = await checks.get(self.voebb.search, query, limit=20)
             if found:
-                matches.extend(_volume_matches(volume, books, found.data))
+                discovered = list(_volume_matches(volume, books, found.data, work.prefixes))
+                matches.extend(discovered)
+                if discovered or matches:
+                    await self.store.cache_put(key, discovered, self.settings.ttl_metadata)
                 if not matches and volume.status == "not_checked":
                     volume = replace(volume, status="not_in_voebb", as_of=found.describe())
 
         hits = {m.item_id: m for m in matches if m.item_id}
+        isbn_languages = {
+            b.isbn: (_ISO_ALIASES.get(b.language, b.language),)
+            for b in books
+            if b.isbn and b.language
+        }
         editions = []
         fetched = {}
         ordered = sorted(
             hits.values(),
             key=lambda m: (
-                bool(work.follow.language) and isbn_languages.get(m.isbn) != work.follow.language,
+                bool(language)
+                and language not in match_languages.get(m.item_id, isbn_languages.get(m.isbn, ())),
                 m.available is not True,
             ),
         )
@@ -494,15 +575,11 @@ class SeriesFollowService:
             editions.append(edition)
             fetched[match.item_id] = detail
             await self._remember_item(detail.data)
-            if (not work.follow.language or work.follow.language in edition.languages) and any(
-                c.available and not is_magazin(c) and is_preferred(c.branch, work.preferred)
-                for c in detail.data.copies
-            ):
-                break
-        chosen = catalogue_volume(volume, editions, work.follow.language, work.preferred)
+        chosen = catalogue_volume(volume, editions, language, work.preferred)
         return replace(
             chosen,
             editions=editions_of(list(hits.values())),
+            holdings_complete=bool(hits) and len(fetched) == len(hits),
             as_of=fetched[chosen.item_id].describe() if chosen.item_id in fetched else chosen.as_of,
         )
 
@@ -536,3 +613,161 @@ class SeriesFollowService:
             datetime.now(UTC).isoformat(),
             checks.warning,
         )
+
+    async def poll(self, *, shelf: bool) -> None:
+        """Check due subscriptions. Called by Poller with its background budget."""
+        now = time.time()
+        cap = min(self.settings.discovery_voebb_checks, self.settings.series_poll_voebb_checks)
+        checks = CatalogueChecks(max(0, cap))
+        cached = CatalogueChecks(0)
+        to_check = []
+        for row in await self.store.series_follows():
+            if not (row["notify_new"] or (shelf and row["notify_shelf"])):
+                continue
+            follow = SeriesFollow.from_row(row)
+            metadata = await self._series_metadata(follow)
+            ids = metadata[1]
+            if ids and (row["last_new_check"] is None or now - row["last_new_check"] >= WEEK):
+                if not await self.store.series_poll_update(
+                    row, last_new_check=now, dnb_series_ids=ids
+                ):
+                    continue
+                await self._check_new_volumes(row, follow, ids)
+            work = await self._prepare(follow, cached, metadata=metadata, background=True)
+            progress = work.progress()
+            if row["notify_new"] and row["pending_volume_keys"]:
+                await self._notify_new_volumes(row, work, progress)
+            if not shelf or not row["notify_shelf"]:
+                continue
+            ttl = 60 * self.settings.series_shelf_recheck_minutes
+            for volume in progress.volumes:
+                state = row["shelf_state"].get(volume.key, {})
+                if volume.watched and now - state.get("checked_at", 0) >= ttl:
+                    to_check.append((state.get("attempted_at", 0), row, work, volume))
+
+        # Least recently attempted across readers, including partial catalogue lookups.
+        for _, row, work, volume in sorted(to_check, key=lambda args: args[0]):
+            if checks.warning:
+                break
+            index = next(
+                i
+                for i, v in enumerate(work.volumes)
+                if volume_key(v, work.follow.name) == volume.key
+            )
+            used = checks.used
+            observed = await self._check_volume(work, work.volumes[index], checks)
+            if checks.used == used and not observed.as_of:
+                continue
+            work.volumes[index] = observed
+            if not any(v.key == volume.key and v.watched for v in work.progress().volumes):
+                continue
+            await self._record_shelf(row, work, volume.key, observed, now)
+
+    async def _check_new_volumes(
+        self, row: dict[str, Any], follow: SeriesFollow, ids: list[str]
+    ) -> None:
+        books = []
+        try:
+            for record_id in ids:
+                books.extend(await self._series_linked_books(follow, record_id))
+        except ProviderError as err:
+            log.info("followed series %s: %s", follow.series_key, err)
+            return  # Do not initialize a baseline from a partial response.
+        if not row["notify_new"]:
+            return
+        seen = {volume_key(v, follow.name) for v in group_volumes(books, follow.name, limit=None)}
+        previous = row["known_volume_keys"]
+        pending = set(row["pending_volume_keys"])
+        if previous is not None:
+            pending.update(seen.difference(previous))
+        await self.store.series_poll_update(
+            row,
+            known_volume_keys=sorted(seen.union(previous or [])),
+            pending_volume_keys=sorted(pending),
+        )
+
+    async def _notify_new_volumes(
+        self, row: dict[str, Any], work: SeriesWork, progress: SeriesProgress
+    ) -> None:
+        pending = set(row["pending_volume_keys"])
+        events = []
+        for volume in progress.volumes:
+            if volume.key not in pending:
+                continue
+            if volume.read or volume.watched:
+                pending.remove(volume.key)
+            if volume.watched:
+                events.append(("series_new_volume", self._event_volume(work, volume.key, volume)))
+        if pending != set(row["pending_volume_keys"]):
+            await self._notify(row, events, pending_volume_keys=sorted(pending))
+
+    async def _record_shelf(
+        self, row: dict[str, Any], work: SeriesWork, key: str, volume: Volume, now: float
+    ) -> None:
+        state = row["shelf_state"].get(key, {})
+        language = work.follow.language
+        checked = volume.holdings_known and (not language or language in volume.edition_languages)
+        state = {**state, "attempted_at": now}
+        events = []
+        if checked:
+            by_branch = {
+                copy.branch: copy
+                for copy in reversed(volume.shelf_copies)
+                if is_preferred(copy.branch, work.preferred)
+            }
+            before = set(state.get("branches", [])) if state.get("language") == language else set()
+            for branch in sorted(by_branch.keys() - before):
+                copy = by_branch[branch]
+                events.append(
+                    (
+                        "series_next_available",
+                        {
+                            **self._event_volume(work, key, volume),
+                            "title": volume.voebb_title or volume.book.title,
+                            "branch": branch,
+                            "shelf_mark": copy.shelf_mark,
+                            "item_id": volume.shelf_items[branch],
+                            "language": language or next(iter(volume.edition_languages), ""),
+                        },
+                    )
+                )
+            unknown = (
+                before.intersection(volume.unknown_branches) if volume.holdings_complete else before
+            )
+            state.update(
+                branches=sorted(by_branch.keys() | unknown), checked_at=now, language=language
+            )
+        elif volume.as_of:
+            # A completed lookup with no matching language/holding can wait the normal TTL.
+            state["checked_at"] = now
+        await self._notify(row, events, shelf_state={**row["shelf_state"], key: state})
+
+    def _event_volume(self, work: SeriesWork, key: str, volume: Volume) -> dict[str, Any]:
+        follow = work.follow
+        reader = self.voebb.readers_by_id.get(follow.reader)
+        return {
+            "account": follow.reader,
+            "display_name": reader.name if reader else follow.reader,
+            "reader": follow.reader,
+            "series_key": follow.series_key,
+            "series": follow.name,
+            "sub_series": volume.series,
+            "volume_key": key,
+            "volume": volume.number,
+            "title": volume.book.title,
+        }
+
+    async def _notify(
+        self, row: dict[str, Any], events: list[tuple[str, dict[str, Any]]], **changes: Any
+    ) -> None:
+        if await self.store.series_poll_update(row, events=events, **changes):
+            for kind, event in events:
+                title = event["title"]
+                message = f"{event['display_name']} · {event['series']}"
+                if kind == "series_next_available":
+                    message += f" · {event['branch']} · {event['shelf_mark']}"
+                else:
+                    message += " · New volume in DNB"
+                await self.voebb.notifier.send(
+                    kind, title, message, **{k: v for k, v in event.items() if k != "title"}
+                )

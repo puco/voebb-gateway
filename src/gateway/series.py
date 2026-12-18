@@ -63,6 +63,10 @@ class Volume:
     series: str = ""  # its (sub-)series, e.g. "Woodwalkers - die Rückkehr"; "" = the one asked for
     books: list[BookInfo] = field(default_factory=list)  # metadata editions of this volume
     shelf_copies: list[Copy] = field(default_factory=list)
+    shelf_items: dict[str, str] = field(default_factory=dict)
+    holdings_known: bool = False
+    holdings_complete: bool = False
+    unknown_branches: list[str] = field(default_factory=list)
     other_language: bool = False
     edition_languages: tuple[str, ...] = ()
     as_of: str = ""  # catalogue data, where available
@@ -141,17 +145,21 @@ def _sub_series(book: BookInfo, want: str) -> tuple[str, str]:
     return sub_series_key(want), ""
 
 
-def _own_title(book: BookInfo, prefixes: list[str]) -> str:
+def volume_title(title: str, prefixes: set[str] | list[str]) -> str:
     """The volume's title without its series name: "Woodwalkers - feindliche Spuren" and
     "Feindliche Spuren" are the same book, and so are "Woodwalkers - die Rückkehr - Herr
     der Dinge" and "Herr der Dinge"."""
-    if (part := parse_series_title(book.title)) and sub_series_key(part.series) in prefixes:
-        return normalize_title(part.title)
-    parts = _SEGMENT.split(nfc(book.title or ""))
+    if (part := parse_series_title(title)) and sub_series_key(part.series) in prefixes:
+        return part.title
+    parts = _SEGMENT.split(nfc(title or ""))
     for i in range(len(parts) - 1, 0, -1):  # the longest series name first
         if sub_series_key(" - ".join(parts[:i])) in prefixes:
-            return normalize_title(" - ".join(parts[i:]))
-    return normalize_title(book.title)
+            return " - ".join(parts[i:])
+    return title
+
+
+def _own_title(book: BookInfo, prefixes: list[str]) -> str:
+    return normalize_title(volume_title(book.title, prefixes))
 
 
 def group_volumes(
@@ -331,10 +339,22 @@ def catalogue_volume(
             not shelf(edition),
         )
 
-    best = min(editions, key=rank)
+    ranked = sorted(editions, key=rank)
+    best = ranked[0]
     item, languages = best.item, best.languages
-    copies = shelf(best)
-    branches = sorted({copy.branch for copy in copies})
+    same_language = (
+        [edition for edition in ranked if not language or language in edition.languages]
+        if not language or language in languages
+        else [best]
+    )
+    shelf_items = {}
+    copies = []
+    for edition in same_language:
+        for copy in shelf(edition):
+            if copy.branch not in shelf_items:
+                shelf_items[copy.branch] = edition.item.item_id
+                copies.append(copy)
+    branches = sorted(shelf_items)
     status: Status = "not_checked"
     if any(is_preferred(branch, preferred) for branch in branches):
         status = "at_your_libraries"
@@ -354,6 +374,19 @@ def catalogue_volume(
             else min((c.due_date for c in item.copies if c.due_date), default=None)
         ),
         shelf_copies=copies,
+        shelf_items=shelf_items,
+        holdings_known=any(
+            copy.available is not None for edition in same_language for copy in edition.item.copies
+        ),
+        holdings_complete=True,
+        unknown_branches=sorted(
+            {
+                copy.branch
+                for edition in same_language
+                for copy in edition.item.copies
+                if copy.available is None
+            }
+        ),
         edition_languages=languages,
         other_language=bool(language and languages and language not in languages),
     )
@@ -376,13 +409,14 @@ class SeriesProgress:
     suggest_in_order: bool
 
 
-def _suggest_order(volumes: list[FollowedVolume]) -> bool:
-    numbered = {(sub_series_key(v.series), v.number) for v in volumes if v.number is not None}
-    consecutive = sum(
-        (group, number - 1) in numbered or (group, number + 1) in numbered
-        for group, number in numbered
-    )
-    return consecutive >= 2 and consecutive * 2 > len(volumes)
+def _longest_run(volumes: list[FollowedVolume]) -> int:
+    last = None
+    run = longest = 0
+    for volume in volumes:
+        run = run + 1 if last is not None and volume.number == last + 1 else 1
+        last = volume.number
+        longest = max(longest, run)
+    return longest if longest >= 2 else 0
 
 
 def series_progress(
@@ -414,14 +448,14 @@ def series_progress(
                 continue
             if group.startswith(main + " ") and main_unread:
                 for volume in unread:
-                    volume.after = groups[main][-1].number
+                    volume.after = main_unread[-1].number
                 continue
             unread[0].next = True
             watched = unread[:watch_ahead] if watch_ahead else unread
             for volume in watched:
                 volume.watched = True
-            for volume in unread[len(watched) :]:
-                volume.after = watched[-1].number
+            for prerequisite, volume in zip(unread, unread[len(watched) :], strict=False):
+                volume.after = prerequisite.number
         next_volume = next((v for v in numbered if v.next), None)
     else:
         for volume in states:
@@ -445,4 +479,5 @@ def series_progress(
                 break
             pickup_run.append(volume)
             expected += 1
-    return SeriesProgress(numbered + loose, next_volume, pickup_run, _suggest_order(states))
+    consecutive = sum(_longest_run(group) for group in groups.values())
+    return SeriesProgress(numbered + loose, next_volume, pickup_run, consecutive * 2 > len(states))

@@ -203,6 +203,8 @@ class Settings(BaseSettings):
     series_voebb_checks: int = (
         12  # max volumes checked in VÖBB per series overview (~5 requests each)
     )
+    series_poll_voebb_checks: int = Field(default=2, ge=0)
+    series_shelf_recheck_minutes: int = Field(default=120, ge=1)
     new_releases_enabled: bool = True
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)

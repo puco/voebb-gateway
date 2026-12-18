@@ -134,3 +134,14 @@ async def test_catalogue_statements_enrich_overview_and_show_other_language(disc
     await service.store.read_mark(reader, "ak1", item_id="AK1")
     [overview] = await service.list_followed_series()
     assert [v.number for v in overview.pickup_run] == [2]
+
+
+async def test_read_marks_distinguish_titles_with_the_same_series_prefix(discovery):  # noqa: F811
+    service = discovery.series_follow
+    discovery.lookup.books = [book("River - First", 1), book("River - Second", 2)]
+    await service.follow_series("River", in_order=True)
+    reader = service.voebb.resolve_reader("")
+    await service.store.read_mark(reader, "first", title="River - First")
+    [overview] = await service.list_followed_series()
+    assert [v.read for v in overview.volumes] == [True, False]
+    assert overview.next_volume.number == 2

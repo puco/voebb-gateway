@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -125,6 +126,7 @@ CREATE TABLE IF NOT EXISTS followed_series (
     updated_at REAL NOT NULL,
     last_new_check REAL,
     known_volume_keys TEXT,                       -- NULL = no successful baseline yet
+    pending_volume_keys TEXT NOT NULL DEFAULT '[]',
     shelf_state TEXT NOT NULL DEFAULT '{}',       -- volume key -> last check and shelf branches
     PRIMARY KEY (reader, series_key)
 );
@@ -784,6 +786,7 @@ class Store:
                     "notify_shelf": bool(row["notify_shelf"]),
                     "notify_new": bool(row["notify_new"]),
                     "known_volume_keys": json.loads(row["known_volume_keys"] or "null"),
+                    "pending_volume_keys": json.loads(row["pending_volume_keys"]),
                     "shelf_state": json.loads(row["shelf_state"]),
                 }
                 for row in await cur.fetchall()
@@ -800,6 +803,10 @@ class Store:
                 updates.append(
                     f"{f} = CASE WHEN dnb_series_ids = excluded.dnb_series_ids THEN {f} END"
                 )
+            updates.append(
+                "pending_volume_keys = CASE WHEN dnb_series_ids = excluded.dnb_series_ids "
+                "THEN pending_volume_keys ELSE '[]' END"
+            )
         now = time.time()
         await self.db.execute(
             f"INSERT INTO followed_series ({', '.join(columns)}) "
@@ -815,6 +822,50 @@ class Store:
         )
         await self.db.commit()
         return cur.rowcount > 0
+
+    async def series_poll_update(
+        self,
+        row: dict[str, Any],
+        *,
+        events: Sequence[tuple[str, dict[str, Any]]] = (),
+        **changes: Any,
+    ) -> bool:
+        """Commit a poll observation and its events together if the subscription is current."""
+        json_fields = ("dnb_series_ids", "known_volume_keys", "pending_volume_keys", "shelf_state")
+        allowed = (*json_fields, "last_new_check")
+        fields = [name for name in allowed if name in changes]
+        if not fields:
+            return False
+        args = [json.dumps(changes[f]) if f in json_fields else changes[f] for f in fields]
+        key = (row["reader"], row["series_key"], row["updated_at"], row["last_new_check"])
+        # A separate transaction keeps concurrent commits on the shared connection from
+        # splitting the state change and event insert across transactions.
+        async with aiosqlite.connect(self.path) as db:
+            async with db.execute(
+                "UPDATE followed_series SET "
+                + ", ".join(f"{field} = ?" for field in fields)
+                + " WHERE reader = ? AND series_key = ? AND updated_at = ?"
+                " AND last_new_check IS ? AND shelf_state = ? AND pending_volume_keys = ?",
+                (
+                    *args,
+                    *key,
+                    json.dumps(row["shelf_state"]),
+                    json.dumps(row["pending_volume_keys"]),
+                ),
+            ) as cur:
+                updated = cur.rowcount > 0
+            if updated and events:
+                await db.executemany(
+                    "INSERT INTO events (ts, kind, payload) VALUES (?, ?, ?)",
+                    [
+                        (time.time(), kind, json.dumps(to_jsonable_python(data)))
+                        for kind, data in events
+                    ],
+                )
+            await db.commit()
+        if updated:
+            row.update(changes)
+        return updated
 
     # ------------------------------------------------------------------ games
 

@@ -35,6 +35,9 @@ def test_order_holds_back_continuations_and_separates_unnumbered_volumes():
     assert progress.volumes[-1].number is None
     finished_main = series_progress(volumes, {"river:1", "river:2", "river:3"}, **options)
     assert finished_main.next_volume.key == "river north:1"
+    skipped = series_progress(volumes, {"river:3"}, **options)
+    assert skipped.next_volume.key == "river:1"
+    assert [v.after for v in skipped.volumes if v.series] == [2, 2]
 
 
 def test_title_guess_does_not_create_a_separate_order():
@@ -66,6 +69,13 @@ def test_watch_ahead_all_and_unordered_reading():
         assert [v.number for v in result.volumes if v.watched] == expected
     loose = series_progress(volumes[-1:], set(), series="River", in_order=False, watch_ahead=0)
     assert loose.next_volume is None and loose.volumes[0].watched
+
+
+def test_after_points_to_the_volume_that_opens_each_watch_slot():
+    volumes = [Volume(n, BookInfo(f"Story {n}")) for n in (1, 2, 10, 11)]
+    result = series_progress(volumes, set(), series="River", in_order=True, watch_ahead=2)
+    assert [v.after for v in result.volumes] == [None, None, 1, 2]
+    assert not result.suggest_in_order  # two disjoint pairs, no majority run
 
 
 def test_language_choice_and_pickup_run():
