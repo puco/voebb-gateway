@@ -10,8 +10,13 @@ Three levels; start with 1.
   `sensor.vobb_days_until_due`, `sensor.vobb_ready_for_pickup`
 - `sensor.vobb_wishlist_available`, `sensor.vobb_gateway_requests_today`,
   `binary_sensor.vobb_gateway_paused`
-- `rest_command.voebb_renew_due` (`days`, `dry_run`)
-- automations: forward gateway webhooks to your phone; auto-renew 2 days before due
+- `sensor.vobb_next_volumes_on_the_shelf` (followed series whose next volume is at your
+  libraries, all series as attributes), `sensor.vobb_watched_games_on_the_shelf`
+- `rest_command.voebb_renew_due` (`days`, `dry_run`), `rest_command.voebb_return_check` (`branch`)
+- automations: forward gateway webhooks to each person's phone (map card/reader ids to notify
+  actions in `phones:`; unmapped alerts go to `default`), with an "Open in VÖBB" button when the
+  alert has a link and "Check again" when a return check still misses books; auto-renew 2 days
+  before due
 
 Setup: see the header of the YAML file. Entity ids are generated from the names - check them
 in HA (the "Ö" becomes "o") and fix the automation's `entity_id`.

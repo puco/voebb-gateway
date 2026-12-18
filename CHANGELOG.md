@@ -8,6 +8,8 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+
+- Home Assistant package: sensors for followed series and watched games, a return-check command, alerts routed to each person's phone with "Open in VÖBB" and "Check again" buttons.
 - Readers can follow a series through MCP and REST, with edition language, reading progress, in-order watch windows, and pickup runs. The poller reports shelf availability and newly discovered DNB volumes. Subscriptions are stored in schema v10.
 - Visit return check refreshes every card, reconciles the return bag or branch loan list, and follows up once after the branch next opens.
 - Visit Find data includes the catalogue location, shelf mark, last check, and possible recent returns. A shelf miss refreshes the record and looks for another branch.

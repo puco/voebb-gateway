@@ -55,6 +55,34 @@ rest:
         json_attributes:
           - entries
 
+  # Followed series of the default reader (?reader=<id> or /readers/<id>/followed-series for others)
+  - resource: http://voebb-gateway:8080/api/v1/followed-series
+    headers:
+      Authorization: !secret voebb_auth_header
+    scan_interval: 1800
+    sensor:
+      - name: "VÖBB next volumes on the shelf"
+        unique_id: voebb_series_next_on_shelf
+        icon: mdi:bookshelf
+        value_template: >
+          {{ value_json.series | selectattr('status', 'eq', 'at_your_libraries') | list | count }}
+        json_attributes:
+          - series
+
+  # Watched games of the default reader (cache only: costs voebb.de nothing)
+  - resource: http://voebb-gateway:8080/api/v1/games/watch
+    headers:
+      Authorization: !secret voebb_auth_header
+    scan_interval: 1800
+    sensor:
+      - name: "VÖBB watched games on the shelf"
+        unique_id: voebb_games_watch_on_shelf
+        icon: mdi:gamepad-variant
+        value_template: >
+          {{ value_json.games | selectattr('on_shelf') | list | count }}
+        json_attributes:
+          - games
+
   - resource: http://voebb-gateway:8080/api/v1/status
     headers:
       Authorization: !secret voebb_auth_header
@@ -87,20 +115,65 @@ rest_command:
       {"due_within_days": {{ days | default(3) | int }},
        "dry_run": {{ 'true' if dry_run | default(true) else 'false' }}}
 
+  # Return check after dropping books off ("did everything go back?"); runs as a gateway job
+  voebb_return_check:
+    url: http://voebb-gateway:8080/api/v1/visit/return-check
+    method: post
+    headers:
+      Authorization: !secret voebb_auth_header
+    content_type: application/json
+    timeout: 30
+    payload: '{"branch": {{ branch | tojson }}}'
+
 automation:
-  # Push alerts sent by the gateway (wishlist item available, due soon, needs attention)
+  # Push alerts sent by the gateway (docs/HOME_ASSISTANT.md "Gateway → HA alerts").
+  # Per-person alerts carry `account` (card or reader id): map them to phones below; everything
+  # else goes to `default`. Alerts with a VÖBB link open it; a return check that still misses
+  # books offers "Check again".
   - id: voebb_gateway_webhook
     alias: "VÖBB – gateway notifications"
+    mode: queued
     triggers:
       - trigger: webhook
         webhook_id: voebb-gateway
         allowed_methods: [POST]
         local_only: true
+    variables:
+      phones: # TODO: reader/card id -> notify action, e.g. ben: notify.mobile_app_bens_phone
+        default: notify.notify
+      kind: "{{ trigger.json.kind }}"
+      target: "{{ phones.get(trigger.json.account | default(''), phones.default) }}"
+      link: "{{ trigger.json.url | default('') }}"
+      actions: >
+        {% set a = [] %}
+        {% if link %}{% set a = a + [{'action': 'URI', 'title': 'Open in VÖBB', 'uri': link}] %}{% endif %}
+        {% if kind == 'return_check_result' and trigger.json.still_missing | default([]) %}
+          {% set a = a + [{'action': 'VOEBB_RETURN_CHECK_' ~ trigger.json.branch, 'title': 'Check again'}] %}
+        {% endif %}
+        {{ a }}
     actions:
-      - action: notify.notify # TODO: e.g. notify.mobile_app_your_phone
+      - action: "{{ target }}"
         data:
           title: "{{ trigger.json.title }}"
           message: "{{ trigger.json.message }}"
+          data:
+            tag: "voebb-{{ kind }}-{{ trigger.json.item_id | default(trigger.json.branch | default('')) }}"
+            group: voebb
+            actions: "{{ actions }}"
+
+  # "Check again" on a return-check notification
+  - id: voebb_return_check_again
+    alias: "VÖBB – return check again"
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.event.data.action is match('VOEBB_RETURN_CHECK_') }}"
+    actions:
+      - action: rest_command.voebb_return_check
+        data:
+          branch: "{{ trigger.event.data.action[19:] }}"
 
   # Auto-renew everything due within 2 days (skips rows VÖBB marks as not renewable)
   - id: voebb_auto_renew

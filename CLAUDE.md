@@ -30,10 +30,14 @@ uv run pytest -m live                    # ~10 real requests - by hand only
 | `src/gateway/service.py` | Cache, single-flight, stale fallback, wishlist, orders, history | voebb |
 | `src/gateway/pickup.py` | Pickup planner (pure) | voebb models |
 | `src/gateway/discovery.py` | Discovery: metadata cache, VÖBB matching, followed authors | books, service |
+| `src/gateway/series_follow.py` | Followed series per reader: in-order next/after, watch window, alerts (data only, docs/DISCOVERY.md) | discovery |
 | `src/gateway/mcp_server.py` | MCP tools (thin) | service |
 | `src/gateway/mcp_auth.py` | Optional OAuth for `/mcp`: FastMCP OIDC proxy → Pocket ID, group check (docs/DEPLOYMENT.md §6) | config |
 | `src/gateway/api.py` | REST for HA (thin) | service |
 | `src/gateway/web.py`, `templates/` | Household web app, OIDC login (docs/WEB.md) | service |
+| `src/gateway/jobs.py`, `events.py` | Persistent jobs + JobRunner (one at a time), event bus for SSE (docs/SPA_API.md) | service |
+| `src/gateway/spa_api.py`, `viewmodels.py` | JSON API for the SPA under `/web/api` (session + CSRF header); shared page view models | service |
+| `src/gateway/visit.py`, `return_check.py` | Visit data below the service: bag, Find rows (checked_at, recent returns, shelf misses), return check job | voebb models |
 | `src/gateway/games.py` | Games index: branch-scoped scans, `list_games` (docs/GAMES.md) | service |
 | `src/gateway/readlog.py` | "Read before" notices: loan history + read marks, matched by record/ISBN/title (docs/WEB.md) | covers |
 | `src/gateway/covers.py` | Loan covers: metadata ISBN + exact VÖBB match, IGDB game covers, image cache (docs/COVERS.md) | service, discovery, books |
