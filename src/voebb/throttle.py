@@ -2,9 +2,12 @@
 
 Invariants (see docs/TRAFFIC_POLICY.md - these are the project's hard rules):
 
-1. Concurrency 1. A single asyncio.Lock is held for the whole HTTP exchange.
+1. Concurrency 1. A single lock (``PrioritySlot``) is held for the whole HTTP exchange.
+   Interactive requests (not ``BACKGROUND``) waiting for it go before waiting background
+   ones, and a background request still waiting out the gap gives way to an interactive
+   one that arrives meanwhile - a click never queues behind the poller.
 2. Minimum gap between the end of one request and the start of the next,
-   plus random jitter, so we never look like a burst.
+   plus random jitter, so we never look like a burst (whoever goes first waits it out).
 3. Daily budget (resets at local midnight, Europe/Berlin). Background work
    (poller, wishlist sweeps) may only use ``background_share`` of it, so a
    human asking something interactively always has headroom.
@@ -31,8 +34,8 @@ import random
 import statistics
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Iterable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -45,6 +48,75 @@ log = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
 BACKGROUND: ContextVar[bool] = ContextVar("voebb_background", default=False)
+
+
+class PrioritySlot:
+    """A mutex with two waiting lines: interactive waiters are served before background
+    ones, FIFO within each line. The lock is handed over directly on release, so a
+    newcomer can never overtake a waiter."""
+
+    def __init__(self) -> None:
+        self._locked = False
+        self._lines: dict[bool, deque[asyncio.Future[None]]] = {False: deque(), True: deque()}
+        self._preempt: asyncio.Future[None] | None = None  # set while a background holder waits
+
+    @property
+    def locked(self) -> bool:
+        return self._locked
+
+    def interactive_waiting(self) -> bool:
+        return any(not f.done() for f in self._lines[False])
+
+    async def acquire(self, background: bool, *, front: bool = False) -> None:
+        if not self._locked and not any(not f.done() for q in self._lines.values() for f in q):
+            self._locked = True
+            return
+        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        line = self._lines[background]
+        line.appendleft(future) if front else line.append(future)
+        if not background and self._preempt is not None and not self._preempt.done():
+            self._preempt.set_result(None)  # tell a background holder in its gap wait
+        try:
+            await future
+        except asyncio.CancelledError:
+            if future.done() and not future.cancelled():
+                self.release()  # handed the lock just as we were cancelled: pass it on
+            else:
+                with suppress(ValueError):
+                    line.remove(future)
+            raise
+
+    def release(self) -> None:
+        for background in (False, True):
+            line = self._lines[background]
+            while line:
+                future = line.popleft()
+                if not future.done():
+                    future.set_result(None)  # ownership passes straight to the waiter
+                    return
+        self._locked = False
+
+    async def wait_unless_preempted(self, sleep: Awaitable[object]) -> bool:
+        """Await ``sleep`` (the gap) while holding the lock as a background request; stop
+        early when an interactive request starts waiting. True = preempted."""
+        if self.interactive_waiting():
+            close = getattr(sleep, "close", None)
+            if close:
+                close()  # never started
+            return True
+        preempt: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        self._preempt = preempt
+        sleeper = asyncio.ensure_future(sleep)
+        try:
+            await asyncio.wait({sleeper, preempt}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            self._preempt = None
+            preempt.cancel()
+            if not sleeper.done():
+                sleeper.cancel()
+                with suppress(asyncio.CancelledError):
+                    await sleeper
+        return self.interactive_waiting()
 
 
 @dataclass
@@ -115,7 +187,7 @@ class Throttle:
         self._sleep = sleep
         self._rng = rng
 
-        self._lock = asyncio.Lock()
+        self._lock = PrioritySlot()
         self._last_end: float | None = None
         self._last_request_at: datetime | None = None
         self._slot_background = False
@@ -226,25 +298,39 @@ class Throttle:
         """
         if background is None:
             background = BACKGROUND.get()
-        async with self._lock:
-            self.check(1, background=background)
-            if self._last_end is not None:
-                gap = self.min_interval + self._rng() * self.jitter
-                wait = self._last_end + gap - self._monotonic()
+        gap = self.min_interval + self._rng() * self.jitter
+        front = False
+        while True:
+            await self._lock.acquire(background, front=front)
+            try:
+                self.check(1, background=background)
+                wait = 0.0 if self._last_end is None else self._last_end + gap - self._monotonic()
                 if wait > 0:
-                    await self._sleep(wait)
+                    if background and await self._lock.wait_unless_preempted(self._sleep(wait)):
+                        # an interactive request arrived during the gap: it goes first (and
+                        # waits out the same gap); we line up again at the front
+                        self._lock.release()
+                        front = True
+                        continue
+                    if not background:
+                        await self._sleep(wait)
                     self.check(1, background=background)
+            except BaseException:
+                self._lock.release()
+                raise
+            break
+        try:
             self._state.used += 1
             if background:
                 self._state.background_used += 1
             self._slot_background = background
             self._last_request_at = self._now()
             self._save()
-            try:
-                yield
-            finally:
-                self._last_end = self._monotonic()
-                self._slot_background = False
+            yield
+        finally:
+            self._last_end = self._monotonic()
+            self._slot_background = False
+            self._lock.release()
 
     def charge(self, extra: int) -> None:
         """Count hits that did not get a slot of their own (test fakes; real redirects take
