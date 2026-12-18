@@ -296,6 +296,25 @@ async def wishlist_remove(item_id: str, service: Service, account: str = "") -> 
     return {"removed": item_id}
 
 
+# --------------------------------------------------------------------- visit
+
+
+@router.get("/visit/wishes")
+async def visit_wishes(service: Service, branch: str, reader: str = "") -> dict:
+    return to_jsonable_python(await service.wishes_at(branch, reader=reader))
+
+
+class ShelfMiss(BaseModel):
+    record_id: str
+    branch: str
+    reader: str = ""
+
+
+@router.post("/visit/not-on-shelf")
+async def not_on_shelf(body: ShelfMiss, service: Service) -> dict:
+    return to_jsonable_python(await service.not_on_shelf(**body.model_dump()))
+
+
 # ----------------------------------------------------------- pickup & orders
 
 

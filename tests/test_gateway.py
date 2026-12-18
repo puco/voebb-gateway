@@ -14,6 +14,7 @@ from gateway.app import build_service, create_app
 from gateway.config import Settings
 from gateway.service import ActionNotAllowed
 from voebb import (
+    BACKGROUND,
     Account,
     BudgetExhausted,
     Copy,
@@ -181,6 +182,51 @@ def http(settings, service):
 
 
 # ------------------------------------------------------------------- service
+
+
+async def test_visit_shelf_miss_rechecks_and_marks_recent_return(service, fake, monkeypatch):
+    detail = parse_item_detail(soup("item_lent.html"), "AK34395705")
+    (lent,) = detail.copies
+    available = replace(lent, available=True, due_date=None, status="Verfügbar")
+    other = replace(available, branch=JANUSZ)
+    copies = (lent, other)
+
+    async def get_item(_item_id):
+        assert not BACKGROUND.get()
+        fake._hit("item")
+        return replace(detail, copies=copies)
+
+    monkeypatch.setattr(fake, "get_item", get_item)
+    await service.store.open()
+    try:
+        reader = await service.reader_create("Test reader")
+        await service.wishlist_add(detail.item_id)
+        result = await service.wishes_at(lent.branch)
+        assert result["unknown"][0]["checked_at"] is None
+        await service.item(detail.item_id)
+        result = await service.wishes_at(lent.branch)
+        assert not result["lent"][0]["returned_recently"]
+        copies = (available, other)
+        token = BACKGROUND.set(True)
+        try:
+            miss = await service.not_on_shelf("", detail.item_id, lent.branch)
+        finally:
+            BACKGROUND.reset(token)
+        assert miss["source"] == "live"
+        assert miss["next_branch"] == JANUSZ
+        assert miss["copies"][0].returned_recently and miss["copies"][0].not_on_shelf
+        assert miss["copies"][0].location_lines == ("Freihand Berliner Lernzentrum",)
+        assert (await service.not_on_shelf("", detail.item_id, lent.branch))["source"] == "cache"
+        assert fake.calls["item"] == 2  # a repeated miss does not repeat the live request
+        shelf = (await service.wishes_at(lent.branch))["shelf"][0]
+        assert shelf["returned_recently"] and shelf["not_on_shelf"]
+        assert shelf["checked_at"] == miss["checked_at"] and detail.item_id in shelf["url"]
+        assert not (await service.wishes_at(lent.branch, reader=reader))["shelf"][0]["not_on_shelf"]
+        await service.store.db.execute("UPDATE cache SET expires_at = 0 WHERE key LIKE 'shelf_%'")
+        shelf = (await service.wishes_at(lent.branch))["shelf"][0]
+        assert not shelf["returned_recently"] and not shelf["not_on_shelf"]
+    finally:
+        await service.store.close()
 
 
 async def test_game_watch_shared_check_and_alert(service, fake, monkeypatch):

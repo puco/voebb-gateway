@@ -414,6 +414,7 @@ def _copies(soup: BeautifulSoup) -> list[Copy]:
         branch = _text(col(cells, "Bibliothek"))
         if not branch:
             continue
+        location_cell = col(cells, "Standort")
         status_cell = col(cells, "Verfügbarkeit")
         status = _text(status_cell)
         marker = (
@@ -430,8 +431,11 @@ def _copies(soup: BeautifulSoup) -> list[Copy]:
                 status=status,
                 available=available,
                 due_date=None if available else parse_date(status),
-                location=_text(col(cells, "Standort")),
+                location=_text(location_cell),
                 order_info=_text(col(cells, "Bestellmöglichkeit")),
+                location_lines=tuple(_cell_lines(location_cell)) if location_cell else (),
+                area=_text(col(cells, "Bereich")),
+                sub_area=_text(col(cells, "Unterbereich")),
             )
         )
     return copies

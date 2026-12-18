@@ -63,10 +63,19 @@ from voebb.throttle import BERLIN, today_berlin
 
 from .config import Settings
 from .notify import Notifier
-from .pickup import Fees, PickupOption, is_magazin, is_preferred, magazin_pickup, plan_pickup
-from .places import site_of
+from .pickup import (
+    Fees,
+    PickupOption,
+    is_magazin,
+    is_preferred,
+    magazin_pickup,
+    plan_pickup,
+    split_available,
+)
+from .places import Places, same_branch, site_of
 from .series import parse_series_title
 from .store import Store, WishlistEntry, pending_key
+from .visit import miss_key, record_shelf_returns, shelf_copy_views, wishes_at
 
 log = logging.getLogger(__name__)
 
@@ -150,6 +159,7 @@ class VoebbService:
     store: Store
     notifier: Notifier
     clients: dict[str, VoebbClient] = field(default_factory=dict)
+    places: Places | None = None
     _flights: WeakValueDictionary[str, asyncio.Lock] = field(default_factory=WeakValueDictionary)
     _trip_locks: WeakValueDictionary[str, asyncio.Lock] = field(default_factory=WeakValueDictionary)
     _alerted: dict[tuple[str, str], date] = field(default_factory=dict)
@@ -342,6 +352,7 @@ class VoebbService:
         *,
         refresh: bool = False,
         swr: bool = False,
+        force_refresh: bool = False,
     ) -> Fetched[T]:
         def wrap(
             entry: Any,
@@ -360,7 +371,13 @@ class VoebbService:
         entry = await self.store.cache_get(key)
         if entry and entry.fresh and not refresh:
             return wrap(entry, "cache")
-        if entry and entry.fresh and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
+        if (
+            entry
+            and entry.fresh
+            and refresh
+            and not force_refresh
+            and entry.age_seconds < MIN_REFRESH_SECONDS
+        ):
             return wrap(entry, "cache", None)
         if swr and not refresh and entry and entry.age_seconds < self.settings.stale_grace:
             # expired but usable: answer now, refresh behind the scenes (one at a time)
@@ -607,16 +624,108 @@ class VoebbService:
         return ITEM.validate_python(entry.value) if entry and entry.fresh else None
 
     async def item(
-        self, item_id: str, *, refresh: bool = False, swr: bool = False
+        self, item_id: str, *, refresh: bool = False, swr: bool = False, force_refresh: bool = False
     ) -> Fetched[ItemDetail]:
+        async def fetch() -> ItemDetail:
+            detail = await self.client.get_item(item_id)
+            await record_shelf_returns(self, item_id, detail.copies)
+            return detail
+
         return await self._cached(
             f"item:{item_id}",
             self.settings.ttl_item,
-            lambda: self.client.get_item(item_id),
+            fetch,
             ITEM,
-            refresh=refresh,
+            refresh=refresh or force_refresh,
             swr=swr,
+            force_refresh=force_refresh,
         )
+
+    async def cached_item(self, item_id: str) -> Fetched[ItemDetail] | None:
+        """Last item page and its fetch time, including expired entries. Never fetches."""
+        entry = await self.store.cache_get(f"item:{item_id}")
+        if entry is None:
+            return None
+        try:
+            detail = ITEM.validate_python(entry.value)
+        except ValueError:
+            return None
+        return Fetched(
+            detail,
+            datetime.fromtimestamp(entry.fetched_at, UTC),
+            "cache" if entry.fresh else "stale",
+        )
+
+    async def wishes_at(self, branch: str, *, reader: str = "") -> dict[str, Any]:
+        """Find the household's wishes at a site. Misses are personal to the chosen reader."""
+        branch = branch.strip()
+        if not branch:
+            raise ValueError("give the branch you plan to visit")
+        return await wishes_at(self, branch, self.resolve_reader(reader))
+
+    async def not_on_shelf(self, reader: str, record_id: str, branch: str) -> dict[str, Any]:
+        """Record a shelf miss and check one item page interactively, even if recently fetched."""
+        reader = self.resolve_reader(reader)
+        item_id = _record_id(record_id)
+        branch = branch.strip()
+        if not branch:
+            raise ValueError("give the branch where you looked for the item")
+        key = miss_key(reader, item_id, branch)
+        async with self._flights.setdefault(key, asyncio.Lock()):
+            miss = await self.store.cache_get(key)
+            if miss is None or not miss.fresh:
+                miss = await self.store.cache_put(key, True, self.settings.shelf_miss_minutes * 60)
+                token = BACKGROUND.set(False)
+                try:
+                    fetched = await self.item(item_id, force_refresh=True)
+                finally:
+                    BACKGROUND.reset(token)
+            else:
+                fetched = await self.cached_item(item_id)
+                if fetched is None:
+                    raise NetworkError(
+                        "the shelf miss was recorded but the item page is unavailable"
+                    )
+                if fetched.fetched_at.timestamp() < miss.fetched_at:
+                    fetched = replace(
+                        fetched,
+                        source="stale",
+                        warning="the item page has not refreshed since the miss",
+                    )
+
+        detail = fetched.data
+        copies = await shelf_copy_views(self, reader, item_id, detail.copies)
+        alternatives = {
+            c.branch: c
+            for c in reversed(copies)
+            if c.available
+            and not c.not_on_shelf
+            and not is_magazin(c)
+            and not same_branch(c.branch, branch)
+        }
+        places = self.places or Places(self.settings, self.store)
+        if fetched.fetched_at.timestamp() >= miss.fetched_at:
+            split = split_available(
+                tuple(alternatives),
+                self.reader_branches(reader),
+                lambda other: places.distance_between(branch, other),
+            )
+            next_branch = next(iter(split.mine + split.other), None)
+        else:
+            next_branch = None
+        return {
+            "reader": reader,
+            "item_id": item_id,
+            "branch": branch,
+            "url": detail.url or item_url(item_id),
+            "checked_at": fetched.fetched_at.timestamp(),
+            "source": fetched.source,
+            "warning": fetched.warning,
+            "miss_expires_at": miss.expires_at,
+            "copies": copies,
+            "next_branch": next_branch,
+            "next_copy": alternatives.get(next_branch),
+        }
 
     # ================================================================= account
 
@@ -1039,14 +1148,7 @@ class VoebbService:
         copies = detail.copies if detail else ()
         preferred = self.reader_branches(reader)
         local = [c for c in copies if is_preferred(c.branch, preferred)]
-        all_lent = bool(copies) and all(
-            c.available is False
-            and (
-                c.due_date
-                or any(word in c.status.casefold() for word in ("ausgeliehen", "entliehen"))
-            )
-            for c in copies
-        )
+        all_lent = bool(copies) and all(c.lent for c in copies)
         return {
             "reader": reader,
             "item_id": item_id,

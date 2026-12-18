@@ -78,9 +78,10 @@ from .places import (
 )
 from .readlog import ReadLog, borrowed_before, check_read_on, mark_key
 from .series import SERIES_MEDIA, first_author, parse_series_title, sub_series_key
-from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
+from .service import ACCOUNT, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
+from .visit import _shelf_key, _text_key, _wish_series
 
 log = logging.getLogger(__name__)
 
@@ -254,17 +255,6 @@ def _due_group(loan: Any) -> str:
     """Loans list sections: overdue / week (due within WEEK_DAYS) / later."""
     d = loan.days_left
     return "later" if d is None or d > WEEK_DAYS else "overdue" if d < 0 else "week"
-
-
-def _text_key(text: str) -> tuple[bool, str]:
-    folded = nfc(text).casefold().strip()
-    return (not folded or len(folded) < 2, folded)  # empty / placeholder ("X") last
-
-
-def _shelf_key(mark: str) -> tuple:
-    """Natural order of shelf marks: "1.2 LANG" < "1.10 ABC" < "Mus 400 VIOL"; empty last."""
-    parts = re.findall(r"\d+|[^\d\s.]+", nfc(mark or "").casefold())
-    return (not parts, [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts])
 
 
 LOAN_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
@@ -1105,74 +1095,6 @@ def _origin(request: Request) -> str:
 VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
 
 
-async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
-    """Everyone's wishlist at one site, from the cached item pages (no VÖBB request):
-    on the shelf (Freihand, sorted by shelf mark), in the Magazin (order ahead), lent, and
-    titles never checked. Wishes for the same record are merged (who: several readers)."""
-    merged: dict[str, dict[str, Any]] = {}
-    for e in await service.wishlist("all"):
-        if e.pending:
-            continue
-        series, number, own = _wish_series(e)
-        w = merged.setdefault(
-            e.item_id,
-            {
-                "item_id": e.item_id,
-                "title": own,
-                "author": e.author,
-                "who": [],
-                "isbn": "",
-                "series": series,
-                "number": number,
-            },
-        )
-        w["who"].append(e.account)
-    out: dict[str, Any] = {"shelf": [], "magazin": [], "lent": [], "unknown": [], "elsewhere": 0}
-    checked: list[float] = []
-    for w in merged.values():
-        entry = await service.store.cache_get(f"item:{w['item_id']}")
-        try:
-            detail = ITEM.validate_python(entry.value) if entry else None
-        except ValueError:
-            detail = None
-        if entry is None or detail is None:
-            out["unknown"].append(w)
-            continue
-        checked.append(entry.fetched_at)
-        if not w["title"] and (part := parse_series_title(detail.title)):
-            w.update(title=part.title, series=w["series"] or part.series, number=part.number)
-        w.update(
-            title=w["title"] or detail.title,
-            author=w["author"] or detail.author,
-            isbn=detail.isbn or "",
-            media=detail.media_type,
-            url=detail.url,
-            checked_at=entry.fetched_at,
-        )
-        copies = [c for c in detail.copies if same_site(c.branch, branch)]
-        if not copies:
-            out["elsewhere"] += 1
-            continue
-        free = [c for c in copies if c.available]
-        shelf = [c for c in free if not is_magazin(c)]
-        if shelf:
-            out["shelf"].append({**w, "copies": shelf})
-        elif free:
-            out["magazin"].append({**w, "copies": free})
-        else:
-            dues = [c.due_date for c in copies if c.due_date]
-            out["lent"].append({**w, "copies": copies, "due": min(dues) if dues else None})
-    by_shelf = lambda w: (_shelf_key(w["copies"][0].shelf_mark), _text_key(w["title"]))  # noqa: E731
-    out["shelf"].sort(key=by_shelf)
-    out["magazin"].sort(key=by_shelf)
-    out["lent"].sort(key=lambda w: (w["due"] or date.max, _text_key(w["title"])))
-    out["oldest"] = min(checked) if checked else None
-    out["to_check"] = [
-        w["item_id"] for k in ("shelf", "magazin", "lent", "unknown") for w in out[k]
-    ]
-    return out
-
-
 ORDER_SHOW_DAYS = 10  # Pick up tab: orders placed through the gateway, this many days back
 
 
@@ -1251,17 +1173,6 @@ async def _wish_formats(
 # wishlist status filters (chips) -> the row statuses they show
 WISH_FILTERS = {"shelf": ("shelf",), "magazin": ("magazin",), "lent": ("lent", "nothere")}
 WISH_PLACES = 2  # shelf marks shown per wish; the rest is "+N"
-
-
-def _wish_series(e: WishlistEntry, title: str = "") -> tuple[str, int | None, str]:
-    """(series, number, own title) of a wish: as stored (Series page), else read from its
-    VÖBB title ("Woodwalkers. - [Band 5]. Feindliche Spuren")."""
-    title = title or e.title
-    part = parse_series_title(title)
-    own = part.title if part else title
-    if e.series:
-        return e.series, e.series_number, own
-    return (part.series, part.number, own) if part else ("", None, title)
 
 
 def _series_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1878,7 +1789,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                         "branch": b,
                         "n": len(here),
                         "overdue": sum(_due_group(loan) == "overdue" for loan in here),
-                        "shelf": len((await _wishes_at(service, b))["shelf"]),
+                        "shelf": len(
+                            (await service.wishes_at(b, reader=_who(request, service)))["shelf"]
+                        ),
                         "open_state": _hours_status(state, now.weekday()) if state else "",
                         "open_now": bool(state and state.open_now),
                         "week": week,
@@ -1899,7 +1812,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             request.session["visit_tab"] = tab
         tab = request.session.get("visit_tab", "return")
         site = site_of(branch)
-        wishes = await _wishes_at(service, branch)
+        wishes = await service.wishes_at(branch, reader=_who(request, service))
         wish_job = _job_view(_jobs(request).get("wish:" + site_key(branch)))
         common = {
             "branch": branch,
@@ -2012,7 +1925,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         """Ask VÖBB now about the wishlist titles that have (or may have) a copy at this
         site, in the background (~2 requests each, at most VISIT_CHECKS titles, the ones
         checked longest ago first). The page polls /web/trip/check and swaps the list in."""
-        wishes = await _wishes_at(service, branch)
+        wishes = await service.wishes_at(branch, reader=_who(request, service))
         entries = [e for e in await service.wishlist("all") if not e.pending]
         by_item: dict[str, list[WishlistEntry]] = {}
         for e in entries:

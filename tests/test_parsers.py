@@ -153,6 +153,7 @@ class TestItemDetail:
         lent, shelf = item.copies
         assert lent.branch == "ZLB: Amerika-Gedenkbibliothek (AGB)"
         assert lent.location == "Freihand"
+        assert lent.location_lines == ("Freihand",)
         assert lent.shelf_mark == "L 242 Kaf 894"
         assert lent.order_info == "4 Wochen - Vormerkung möglich"
         assert lent.status == "Ausgeliehen - Fällig am: 15.12.2026"
@@ -169,7 +170,32 @@ class TestItemDetail:
         assert item.author == "Kafka, Franz"  # 'Person' holds the illustrator
         assert item.isbn == "9783737356831"  # first of ISBN-13 / ISBN-10 lines
         assert [c.due_date for c in item.copies] == [date(2027, 1, 2)]
+        assert item.copies[0].location == "Freihand Berliner Lernzentrum"
         assert item.available_branches == []
+
+    def test_optional_location_columns_follow_headers(self):
+        page = soup("item_lent.html")
+        table = page.find(id="resptable-1")
+        head = table.select_one("thead tr")
+        row = table.select_one("tbody tr")
+        for label, value in [("Unterbereich", "Belletristik"), ("Bereich", "1. Obergeschoss")]:
+            th, td = page.new_tag("th"), page.new_tag("td")
+            th.string, td.string = label, value
+            head.insert(0, th)
+            row.insert(0, td)
+        location = row.find(string="Freihand Berliner Lernzentrum").parent
+        location.clear()
+        location.append("Freihand")
+        location.append(page.new_tag("br"))
+        location.append("Berliner Lernzentrum")
+        (copy,) = parse_item_detail(page, "AK34395705").copies
+        assert copy.location == "Freihand Berliner Lernzentrum"
+        assert copy.location_lines == ("Freihand", "Berliner Lernzentrum")
+        assert (copy.area, copy.sub_area, copy.shelf_mark) == (
+            "1. Obergeschoss",
+            "Belletristik",
+            "LZ 519 Kafka 3",
+        )
 
     def test_other_screen_raises(self):
         with pytest.raises(ParseError, match="Titel"):

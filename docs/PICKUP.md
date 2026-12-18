@@ -103,3 +103,25 @@ is still `NotSupportedYet`) - capture both with the first real order.
 3. Account overview → "Ausgabeort" (default pickup branch setting).
 4. If there is **no** confirmation step before the order is placed, the dry run can only show
    our estimate – then orders should require an HA/chat confirmation with a lower cap.
+
+## Visit Find
+
+`GET /api/v1/visit/wishes?branch=<branch>&reader=<id>` reads the cached item pages for the
+household wishlist. Find rows carry the VÖBB record link, the last check (`checked_at`, Unix
+seconds), and each copy's `location` (Standort), `location_lines`, `area`, `sub_area` and
+`shelf_mark`. The two captured holdings tables supply Standort and Signatur. Separate
+Bereich and Unterbereich fields are populated where those headers appear.
+
+`returned_recently` flags a shelf location when the gateway saw a copy there switch from
+lent to available within `VOEBB_SHELF_RECENT_RETURN_MINUTES` (120). A copy may still be on
+the returns trolley. VÖBB's captured holdings tables have no copy barcode, so copies
+with identical branch, location and shelf mark share the hint.
+
+Report a miss with `POST /api/v1/visit/not-on-shelf` and the JSON fields `reader`,
+`record_id` and the copy's `branch`. The miss belongs to that reader and expires after
+`VOEBB_SHELF_MISS_MINUTES` (120). The first report forces one interactive item-page refresh
+(about two requests); repeats within the window reuse the cache. The response includes
+`copies`, `checked_at`, `source`, `warning` and the next on-shelf option (`next_branch`,
+`next_copy`). Preferred branches come first, then branches with known distances from the
+reported branch, then branches by name. Copies with an active miss for the reader carry
+`not_on_shelf` and `miss_expires_at` on both endpoints.
