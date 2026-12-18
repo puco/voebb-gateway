@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 6  # v6: readers; wishlist + read marks belong to readers (docs/READERS.md)
+SCHEMA_VERSION = 7  # v7: a wish's series and volume number (docs/DISCOVERY.md "Series")
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -185,6 +185,8 @@ class WishlistEntry:
     available_branches: list[str] = field(default_factory=list)
     available_since: float | None = None
     last_error: str | None = None
+    series: str = ""  # the series it belongs to, e.g. "Woodwalkers" ("" = none known)
+    series_number: int | None = None  # its volume number in that series
 
     @property
     def pending(self) -> bool:
@@ -251,6 +253,10 @@ class Store:
         # when the book was read (ISO date, YYYY-MM or YYYY; '' = unknown), not when it was marked
         await self._add_columns("read_marks", {"read_on": "TEXT NOT NULL DEFAULT ''"})
         await self._add_columns("loan_history", {"review": "TEXT"})  # pending | read | skip
+        # v6 -> v7: a wish's series, so the wishlist can show and sort by volume number
+        await self._add_columns(
+            "wishlist", {"series": "TEXT NOT NULL DEFAULT ''", "series_number": "INTEGER"}
+        )
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -346,6 +352,8 @@ class Store:
             available_branches=json.loads(row["available_branches"]),
             available_since=row["available_since"],
             last_error=row["last_error"],
+            series=row["series"],
+            series_number=row["series_number"],
         )
 
     async def wishlist_all(self, account: str | None) -> list[WishlistEntry]:
@@ -372,15 +380,33 @@ class Store:
         author: str = "",
         note: str = "",
         branches: list[str] | None = None,
+        series: str = "",
+        series_number: int | None = None,
+        added_at: float | None = None,
     ) -> WishlistEntry:
+        """Add a wish or update its title, author, note, branches and series (kept when the
+        update leaves them empty). ``added_at`` keeps a replaced wish's place in the list."""
         await self.db.execute(
-            """INSERT INTO wishlist (account, item_id, title, author, note, branches, added_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO wishlist (account, item_id, title, author, note, branches, added_at,
+                                     series, series_number)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(account, item_id) DO UPDATE SET
                  title = COALESCE(NULLIF(excluded.title, ''), title),
                  author = COALESCE(NULLIF(excluded.author, ''), author),
-                 note = excluded.note, branches = excluded.branches""",
-            (account, item_id, title, author, note, json.dumps(branches or []), time.time()),
+                 note = excluded.note, branches = excluded.branches,
+                 series = COALESCE(NULLIF(excluded.series, ''), series),
+                 series_number = COALESCE(excluded.series_number, series_number)""",
+            (
+                account,
+                item_id,
+                title,
+                author,
+                note,
+                json.dumps(branches or []),
+                added_at or time.time(),
+                series,
+                series_number,
+            ),
         )
         await self.db.commit()
         entry = await self.wishlist_get(account, item_id)

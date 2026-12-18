@@ -4,21 +4,24 @@
 {% from "_ui.html" import cover %}
 {% from "_bulk.html" import pick with context %}
 {% from "_read.html" import read_stamps, read_toggle with context %}
-{% from "_find.html" import wish, avail, platform_badge with context %}
+{% from "_find.html" import wish, avail, platform_badge, series_line with context %}
 
 {% macro qs() %}{% set d = {'q': q, 'format': format, 'view': view, 'shelf': shelf} %}{% set _x = d.update(kwargs) %}{% for k in d.keys()|list %}{% if not d[k] %}{% set _y = d.pop(k) %}{% endif %}{% endfor %}?{{ d|urlencode }}{% endmacro %}
 
 {% macro hit_row(r, n) -%}
 {% set bk = {'item_id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author} %}
-<li class="find-hit {{ 'is-off' if r.available is false }}" id="hit-{{ n }}">
-  {% if r.item_id %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
+{% set sp = series_part(r.title) %}{% set whole = is_series_record(r.media_type) %}
+<li class="find-hit {{ 'is-off' if r.available is false }}{{ ' is-series' if whole }}" id="hit-{{ n }}">
+  {% if r.item_id and not whole %}{{ pick("item", {'id': r.item_id, 'isbn': r.isbn, 'title': r.title, 'author': r.author}, r.item_id in wished, r.title) }}{% endif %}
   <a class="cov" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ r.isbn if r.isbn else "", "s", r.media_type) }}</a>
   <div class="t">
-    <a class="title" href="/web/item/{{ r.item_id }}">{{ media_icon(r.media_type) }}<span>{{ r.title }}</span>{{ read_stamps(bk, r.media_type, r.item_id) }}</a>
+    <a class="title" href="/web/item/{{ r.item_id }}">{{ media_icon(r.media_type) }}<span>{{ sp.title if sp else r.title }}</span>{{ read_stamps(bk, r.media_type, r.item_id) }}</a>
+    {% if sp %}{{ series_line(sp.series, sp.number, r.author) }}{% endif %}
     <span class="sub by">{{ r.author }}{% if r.year %}{{ ' · ' if r.author }}{{ r.year }}{% endif %}{% if r.media_type %} · {{ r.media_type }}{% endif %}</span>
-    <span class="sub">{{ avail(r, splits_by_item.get(r.item_id)) }}</span>
+    {% if not whole %}<span class="sub">{{ avail(r, splits_by_item.get(r.item_id)) }}</span>{% endif %}
   </div>
-  <div class="acts">{{ read_toggle(bk, media=r.media_type) }}{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished) if r.item_id }}</div>
+  <div class="acts">{% if whole %}<a class="button small soft" href="/web/series?{{ {'name': r.title.split(' : ')[0], 'author': r.author|first_author}|urlencode }}">{{ icon("library-big", 15) }}<span class="lbl">{{ _("All volumes") }}</span></a>
+    {%- else %}{{ read_toggle(bk, media=r.media_type) }}{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished) if r.item_id }}{% endif %}</div>
   <a class="chev" href="/web/item/{{ r.item_id }}" tabindex="-1" aria-hidden="true">{{ icon("chevron-right", 18) }}</a>
 </li>
 {%- endmacro %}
@@ -33,12 +36,15 @@
     {{ platform_badge(r.title) }}
     <span class="media-chip">{{ media_icon(r.media_type, 13) }}{{ r.media_type or _("Book") }}</span>
   </a>
+  {% set sp = series_part(r.title) %}{% set whole = is_series_record(r.media_type) %}
   <div class="body">
-    <a class="title" href="/web/item/{{ r.item_id }}">{{ r.title }}</a>
+    <a class="title" href="/web/item/{{ r.item_id }}">{{ sp.title if sp else r.title }}</a>
+    {% if sp %}{{ series_line(sp.series, sp.number, r.author) }}{% endif %}
     <span class="sub">{{ r.author }}{% if r.year %}{{ ' · ' if r.author }}{{ r.year }}{% endif %}</span>
-    {{ avail(r, splits_by_item.get(r.item_id)) }}
+    {% if not whole %}{{ avail(r, splits_by_item.get(r.item_id)) }}{% endif %}
     <div class="stamps">{{ read_stamps(bk, r.media_type, r.item_id) }}</div>
-    <div class="acts">{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished, look="full") if r.item_id }}{{ read_toggle(bk, media=r.media_type) }}</div>
+    <div class="acts">{% if whole %}<a class="button small soft" href="/web/series?{{ {'name': r.title.split(' : ')[0], 'author': r.author|first_author}|urlencode }}">{{ icon("library-big", 15) }}<span>{{ _("All volumes") }}</span></a>
+      {%- else %}{{ wish(r.item_id, r.title, r.author, wished=r.item_id in wished, look="full") if r.item_id }}{{ read_toggle(bk, media=r.media_type) }}{% endif %}</div>
   </div>
 </article>
 {%- endmacro %}

@@ -206,6 +206,83 @@ async def test_wish_normalizes_isbn_and_bad_legacy_row_does_not_stall_poller(dis
     assert (await discovery.store.wishlist_next_due(86400)).item_id == entry.item_id
 
 
+def test_group_volumes_gives_a_continuation_its_own_numbers():
+    from gateway.series import group_volumes, sort_volumes
+
+    def b(title, series="", number="", **kw):
+        return BookInfo(title=title, series=series, series_number=number, **kw)
+
+    books = [
+        b("Waldläufer - der Anfang", "Waldläufer", "1", year=2016),
+        b("Waldläufer - die Spur", "Waldläufer", "2", year=2016),
+        b("Waldläufer - die Rückkehr - Das Erbe", "Waldläufer - die Rückkehr", "1", year=2021),
+        b("Das Erbe [Hörbuch]", "Waldläufer - die Rückkehr", "1", year=2021),
+        b("Herr der Dinge", "Waldläufer : die Rückkehr", "2", year=2022),
+        b("Waldläufer - die Rückkehr - Herr der Dinge", year=2022),  # = volume 2, no number
+        b("Waldläufer - die Spur", year=2016),  # = volume 2 of the first series
+        b("Waldläufer - das Geheimnis", year=2019),  # unnumbered, kept
+    ]
+    volumes = group_volumes(books, "Waldläufer")
+    assert [(v.series, v.number, v.book.title) for v in volumes] == [
+        ("", 1, "Waldläufer - der Anfang"),
+        ("", 2, "Waldläufer - die Spur"),
+        ("", None, "Waldläufer - das Geheimnis"),
+        ("Waldläufer - die Rückkehr", 1, "Waldläufer - die Rückkehr - Das Erbe"),
+        ("Waldläufer - die Rückkehr", 2, "Herr der Dinge"),
+    ]
+    volumes[2].number = 3  # filled in later from the VÖBB title
+    assert [(v.series, v.number) for v in sort_volumes(volumes[::-1])] == [
+        ("Waldläufer - die Rückkehr", 1),
+        ("Waldläufer - die Rückkehr", 2),
+        ("", 1),
+        ("", 2),
+        ("", 3),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        (
+            "Waldläufer. - [Band 5]. Feindliche Spuren. - [Band 5]",
+            ("Waldläufer", 5, "Feindliche Spuren"),
+        ),
+        (
+            "Waldläufer : die Rückkehr. - 2. Herr der Dinge : Roman",
+            ("Waldläufer: die Rückkehr", 2, "Herr der Dinge"),
+        ),
+        ("Waldläufer. - Band 2. Die Spur / Erika Beispiel", ("Waldläufer", 2, "Die Spur")),
+        ("Waldläufer (5). Feindliche Spuren", ("Waldläufer", 5, "Feindliche Spuren")),
+        ("Reihe (Staffel 2, Band 6). Zeit", ("Reihe", 6, "Zeit")),
+        ("Tag der Rache. - 6", None),  # a volume without its series' name
+        ("Der Process. - 3. Aufl.", None),
+        ("Der Process", None),
+    ],
+)
+def test_parse_series_title(title, expected):
+    from gateway.series import parse_series_title
+
+    part = parse_series_title(title)
+    assert (part and (part.series, part.number, part.title)) == expected
+
+
+def test_first_author_and_sub_series_key():
+    from gateway.series import first_author, series_key, sub_series_key
+
+    assert first_author("Erika Beispiel ; Zeichnungen von Max Muster. - Verlag") == "Erika Beispiel"
+    assert first_author("Beispiel, Erika") == "Erika Beispiel"
+    assert first_author("von Erika Beispiel") == "Erika Beispiel"
+    assert first_author("Anna Bell, Carl Dorn") == "Anna Bell"  # a list, not "Last, First"
+    for name in (
+        "Waldläufer - die Rückkehr",
+        "Waldläufer : die Rückkehr",
+        "Waldläufer: die Rückkehr",
+    ):
+        assert sub_series_key(name) == "waldläufer die rückkehr"
+        assert series_key(name).startswith("waldläufer")
+    assert sub_series_key("Waldläufer / Erika Beispiel") == "waldläufer"
+
+
 def test_loan_matching_needs_the_volume_not_just_the_series():
     from gateway.series import Volume, loan_matches
 

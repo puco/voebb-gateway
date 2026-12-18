@@ -77,6 +77,23 @@ errors stop the remaining checks. Web: `/web/series` (from Discover, or "all vol
 book page) shows the free data first; "Check VÖBB" spends the requests. Every row has ♡,
 which watches only the selected person's favourite branches.
 
+**Continuations** ("Woodwalkers - die Rückkehr", numbered from 1 again) are kept apart: a
+record whose series field is the series asked for plus more (`sub_series_key`) gets its own
+group, after the series asked for, each in volume order; records without a number that only
+repeat a numbered volume's title ("Woodwalkers - feindliche Spuren" = vol. 5) are dropped.
+VÖBB titles carry the number ("Woodwalkers. - [Band 5]. Feindliche Spuren",
+`parse_series_title`), which fills numbers the metadata did not have.
+
+**Wish all unread** on the Series page puts every volume the reader has not read, has not on
+loan and has not wished yet on their wishlist in one click (`POST /web/wishlist/bulk`):
+volumes already checked in VÖBB as records (0 requests), the rest as placeholders looked up in
+the background, at most `BULK_DISCOVER_MAX` (20) of those per click. Each wish stores its
+series and volume number (`wishlist.series`, `series_number`, schema v7), so the wishlist
+keeps one reader's series together in reading order, where its first wish was added. Search
+results, book pages and wishes read the series from the VÖBB title too and link to the
+Series page ("Woodwalkers · vol. 5"); a series' own record ("Mehrteiliges Werk") gets
+"All volumes" instead of ♡.
+
 ## Caching & budgets
 
 | What | TTL / limit |

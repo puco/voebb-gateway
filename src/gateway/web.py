@@ -77,6 +77,7 @@ from .places import (
     site_of,
 )
 from .readlog import ReadLog, borrowed_before, check_read_on, mark_key
+from .series import SERIES_MEDIA, first_author, parse_series_title, sub_series_key
 from .service import ACCOUNT, ITEM, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
@@ -237,6 +238,10 @@ TEMPLATES.env.filters["money"] = money
 # a game's console ("Nintendo Switch") from its title, "" for anything else (cover badges)
 TEMPLATES.env.globals["platform_of"] = lambda title: platform_label(split_platform(title or "")[1])
 TEMPLATES.env.filters["branch"] = _branch
+# series: "Woodwalkers. - [Band 5]. Feindliche Spuren" -> series, number, own title (or None)
+TEMPLATES.env.globals["series_part"] = parse_series_title
+TEMPLATES.env.globals["is_series_record"] = lambda media: bool(SERIES_MEDIA.search(media or ""))
+TEMPLATES.env.filters["first_author"] = first_author
 LANG_COOKIE = "voebb_lang"
 CARD_WARN_DAYS = 30
 LOAN_VIEWS = ("list", "cards")
@@ -537,6 +542,12 @@ async def _mark_read(service: VoebbService, reader: str, marked_by: str = "", **
 BULK_DISCOVER_MAX = 20  # each placeholder costs one background catalogue search
 
 
+def _volume_no(text: str) -> int | None:
+    """A volume number from a form ("5"); None when empty or not a plausible number."""
+    text = (text or "").strip()
+    return int(text) if text.isdigit() and 0 < int(text) < 1000 else None
+
+
 async def _resolve_in_turn(discovery: DiscoveryService, entries: list[Any]) -> None:
     """Bulk add from Discover: look the placeholders up one after the other, not at once."""
     for entry in entries:
@@ -747,6 +758,33 @@ def _series_marks(overview: Any, who: str, readlog: ReadLog, wished: list[Any]) 
         if nxt is None and i not in read and volume.status != "on_loan":
             nxt = i
     return {"read": read, "wished": wish, "next": nxt}
+
+
+def _wish_all(overview: Any, marks: dict) -> dict[str, Any]:
+    """Series page, "Wish all unread": every volume the reader has not read, is not on loan
+    and not wished yet, in reading order. Volumes without a VÖBB record are looked up in the
+    background (one catalogue search each), so at most BULK_DISCOVER_MAX of those per click;
+    the next click adds the next ones."""
+    picks: list[str] = []
+    left = 0
+    lookups = 0
+    for i, v in enumerate(overview.volumes if overview else []):
+        if i in marks["read"] or i in marks["wished"] or v.status == "on_loan":
+            continue
+        if not v.item_id and lookups >= BULK_DISCOVER_MAX:
+            left += 1
+            continue
+        lookups += not v.item_id
+        pick = {
+            "id": v.item_id,
+            "isbn": v.book.isbn,
+            "title": v.book.title,
+            "author": v.book.authors[0] if v.book.authors else "",
+            "series": v.series or overview.series,
+            "no": v.number,
+        }
+        picks.append(json.dumps(pick, ensure_ascii=False))
+    return {"picks": picks, "left": left}
 
 
 async def _people(service: VoebbService) -> list[dict[str, Any]]:
@@ -1070,9 +1108,18 @@ async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
     for e in await service.wishlist("all"):
         if e.pending:
             continue
+        series, number, own = _wish_series(e)
         w = merged.setdefault(
             e.item_id,
-            {"item_id": e.item_id, "title": e.title, "author": e.author, "who": [], "isbn": ""},
+            {
+                "item_id": e.item_id,
+                "title": own,
+                "author": e.author,
+                "who": [],
+                "isbn": "",
+                "series": series,
+                "number": number,
+            },
         )
         w["who"].append(e.account)
     out: dict[str, Any] = {"shelf": [], "magazin": [], "lent": [], "unknown": [], "elsewhere": 0}
@@ -1087,6 +1134,8 @@ async def _wishes_at(service: VoebbService, branch: str) -> dict[str, Any]:
             out["unknown"].append(w)
             continue
         checked.append(entry.fetched_at)
+        if not w["title"] and (part := parse_series_title(detail.title)):
+            w.update(title=part.title, series=w["series"] or part.series, number=part.number)
         w.update(
             title=w["title"] or detail.title,
             author=w["author"] or detail.author,
@@ -1199,6 +1248,43 @@ WISH_FILTERS = {"shelf": ("shelf",), "magazin": ("magazin",), "lent": ("lent", "
 WISH_PLACES = 2  # shelf marks shown per wish; the rest is "+N"
 
 
+def _wish_series(e: WishlistEntry, title: str = "") -> tuple[str, int | None, str]:
+    """(series, number, own title) of a wish: as stored (Series page), else read from its
+    VÖBB title ("Woodwalkers. - [Band 5]. Feindliche Spuren")."""
+    title = title or e.title
+    part = parse_series_title(title)
+    own = part.title if part else title
+    if e.series:
+        return e.series, e.series_number, own
+    return (part.series, part.number, own) if part else ("", None, title)
+
+
+def _series_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Wishes in the order they were added, except that one reader's wishes of a series stay
+    together in volume order, where the first of them was added: in a series that is read
+    in order, the next volume comes first."""
+    first: dict[tuple[str, str], float] = {}
+    for row in rows:
+        e = row["entry"]
+        if row["series"]:
+            key = (e.account, sub_series_key(row["series"]))
+            first[key] = min(first.get(key, e.added_at), e.added_at)
+
+    def rank(row: dict[str, Any]) -> tuple:
+        e = row["entry"]
+        key = (e.account, sub_series_key(row["series"])) if row["series"] else None
+        number = row["number"]
+        return (
+            first[key] if key else e.added_at,
+            key[1] if key else "",
+            number is None,
+            number or 0,
+            e.added_at,
+        )
+
+    return sorted(rows, key=rank)
+
+
 def _wish_row(
     service: VoebbService, e: WishlistEntry, item: Any, preferred: list[str]
 ) -> dict[str, Any]:
@@ -1235,8 +1321,11 @@ def _wish_row(
     cover = e.pending_isbn or (item.isbn if item and item.isbn else "")
     title, code = split_platform(e.title or (item.title if item else ""))
     code = code or (split_platform(item.title)[1] if item else "")
+    series, number, title = _wish_series(e, title)
     return {
         "title": title or e.pending_isbn or e.item_id,
+        "series": series,
+        "number": number,
         # console games: the system badge (the record's title says "[Nintendo Switch]")
         "platform": platform_label(code) if code else "",
         "game": (title, code) if code and title else None,  # IGDB cover lookup
@@ -2471,11 +2560,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             )
         missing = [v for v in (overview.volumes if overview else []) if v.status != "on_loan"]
         readlog = await _readlog(service)
+        marks = _series_marks(overview, who, readlog, await service.wishlist(who))
         return render(
             request,
             "series.html",
             readlog=readlog,
-            marks=_series_marks(overview, who, readlog, await service.wishlist(who)),
+            marks=marks,
+            wish_all=_wish_all(overview, marks),
             name=name,
             author=author,
             overview=overview,
@@ -2634,6 +2725,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         for e in entries:
             item = None if e.pending else await service.peek_item(e.item_id)
             rows.append(_wish_row(service, e, item, service.reader_branches(e.account)))
+        rows = _series_order(rows)
         await _game_covers(request, rows)
         mine = [r for r in rows if not reader or r["entry"].account == reader]
         counts = {f: sum(r["status"] in WISH_FILTERS[f] for r in mine) for f in WISH_FILTERS}
@@ -2750,6 +2842,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             author=entry.author,
             note=entry.note,
             branches=entry.branches,
+            series=entry.series,
+            series_number=entry.series_number,
+            added_at=entry.added_at,
         )
         await store.wishlist_remove(entry.account, item_id)
         await store.cache_put(  # the new record knows the same editions
@@ -2768,12 +2863,20 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         account: Annotated[str, Form()],
         title: Annotated[str, Form()] = "",
         author: Annotated[str, Form()] = "",
+        series: Annotated[str, Form()] = "",
+        series_number: Annotated[str, Form()] = "",
         next: Annotated[str, Form()] = "",
         look: Annotated[str, Form()] = "",
     ) -> Response:
         name = service.resolve_reader(account)
         await service.wishlist_add(  # alert only for the person's own libraries
-            item_id, name, title=title, author=author, branches=service.reader_branches(name)
+            item_id,
+            name,
+            title=title,
+            author=author,
+            branches=service.reader_branches(name),
+            series=series[:200],
+            series_number=_volume_no(series_number),
         )
         if request.headers.get("HX-Request"):  # the ♡ swaps itself for "Watching"
             return _wish_swap(request, look, item_id=item_id, title=title, author=author)
@@ -2800,6 +2903,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         isbn: Annotated[str, Form()] = "",
         title: Annotated[str, Form()] = "",
         author: Annotated[str, Form()] = "",
+        series: Annotated[str, Form()] = "",
+        series_number: Annotated[str, Form()] = "",
         next: Annotated[str, Form()] = "/web/wishlist",
         look: Annotated[str, Form()] = "",
     ) -> Response:
@@ -2812,6 +2917,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             title=title[:300],
             author=author[:200],
             branches=service.reader_branches(name),
+            series=series[:200],
+            series_number=_volume_no(series_number),
         )
         _jobs(request).run(_resolve_soon(_discovery(request), entry), name="resolve-wish")
         if request.headers.get("HX-Request"):
@@ -2883,7 +2990,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             except ValueError:
                 continue
             if isinstance(data, dict):
-                picks.append({k: str(data.get(k, "")) for k in ("id", "isbn", "title", "author")})
+                keys = ("id", "isbn", "title", "author", "series", "no")
+                picks.append({k: str(data.get(k) or "") for k in keys})
         if do == "read":  # mark the ticked books as read: local only, no request, no cap
             marked = 0
             for p in picks:
@@ -2912,7 +3020,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         skipped = 0
         capped = 0
         for p in picks:
-            if kind == "book":
+            series = {"series": p["series"][:200], "series_number": _volume_no(p["no"])}
+            if kind == "book" and not p["id"].strip():
                 key = pending_key(isbn=p["isbn"].strip(), title=p["title"], author=p["author"])
                 if not (p["isbn"] or p["title"]) or key in have:
                     skipped += 1
@@ -2926,8 +3035,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     title=p["title"][:300],
                     author=p["author"][:200],
                     branches=branches,
+                    **series,
                 )
-            else:
+            else:  # a catalogue record (Search; Series volumes already checked): no request
                 item_id = p["id"].strip()
                 if not item_id or item_id in have:
                     skipped += 1
@@ -2938,11 +3048,14 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     title=p["title"][:300],
                     author=p["author"][:200],
                     branches=branches,
+                    **series,
                 )
             have.add(entry.item_id)
             added.append(entry)
-        if kind == "book" and added:
-            _jobs(request).run(_resolve_in_turn(_discovery(request), added), name="resolve-wishes")
+        if pending := [e for e in added if e.pending]:
+            _jobs(request).run(
+                _resolve_in_turn(_discovery(request), pending), name="resolve-wishes"
+            )
         person = service.display_name(name)
         message = ngettext(
             "{n} title added to {person}'s wishlist.",

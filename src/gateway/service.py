@@ -56,6 +56,7 @@ from .config import Settings
 from .notify import Notifier
 from .pickup import Fees, PickupOption, is_magazin, is_preferred, magazin_pickup, plan_pickup
 from .places import site_of
+from .series import parse_series_title
 from .store import Store, WishlistEntry, pending_key
 
 log = logging.getLogger(__name__)
@@ -873,6 +874,8 @@ class VoebbService:
         author: str = "",
         note: str = "",
         branches: list[str] | None = None,
+        series: str = "",
+        series_number: int | None = None,
     ) -> WishlistEntry:
         return await self.store.wishlist_add(
             self.resolve_reader(account),
@@ -881,6 +884,7 @@ class VoebbService:
             author=author,
             note=note,
             branches=branches,
+            **_series_of(title, series, series_number),
         )
 
     async def wishlist_add_book(
@@ -892,6 +896,8 @@ class VoebbService:
         author: str = "",
         note: str = "",
         branches: list[str] | None = None,
+        series: str = "",
+        series_number: int | None = None,
     ) -> WishlistEntry:
         """Wish for a book known only from metadata (Discover). The VÖBB record is looked
         up later by DiscoveryService.resolve_wishlist (one catalogue search)."""
@@ -907,6 +913,7 @@ class VoebbService:
             author=author,
             note=note,
             branches=branches,
+            **_series_of(title, series, series_number),
         )
 
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
@@ -1019,6 +1026,14 @@ class VoebbService:
             "recent_events": await self.store.recent_events(10),
             "canary": (c.value if (c := await self.store.cache_get("canary")) else None),
         }
+
+
+def _series_of(title: str, series: str, number: int | None) -> dict[str, Any]:
+    """A wish's series: as given (Series page), else read from a VÖBB title
+    ("Woodwalkers. - [Band 5]. Feindliche Spuren")."""
+    if not series and (part := parse_series_title(title)):
+        series, number = part.series, part.number
+    return {"series": series.strip()[:200], "series_number": number if series else None}
 
 
 def _ms(seconds: float | None) -> int | None:

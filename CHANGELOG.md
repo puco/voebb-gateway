@@ -7,6 +7,15 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+- Series: "Wish all unread volumes" puts every volume the reader has not read, borrowed or wished yet on their wishlist in one click, in reading order. Volumes not checked in VÖBB yet are looked up in the background, at most 20 per click ("Wish the next 20 unread volumes").
+- Wishlist: wishes of a series stay together in volume order, where the first of them was added, so the next volume to read comes first. A wish shows its series and number ("Woodwalkers · vol. 5") and links to the Series page.
+- Search and book pages: a volume shows its own title with "Woodwalkers · vol. 5" under it, linking to the series; a series' own record ("Mehrteiliges Werk") gets "All volumes" instead of a wish button.
+- MCP: `wishlist_add` takes `series` and `series_number`; `series_overview` returns each volume's series.
+
+### Changed
+- Series: a continuation such as "Woodwalkers - die Rückkehr", numbered from 1 again, is shown as its own group after the main series instead of being mixed into it, and a volume no longer shows up twice when one record repeats the series name in its title. Volume numbers missing from the metadata are taken from VÖBB's titles.
+
 ## [0.3.1] - 2026-12-15
 
 ### The steady visit

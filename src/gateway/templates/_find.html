@@ -12,7 +12,7 @@
 {# ♡ for a VÖBB record (item_id) or a book from the metadata (isbn): posts with htmx and
    swaps itself for the "Watching" state; a plain form post without JS.
    look: "row" (label on desktop, round icon on phones), "icon", "full" (always a label). #}
-{% macro wish(item_id="", title="", author="", isbn="", wished=false, look="row", seed="") -%}
+{% macro wish(item_id="", title="", author="", isbn="", wished=false, look="row", seed="", series="", number=none) -%}
 {% if people %}
 {%- set person = display_name(who) -%}
 {% if wished %}
@@ -26,6 +26,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
   {% if item_id %}<input type="hidden" name="item_id" value="{{ item_id }}">{% else %}<input type="hidden" name="isbn" value="{{ isbn }}">{% endif %}
   <input type="hidden" name="title" value="{{ title }}"><input type="hidden" name="author" value="{{ author }}">
+  {% if series %}<input type="hidden" name="series" value="{{ series }}"><input type="hidden" name="series_number" value="{{ number if number is not none }}">{% endif %}
   <input type="hidden" name="account" value="{{ who }}">
   <button class="wish-btn" title="{{ _('Alert me when VÖBB has it on the shelf') }} · {{ person }}" aria-label="{{ _('Wishlist') }} · {{ person }}">
     {{ heart(false, 17) }}<span class="lbl">{{ _("Wishlist") }}{% if people|length > 1 %} <span class="for">· {{ person }}</span>{% endif %}</span></button>
@@ -68,4 +69,10 @@
 {% macro platform_badge(title) -%}
 {%- from "_platform.html" import platform_badge as _pb -%}
 {{ _pb(platform_of(title), "on-cover") }}
+{%- endmacro %}
+
+
+{# "Woodwalkers · vol. 5" under a title, linking to the series' page (Series). #}
+{% macro series_line(series, number=none, author="") -%}
+{% if series %}<a class="ser-line" href="/web/series?{{ {'name': series, 'author': author|first_author}|urlencode }}">{{ icon("library-big", 13) }}<span class="ser-name">{{ series }}</span>{% if number is not none %}<b class="ser-no">{{ _("vol. {n}", n=number) }}</b>{% endif %}</a>{% endif %}
 {%- endmacro %}

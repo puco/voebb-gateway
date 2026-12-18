@@ -24,8 +24,11 @@
   <div class="detail-main">
     <h1>{{ media_icon(item.media_type, 22) }}<span>{{ item.title }}</span></h1>
     <p class="detail-meta">{{ item.author }}{% if item.year %}{{ ' · ' if item.author }}{{ item.year }}{% endif %}{% if item.isbn %} · ISBN {{ item.isbn }}{% endif %}</p>
+    {% set sp = series_part(item.title) %}
     <div class="chips detail-chips">
       {% if item.media_type %}<span class="chip">{{ media_icon(item.media_type, 14) }}{{ item.media_type }}</span>{% endif %}
+      {% if sp %}<a class="chip brand" href="/web/series?{{ {'name': sp.series, 'author': item.author|first_author}|urlencode }}">{{ icon("library-big", 14) }}{{ sp.series }} · {{ _("vol. {n}", n=sp.number) }}</a>
+      {% elif is_series_record(item.media_type) %}<a class="chip brand" href="/web/series?{{ {'name': item.title.split(' : ')[0].split(' / ')[0], 'author': item.author|first_author}|urlencode }}">{{ icon("library-big", 14) }}{{ _("All volumes") }}</a>{% endif %}
       {% if item.isbn %}<a class="chip brand" href="/web/book?{{ {'isbn': item.isbn, 'title': item.title, 'author': item.author}|urlencode }}">{{ icon("library-big", 14) }}{{ _("All editions") }}</a>{% endif %}
     </div>
     <div class="detail-mobile-read">{{ read_stamps(bk, item.media_type, item.item_id) }}</div>

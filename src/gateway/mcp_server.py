@@ -365,6 +365,10 @@ def build_mcp(
                 description="Only alert for these branches (substring match, e.g. 'Pankow'). Omit = any."
             ),
         ] = None,
+        series: Annotated[
+            str, Field(description="Series it belongs to (series_overview), shown and sorted by")
+        ] = "",
+        series_number: Annotated[int | None, Field(description="Its volume number")] = None,
         reader: Reader = "",
     ) -> dict:
         """Watch a title for a person; the gateway checks it in the background during
@@ -378,11 +382,25 @@ def build_mcp(
             if not (isbn or title):
                 raise ValueError("give an item_id, or an isbn / title")
             entry = await service.wishlist_add_book(
-                account, isbn=isbn, title=title, author=author, note=note, branches=branches
+                account,
+                isbn=isbn,
+                title=title,
+                author=author,
+                note=note,
+                branches=branches,
+                series=series,
+                series_number=series_number,
             )
             return {"added": _dump(entry), "pending": "VÖBB record is looked up in the background"}
         entry = await service.wishlist_add(
-            item_id, account, title=title, author=author, note=note, branches=branches
+            item_id,
+            account,
+            title=title,
+            author=author,
+            note=note,
+            branches=branches,
+            series=series,
+            series_number=series_number,
         )
         return {"added": _dump(entry)}
 
@@ -756,6 +774,7 @@ def _register_discovery(
             "volumes": [
                 {
                     "number": v.number,
+                    "series": v.series or overview.series,  # a continuation has its own numbers
                     "title": v.book.title,
                     "isbn": v.book.isbn,
                     "status": v.status,

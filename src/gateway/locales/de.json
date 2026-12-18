@@ -896,5 +896,15 @@
  "{person} now follows {author}: new titles are announced weekly.": "{person} folgt jetzt {author}: neue Titel werden wöchentlich gemeldet.",
  "{person} read it": "{person} hat es gelesen",
  "{person} read {n} of {total}": "{person} hat {n} von {total} gelesen",
- "{used} of {budget} requests": "{used} von {budget} Anfragen"
+ "{used} of {budget} requests": "{used} von {budget} Anfragen",
+ "Adds them to the wishlist of {person}, in reading order. Volumes not checked in VÖBB yet are looked up in the background.": "Setzt sie in Lesereihenfolge auf die Wunschliste von {person}. Bände, die noch nicht im VÖBB geprüft sind, werden im Hintergrund gesucht.",
+ "All volumes": "Alle Bände",
+ "Wish the next {n} unread volume": [
+  "Den nächsten {n} ungelesenen Band wünschen",
+  "Die nächsten {n} ungelesenen Bände wünschen"
+ ],
+ "Wish {n} unread volume": [
+  "{n} ungelesenen Band wünschen",
+  "Alle {n} ungelesenen Bände wünschen"
+ ]
 }

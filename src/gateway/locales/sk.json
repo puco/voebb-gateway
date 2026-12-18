@@ -956,5 +956,17 @@
  "{person} now follows {author}: new titles are announced weekly.": "{person} teraz sleduje: {author}. Nové tituly sa oznamujú každý týždeň.",
  "{person} read it": "{person}: prečítané",
  "{person} read {n} of {total}": "{person} prečítal(a) {n} z {total}",
- "{used} of {budget} requests": "{used} z {budget} požiadaviek"
+ "{used} of {budget} requests": "{used} z {budget} požiadaviek",
+ "Adds them to the wishlist of {person}, in reading order. Volumes not checked in VÖBB yet are looked up in the background.": "Pridá ich v poradí čítania do zoznamu želaní pre {person}. Zväzky, ktoré ešte neboli overené vo VÖBB, sa vyhľadajú na pozadí.",
+ "All volumes": "Všetky zväzky",
+ "Wish the next {n} unread volume": [
+  "Želať si ďalší {n} neprečítaný zväzok",
+  "Želať si ďalšie {n} neprečítané zväzky",
+  "Želať si ďalších {n} neprečítaných zväzkov"
+ ],
+ "Wish {n} unread volume": [
+  "Želať si {n} neprečítaný zväzok",
+  "Želať si všetky {n} neprečítané zväzky",
+  "Želať si všetkých {n} neprečítaných zväzkov"
+ ]
 }

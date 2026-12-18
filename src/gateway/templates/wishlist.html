@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon, media_icon %}
 {% from "_ui.html" import stamp, cover %}
 {% from "_platform.html" import platform_badge %}
+{% from "_find.html" import series_line with context %}
 {% block title %}{{ _("Wishlist") }}{% endblock %}
 {% block head %}<script src="/web/static/js/wishlist.js?v={{ asset_v }}" defer></script>
 {% if check_job and check_job.running %}<noscript><meta http-equiv="refresh" content="4"></noscript>{% endif %}{% endblock %}
@@ -147,6 +148,7 @@
     </a>
     <div class="wc-body">
       <a class="wc-title" href="{{ link(e) }}">{{ row.title }}</a>
+      {{ series_line(row.series, row.number, e.author) }}
       {% if e.author or row.platform %}<span class="muted wc-author">{{ e.author or row.platform }}</span>{% endif %}
       <div class="wc-where">{{ where(row) }}</div>
       {% if row.ago %}<span class="wc-ago">{{ _("checked {ago}", ago=row.ago) }}</span>{% endif %}
@@ -166,6 +168,7 @@
       <a class="wl-cover" href="{{ link(e) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ row.cover if row.cover else "", "s", row.media) }}</a>
       <div class="t">
         <a class="title" href="{{ link(e) }}">{{ media_icon(row.media) }}<span>{{ row.title }}</span></a>
+        {{ series_line(row.series, row.number, e.author) }}
         {% if e.author or row.platform %}<span class="sub wl-author">{{ e.author or row.platform }}</span>{% endif %}
         {{ editions(e) }}
       </div>

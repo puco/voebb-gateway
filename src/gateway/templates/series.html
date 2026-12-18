@@ -26,18 +26,27 @@
   <h1>{{ icon("library-big", 22) }}<span>{{ overview.series }}</span></h1>
   {{ who_picker(_("Reading progress of")) }}
   <p class="sub">{% if author %}{{ author }} · {% endif %}{{ ngettext("{n} volume", "{n} volumes", overview.volumes|length) }}{% if overview.preferred %} · {{ _("Your libraries: {branches}", branches=overview.preferred|join(', ')) }}{% endif %}{% if marks.read %} · {{ _("{person} read {n} of {total}", person=display_name(who), n=marks.read|length, total=overview.volumes|length) }}{% endif %}</p>
+  {% set n_all = wish_all.picks|length %}
+  {% if n_all and people %}<form class="series-wish-all" method="post" action="/web/wishlist/bulk">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="account" value="{{ who }}">
+    <input type="hidden" name="kind" value="book"><input type="hidden" name="next" value="{{ here }}">
+    {% for p in wish_all.picks %}<input type="hidden" name="pick" value="{{ p }}">{% endfor %}
+    <button class="soft" title="{{ _('Adds them to the wishlist of {person}, in reading order. Volumes not checked in VÖBB yet are looked up in the background.', person=display_name(who)) }}">{{ icon("heart", 16) }}<span>
+      {%- if wish_all.left %}{{ ngettext("Wish the next {n} unread volume", "Wish the next {n} unread volumes", n_all) }}
+      {%- else %}{{ ngettext("Wish {n} unread volume", "Wish all {n} unread volumes", n_all) }}{% endif %}</span></button>
+  </form>{% endif %}
 </div>
 
 {% if marks.next is not none %}{% set v = overview.volumes[marks.next] %}
 <section class="sheet next-vol">
   <a class="cov" href="{{ book_link(v.book) }}">{{ cover("/web/cover/" ~ v.book.isbn if v.book.isbn else "", "m", "") }}</a>
   <div class="t">
-    <span class="kicker">{{ _("Next for {person}", person=display_name(who)) }}{% if v.number is not none %} · {{ _("vol. {n}", n=v.number) }}{% endif %}</span>
+    <span class="kicker">{{ _("Next for {person}", person=display_name(who)) }}{% if v.series %} · {{ v.series }}{% endif %}{% if v.number is not none %} · {{ _("vol. {n}", n=v.number) }}{% endif %}</span>
     <a class="title" href="{{ book_link(v.book) }}">{{ v.book.title }}</a>
     {{ vol_status(v) }}
   </div>
   <div class="acts">
-    {% if marks.next not in marks.wished %}{{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn, look="full") }}{% else %}{{ stamp(_("Wished"), "muted", v.book.title) }}{% endif %}
+    {% if marks.next not in marks.wished %}{{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn, look="full", series=v.series or overview.series, number=v.number) }}{% else %}{{ stamp(_("Wished"), "muted", v.book.title) }}{% endif %}
     {% for b in v.branches if is_fav(b) %}{% if loop.first %}<a class="button" href="/web/trip?{{ {'branch': b, 'tab': 'find'}|urlencode }}">{{ icon("map-pin", 16) }}<span>{{ _("Plan a visit") }}</span></a>{% endif %}{% endfor %}
   </div>
 </section>
@@ -49,8 +58,12 @@
 </div>{% endif %}
 
 <section class="sheet flush vols">
+  {% set groups = overview.volumes|map(attribute='series')|unique|list %}
   <ul class="rows">
     {% for v in overview.volumes %}{% set i = loop.index0 %}
+    {% if groups|length > 1 and (loop.first or v.series != loop.previtem.series) %}
+    <li class="vol-group"><span class="sec-label">{{ icon("library-big", 13) }} {{ v.series or overview.series }}</span><span class="muted small">{{ ngettext("{n} volume", "{n} volumes", overview.volumes|selectattr('series', 'equalto', v.series)|list|length) }}</span></li>
+    {% endif %}
     <li class="vol st-{{ v.status }}{{ ' is-next' if i == marks.next }}">
       <span class="no">{{ v.number if v.number is not none else '–' }}</span>
       <a class="cov" href="{{ book_link(v.book) }}" tabindex="-1" aria-hidden="true">{{ cover("/web/cover/" ~ v.book.isbn if v.book.isbn else "", "s", "") }}</a>
@@ -69,7 +82,7 @@
       </span>
       <span class="st-d">{{ vol_status(v) }}</span>
       <span class="acts">{% if v.status != "on_loan" and i not in marks.read and i not in marks.wished and i != marks.next %}
-        {{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn) }}{% endif %}</span>
+        {{ wish(v.item_id, v.book.title, v.book.authors[0] if v.book.authors else '', isbn=v.book.isbn, series=v.series or overview.series, number=v.number) }}{% endif %}</span>
     </li>
     {% else %}<li class="empty">{{ _("No volumes found. Try the exact series name or add the author.") }}</li>{% endfor %}
   </ul>

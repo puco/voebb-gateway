@@ -117,7 +117,7 @@ async def main() -> int:
         "--click",
         action="append",
         default=[],
-        help="browse/order: link text or button label to click, in order (repeatable)",
+        help="browse/item/order: link text or button label to click, in order (repeatable)",
     )
     parser.add_argument(
         "--select",
@@ -161,6 +161,15 @@ async def main() -> int:
                 raise SystemExit("item needs an id, e.g. AK03318824 (see search results)")
             await session.get(item_url(args.arg))
             dump(session, args.out, "01-item")
+            # read-only links only, e.g. a series' volume list:
+            #   item AK04259401 --click "Sortierung nach Erscheinungsverlauf"
+            for step, label in enumerate(args.click, start=2):
+                page = session.page
+                assert page is not None
+                if not (link := page.find_link(label)):
+                    raise SystemExit(f"no link {label!r} on this page")
+                await session.click(link)
+                dump(session, args.out, f"{step:02d}-{label[:20].replace(' ', '_')}")
         else:
             card, password = os.environ.get("VOEBB_CARD_NUMBER"), os.environ.get("VOEBB_PASSWORD")
             if not card or not password:

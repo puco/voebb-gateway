@@ -2,6 +2,7 @@
    Rendered inside trip.html and alone (?part=find) while a check runs. #}
 {% from "_icons.html" import icon, media_icon %}
 {% from "_ui.html" import stamp, cover %}
+{% from "_find.html" import series_line with context %}
 {% set many = people|length > 1 %}
 {% set running = wish_job and wish_job.running %}
 <section class="sheet find-status" data-running="{{ 'true' if running else 'false' }}">
@@ -28,6 +29,7 @@
       {% if kind == 'magazin' and c.location %}<span class="muted small">{{ c.location }}</span>{% endif %}
       {% if many %}<span class="muted small">{% for r in w.who %}{{ display_name(r) }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</span>
     <a class="title" href="/web/item/{{ w.item_id }}?account={{ w.who[0] }}">{{ media_icon(w.media) }}<span>{{ w.title or w.item_id }}</span></a>
+    {{ series_line(w.series, w.number, w.author) }}
     <span class="sub">{% if w.author %}<span>{{ w.author }}</span>{% endif %}
       {% if kind == 'lent' %}<span>{{ _("lent until {date}", date=w.due|ddmm) if w.due else _("lent") }}</span>{% endif %}
       {% if w.copies|length > 1 and kind != 'lent' %}<span>{{ ngettext("{n} copy", "{n} copies", w.copies|length) }}</span>{% endif %}</span>

@@ -1015,6 +1015,31 @@ def test_bulk_wishlist_from_discover_is_capped(web, monkeypatch):
     assert "1 was already on it" in web.get("/web/discover").text
 
 
+def test_bulk_wishlist_from_a_series_keeps_series_and_number(web):
+    """Series page, "Wish all unread": volumes already found in VÖBB are added as records
+    (no request), the others as placeholders looked up in the background."""
+    for fake in web.fakes.values():
+        fake.search = _no_results  # type: ignore[method-assign]
+    login(web)
+    token = csrf(web, "/web/discover")
+    data = {"csrf": token, "account": "anna", "kind": "book", "next": "/web/discover"}
+    picks = [
+        ("pick", _pick(id="AK1", title="Der Anfang", author="X Y", series="Waldläufer", no=1)),
+        ("pick", _pick(id="", title="Die Spur", author="X Y", series="Waldläufer", no="2")),
+        ("pick", _pick(id="", title="Das Ende", author="X Y", series="Waldläufer", no=None)),
+    ]
+    r = web.post("/web/wishlist/bulk", content=_form(data, picks), headers=FORM)
+    assert r.status_code == 303 and "3 titles added" in web.get("/web/discover").text
+    entries = asyncio.run(web.app.state.service.wishlist("anna"))
+    got = {e.title: (e.pending, e.series, e.series_number) for e in entries}
+    assert got == {
+        "Der Anfang": (False, "Waldläufer", 1),
+        "Die Spur": (True, "Waldläufer", 2),
+        "Das Ende": (True, "Waldläufer", None),
+    }
+    assert web.fakes["anna"].calls.get("item", 0) == 0
+
+
 def test_mark_as_read_shows_a_notice_and_can_be_undone(web):
     login(web)
     page = web.get("/web/discover", params={"author": "Kafka"}).text
@@ -1638,3 +1663,38 @@ def test_search_shelf_filter_off_without_preferred_branches(web):
     page = web.get("/web/search", params={"q": "kafka", "shelf": "1"}).text
     assert "At my libraries" not in page and "shelf-note" not in page
     assert web.fakes["martin"].calls == {"search": 1}  # the plain search
+
+
+def test_wishlist_keeps_a_series_together_in_volume_order():
+    from gateway.store import WishlistEntry
+    from gateway.web import _series_order, _volume_no, _wish_series
+
+    def row(item_id, added_at, title, series="", number=None, account="first"):
+        e = WishlistEntry(
+            item_id, account, title=title, added_at=added_at, series=series, series_number=number
+        )
+        s, n, own = _wish_series(e)
+        return {"entry": e, "series": s, "number": n, "title": own}
+
+    rows = [
+        row("a", 1, "Erstes Buch"),
+        row("b", 2, "Herr der Dinge", "Waldläufer - die Rückkehr", 2),
+        row("c", 3, "Waldläufer. - [Band 3]. Das Ende"),  # series read from the VÖBB title
+        row("d", 4, "Zweites Buch"),
+        row("e", 5, "Das Erbe", "Waldläufer - die Rückkehr", 1),
+        row("f", 6, "Waldläufer. - [Band 1]. Der Anfang"),
+        row("g", 7, "Waldläufer. - [Band 2]. Die Spur", account="second"),
+    ]
+    assert rows[2]["series"] == "Waldläufer" and rows[2]["title"] == "Das Ende"
+    order = [r["entry"].item_id for r in _series_order(rows)]
+    # each reader's series sits where its first wish was added, in volume order;
+    # "die Rückkehr" is a series of its own, not mixed into "Waldläufer"
+    assert order == ["a", "e", "b", "f", "c", "d", "g"]
+    assert [_volume_no(t) for t in ("5", " 12 ", "", "0", "x", "1000")] == [
+        5,
+        12,
+        None,
+        None,
+        None,
+        None,
+    ]

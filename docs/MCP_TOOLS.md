@@ -29,7 +29,7 @@ are shared.
 | `get_account(account?, refresh=false)` | read-only | 4–9 on miss (per card) | loans with `days_left`, `renewal_blocked`, summary |
 | `renew_loans(barcodes?, dry_run=true)` | destructive | 6–11 | dry run = "verlängerbar?" check |
 | `wishlist_list()` | read-only, local | 0 | last known availability |
-| `wishlist_add(item_id \| isbn/title, author?, note?, branches?)` | local write | 0 | checked by the poller; without `item_id` the VÖBB record is looked up in the background |
+| `wishlist_add(item_id \| isbn/title, author?, note?, branches?, series?, series_number?)` | local write | 0 | checked by the poller; without `item_id` the VÖBB record is looked up in the background; `series` + `series_number` (from `series_overview`) keep a series together in reading order, else read from a VÖBB title |
 | `wishlist_remove(item_id)` | local write | 0 | |
 | `gateway_status()` | read-only, local | 0 | budget, breaker, uptime, voebb.de latency, recent events |
 | `plan_pickup(item_id)` | read-only | 2 on miss | options + fees for preferred branches (docs/PICKUP.md) |

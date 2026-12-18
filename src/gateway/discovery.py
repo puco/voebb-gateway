@@ -26,7 +26,15 @@ from voebb import SearchResult, TrafficLimited, VoebbError
 
 from .config import Settings
 from .pickup import is_preferred
-from .series import NOT_PRINT, Volume, group_volumes, in_series, loan_matches
+from .series import (
+    NOT_PRINT,
+    Volume,
+    group_volumes,
+    in_series,
+    loan_matches,
+    parse_series_title,
+    sort_volumes,
+)
 from .service import ITEM, Fetched, VoebbService
 from .store import WishlistEntry
 
@@ -327,6 +335,7 @@ class DiscoveryService:
             )
             return after
         await self.remember_editions(best.item_id, found.voebb.matches)
+        part = parse_series_title(best.title)  # VÖBB knows the number when we did not
         real = await store.wishlist_add(
             entry.account,
             best.item_id,
@@ -334,6 +343,9 @@ class DiscoveryService:
             author=entry.author or best.author,
             note=entry.note,
             branches=entry.branches,
+            series=entry.series or (part.series if part else ""),
+            series_number=entry.series_number if entry.series else (part.number if part else None),
+            added_at=entry.added_at,  # keeps its place in the list
         )
         await store.wishlist_remove(entry.account, entry.item_id)
         await store.event(
@@ -482,7 +494,10 @@ class DiscoveryService:
             await self._check_volume(volume, preferred)
             if volume.status == "not_checked" and volume.note.startswith("VÖBB not checked"):
                 stopped = volume.note  # budget or circuit breaker: stop asking
-        return SeriesOverview(series, name, preferred, found, checked, cap)
+        for volume in found:  # VÖBB titles carry the number: "Woodwalkers. - [Band 5]. ..."
+            if volume.number is None and (part := parse_series_title(volume.voebb_title)):
+                volume.number = part.number
+        return SeriesOverview(series, name, preferred, sort_volumes(found), checked, cap)
 
     async def _check_volume(self, volume: Volume, preferred: list[str]) -> None:
         """One catalogue search + the best match's item page (both cached)."""

@@ -35,3 +35,22 @@ async def test_reader_delete_clears_author_subscriptions(tmp_path):
         assert len(await store.authors("second")) == 1
     finally:
         await store.close()
+
+
+async def test_wishlist_keeps_series_and_place_when_updated(tmp_path):
+    store = Store(tmp_path / "gateway.sqlite3")
+    await store.open()
+    try:
+        first = await store.wishlist_add(
+            "first", "AK1", title="Die Spur", series="Waldläufer", series_number=2
+        )
+        assert (first.series, first.series_number) == ("Waldläufer", 2)
+        again = await store.wishlist_add("first", "AK1", title="Die Spur", note="bald")
+        assert (again.series, again.series_number, again.note) == ("Waldläufer", 2, "bald")
+        moved = await store.wishlist_add(  # a placeholder resolved to its VÖBB record
+            "first", "AK2", title="Die Spur", added_at=first.added_at - 60
+        )
+        assert moved.added_at == first.added_at - 60
+        assert (moved.series, moved.series_number) == ("", None)
+    finally:
+        await store.close()
