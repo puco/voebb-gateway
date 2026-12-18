@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
+from dataclasses import asdict, is_dataclass
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
@@ -24,34 +26,55 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, R
 from fastapi.openapi.utils import get_openapi
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
+from pydantic_core import to_jsonable_python
+
+from voebb import Format
+from voebb.client import PAGE_SIZE
 
 from .events import EventBus, parse_last_event_id
+from .games import group_titles
 from .i18n import LANGUAGES
 from .jobs import Job, JobNotCancellable, JobNotFound, JobRunner, kind_icon
 from .places import same_site, site_key, site_of
+from .series import parse_series_title, sub_series_key
+from .series_follow import SeriesFollow
 from .service import ActionNotAllowed, VoebbService
 from .version import build_info
 from .viewmodels import (
     LOAN_SORTS,
+    WISH_FILTERS,
+    add_wishes,
     bag_state,
+    copy_rows,
     due_group,
     load_people,
     loan_key,
     packing,
+    readlog,
     refresh_loans,
+    series_marks,
+    series_order,
     set_bag,
     set_keep,
     trip_bag,
     visit,
     visit_check_work,
     visit_sites,
+    wish_all,
+    wish_check_key,
+    wish_check_plan,
+    wish_check_work,
+    wish_row,
     wishes_at,
 )
 from .web import (
     LoginRequired,
     _covers,
     _csrf_token,
+    _discovery,
+    _games,
     _places,
+    _resolve_in_turn,
     current_user,
     request_language,
     use_language,
@@ -197,6 +220,12 @@ class CopyOut(BaseModel):
     location: str = ""
     available: bool | None = None
     due_date: date | None = None
+    returned_recently: bool = Field(
+        False, description="Booked back here recently: likely on the returns trolley"
+    )
+    not_on_shelf: bool = Field(
+        False, description="The reader marked it missing from the shelf recently"
+    )
 
 
 class WishAtOut(BaseModel):
@@ -212,6 +241,8 @@ class WishAtOut(BaseModel):
     checked_at: float | None = None
     copies: list[CopyOut] = []
     due: date | None = None
+    returned_recently: bool = False
+    not_on_shelf: bool = Field(False, description="The reader marked it missing here recently")
 
 
 class FindOut(BaseModel):
@@ -325,6 +356,285 @@ class KeepOut(BaseModel):
 
 class BranchIn(BaseModel):
     branch: str
+
+
+# ------------------------------------------------- wishlist, search, item, series, games
+
+
+class PlaceOut(BaseModel):
+    mark: str = Field(description="Shelf mark ('' when only the library is known)")
+    branch: str
+
+
+class WishOut(BaseModel):
+    """One wish (a wishlist row): status and where it stands, from cached item pages."""
+
+    item_id: str = Field(description="VÖBB record, or a placeholder 'find:…' while pending")
+    reader: str
+    title: str
+    author: str
+    series: str
+    number: int | None
+    platform: str = Field(description="Console badge, e.g. 'Switch' ('' = not a game)")
+    status: Literal["pending", "unchecked", "shelf", "magazin", "nothere", "lent"]
+    places: list[PlaceOut] = Field(description="Where it is on the shelf, theirs first")
+    more: int = Field(description="Further places not listed")
+    back: date | None = Field(description="Lent everywhere: the earliest due date")
+    magazin: bool = Field(description="A copy in the stacks can be ordered")
+    cover: str = Field(description="ISBN for /web/cover/{isbn} ('' = none)")
+    media: str
+    added_at: float
+    checked_at: float | None
+    error: str = ""
+
+
+class WishlistOut(BaseModel):
+    rows: list[WishOut] = Field(description="Everyone's wishes; a series stays in volume order")
+    counts: dict[str, int] = Field(description="Per status filter: shelf, magazin, lent")
+    oldest_check: float | None = Field(description="Unix time of the oldest check")
+    never_checked: int
+    job: JobOut | None = Field(description="The wishlist check, while it runs")
+
+
+class WishIn(BaseModel):
+    item_id: str
+    reader: str = ""
+    title: str = ""
+    author: str = ""
+    series: str = ""
+    number: int | None = None
+
+
+class WishKeyIn(BaseModel):
+    item_id: str
+    reader: str = ""
+
+
+class ReaderIn(BaseModel):
+    reader: str = Field("", description="'' = everyone")
+
+
+class WishAddedOut(BaseModel):
+    added: int
+    skipped: int = Field(description="Already on the wishlist")
+    capped: int = Field(description="Left out: at most this many lookups at once")
+
+
+class HitOut(BaseModel):
+    item_id: str
+    title: str
+    author: str
+    year: str
+    media_type: str
+    available: bool | None
+    availability: str
+    isbn: str
+    ean: str
+    wished_by: list[str] = Field(description="Reader ids with this record on their wishlist")
+    read_by: list[str] = Field(description="Reader ids who had it before (loan or mark)")
+
+
+class SearchOut(BaseModel):
+    q: str
+    results: list[HitOut]
+    more: bool = Field(description="Another page of 22 may follow (pages + 1)")
+    as_of: datetime | None
+
+
+class ItemCopyOut(BaseModel):
+    branch: str
+    shelf_mark: str
+    location: str
+    kind: Literal["ok", "magazin", "lent", "off"]
+    text: str = Field(description="'available', 'lent until 12.01.' ... (translated)")
+    mine: bool = Field(description="One of the reader's libraries")
+    km: float | None
+    hours: str = Field(description="'Open until 19:00' ('' = unknown)")
+
+
+class ReadOut(BaseModel):
+    reader: str
+    kind: str = Field(description="now | borrowed | marked")
+    when: float | None
+    exact: bool
+
+
+class ItemOut(BaseModel):
+    item_id: str
+    title: str
+    author: str
+    year: str
+    media_type: str
+    isbn: str
+    url: str
+    series: str = Field(description="Series from the record's title ('' = none)")
+    number: int | None
+    copies: list[ItemCopyOut] = Field(description="Every copy; the reader's libraries first")
+    wished_by: list[str]
+    read: list[ReadOut]
+    as_of: datetime | None
+
+
+class VolumeOut(BaseModel):
+    index: int
+    number: int | None
+    title: str
+    author: str
+    isbn: str
+    item_id: str
+    status: str = Field(
+        description="on_loan | at_your_libraries | elsewhere | all_lent | not_in_voebb | not_checked"
+    )
+    branches: list[str]
+    earliest_due: date | None
+    on_loan_by: str
+    note: str
+    series: str = Field(description="Its sub-series ('' = the one asked for)")
+    read: bool = Field(description="The reader read it (loan history or read mark)")
+    wished: bool
+    next: bool = Field(description="The reader's next volume: the first neither read nor on loan")
+
+
+class SeriesOut(BaseModel):
+    series: str
+    author: str
+    reader: str
+    volumes: list[VolumeOut]
+    unchecked: int = Field(description="Volumes not looked up in VÖBB yet")
+    cap: int = Field(description="Volumes one VÖBB check looks up at most")
+    wish_all: int = Field(description="Volumes 'wish all unread' would add now")
+    follow: FollowOut | None = Field(description="The reader follows this series")
+
+
+class SeriesIn(BaseModel):
+    series: str
+    author: str = ""
+    reader: str = ""
+
+
+class FollowOut(BaseModel):
+    """A reader's follow settings for one series (gateway.series_follow)."""
+
+    reader: str
+    series_key: str
+    name: str
+    author: str = ""
+    language: str = ""
+    in_order: bool = Field(description="Read in order: only the next volumes matter")
+    watch_ahead: int = Field(description="In order: how many next volumes are watched")
+    notify_shelf: bool
+    notify_new: bool
+
+
+class FollowIn(BaseModel):
+    series: str
+    author: str | None = None
+    reader: str = ""
+    in_order: bool | None = None
+    watch_ahead: int | None = Field(None, ge=0, le=20)
+    notify_shelf: bool | None = None
+    notify_new: bool | None = None
+
+
+class UnfollowIn(BaseModel):
+    key: str = Field(description="FollowOut.series_key")
+    reader: str = ""
+
+
+class FollowedVolumeOut(BaseModel):
+    key: str
+    series: str
+    number: int | None
+    title: str
+    isbn: str
+    status: str
+    item_id: str
+    branches: list[str]
+    earliest_due: date | None
+    on_loan_by: str
+    read: bool
+    next: bool
+    after: int | None = Field(description="In order: comes after the next one by this many")
+    watched: bool
+
+
+class FollowedSeriesOut(BaseModel):
+    series: str
+    follow: FollowOut
+    next_volume: FollowedVolumeOut | None
+    status: str = Field(description="The next volume's status, or no_volumes / complete ...")
+    suggest_in_order: bool = Field(description="The reader seems to read it in order")
+    as_of: str
+    warning: str = ""
+    volumes: list[FollowedVolumeOut] = []
+
+
+class FollowedOut(BaseModel):
+    reader: str
+    series: list[FollowedSeriesOut]
+
+
+class GameOut(BaseModel):
+    title: str
+    platform: str
+    platform_label: str
+    year: str
+    ean: str
+    item_id: str
+    available_at: list[str]
+    places: list[dict[str, Any]] = Field(description="Per library: short, available, ...")
+
+
+class GamesOut(BaseModel):
+    games: list[GameOut]
+    platform: str
+
+
+class WatchedGameOut(BaseModel):
+    item_id: str
+    title: str
+    notify: bool
+    url: str
+    on_shelf: list[CopyOut] = Field(description="Copies on the shelf at the reader's libraries")
+    earliest_due_date: date | None
+    outside_copies: int | None
+    checked_at: datetime | None
+    stale: bool
+
+
+class WatchedGamesOut(BaseModel):
+    reader: str
+    games: list[WatchedGameOut]
+
+
+class WatchIn(BaseModel):
+    item_id: str
+    reader: str = ""
+    notify: bool = True
+
+
+class ShelfMissIn(BaseModel):
+    item_id: str
+    branch: str
+    reader: str = ""
+
+
+class ShelfMissOut(BaseModel):
+    item_id: str
+    branch: str
+    url: str
+    checked_at: float
+    source: str
+    warning: str = ""
+    copies: list[CopyOut] = Field(description="Fresh copies, read again after the miss")
+    next_branch: str | None = Field(description="The nearest other library with it on the shelf")
+
+
+class ReturnCheckOut(BaseModel):
+    job: JobOut | None
+    result: dict[str, Any] | None = Field(
+        description="booked / still_on_loan / unverified rows, recheck_at (gateway.return_check)"
+    )
 
 
 # ------------------------------------------------------------ dependencies
@@ -455,10 +765,14 @@ def _wish_out(w: dict[str, Any]) -> WishAtOut:
                 location=c.location,
                 available=c.available,
                 due_date=c.due_date,
+                returned_recently=getattr(c, "returned_recently", False),
+                not_on_shelf=getattr(c, "not_on_shelf", False),
             )
             for c in w.get("copies", [])
         ],
         due=w.get("due"),
+        returned_recently=bool(w.get("returned_recently")),
+        not_on_shelf=bool(w.get("not_on_shelf")),
     )
 
 
@@ -614,6 +928,7 @@ async def visit_view(
     service: Service,
     runner: Runner,
     branch: Annotated[str, Query(description="A branch of the site; '' = choose a library")] = "",
+    reader: Annotated[str, Query(description="Whose shelf misses Find shows ('' = default)")] = "",
 ) -> VisitOut:
     """The Visit page's view model: Return (bag, stays home), Find (everyone's wishes on
     the shelf there) and Pick up. No VÖBB request besides expired cards (background)."""
@@ -637,7 +952,7 @@ async def visit_view(
             )
         sites.sort(key=lambda s: (s.km is None, s.km or 0))
         return VisitOut(branch="", cards=cards, sites=sites)
-    v = await visit(service, branch, people=people)
+    v = await visit(service, branch, people=people, reader=reader)
     covers = await _cover_keys(request, [loan for _p, loan in v.loans])
     bag = dict.fromkeys(v.bag, branch)
     staying = set(v.keep_state["keep"])
@@ -786,6 +1101,463 @@ async def renew(
         origin=_origin(request),
     )
     return job_out(job)
+
+
+# ----------------------------------------------------------------- wishlist
+
+
+@router.get("/wishlist", response_model=WishlistOut)
+async def wishlist(user: User, service: Service, runner: Runner) -> WishlistOut:
+    """Everyone's wishes with status and places (cached item pages only, 0 requests)."""
+    entries = await service.wishlist("all")
+    rows = []
+    for e in entries:
+        item = None if e.pending else await service.peek_item(e.item_id)
+        rows.append(wish_row(service, e, item, service.reader_branches(e.account)))
+    rows = series_order(rows)
+    times = [r["entry"].last_checked_at or 0 for r in rows if not r["entry"].pending]
+    job = runner.get(wish_check_key(""))
+    return WishlistOut(
+        rows=[_wish_row_out(r) for r in rows],
+        counts={f: sum(r["status"] in WISH_FILTERS[f] for r in rows) for f in WISH_FILTERS},
+        oldest_check=min((t for t in times if t), default=None),
+        never_checked=sum(1 for t in times if not t),
+        job=job_out(job) if job and job.running else None,
+    )
+
+
+def _wish_row_out(r: dict[str, Any]) -> WishOut:
+    e = r["entry"]
+    return WishOut(
+        item_id=e.item_id,
+        reader=e.account,
+        title=r["title"],
+        author=e.author,
+        series=r["series"],
+        number=r["number"],
+        platform=r["platform"],
+        status=r["status"],
+        places=[PlaceOut(**p) for p in r["places"]],
+        more=r["more"],
+        back=r["back"],
+        magazin=bool(r["magazin"]),
+        cover=r["cover"],
+        media=r["media"],
+        added_at=e.added_at,
+        checked_at=e.last_checked_at,
+        error=e.last_error or "",
+    )
+
+
+@router.post("/wishlist", response_model=WishAddedOut, dependencies=[CSRF])
+async def wishlist_add(user: User, service: Service, body: WishIn) -> WishAddedOut:
+    """Put a catalogue record on a reader's wishlist (no VÖBB request)."""
+    name = service.resolve_reader(body.reader)
+    have = {e.item_id for e in await service.wishlist(name)}
+    pick = {
+        "id": body.item_id,
+        "isbn": "",
+        "title": body.title,
+        "author": body.author,
+        "series": body.series,
+        "no": str(body.number or ""),
+    }
+    added, skipped, capped = await add_wishes(service, name, [pick], "item", have)
+    return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
+
+
+@router.post("/wishlist/remove", dependencies=[CSRF])
+async def wishlist_remove(user: User, service: Service, body: WishKeyIn) -> dict[str, bool]:
+    return {"removed": await service.wishlist_remove(body.item_id, body.reader)}
+
+
+@router.post("/wishlist/check", status_code=202, response_model=JobOut, dependencies=[CSRF])
+async def wishlist_check(
+    request: Request, user: User, service: Service, runner: Runner, body: ReaderIn
+) -> JobOut:
+    """Ask VÖBB about the wishes, checked longest ago first (2 requests per record, at most
+    40 and what the daily budget allows), as a job ``check_wishes``; joins a running one."""
+    reader = body.reader if body.reader in service.readers_by_id else ""
+    key = wish_check_key(reader)
+    job = runner.get(key)
+    if not (job and job.running):
+        wishes = [e for e in await service.wishlist("all") if not reader or e.account == reader]
+        groups, wanted, limited = wish_check_plan(service, wishes)
+
+        async def work(job: Job) -> None:
+            await wish_check_work(service, groups, job)
+
+        job = await runner.submit(
+            "check_wishes",
+            work,
+            key=key,
+            total=len(groups),
+            args={"reader": reader or "all"},
+            account=reader,
+            result={"wanted": wanted, "new": 0, "errors": 0, "limited": limited},
+            origin=_origin(request),
+        )
+    return job_out(job)
+
+
+# ------------------------------------------------------------- search, item
+
+
+@router.get("/search", response_model=SearchOut)
+async def search(
+    user: User,
+    service: Service,
+    q: str = "",
+    format: str = "",
+    pages: Annotated[int, Query(ge=1, le=10)] = 1,
+) -> SearchOut:
+    """Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2
+    requests per new page). Throttled like every VÖBB read: 503 when traffic is limited."""
+    q = " ".join(q.split())[:200]
+    if len(q) < 2:
+        return SearchOut(q=q, results=[], more=False, as_of=None)
+    fmts = [Format[format.upper()]] if format.upper() in Format.__members__ else []
+    pages = service._search_pages(pages)
+    fetched = await service.search(q, fmts, limit=PAGE_SIZE * pages, pages=pages)
+    wished: dict[str, list[str]] = {}
+    for e in await service.wishlist("all"):
+        wished.setdefault(e.item_id, []).append(e.account)
+    log = await readlog(service)
+    hits = []
+    for r in fetched.data:
+        found = log.find(item_id=r.item_id, isbn=r.isbn, title=r.title, author=r.author)
+        hits.append(
+            HitOut(
+                item_id=r.item_id,
+                title=r.title,
+                author=r.author,
+                year=r.year,
+                media_type=r.media_type,
+                available=r.available,
+                availability=r.availability,
+                isbn=r.isbn,
+                ean=r.ean,
+                wished_by=wished.get(r.item_id, []),
+                read_by=sorted({h.account for h in found if h.kind != "now"}),
+            )
+        )
+    more = len(fetched.data) >= PAGE_SIZE * pages and pages < service.settings.search_max_pages
+    return SearchOut(q=q, results=hits, more=more, as_of=fetched.fetched_at)
+
+
+@router.get("/item/{item_id}", response_model=ItemOut)
+async def item(
+    request: Request, user: User, service: Service, item_id: str, reader: str = ""
+) -> ItemOut:
+    """A title with every copy (the reader's libraries first, distance, opening hours),
+    who wishes for it and who read it before. 2 requests when not cached."""
+    name = service.resolve_reader(reader)
+    fetched = await service.item(item_id.strip())
+    detail = fetched.data
+    rows = copy_rows(detail, service.reader_branches(name), _places(request), True)
+    log = await readlog(service)
+    found = log.find(
+        item_id=detail.item_id, isbn=detail.isbn or "", title=detail.title, author=detail.author
+    )
+    part = parse_series_title(detail.title)
+    return ItemOut(
+        item_id=detail.item_id,
+        title=part.title if part else detail.title,
+        author=detail.author,
+        year=detail.year,
+        media_type=detail.media_type,
+        isbn=detail.isbn or "",
+        url=detail.url,
+        series=part.series if part else "",
+        number=part.number if part else None,
+        copies=[
+            ItemCopyOut(
+                branch=r["c"].branch,
+                shelf_mark=r["c"].shelf_mark,
+                location=r["c"].location,
+                kind=r["kind"],
+                text=r["text"],
+                mine=r["mine"],
+                km=r["km"],
+                hours=r["hours"],
+            )
+            for r in rows
+        ],
+        wished_by=sorted(
+            {e.account for e in await service.wishlist("all") if e.item_id == detail.item_id}
+        ),
+        read=[ReadOut(reader=h.account, kind=h.kind, when=h.when, exact=h.exact) for h in found],
+        as_of=fetched.fetched_at,
+    )
+
+
+# ------------------------------------------------------------------ series
+
+
+@router.get("/series", response_model=SeriesOut)
+async def series(
+    request: Request,
+    user: User,
+    service: Service,
+    name: str,
+    author: str = "",
+    reader: str = "",
+    check: bool = False,
+) -> SeriesOut:
+    """A series' volumes for a reader: read / next / wished and where they stand. Without
+    ``check`` only free data (metadata, loans, cache); ``check`` looks volumes up in VÖBB
+    (~5 requests each, capped)."""
+    who = service.resolve_reader(reader)
+    overview = await _discovery(request).series_overview(
+        series=name.strip()[:120],
+        author=author.strip()[:120],
+        account=who,
+        max_checks=None if check else 0,
+    )
+    log = await readlog(service)
+    marks = series_marks(overview, who, log, await service.wishlist(who))
+    picks = wish_all(overview, marks)
+    follow = await _follow_of(request, who, overview.series or name)
+    return SeriesOut(
+        series=overview.series or name,
+        author=author,
+        reader=who,
+        volumes=[
+            VolumeOut(
+                index=i,
+                number=v.number,
+                title=v.book.title,
+                author=v.book.authors[0] if v.book.authors else "",
+                isbn=v.book.isbn,
+                item_id=v.item_id,
+                status=v.status,
+                branches=v.branches,
+                earliest_due=v.earliest_due,
+                on_loan_by=v.on_loan_by,
+                note=v.note,
+                series=v.series,
+                read=i in marks["read"],
+                wished=i in marks["wished"],
+                next=marks["next"] == i,
+            )
+            for i, v in enumerate(overview.volumes)
+        ],
+        unchecked=sum(v.status == "not_checked" for v in overview.volumes),
+        cap=service.settings.series_voebb_checks,
+        wish_all=len(picks["picks"]),
+        follow=follow,
+    )
+
+
+@router.post("/series/wish-all", response_model=WishAddedOut, dependencies=[CSRF])
+async def series_wish_all(
+    request: Request, user: User, service: Service, runner: Runner, body: SeriesIn
+) -> WishAddedOut:
+    """ "Wish all unread": every volume the reader has not read, is not on loan and not
+    wished yet. Volumes without a VÖBB record are looked up in the background (at most 20
+    per call; the next call adds the next ones)."""
+    who = service.resolve_reader(body.reader)
+    overview = await _discovery(request).series_overview(
+        series=body.series.strip()[:120],
+        author=body.author.strip()[:120],
+        account=who,
+        max_checks=0,
+    )
+    marks = series_marks(overview, who, await readlog(service), await service.wishlist(who))
+    picks = [json.loads(p) for p in wish_all(overview, marks)["picks"]]
+    picks = [
+        {k: str(p.get(k) or "") for k in ("id", "isbn", "title", "author", "series", "no")}
+        for p in picks
+    ]
+    have = {e.item_id for e in await service.wishlist(who)}
+    added, skipped, capped = await add_wishes(service, who, picks, "book", have)
+    if pending := [e for e in added if e.pending]:
+        runner.run(_resolve_in_turn(_discovery(request), pending), name="resolve-wishes")
+    return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
+
+
+async def _follow_of(request: Request, reader: str, series: str) -> FollowOut | None:
+    key = sub_series_key(series)
+    rows = (
+        await _discovery(request).series_follow.store.series_follows(reader, key=key) if key else []
+    )
+    return _follow_out(SeriesFollow.from_row(rows[0])) if rows else None
+
+
+def _follow_out(follow: Any) -> FollowOut:
+    data = asdict(follow) if is_dataclass(follow) else dict(follow)
+    return FollowOut(**{k: data[k] for k in FollowOut.model_fields if k in data})
+
+
+def _followed_out(overview: Any, detail: bool = False) -> FollowedSeriesOut:
+    data = to_jsonable_python(overview.as_dict(detail=detail))
+    return FollowedSeriesOut(
+        series=data["series"],
+        follow=_follow_out(overview.follow),
+        next_volume=_volume_out(data["next_volume"]) if data["next_volume"] else None,
+        status=data["status"],
+        suggest_in_order=data["suggest_in_order"],
+        as_of=data["as_of"],
+        warning=data.get("warning") or "",
+        volumes=[_volume_out(v) for v in data.get("volumes", [])],
+    )
+
+
+def _volume_out(v: dict[str, Any]) -> FollowedVolumeOut:
+    return FollowedVolumeOut(**{k: v.get(k) for k in FollowedVolumeOut.model_fields})
+
+
+@router.get("/series/followed", response_model=FollowedOut)
+async def followed_series(
+    request: Request, user: User, service: Service, reader: str = ""
+) -> FollowedOut:
+    """The series a reader follows, each with its next volume (cached data and a bounded
+    number of catalogue reads)."""
+    who = service.resolve_reader(reader)
+    overviews = await _discovery(request).series_follow.list_followed_series(who)
+    return FollowedOut(reader=who, series=[_followed_out(o) for o in overviews])
+
+
+@router.get("/series/followed/{key}", response_model=FollowedSeriesOut)
+async def followed_series_detail(
+    request: Request, user: User, service: Service, key: str, reader: str = ""
+) -> FollowedSeriesOut:
+    """One followed series with every volume's in-order state (read / next / after N)."""
+    who = service.resolve_reader(reader)
+    overview = await _discovery(request).series_follow.followed_series_overview(who, key)
+    return _followed_out(overview, detail=True)
+
+
+@router.post("/series/follow", response_model=FollowOut, dependencies=[CSRF])
+async def follow_series(
+    request: Request, user: User, service: Service, body: FollowIn
+) -> FollowOut:
+    """Follow a series, or change its settings (in order, watch ahead, notifications)."""
+    data = body.model_dump()
+    reader = service.resolve_reader(data.pop("reader"))
+    follow = await _discovery(request).series_follow.follow_series(reader=reader, **data)
+    return _follow_out(follow)
+
+
+@router.post("/series/unfollow", dependencies=[CSRF])
+async def unfollow_series(
+    request: Request, user: User, service: Service, body: UnfollowIn
+) -> dict[str, bool]:
+    reader = service.resolve_reader(body.reader)
+    return {"removed": await _discovery(request).series_follow.unfollow_series(reader, body.key)}
+
+
+# ------------------------------------------------------------------- games
+
+
+@router.get("/games", response_model=GamesOut)
+async def games(
+    request: Request,
+    user: User,
+    platform: str = "",
+    q: str = "",
+    branch: str = "",
+    all: bool = False,
+) -> GamesOut:
+    """The games index (0 requests): one entry per title and platform, on the shelf first."""
+    index = await _games(request).list_games(
+        platform, available_only=not all, branch=branch, query=" ".join(q.split())[:80]
+    )
+    titles = group_titles(index["games"])
+    return GamesOut(
+        games=[GameOut(**{k: g[k] for k in GameOut.model_fields}) for g in titles],
+        platform=platform,
+    )
+
+
+def _watched_out(g: dict[str, Any]) -> WatchedGameOut:
+    return WatchedGameOut(
+        item_id=g["item_id"],
+        title=g["title"],
+        notify=g["notify"],
+        url=g["url"],
+        on_shelf=[
+            CopyOut(
+                branch=c.branch, shelf_mark=c.shelf_mark, location=c.location, available=c.available
+            )
+            for c in g["on_shelf"]
+        ],
+        earliest_due_date=g["earliest_due_date"],
+        outside_copies=g["outside_copies"],
+        checked_at=g["checked_at"],
+        stale=g["stale"],
+    )
+
+
+@router.get("/games/watch", response_model=WatchedGamesOut)
+async def watched_games(user: User, service: Service, reader: str = "") -> WatchedGamesOut:
+    """The games a reader watches, from their last item page (0 requests)."""
+    data = await service.list_watched_games(reader)
+    return WatchedGamesOut(reader=data["reader"], games=[_watched_out(g) for g in data["games"]])
+
+
+@router.post("/games/watch", dependencies=[CSRF])
+async def watch_game(user: User, service: Service, body: WatchIn) -> dict[str, Any]:
+    """Watch a game record (reads its item page once as the baseline: 2 requests)."""
+    out = await service.watch_game(body.item_id, body.reader, notify=body.notify, dry_run=False)
+    return {"item_id": out["item_id"], "title": out["title"], "notify": out["notify"]}
+
+
+@router.post("/games/unwatch", dependencies=[CSRF])
+async def unwatch_game(user: User, service: Service, body: WishKeyIn) -> dict[str, Any]:
+    return await service.unwatch_game(body.item_id, body.reader, dry_run=False)
+
+
+# ------------------------------------------------------------ visit helpers
+
+
+@router.post("/visit/not-on-shelf", response_model=ShelfMissOut, dependencies=[CSRF])
+async def not_on_shelf(user: User, service: Service, body: ShelfMissIn) -> ShelfMissOut:
+    """ "Not on the shelf": remember the miss for the reader and read the item page again
+    (2 requests) - the answer says where the nearest other copy is on the shelf."""
+    out = await service.not_on_shelf(body.reader, body.item_id, body.branch)
+    return ShelfMissOut(
+        item_id=out["item_id"],
+        branch=out["branch"],
+        url=out["url"],
+        checked_at=out["checked_at"],
+        source=out["source"],
+        warning=out["warning"] or "",
+        copies=[
+            CopyOut(
+                branch=c.branch,
+                shelf_mark=c.shelf_mark,
+                location=c.location,
+                available=c.available,
+                due_date=c.due_date,
+                returned_recently=getattr(c, "returned_recently", False),
+                not_on_shelf=getattr(c, "not_on_shelf", False),
+            )
+            for c in out["copies"]
+        ],
+        next_branch=out["next_branch"],
+    )
+
+
+@router.post("/visit/return-check", status_code=202, response_model=JobOut, dependencies=[CSRF])
+async def return_check(
+    request: Request, user: User, service: Service, runner: Runner, body: BranchIn
+) -> JobOut:
+    """After returning: refresh the cards and compare with the bag (job ``return_check``,
+    1 login per card); joins a running check for the site."""
+    return job_out(await service.return_check(body.branch, runner, origin=_origin(request)))
+
+
+@router.get("/visit/return-check", response_model=ReturnCheckOut)
+async def return_check_result(
+    user: User, service: Service, runner: Runner, branch: str
+) -> ReturnCheckOut:
+    """The last return check of a site and its job."""
+    result = await service.last_return_check(branch)
+    job = runner.get(f"return_check:{site_key(branch.strip())}")
+    if job is None and result:
+        job = await runner.find(result["job_id"])
+    return ReturnCheckOut(job=job_out(job) if job else None, result=to_jsonable_python(result))
 
 
 # ------------------------------------------------------------------- schema

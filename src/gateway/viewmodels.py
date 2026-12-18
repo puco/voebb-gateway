@@ -340,6 +340,7 @@ async def visit(
     *,
     people: list[dict[str, Any]] | None = None,
     swr: bool = False,
+    reader: str = "",
 ) -> Visit:
     """Everything the visit page shows for ``branch`` (cached data; the cards may be read
     from VÖBB when their cache expired - with ``swr`` in the background)."""
@@ -362,7 +363,7 @@ async def visit(
         extra=[loan for _p, loan in other if loan_key(loan) in set(bag)],
         bag=bag,
         keep_state=keep_state,
-        wishes=await wishes_at(service, branch),
+        wishes=await wishes_at(service, branch, reader),
         ordered=await recent_orders(service, branch),
         fee=service.settings.fee_return_transport,
     )

@@ -48,6 +48,7 @@ KIND_ICONS = {
     "renew": "refresh-ccw",
     "order": "package",
     "scan_games": "gamepad-2",
+    "return_check": "package-check",
 }
 
 

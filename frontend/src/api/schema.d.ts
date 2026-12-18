@@ -26,6 +26,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Games
+         * @description The games index (0 requests): one entry per title and platform, on the shelf first.
+         */
+        get: operations["games_web_api_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/games/unwatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unwatch Game */
+        post: operations["unwatch_game_web_api_games_unwatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/games/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Watched Games
+         * @description The games a reader watches, from their last item page (0 requests).
+         */
+        get: operations["watched_games_web_api_games_watch_get"];
+        put?: never;
+        /**
+         * Watch Game
+         * @description Watch a game record (reads its item page once as the baseline: 2 requests).
+         */
+        post: operations["watch_game_web_api_games_watch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/item/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Item
+         * @description A title with every copy (the reader's libraries first, distance, opening hours),
+         *     who wishes for it and who read it before. 2 requests when not cached.
+         */
+        get: operations["item_web_api_item__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/jobs": {
         parameters: {
             query?: never;
@@ -146,6 +228,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2
+         *     requests per new page). Throttled like every VÖBB read: 503 when traffic is limited.
+         */
+        get: operations["search_web_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Series
+         * @description A series' volumes for a reader: read / next / wished and where they stand. Without
+         *     ``check`` only free data (metadata, loans, cache); ``check`` looks volumes up in VÖBB
+         *     (~5 requests each, capped).
+         */
+        get: operations["series_web_api_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow Series
+         * @description Follow a series, or change its settings (in order, watch ahead, notifications).
+         */
+        post: operations["follow_series_web_api_series_follow_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/followed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Followed Series
+         * @description The series a reader follows, each with its next volume (cached data and a bounded
+         *     number of catalogue reads).
+         */
+        get: operations["followed_series_web_api_series_followed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/followed/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Followed Series Detail
+         * @description One followed series with every volume's in-order state (read / next / after N).
+         */
+        get: operations["followed_series_detail_web_api_series_followed__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/unfollow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unfollow Series */
+        post: operations["unfollow_series_web_api_series_unfollow_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/wish-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Series Wish All
+         * @description "Wish all unread": every volume the reader has not read, is not on loan and not
+         *     wished yet. Volumes without a VÖBB record are looked up in the background (at most 20
+         *     per call; the next call adds the next ones).
+         */
+        post: operations["series_wish_all_web_api_series_wish_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/session": {
         parameters: {
             query?: never;
@@ -245,6 +470,114 @@ export interface paths {
          *     ones to return (``"out"``).
          */
         post: operations["visit_keep_web_api_visit_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/not-on-shelf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not On Shelf
+         * @description "Not on the shelf": remember the miss for the reader and read the item page again
+         *     (2 requests) - the answer says where the nearest other copy is on the shelf.
+         */
+        post: operations["not_on_shelf_web_api_visit_not_on_shelf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/return-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Return Check Result
+         * @description The last return check of a site and its job.
+         */
+        get: operations["return_check_result_web_api_visit_return_check_get"];
+        put?: never;
+        /**
+         * Return Check
+         * @description After returning: refresh the cards and compare with the bag (job ``return_check``,
+         *     1 login per card); joins a running check for the site.
+         */
+        post: operations["return_check_web_api_visit_return_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wishlist
+         * @description Everyone's wishes with status and places (cached item pages only, 0 requests).
+         */
+        get: operations["wishlist_web_api_wishlist_get"];
+        put?: never;
+        /**
+         * Wishlist Add
+         * @description Put a catalogue record on a reader's wishlist (no VÖBB request).
+         */
+        post: operations["wishlist_add_web_api_wishlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wishlist Check
+         * @description Ask VÖBB about the wishes, checked longest ago first (2 requests per record, at most
+         *     40 and what the daily budget allows), as a job ``check_wishes``; joins a running one.
+         */
+        post: operations["wishlist_check_web_api_wishlist_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Wishlist Remove */
+        post: operations["wishlist_remove_web_api_wishlist_remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -369,6 +702,18 @@ export interface components {
              */
             location: string;
             /**
+             * Not On Shelf
+             * @description The reader marked it missing from the shelf recently
+             * @default false
+             */
+            not_on_shelf: boolean;
+            /**
+             * Returned Recently
+             * @description Booked back here recently: likely on the returns trolley
+             * @default false
+             */
+            returned_recently: boolean;
+            /**
              * Shelf Mark
              * @default
              */
@@ -427,10 +772,264 @@ export interface components {
              */
             unknown: components["schemas"]["WishAtOut"][];
         };
+        /** FollowIn */
+        FollowIn: {
+            /** Author */
+            author?: string | null;
+            /** In Order */
+            in_order?: boolean | null;
+            /** Notify New */
+            notify_new?: boolean | null;
+            /** Notify Shelf */
+            notify_shelf?: boolean | null;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /** Series */
+            series: string;
+            /** Watch Ahead */
+            watch_ahead?: number | null;
+        };
+        /**
+         * FollowOut
+         * @description A reader's follow settings for one series (gateway.series_follow).
+         */
+        FollowOut: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * In Order
+             * @description Read in order: only the next volumes matter
+             */
+            in_order: boolean;
+            /**
+             * Language
+             * @default
+             */
+            language: string;
+            /** Name */
+            name: string;
+            /** Notify New */
+            notify_new: boolean;
+            /** Notify Shelf */
+            notify_shelf: boolean;
+            /** Reader */
+            reader: string;
+            /** Series Key */
+            series_key: string;
+            /**
+             * Watch Ahead
+             * @description In order: how many next volumes are watched
+             */
+            watch_ahead: number;
+        };
+        /** FollowedOut */
+        FollowedOut: {
+            /** Reader */
+            reader: string;
+            /** Series */
+            series: components["schemas"]["FollowedSeriesOut"][];
+        };
+        /** FollowedSeriesOut */
+        FollowedSeriesOut: {
+            /** As Of */
+            as_of: string;
+            follow: components["schemas"]["FollowOut"];
+            next_volume: components["schemas"]["FollowedVolumeOut"] | null;
+            /** Series */
+            series: string;
+            /**
+             * Status
+             * @description The next volume's status, or no_volumes / complete ...
+             */
+            status: string;
+            /**
+             * Suggest In Order
+             * @description The reader seems to read it in order
+             */
+            suggest_in_order: boolean;
+            /**
+             * Volumes
+             * @default []
+             */
+            volumes: components["schemas"]["FollowedVolumeOut"][];
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
+        };
+        /** FollowedVolumeOut */
+        FollowedVolumeOut: {
+            /**
+             * After
+             * @description In order: comes after the next one by this many
+             */
+            after: number | null;
+            /** Branches */
+            branches: string[];
+            /** Earliest Due */
+            earliest_due: string | null;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Key */
+            key: string;
+            /** Next */
+            next: boolean;
+            /** Number */
+            number: number | null;
+            /** On Loan By */
+            on_loan_by: string;
+            /** Read */
+            read: boolean;
+            /** Series */
+            series: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Watched */
+            watched: boolean;
+        };
+        /** GameOut */
+        GameOut: {
+            /** Available At */
+            available_at: string[];
+            /** Ean */
+            ean: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Places
+             * @description Per library: short, available, ...
+             */
+            places: {
+                [key: string]: unknown;
+            }[];
+            /** Platform */
+            platform: string;
+            /** Platform Label */
+            platform_label: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: string;
+        };
+        /** GamesOut */
+        GamesOut: {
+            /** Games */
+            games: components["schemas"]["GameOut"][];
+            /** Platform */
+            platform: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HitOut */
+        HitOut: {
+            /** Author */
+            author: string;
+            /** Availability */
+            availability: string;
+            /** Available */
+            available: boolean | null;
+            /** Ean */
+            ean: string;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Read By
+             * @description Reader ids who had it before (loan or mark)
+             */
+            read_by: string[];
+            /** Title */
+            title: string;
+            /**
+             * Wished By
+             * @description Reader ids with this record on their wishlist
+             */
+            wished_by: string[];
+            /** Year */
+            year: string;
+        };
+        /** ItemCopyOut */
+        ItemCopyOut: {
+            /** Branch */
+            branch: string;
+            /**
+             * Hours
+             * @description 'Open until 19:00' ('' = unknown)
+             */
+            hours: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ok" | "magazin" | "lent" | "off";
+            /** Km */
+            km: number | null;
+            /** Location */
+            location: string;
+            /**
+             * Mine
+             * @description One of the reader's libraries
+             */
+            mine: boolean;
+            /** Shelf Mark */
+            shelf_mark: string;
+            /**
+             * Text
+             * @description 'available', 'lent until 12.01.' ... (translated)
+             */
+            text: string;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** As Of */
+            as_of: string | null;
+            /** Author */
+            author: string;
+            /**
+             * Copies
+             * @description Every copy; the reader's libraries first
+             */
+            copies: components["schemas"]["ItemCopyOut"][];
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Media Type */
+            media_type: string;
+            /** Number */
+            number: number | null;
+            /** Read */
+            read: components["schemas"]["ReadOut"][];
+            /**
+             * Series
+             * @description Series from the record's title ('' = none)
+             */
+            series: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Wished By */
+            wished_by: string[];
+            /** Year */
+            year: string;
         };
         /**
          * JobOut
@@ -643,6 +1242,39 @@ export interface components {
             /** Waiting Reservations */
             waiting_reservations: number;
         };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Branch */
+            branch: string;
+            /**
+             * Mark
+             * @description Shelf mark ('' when only the library is known)
+             */
+            mark: string;
+        };
+        /** ReadOut */
+        ReadOut: {
+            /** Exact */
+            exact: boolean;
+            /**
+             * Kind
+             * @description now | borrowed | marked
+             */
+            kind: string;
+            /** Reader */
+            reader: string;
+            /** When */
+            when: number | null;
+        };
+        /** ReaderIn */
+        ReaderIn: {
+            /**
+             * Reader
+             * @description '' = everyone
+             * @default
+             */
+            reader: string;
+        };
         /** ReaderOut */
         ReaderOut: {
             /** Cards */
@@ -702,6 +1334,17 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** ReturnCheckOut */
+        ReturnCheckOut: {
+            job: components["schemas"]["JobOut"] | null;
+            /**
+             * Result
+             * @description booked / still_on_loan / unverified rows, recheck_at (gateway.return_check)
+             */
+            result: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** ReturnOut */
         ReturnOut: {
             /**
@@ -739,6 +1382,63 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SearchOut */
+        SearchOut: {
+            /** As Of */
+            as_of: string | null;
+            /**
+             * More
+             * @description Another page of 22 may follow (pages + 1)
+             */
+            more: boolean;
+            /** Q */
+            q: string;
+            /** Results */
+            results: components["schemas"]["HitOut"][];
+        };
+        /** SeriesIn */
+        SeriesIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /** Series */
+            series: string;
+        };
+        /** SeriesOut */
+        SeriesOut: {
+            /** Author */
+            author: string;
+            /**
+             * Cap
+             * @description Volumes one VÖBB check looks up at most
+             */
+            cap: number;
+            /** @description The reader follows this series */
+            follow: components["schemas"]["FollowOut"] | null;
+            /** Reader */
+            reader: string;
+            /** Series */
+            series: string;
+            /**
+             * Unchecked
+             * @description Volumes not looked up in VÖBB yet
+             */
+            unchecked: number;
+            /** Volumes */
+            volumes: components["schemas"]["VolumeOut"][];
+            /**
+             * Wish All
+             * @description Volumes 'wish all unread' would add now
+             */
+            wish_all: number;
+        };
         /** SessionOut */
         SessionOut: {
             /** Cards */
@@ -765,6 +1465,46 @@ export interface components {
             user: components["schemas"]["UserOut"];
             /** Version */
             version: string;
+        };
+        /** ShelfMissIn */
+        ShelfMissIn: {
+            /** Branch */
+            branch: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** ShelfMissOut */
+        ShelfMissOut: {
+            /** Branch */
+            branch: string;
+            /** Checked At */
+            checked_at: number;
+            /**
+             * Copies
+             * @description Fresh copies, read again after the miss
+             */
+            copies: components["schemas"]["CopyOut"][];
+            /** Item Id */
+            item_id: string;
+            /**
+             * Next Branch
+             * @description The nearest other library with it on the shelf
+             */
+            next_branch: string | null;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+            /**
+             * Warning
+             * @default
+             */
+            warning: string;
         };
         /** SiteOut */
         SiteOut: {
@@ -798,6 +1538,19 @@ export interface components {
             ready_for_pickup?: number | null;
             /** Reservations */
             reservations?: number | null;
+        };
+        /** UnfollowIn */
+        UnfollowIn: {
+            /**
+             * Key
+             * @description FollowOut.series_key
+             */
+            key: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
         };
         /** UserOut */
         UserOut: {
@@ -856,6 +1609,112 @@ export interface components {
              */
             sites: components["schemas"]["SiteOut"][];
         };
+        /** VolumeOut */
+        VolumeOut: {
+            /** Author */
+            author: string;
+            /** Branches */
+            branches: string[];
+            /** Earliest Due */
+            earliest_due: string | null;
+            /** Index */
+            index: number;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Next
+             * @description The reader's next volume: the first neither read nor on loan
+             */
+            next: boolean;
+            /** Note */
+            note: string;
+            /** Number */
+            number: number | null;
+            /** On Loan By */
+            on_loan_by: string;
+            /**
+             * Read
+             * @description The reader read it (loan history or read mark)
+             */
+            read: boolean;
+            /**
+             * Series
+             * @description Its sub-series ('' = the one asked for)
+             */
+            series: string;
+            /**
+             * Status
+             * @description on_loan | at_your_libraries | elsewhere | all_lent | not_in_voebb | not_checked
+             */
+            status: string;
+            /** Title */
+            title: string;
+            /** Wished */
+            wished: boolean;
+        };
+        /** WatchIn */
+        WatchIn: {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Notify
+             * @default true
+             */
+            notify: boolean;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** WatchedGameOut */
+        WatchedGameOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Earliest Due Date */
+            earliest_due_date: string | null;
+            /** Item Id */
+            item_id: string;
+            /** Notify */
+            notify: boolean;
+            /**
+             * On Shelf
+             * @description Copies on the shelf at the reader's libraries
+             */
+            on_shelf: components["schemas"]["CopyOut"][];
+            /** Outside Copies */
+            outside_copies: number | null;
+            /** Stale */
+            stale: boolean;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** WatchedGamesOut */
+        WatchedGamesOut: {
+            /** Games */
+            games: components["schemas"]["WatchedGameOut"][];
+            /** Reader */
+            reader: string;
+        };
+        /** WishAddedOut */
+        WishAddedOut: {
+            /** Added */
+            added: number;
+            /**
+             * Capped
+             * @description Left out: at most this many lookups at once
+             */
+            capped: number;
+            /**
+             * Skipped
+             * @description Already on the wishlist
+             */
+            skipped: number;
+        };
         /** WishAtOut */
         WishAtOut: {
             /** Author */
@@ -881,8 +1740,19 @@ export interface components {
              * @default
              */
             media: string;
+            /**
+             * Not On Shelf
+             * @description The reader marked it missing here recently
+             * @default false
+             */
+            not_on_shelf: boolean;
             /** Number */
             number?: number | null;
+            /**
+             * Returned Recently
+             * @default false
+             */
+            returned_recently: boolean;
             /**
              * Series
              * @default
@@ -900,6 +1770,134 @@ export interface components {
              * @description Readers who wish for it
              */
             who: string[];
+        };
+        /** WishIn */
+        WishIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /** Item Id */
+            item_id: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /** WishKeyIn */
+        WishKeyIn: {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /**
+         * WishOut
+         * @description One wish (a wishlist row): status and where it stands, from cached item pages.
+         */
+        WishOut: {
+            /** Added At */
+            added_at: number;
+            /** Author */
+            author: string;
+            /**
+             * Back
+             * @description Lent everywhere: the earliest due date
+             */
+            back: string | null;
+            /** Checked At */
+            checked_at: number | null;
+            /**
+             * Cover
+             * @description ISBN for /web/cover/{isbn} ('' = none)
+             */
+            cover: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Item Id
+             * @description VÖBB record, or a placeholder 'find:…' while pending
+             */
+            item_id: string;
+            /**
+             * Magazin
+             * @description A copy in the stacks can be ordered
+             */
+            magazin: boolean;
+            /** Media */
+            media: string;
+            /**
+             * More
+             * @description Further places not listed
+             */
+            more: number;
+            /** Number */
+            number: number | null;
+            /**
+             * Places
+             * @description Where it is on the shelf, theirs first
+             */
+            places: components["schemas"]["PlaceOut"][];
+            /**
+             * Platform
+             * @description Console badge, e.g. 'Switch' ('' = not a game)
+             */
+            platform: string;
+            /** Reader */
+            reader: string;
+            /** Series */
+            series: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "unchecked" | "shelf" | "magazin" | "nothere" | "lent";
+            /** Title */
+            title: string;
+        };
+        /** WishlistOut */
+        WishlistOut: {
+            /**
+             * Counts
+             * @description Per status filter: shelf, magazin, lent
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /** @description The wishlist check, while it runs */
+            job: components["schemas"]["JobOut"] | null;
+            /** Never Checked */
+            never_checked: number;
+            /**
+             * Oldest Check
+             * @description Unix time of the oldest check
+             */
+            oldest_check: number | null;
+            /**
+             * Rows
+             * @description Everyone's wishes; a series stays in volume order
+             */
+            rows: components["schemas"]["WishOut"][];
         };
     };
     responses: never;
@@ -931,6 +1929,178 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    games_web_api_games_get: {
+        parameters: {
+            query?: {
+                platform?: string;
+                q?: string;
+                branch?: string;
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unwatch_game_web_api_games_unwatch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watched_games_web_api_games_watch_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchedGamesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watch_game_web_api_games_watch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_web_api_item__item_id__get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
                 };
             };
             /** @description Validation Error */
@@ -1131,6 +2301,244 @@ export interface operations {
             };
         };
     };
+    search_web_api_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                format?: string;
+                pages?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    series_web_api_series_get: {
+        parameters: {
+            query: {
+                name: string;
+                author?: string;
+                reader?: string;
+                check?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_series_web_api_series_follow_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    followed_series_web_api_series_followed_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    followed_series_detail_web_api_series_followed__key__get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedSeriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_series_web_api_series_unfollow_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnfollowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    series_wish_all_web_api_series_wish_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishAddedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     session_web_api_session_get: {
         parameters: {
             query?: never;
@@ -1156,6 +2564,8 @@ export interface operations {
             query?: {
                 /** @description A branch of the site; '' = choose a library */
                 branch?: string;
+                /** @description Whose shelf misses Find shows ('' = default) */
+                reader?: string;
             };
             header?: never;
             path?: never;
@@ -1275,6 +2685,234 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeepOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_on_shelf_web_api_visit_not_on_shelf_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfMissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelfMissOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_check_result_web_api_visit_return_check_get: {
+        parameters: {
+            query: {
+                branch: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_check_web_api_visit_return_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_web_api_wishlist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistOut"];
+                };
+            };
+        };
+    };
+    wishlist_add_web_api_wishlist_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishAddedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_check_web_api_wishlist_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_remove_web_api_wishlist_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */

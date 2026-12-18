@@ -257,6 +257,18 @@
       "title": "Location",
       "type": "string"
      },
+     "not_on_shelf": {
+      "default": false,
+      "description": "The reader marked it missing from the shelf recently",
+      "title": "Not On Shelf",
+      "type": "boolean"
+     },
+     "returned_recently": {
+      "default": false,
+      "description": "Booked back here recently: likely on the returns trolley",
+      "title": "Returned Recently",
+      "type": "boolean"
+     },
      "shelf_mark": {
       "default": "",
       "title": "Shelf Mark",
@@ -382,6 +394,397 @@
     "title": "FindOut",
     "type": "object"
    },
+   "FollowIn": {
+    "properties": {
+     "author": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Author"
+     },
+     "in_order": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "In Order"
+     },
+     "notify_new": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notify New"
+     },
+     "notify_shelf": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notify Shelf"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "watch_ahead": {
+      "anyOf": [
+       {
+        "maximum": 20.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watch Ahead"
+     }
+    },
+    "required": [
+     "series"
+    ],
+    "title": "FollowIn",
+    "type": "object"
+   },
+   "FollowOut": {
+    "description": "A reader's follow settings for one series (gateway.series_follow).",
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "in_order": {
+      "description": "Read in order: only the next volumes matter",
+      "title": "In Order",
+      "type": "boolean"
+     },
+     "language": {
+      "default": "",
+      "title": "Language",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "notify_new": {
+      "title": "Notify New",
+      "type": "boolean"
+     },
+     "notify_shelf": {
+      "title": "Notify Shelf",
+      "type": "boolean"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "series_key": {
+      "title": "Series Key",
+      "type": "string"
+     },
+     "watch_ahead": {
+      "description": "In order: how many next volumes are watched",
+      "title": "Watch Ahead",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "reader",
+     "series_key",
+     "name",
+     "in_order",
+     "watch_ahead",
+     "notify_shelf",
+     "notify_new"
+    ],
+    "title": "FollowOut",
+    "type": "object"
+   },
+   "FollowedOut": {
+    "properties": {
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/FollowedSeriesOut"
+      },
+      "title": "Series",
+      "type": "array"
+     }
+    },
+    "required": [
+     "reader",
+     "series"
+    ],
+    "title": "FollowedOut",
+    "type": "object"
+   },
+   "FollowedSeriesOut": {
+    "properties": {
+     "as_of": {
+      "title": "As Of",
+      "type": "string"
+     },
+     "follow": {
+      "$ref": "#/components/schemas/FollowOut"
+     },
+     "next_volume": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FollowedVolumeOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "status": {
+      "description": "The next volume's status, or no_volumes / complete ...",
+      "title": "Status",
+      "type": "string"
+     },
+     "suggest_in_order": {
+      "description": "The reader seems to read it in order",
+      "title": "Suggest In Order",
+      "type": "boolean"
+     },
+     "volumes": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/FollowedVolumeOut"
+      },
+      "title": "Volumes",
+      "type": "array"
+     },
+     "warning": {
+      "default": "",
+      "title": "Warning",
+      "type": "string"
+     }
+    },
+    "required": [
+     "series",
+     "follow",
+     "next_volume",
+     "status",
+     "suggest_in_order",
+     "as_of"
+    ],
+    "title": "FollowedSeriesOut",
+    "type": "object"
+   },
+   "FollowedVolumeOut": {
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "In order: comes after the next one by this many",
+      "title": "After"
+     },
+     "branches": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Branches",
+      "type": "array"
+     },
+     "earliest_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Earliest Due"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "next": {
+      "title": "Next",
+      "type": "boolean"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "on_loan_by": {
+      "title": "On Loan By",
+      "type": "string"
+     },
+     "read": {
+      "title": "Read",
+      "type": "boolean"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "watched": {
+      "title": "Watched",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "key",
+     "series",
+     "number",
+     "title",
+     "isbn",
+     "status",
+     "item_id",
+     "branches",
+     "earliest_due",
+     "on_loan_by",
+     "read",
+     "next",
+     "after",
+     "watched"
+    ],
+    "title": "FollowedVolumeOut",
+    "type": "object"
+   },
+   "GameOut": {
+    "properties": {
+     "available_at": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Available At",
+      "type": "array"
+     },
+     "ean": {
+      "title": "Ean",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "places": {
+      "description": "Per library: short, available, ...",
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Places",
+      "type": "array"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "platform_label": {
+      "title": "Platform Label",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "year": {
+      "title": "Year",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "platform",
+     "platform_label",
+     "year",
+     "ean",
+     "item_id",
+     "available_at",
+     "places"
+    ],
+    "title": "GameOut",
+    "type": "object"
+   },
+   "GamesOut": {
+    "properties": {
+     "games": {
+      "items": {
+       "$ref": "#/components/schemas/GameOut"
+      },
+      "title": "Games",
+      "type": "array"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     }
+    },
+    "required": [
+     "games",
+     "platform"
+    ],
+    "title": "GamesOut",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -393,6 +796,247 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HitOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "availability": {
+      "title": "Availability",
+      "type": "string"
+     },
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "ean": {
+      "title": "Ean",
+      "type": "string"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "read_by": {
+      "description": "Reader ids who had it before (loan or mark)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Read By",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "wished_by": {
+      "description": "Reader ids with this record on their wishlist",
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     },
+     "year": {
+      "title": "Year",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "author",
+     "year",
+     "media_type",
+     "available",
+     "availability",
+     "isbn",
+     "ean",
+     "wished_by",
+     "read_by"
+    ],
+    "title": "HitOut",
+    "type": "object"
+   },
+   "ItemCopyOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "hours": {
+      "description": "'Open until 19:00' ('' = unknown)",
+      "title": "Hours",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "ok",
+       "magazin",
+       "lent",
+       "off"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Km"
+     },
+     "location": {
+      "title": "Location",
+      "type": "string"
+     },
+     "mine": {
+      "description": "One of the reader's libraries",
+      "title": "Mine",
+      "type": "boolean"
+     },
+     "shelf_mark": {
+      "title": "Shelf Mark",
+      "type": "string"
+     },
+     "text": {
+      "description": "'available', 'lent until 12.01.' ... (translated)",
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "shelf_mark",
+     "location",
+     "kind",
+     "text",
+     "mine",
+     "km",
+     "hours"
+    ],
+    "title": "ItemCopyOut",
+    "type": "object"
+   },
+   "ItemOut": {
+    "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "copies": {
+      "description": "Every copy; the reader's libraries first",
+      "items": {
+       "$ref": "#/components/schemas/ItemCopyOut"
+      },
+      "title": "Copies",
+      "type": "array"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "read": {
+      "items": {
+       "$ref": "#/components/schemas/ReadOut"
+      },
+      "title": "Read",
+      "type": "array"
+     },
+     "series": {
+      "description": "Series from the record's title ('' = none)",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "wished_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     },
+     "year": {
+      "title": "Year",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "author",
+     "year",
+     "media_type",
+     "isbn",
+     "url",
+     "series",
+     "number",
+     "copies",
+     "wished_by",
+     "read",
+     "as_of"
+    ],
+    "title": "ItemOut",
     "type": "object"
    },
    "JobOut": {
@@ -854,6 +1498,73 @@
     "title": "PickupOut",
     "type": "object"
    },
+   "PlaceOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "mark": {
+      "description": "Shelf mark ('' when only the library is known)",
+      "title": "Mark",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mark",
+     "branch"
+    ],
+    "title": "PlaceOut",
+    "type": "object"
+   },
+   "ReadOut": {
+    "properties": {
+     "exact": {
+      "title": "Exact",
+      "type": "boolean"
+     },
+     "kind": {
+      "description": "now | borrowed | marked",
+      "title": "Kind",
+      "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "when": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "When"
+     }
+    },
+    "required": [
+     "reader",
+     "kind",
+     "when",
+     "exact"
+    ],
+    "title": "ReadOut",
+    "type": "object"
+   },
+   "ReaderIn": {
+    "properties": {
+     "reader": {
+      "default": "",
+      "description": "'' = everyone",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "title": "ReaderIn",
+    "type": "object"
+   },
    "ReaderOut": {
     "properties": {
      "cards": {
@@ -985,6 +1696,39 @@
     "title": "RenewResultOut",
     "type": "object"
    },
+   "ReturnCheckOut": {
+    "properties": {
+     "job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "booked / still_on_loan / unverified rows, recheck_at (gateway.return_check)",
+      "title": "Result"
+     }
+    },
+    "required": [
+     "job",
+     "result"
+    ],
+    "title": "ReturnCheckOut",
+    "type": "object"
+   },
    "ReturnOut": {
     "properties": {
      "bag": {
@@ -1062,6 +1806,130 @@
     "title": "ReturnOut",
     "type": "object"
    },
+   "SearchOut": {
+    "properties": {
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "more": {
+      "description": "Another page of 22 may follow (pages + 1)",
+      "title": "More",
+      "type": "boolean"
+     },
+     "q": {
+      "title": "Q",
+      "type": "string"
+     },
+     "results": {
+      "items": {
+       "$ref": "#/components/schemas/HitOut"
+      },
+      "title": "Results",
+      "type": "array"
+     }
+    },
+    "required": [
+     "q",
+     "results",
+     "more",
+     "as_of"
+    ],
+    "title": "SearchOut",
+    "type": "object"
+   },
+   "SeriesIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     }
+    },
+    "required": [
+     "series"
+    ],
+    "title": "SeriesIn",
+    "type": "object"
+   },
+   "SeriesOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "cap": {
+      "description": "Volumes one VÖBB check looks up at most",
+      "title": "Cap",
+      "type": "integer"
+     },
+     "follow": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FollowOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The reader follows this series"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "unchecked": {
+      "description": "Volumes not looked up in VÖBB yet",
+      "title": "Unchecked",
+      "type": "integer"
+     },
+     "volumes": {
+      "items": {
+       "$ref": "#/components/schemas/VolumeOut"
+      },
+      "title": "Volumes",
+      "type": "array"
+     },
+     "wish_all": {
+      "description": "Volumes 'wish all unread' would add now",
+      "title": "Wish All",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "series",
+     "author",
+     "reader",
+     "volumes",
+     "unchecked",
+     "cap",
+     "wish_all",
+     "follow"
+    ],
+    "title": "SeriesOut",
+    "type": "object"
+   },
    "SessionOut": {
     "properties": {
      "cards": {
@@ -1122,6 +1990,89 @@
      "event_id"
     ],
     "title": "SessionOut",
+    "type": "object"
+   },
+   "ShelfMissIn": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "branch"
+    ],
+    "title": "ShelfMissIn",
+    "type": "object"
+   },
+   "ShelfMissOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "checked_at": {
+      "title": "Checked At",
+      "type": "number"
+     },
+     "copies": {
+      "description": "Fresh copies, read again after the miss",
+      "items": {
+       "$ref": "#/components/schemas/CopyOut"
+      },
+      "title": "Copies",
+      "type": "array"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "next_branch": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The nearest other library with it on the shelf",
+      "title": "Next Branch"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "warning": {
+      "default": "",
+      "title": "Warning",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "branch",
+     "url",
+     "checked_at",
+     "source",
+     "copies",
+     "next_branch"
+    ],
+    "title": "ShelfMissOut",
     "type": "object"
    },
    "SiteOut": {
@@ -1240,6 +2191,25 @@
      }
     },
     "title": "SummaryOut",
+    "type": "object"
+   },
+   "UnfollowIn": {
+    "properties": {
+     "key": {
+      "description": "FollowOut.series_key",
+      "title": "Key",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "UnfollowIn",
     "type": "object"
    },
    "UserOut": {
@@ -1376,6 +2346,260 @@
     "title": "VisitOut",
     "type": "object"
    },
+   "VolumeOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "branches": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Branches",
+      "type": "array"
+     },
+     "earliest_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Earliest Due"
+     },
+     "index": {
+      "title": "Index",
+      "type": "integer"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "next": {
+      "description": "The reader's next volume: the first neither read nor on loan",
+      "title": "Next",
+      "type": "boolean"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "on_loan_by": {
+      "title": "On Loan By",
+      "type": "string"
+     },
+     "read": {
+      "description": "The reader read it (loan history or read mark)",
+      "title": "Read",
+      "type": "boolean"
+     },
+     "series": {
+      "description": "Its sub-series ('' = the one asked for)",
+      "title": "Series",
+      "type": "string"
+     },
+     "status": {
+      "description": "on_loan | at_your_libraries | elsewhere | all_lent | not_in_voebb | not_checked",
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "wished": {
+      "title": "Wished",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "index",
+     "number",
+     "title",
+     "author",
+     "isbn",
+     "item_id",
+     "status",
+     "branches",
+     "earliest_due",
+     "on_loan_by",
+     "note",
+     "series",
+     "read",
+     "wished",
+     "next"
+    ],
+    "title": "VolumeOut",
+    "type": "object"
+   },
+   "WatchIn": {
+    "properties": {
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "notify": {
+      "default": true,
+      "title": "Notify",
+      "type": "boolean"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "WatchIn",
+    "type": "object"
+   },
+   "WatchedGameOut": {
+    "properties": {
+     "checked_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "earliest_due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Earliest Due Date"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "notify": {
+      "title": "Notify",
+      "type": "boolean"
+     },
+     "on_shelf": {
+      "description": "Copies on the shelf at the reader's libraries",
+      "items": {
+       "$ref": "#/components/schemas/CopyOut"
+      },
+      "title": "On Shelf",
+      "type": "array"
+     },
+     "outside_copies": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Outside Copies"
+     },
+     "stale": {
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "notify",
+     "url",
+     "on_shelf",
+     "earliest_due_date",
+     "outside_copies",
+     "checked_at",
+     "stale"
+    ],
+    "title": "WatchedGameOut",
+    "type": "object"
+   },
+   "WatchedGamesOut": {
+    "properties": {
+     "games": {
+      "items": {
+       "$ref": "#/components/schemas/WatchedGameOut"
+      },
+      "title": "Games",
+      "type": "array"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reader",
+     "games"
+    ],
+    "title": "WatchedGamesOut",
+    "type": "object"
+   },
+   "WishAddedOut": {
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "integer"
+     },
+     "capped": {
+      "description": "Left out: at most this many lookups at once",
+      "title": "Capped",
+      "type": "integer"
+     },
+     "skipped": {
+      "description": "Already on the wishlist",
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "added",
+     "skipped",
+     "capped"
+    ],
+    "title": "WishAddedOut",
+    "type": "object"
+   },
    "WishAtOut": {
     "properties": {
      "author": {
@@ -1427,6 +2651,12 @@
       "title": "Media",
       "type": "string"
      },
+     "not_on_shelf": {
+      "default": false,
+      "description": "The reader marked it missing here recently",
+      "title": "Not On Shelf",
+      "type": "boolean"
+     },
      "number": {
       "anyOf": [
        {
@@ -1437,6 +2667,11 @@
        }
       ],
       "title": "Number"
+     },
+     "returned_recently": {
+      "default": false,
+      "title": "Returned Recently",
+      "type": "boolean"
      },
      "series": {
       "default": "",
@@ -1468,6 +2703,258 @@
      "who"
     ],
     "title": "WishAtOut",
+    "type": "object"
+   },
+   "WishIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "WishIn",
+    "type": "object"
+   },
+   "WishKeyIn": {
+    "properties": {
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "WishKeyIn",
+    "type": "object"
+   },
+   "WishOut": {
+    "description": "One wish (a wishlist row): status and where it stands, from cached item pages.",
+    "properties": {
+     "added_at": {
+      "title": "Added At",
+      "type": "number"
+     },
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "back": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Lent everywhere: the earliest due date",
+      "title": "Back"
+     },
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "cover": {
+      "description": "ISBN for /web/cover/{isbn} ('' = none)",
+      "title": "Cover",
+      "type": "string"
+     },
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "item_id": {
+      "description": "VÖBB record, or a placeholder 'find:…' while pending",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "magazin": {
+      "description": "A copy in the stacks can be ordered",
+      "title": "Magazin",
+      "type": "boolean"
+     },
+     "media": {
+      "title": "Media",
+      "type": "string"
+     },
+     "more": {
+      "description": "Further places not listed",
+      "title": "More",
+      "type": "integer"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "places": {
+      "description": "Where it is on the shelf, theirs first",
+      "items": {
+       "$ref": "#/components/schemas/PlaceOut"
+      },
+      "title": "Places",
+      "type": "array"
+     },
+     "platform": {
+      "description": "Console badge, e.g. 'Switch' ('' = not a game)",
+      "title": "Platform",
+      "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "pending",
+       "unchecked",
+       "shelf",
+       "magazin",
+       "nothere",
+       "lent"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "reader",
+     "title",
+     "author",
+     "series",
+     "number",
+     "platform",
+     "status",
+     "places",
+     "more",
+     "back",
+     "magazin",
+     "cover",
+     "media",
+     "added_at",
+     "checked_at"
+    ],
+    "title": "WishOut",
+    "type": "object"
+   },
+   "WishlistOut": {
+    "properties": {
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Per status filter: shelf, magazin, lent",
+      "title": "Counts",
+      "type": "object"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The wishlist check, while it runs"
+     },
+     "never_checked": {
+      "title": "Never Checked",
+      "type": "integer"
+     },
+     "oldest_check": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Unix time of the oldest check",
+      "title": "Oldest Check"
+     },
+     "rows": {
+      "description": "Everyone's wishes; a series stays in volume order",
+      "items": {
+       "$ref": "#/components/schemas/WishOut"
+      },
+      "title": "Rows",
+      "type": "array"
+     }
+    },
+    "required": [
+     "rows",
+     "counts",
+     "oldest_check",
+     "never_checked",
+     "job"
+    ],
+    "title": "WishlistOut",
     "type": "object"
    }
   }
@@ -1557,6 +3044,286 @@
      }
     },
     "summary": "Events",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/games": {
+   "get": {
+    "description": "The games index (0 requests): one entry per title and platform, on the shelf first.",
+    "operationId": "games_web_api_games_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "platform",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Platform",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "branch",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Branch",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "all",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "All",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GamesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Games",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/games/unwatch": {
+   "post": {
+    "operationId": "unwatch_game_web_api_games_unwatch_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WishKeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unwatch Game Web Api Games Unwatch Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unwatch Game",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/games/watch": {
+   "get": {
+    "description": "The games a reader watches, from their last item page (0 requests).",
+    "operationId": "watched_games_web_api_games_watch_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchedGamesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Watched Games",
+    "tags": [
+     "spa"
+    ]
+   },
+   "post": {
+    "description": "Watch a game record (reads its item page once as the baseline: 2 requests).",
+    "operationId": "watch_game_web_api_games_watch_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Watch Game Web Api Games Watch Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Watch Game",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/item/{item_id}": {
+   "get": {
+    "description": "A title with every copy (the reader's libraries first, distance, opening hours),\nwho wishes for it and who read it before. 2 requests when not cached.",
+    "operationId": "item_web_api_item__item_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ItemOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Item",
     "tags": [
      "spa"
     ]
@@ -1852,6 +3619,407 @@
     ]
    }
   },
+  "/web/api/search": {
+   "get": {
+    "description": "Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2\nrequests per new page). Throttled like every VÖBB read: 503 when traffic is limited.",
+    "operationId": "search_web_api_search_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Format",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "pages",
+      "required": false,
+      "schema": {
+       "default": 1,
+       "maximum": 10,
+       "minimum": 1,
+       "title": "Pages",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SearchOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Search",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series": {
+   "get": {
+    "description": "A series' volumes for a reader: read / next / wished and where they stand. Without\n``check`` only free data (metadata, loans, cache); ``check`` looks volumes up in VÖBB\n(~5 requests each, capped).",
+    "operationId": "series_web_api_series_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "author",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Author",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "check",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Check",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SeriesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Series",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/follow": {
+   "post": {
+    "description": "Follow a series, or change its settings (in order, watch ahead, notifications).",
+    "operationId": "follow_series_web_api_series_follow_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FollowIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FollowOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Follow Series",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/followed": {
+   "get": {
+    "description": "The series a reader follows, each with its next volume (cached data and a bounded\nnumber of catalogue reads).",
+    "operationId": "followed_series_web_api_series_followed_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FollowedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Followed Series",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/followed/{key}": {
+   "get": {
+    "description": "One followed series with every volume's in-order state (read / next / after N).",
+    "operationId": "followed_series_detail_web_api_series_followed__key__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key",
+      "required": true,
+      "schema": {
+       "title": "Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FollowedSeriesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Followed Series Detail",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/unfollow": {
+   "post": {
+    "operationId": "unfollow_series_web_api_series_unfollow_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UnfollowIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Unfollow Series Web Api Series Unfollow Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unfollow Series",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/wish-all": {
+   "post": {
+    "description": "\"Wish all unread\": every volume the reader has not read, is not on loan and not\nwished yet. Volumes without a VÖBB record are looked up in the background (at most 20\nper call; the next call adds the next ones).",
+    "operationId": "series_wish_all_web_api_series_wish_all_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeriesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WishAddedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Series Wish All",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/session": {
    "get": {
     "description": "Who is logged in, the household (readers, cards), language, the CSRF token for\nwrites and the feature switches. Start of every SPA load.",
@@ -1888,6 +4056,18 @@
        "default": "",
        "description": "A branch of the site; '' = choose a library",
        "title": "Branch",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Whose shelf misses Find shows ('' = default)",
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "description": "Whose shelf misses Find shows ('' = default)",
+       "title": "Reader",
        "type": "string"
       }
      }
@@ -2077,6 +4257,340 @@
      }
     },
     "summary": "Visit Keep",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/not-on-shelf": {
+   "post": {
+    "description": "\"Not on the shelf\": remember the miss for the reader and read the item page again\n(2 requests) - the answer says where the nearest other copy is on the shelf.",
+    "operationId": "not_on_shelf_web_api_visit_not_on_shelf_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShelfMissIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShelfMissOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Not On Shelf",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/return-check": {
+   "get": {
+    "description": "The last return check of a site and its job.",
+    "operationId": "return_check_result_web_api_visit_return_check_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "branch",
+      "required": true,
+      "schema": {
+       "title": "Branch",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReturnCheckOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Return Check Result",
+    "tags": [
+     "spa"
+    ]
+   },
+   "post": {
+    "description": "After returning: refresh the cards and compare with the bag (job ``return_check``,\n1 login per card); joins a running check for the site.",
+    "operationId": "return_check_web_api_visit_return_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BranchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Return Check",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist": {
+   "get": {
+    "description": "Everyone's wishes with status and places (cached item pages only, 0 requests).",
+    "operationId": "wishlist_web_api_wishlist_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WishlistOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Wishlist",
+    "tags": [
+     "spa"
+    ]
+   },
+   "post": {
+    "description": "Put a catalogue record on a reader's wishlist (no VÖBB request).",
+    "operationId": "wishlist_add_web_api_wishlist_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WishIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WishAddedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Add",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist/check": {
+   "post": {
+    "description": "Ask VÖBB about the wishes, checked longest ago first (2 requests per record, at most\n40 and what the daily budget allows), as a job ``check_wishes``; joins a running one.",
+    "operationId": "wishlist_check_web_api_wishlist_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReaderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Check",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist/remove": {
+   "post": {
+    "operationId": "wishlist_remove_web_api_wishlist_remove_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WishKeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Wishlist Remove Web Api Wishlist Remove Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Remove",
     "tags": [
      "spa"
     ]
