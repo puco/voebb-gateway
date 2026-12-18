@@ -65,8 +65,8 @@ rest:
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts
 `{"kind", "title", "message", ...}` with kinds below. Per-person alerts (`wishlist_available`,
-`due_soon`, `new_releases`, `ordered`) also carry `account` and `display_name`, so an automation
-can notify that person's phone; with several cards the title names the person.
+`due_soon`, `new_releases`, `ordered`, `loans_returned`) also carry `account` and `display_name`,
+so an automation can notify that person's phone; with several cards the title names the person.
 
 | kind | when | extra fields |
 |---|---|---|
@@ -76,6 +76,8 @@ can notify that person's phone; with several cards the title names the person.
 | `auth_error` | login rejected | – |
 | `new_releases` | weekly: new titles by followed authors | `books[]` (title, isbn, in_voebb) |
 | `ordered` | an order was placed | `item_id`, `fee` |
+| `loans_returned` | a read of a card (poll, refresh, any live account read) finds loans gone since the last read: returned and registered by the library. Once per read, only when something went | `titles[]` |
+| `canary_failed` | the daily page check (`VOEBB_CANARY_ENABLED`, docs/TRAFFIC_POLICY.md) could not parse VÖBB's pages | – (the error is the message) |
 
 ### Barcode scan → "is it in the library?"
 

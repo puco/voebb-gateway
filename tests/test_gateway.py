@@ -358,6 +358,66 @@ def test_wishlist_roundtrip(http):
     assert http.delete("/api/v1/wishlist/AK1", headers=AUTH).status_code == 200
 
 
+def test_wishlist_add_defaults_to_the_readers_branches(http):
+    """Like the web app: without branches, alerts are for the reader's own libraries (not
+    any branch in Berlin); an explicit empty list still means any."""
+    r = http.post("/api/v1/wishlist", json={"item_id": "AK1"}, headers=AUTH)
+    assert r.json()["branches"] == ["Janusz-Korczak"]
+    r = http.post("/api/v1/wishlist", json={"item_id": "AK2", "branches": []}, headers=AUTH)
+    assert r.json()["branches"] == []
+
+
+async def test_wish_without_branches_alerts_only_for_the_readers_branches(settings, fake):
+    service = build_service(
+        settings.model_copy(update={"preferred_branches": ["Wasserturm"]}), client=fake
+    )
+    await service.store.open()
+    try:
+        entry = await service.wishlist_add("AK1")  # on the shelf in Janusz-Korczak only
+        assert entry.branches == ["Wasserturm"]
+        after = await service.wishlist_check(entry)
+        assert after and after.available is False
+        assert await service.store.recent_events() == []  # no alert for another library
+        book = await service.wishlist_add_book(isbn="9783580633257")
+        assert book.branches == ["Wasserturm"]
+    finally:
+        await service.store.close()
+
+
+async def test_returned_loans_are_one_event_and_one_notification(service, fake):
+    sent: list[tuple] = []
+
+    async def send(kind, title, message, **data):
+        sent.append((kind, title, message, data))
+
+    service.notifier.send = send  # type: ignore[method-assign]
+    await service.store.open()
+    try:
+        first = await service.account()
+        assert sent == []  # the first read returns nothing
+        real = fake.account
+
+        async def two_returned() -> Account:
+            acc = await real()
+            return Account(summary=acc.summary, loans=acc.loans[2:])
+
+        fake.account = two_returned
+        await service.store.cache_expire("account:default")
+        await service.account()
+        gone = sorted((loan.title for loan in first.data.loans[:2]), key=str.casefold)
+        [(kind, title, message, data)] = sent
+        assert kind == "loans_returned" and title == "VÖBB: 2 loans returned"
+        assert data["titles"] == gone and message == "\n".join(gone)
+        assert data["account"] == "default" and data["display_name"]
+        events = await service.store.recent_events()
+        assert events[0]["kind"] == "loans_returned" and events[0]["titles"] == gone
+        await service.store.cache_expire("account:default")
+        await service.account()  # nothing new gone: no second notification
+        assert len(sent) == 1
+    finally:
+        await service.store.close()
+
+
 # ----------------------------------------------------------------------- MCP
 
 

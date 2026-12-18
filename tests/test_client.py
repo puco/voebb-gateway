@@ -213,10 +213,11 @@ async def test_scoped_game_search_follows_next_page(throttle):
             page("games_switch_p2.html"),  # 'nächster'
         ]
     )
-    results = await client.search(
+    results, total = await client.search_counted(
         "Nintendo Switch", [Format.CONSOLE_GAME], limit=100, scope=WASSERTURM, max_pages=2
     )
     assert [r.position for r in results] == list(range(1, 45))
+    assert total == 132  # VÖBB's hit count: the scan read 2 of 6 pages (games index)
     search, filtering, nxt = (dict(form_of(c.request)) for c in posts.calls)
     assert search["$Select"] == WASSERTURM
     assert search["$Autosuggest"] == "Nintendo Switch"

@@ -107,7 +107,8 @@ for recommendations; optionally add an open game database later (out of scope fo
 | `VoebbClient.search_scopes()` | the dropdown values (0–1 requests) |
 | `voebb.parsers` | `parse_hit_count`, `parse_scope_options`, `next_page_control`, `split_platform` (`switch`, `switch2`, `ps4`, `ps5`, `xbox_*`, …), `SearchResult.ean` |
 | `gateway.games.GamesService` | branch matching, scans, `list_games`, `refresh`, covers |
-| `gateway.store` (schema v4) | `games` (item_id × branch: title, platform, year, ean, available, label, first/last seen), `game_scans` (per branch: last attempt, last success, hits, complete, error) |
+| `voebb.client.VoebbClient.search_counted(…)` | the same search plus VÖBB's hit count ("Treffer: 132", `parse_hit_count`), no extra request |
+| `gateway.store` (schema v4, v8) | `games` (item_id × branch: title, platform, year, ean, available, label, first/last seen), `game_scans` (per branch: last attempt, last success, hits, complete, error; v8: `advertised` = VÖBB's hit count summed over the seed queries, `truncated` = a list had more hits than the scan read) |
 | poller `_games_loop` | every `VOEBB_GAME_SCAN_INTERVAL_MINUTES` (90) in opening hours: scan **one** due branch (last success older than `VOEBB_GAME_REFRESH_DAYS`=7; a failed one waits a day), background budget |
 | MCP `list_games`, `refresh_games`; REST `GET /api/v1/games`, `POST /api/v1/games/refresh`; web `/web/games` | see MCP_TOOLS.md, WEB.md |
 
@@ -122,6 +123,12 @@ the index"); set `VOEBB_GAME_BRANCHES` when a preferred branch is spelled too di
 
 **Removal:** a complete scan (fewer hits than `max_pages × 22`) deletes the branch's titles it
 did not see again; a truncated scan only adds/updates.
+
+**Truncated index:** each scan keeps VÖBB's advertised hit count. `list_games` returns it per
+branch (`advertised`, `games` = titles in the index, `truncated`), so does REST
+`GET /api/v1/games`; MCP `list_games` adds a `warning` such as "index incomplete: Wasserturm:
+VÖBB lists 2131, index has 220". The advertised count includes devices and collection records,
+so it is always a little higher than the index. `VOEBB_GAME_MAX_PAGES` stays the cap (cost).
 
 **Costs:** per branch and seed query `5 + 2 × (pages − 1)` requests, budget-checked for the
 worst case before starting (`10` pages → 23). 2 branches weekly ≈ 35 requests/week.

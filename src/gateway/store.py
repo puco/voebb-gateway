@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 7  # v7: a wish's series and volume number (docs/DISCOVERY.md "Series")
+SCHEMA_VERSION = 8  # v8: VÖBB's advertised hit count per games scan (docs/GAMES.md)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -257,6 +257,11 @@ class Store:
         await self._add_columns(
             "wishlist", {"series": "TEXT NOT NULL DEFAULT ''", "series_number": "INTEGER"}
         )
+        # v7 -> v8: what VÖBB said a branch has (its hit count), to see a truncated index
+        await self._add_columns(
+            "game_scans",
+            {"advertised": "INTEGER", "truncated": "INTEGER NOT NULL DEFAULT 0"},
+        )
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -483,8 +488,11 @@ class Store:
         "(lower(media_type) LIKE '%spiel%' AND lower(media_type) NOT LIKE '%hörspiel%'))"
     )
 
-    async def history_record(self, account: str, loans: list[dict[str, str]]) -> None:
-        """Upsert the currently borrowed items; mark vanished ones as returned."""
+    async def history_record(
+        self, account: str, loans: list[dict[str, str]]
+    ) -> list[dict[str, Any]]:
+        """Upsert the currently borrowed items; mark vanished ones as returned. Returns the
+        loans marked returned by this call (key, title, author, media_type, library)."""
         now = time.time()
         keys = []
         for loan in loans:
@@ -509,14 +517,17 @@ class Store:
                 ),
             )
         marks = ",".join("?" * len(keys)) or "''"
-        await self.db.execute(
+        async with self.db.execute(
             "UPDATE loan_history SET returned_at = ?, "
             f"review = CASE WHEN review IS NOT NULL THEN review WHEN {self._GAME_SQL} THEN 'skip' "
             "ELSE 'pending' END "
-            f"WHERE account = ? AND returned_at IS NULL AND key NOT IN ({marks})",
+            f"WHERE account = ? AND returned_at IS NULL AND key NOT IN ({marks}) "
+            "RETURNING key, title, author, media_type, library",
             (now, account, *keys),
-        )
+        ) as cur:
+            returned = [dict(row) for row in await cur.fetchall()]
         await self.db.commit()
+        return sorted(returned, key=lambda r: r["title"].casefold())
 
     async def history_link(self, key: str, isbn: str = "", item_id: str = "") -> None:
         """Remember the ISBN / VÖBB record found for a loan (barcode) - outlives the cover
@@ -760,17 +771,27 @@ class Store:
         await self.db.commit()
 
     async def game_scan_finished(
-        self, branch: str, *, hits: int = 0, complete: bool = False, error: str | None = None
+        self,
+        branch: str,
+        *,
+        hits: int = 0,
+        complete: bool = False,
+        error: str | None = None,
+        advertised: int | None = None,
+        truncated: bool = False,
     ) -> None:
+        """``advertised``: VÖBB's hit count (sum over the seed queries, None = unknown);
+        ``truncated``: a result list had more hits than the scan read (game_max_pages)."""
         if error is not None:
             await self.db.execute(
                 "UPDATE game_scans SET error = ? WHERE branch = ?", (error, branch)
             )
         else:
             await self.db.execute(
-                """UPDATE game_scans SET finished_at = ?, hits = ?, complete = ?, error = NULL
+                """UPDATE game_scans SET finished_at = ?, hits = ?, complete = ?, error = NULL,
+                     advertised = ?, truncated = ?
                    WHERE branch = ?""",
-                (time.time(), hits, int(complete), branch),
+                (time.time(), hits, int(complete), advertised, int(truncated), branch),
             )
         await self.db.commit()
 

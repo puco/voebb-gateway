@@ -650,13 +650,18 @@ def _register_games(mcp: FastMCP, games: GamesService) -> None:
             }
             for g in index["games"]
         ]
-        return {
+        out = {
             "as_of": _games_as_of(index),
             "count": len(items),
             "games": items[:limit],
             "truncated": len(items) > limit,
             "branches": index["branches"],
         }
+        if cut := [b for b in index["branches"] if b["truncated"]]:
+            out["warning"] = "index incomplete: " + "; ".join(
+                f"{b['short']}: VÖBB lists {b['advertised']}, index has {b['games']}" for b in cut
+            )
+        return out
 
     @mcp.tool(
         annotations=ToolAnnotations(

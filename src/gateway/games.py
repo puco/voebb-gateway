@@ -231,9 +231,11 @@ class GamesService:
             await self.store.game_scan_started(branch, started)
             found: dict[str, dict[str, Any]] = {}
             complete = bool(s.game_seed_queries)
+            advertised: int | None = 0  # VÖBB's hit counts, summed; None = one unknown
+            truncated = False
             try:
                 for query in s.game_seed_queries:
-                    results = await self.service.client.search(
+                    results, total = await self.service.client.search_counted(
                         query,
                         [Format.CONSOLE_GAME],
                         limit=s.game_max_pages * PAGE_SIZE,
@@ -242,6 +244,8 @@ class GamesService:
                     )
                     # The site can return an empty list when the format tree changes.
                     complete &= 0 < len(results) < s.game_max_pages * PAGE_SIZE
+                    advertised = None if advertised is None or total is None else advertised + total
+                    truncated |= total is not None and len(results) < total
                     for r in results:
                         title, platform = split_platform(r.title)
                         if not (r.item_id and platform):
@@ -260,12 +264,32 @@ class GamesService:
                 raise
             await self.store.games_upsert(branch, list(found.values()), started)
             removed = await self.store.games_prune(branch, started) if complete else 0
-            await self.store.game_scan_finished(branch, hits=len(found), complete=complete)
+            await self.store.game_scan_finished(
+                branch,
+                hits=len(found),
+                complete=complete,
+                advertised=advertised,
+                truncated=truncated,
+            )
             await self.store.event(
                 "games_scanned", branch=branch, games=len(found), removed=removed
             )
-            log.info("games: %s scanned, %d titles (%d gone)", branch, len(found), removed)
-            return {"branch": branch, "games": len(found), "removed": removed, "complete": complete}
+            log.info(
+                "games: %s scanned, %d titles (%d gone; VÖBB lists %s%s)",
+                branch,
+                len(found),
+                removed,
+                advertised if advertised is not None else "?",
+                ", truncated" if truncated else "",
+            )
+            return {
+                "branch": branch,
+                "games": len(found),
+                "removed": removed,
+                "complete": complete,
+                "advertised": advertised,
+                "truncated": truncated,
+            }
 
     async def refresh(self, branch: str = "") -> dict[str, Any]:
         """User-triggered rescan of one branch (the stalest one when empty), max 1/day."""
@@ -393,6 +417,10 @@ class GamesService:
                     "scanned_ts": (scans.get(b) or {}).get("finished_at"),
                     "games": (scans.get(b) or {}).get("hits", 0),
                     "complete": bool((scans.get(b) or {}).get("complete")),
+                    # VÖBB's hit count for the scan's searches (devices etc. included) and
+                    # whether the scan stopped before the end (game_max_pages)
+                    "advertised": (scans.get(b) or {}).get("advertised"),
+                    "truncated": bool((scans.get(b) or {}).get("truncated")),
                     "error": (scans.get(b) or {}).get("error"),
                 }
                 for b in indexed

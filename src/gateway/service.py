@@ -549,7 +549,7 @@ class VoebbService:
 
         async def fetch() -> Account:
             data = await client.account()
-            await self.store.history_record(
+            returned = await self.store.history_record(
                 name,
                 [
                     {
@@ -562,10 +562,27 @@ class VoebbService:
                     for loan in data.loans
                 ],
             )
+            if returned:
+                await self._loans_returned(name, returned)
             return data
 
         return await self._cached(
             f"account:{name}", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh
+        )
+
+    async def _loans_returned(self, account: str, rows: list[dict[str, Any]]) -> None:
+        """Loans gone since the last read: returned and registered by the library. One
+        event + notification per account read (docs/HOME_ASSISTANT.md, ``loans_returned``)."""
+        titles = [r["title"] for r in rows]
+        await self.store.event("loans_returned", account=account, titles=titles)
+        count = len(titles)
+        await self.notifier.send(
+            "loans_returned",
+            f"VÖBB: {count} {'loan' if count == 1 else 'loans'} returned"
+            f"{self.title_suffix(account)}",
+            "\n".join(titles),
+            titles=titles,
+            **self.who(account),
         )
 
     async def all_accounts(
@@ -877,13 +894,16 @@ class VoebbService:
         series: str = "",
         series_number: int | None = None,
     ) -> WishlistEntry:
+        """``branches``: only alert for these; None = the reader's preferred branches (like
+        the web app), [] = any branch in Berlin."""
+        reader = self.resolve_reader(account)
         return await self.store.wishlist_add(
-            self.resolve_reader(account),
+            reader,
             item_id.strip(),
             title=title,
             author=author,
             note=note,
-            branches=branches,
+            branches=self.reader_branches(reader) if branches is None else branches,
             **_series_of(title, series, series_number),
         )
 
@@ -900,19 +920,21 @@ class VoebbService:
         series_number: int | None = None,
     ) -> WishlistEntry:
         """Wish for a book known only from metadata (Discover). The VÖBB record is looked
-        up later by DiscoveryService.resolve_wishlist (one catalogue search)."""
+        up later by DiscoveryService.resolve_wishlist (one catalogue search). ``branches``
+        as in :meth:`wishlist_add`."""
         if not (isbn or title):
             raise ValueError("Give an ISBN or a title.")
         if isbn and not normalize(isbn):
             raise ValueError(f"not a valid ISBN: {isbn!r}")
         key = pending_key(isbn=isbn, title=title, author=author)
+        reader = self.resolve_reader(account)
         return await self.store.wishlist_add(
-            self.resolve_reader(account),
+            reader,
             key,
             title=title,
             author=author,
             note=note,
-            branches=branches,
+            branches=self.reader_branches(reader) if branches is None else branches,
             **_series_of(title, series, series_number),
         )
 

@@ -170,16 +170,33 @@ class VoebbClient:
         list's 'nächster' image button (22 hits a page, 2 requests each, works without
         JS) until the hit count is reached.
         """
+        results, _total = await self.search_counted(
+            query, formats, limit, scope=scope, max_pages=max_pages
+        )
+        return results
+
+    async def search_counted(
+        self,
+        query: str,
+        formats: Iterable[Format] | None = None,
+        limit: int = 20,
+        *,
+        scope: str = "",
+        max_pages: int = 1,
+    ) -> tuple[list[SearchResult], int | None]:
+        """:meth:`search` plus VÖBB's advertised hit count ('Treffer: 2131'; None when the
+        page shows none). Same requests: the count is on the first result page."""
         wanted = list(formats or [])
         max_pages = max(1, max_pages)
         async with self._public_lock:
             self.throttle.check(3 + 2 * bool(wanted) + 2 * (max_pages - 1))
             page, results = await self._run_search(query, wanted, scope)
+            total = parse_hit_count(page.soup) if results else 0
             number = 1
             if max_pages > 1 and results:
                 page, results, number = await self._more_pages(page, results, max_pages - 1)
             self._remember_list(query, wanted, scope, number, page)
-            return results[:limit]
+            return results[:limit], total
 
     async def search_page(
         self,

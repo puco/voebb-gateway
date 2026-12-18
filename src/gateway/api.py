@@ -241,6 +241,8 @@ class WishlistAdd(BaseModel):
     title: str = ""
     author: str = ""
     note: str = ""
+    # only alert for these branches (substring match); omitted = the reader's preferred
+    # branches, like the web app; [] = any branch
     branches: list[str] | None = None
 
 

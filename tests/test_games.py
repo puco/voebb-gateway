@@ -13,7 +13,7 @@ from gateway.config import Settings
 from gateway.games import GamesService, copy_view, match_scopes
 from gateway.service import ActionNotAllowed
 from voebb import Copy, Format, ItemDetail, NetworkError, Throttle
-from voebb.parsers import parse_scope_options, parse_search_results
+from voebb.parsers import parse_hit_count, parse_scope_options, parse_search_results
 
 from .conftest import soup
 from .test_gateway import TOKEN, FakeClient, _rpc
@@ -30,8 +30,14 @@ class GameClient(FakeClient):
         super().__init__(throttle)
         self.searches: list[dict] = []
         self.pages = ["games_switch.html", "games_switch_p2.html"]
+        self.total: int | None = -1  # VÖBB's hit count; -1 = as the first page says (132)
 
     async def search(self, query, formats=None, limit=20, *, scope="", max_pages=1):
+        return (await self.search_counted(query, formats, limit, scope=scope, max_pages=max_pages))[
+            0
+        ]
+
+    async def search_counted(self, query, formats=None, limit=20, *, scope="", max_pages=1):
         self._hit("search")
         self.searches.append(
             {"query": query, "formats": formats, "scope": scope, "max_pages": max_pages}
@@ -39,7 +45,10 @@ class GameClient(FakeClient):
         results = []
         for name in self.pages[:max_pages]:
             results += parse_search_results(soup(name))
-        return results[:limit]
+        total = self.total
+        if total == -1:
+            total = parse_hit_count(soup(self.pages[0])) if self.pages else 0
+        return results[:limit], total
 
     async def search_scopes(self):
         self._hit("scopes")
@@ -130,6 +139,19 @@ async def test_scan_builds_the_index_and_listing_costs_nothing(games):
     assert await games.due_branch() is None  # fresh for a week
 
 
+async def test_scan_keeps_voebbs_hit_count_so_a_truncated_index_shows(games):
+    result = await games.scan(WASSERTURM)  # the fake reads 2 pages of 132 hits
+    assert result["advertised"] == 132 and result["truncated"]
+    [info] = (await games.list_games(available_only=False))["branches"]
+    assert (info["advertised"], info["games"], info["truncated"]) == (132, 41, True)
+    await games.store.game_scan_started(WASSERTURM, 0)
+    games.service.client.total = 44  # VÖBB's count matches what was read
+    result = await games.scan(WASSERTURM)
+    assert result["advertised"] == 44 and not result["truncated"]
+    [info] = (await games.list_games(available_only=False))["branches"]
+    assert info["advertised"] == 44 and not info["truncated"]
+
+
 async def test_complete_rescan_drops_games_that_are_gone(games):
     await games.scan(WASSERTURM)
     games.service.client.pages = ["games_switch.html"]  # page 2 titles are gone now
@@ -197,10 +219,13 @@ def test_mcp_and_rest(http):
     data = result["structuredContent"]
     assert "games index as of" in data["as_of"]
     assert data["count"] and all(g["available_at"] == ["Wasserturm"] for g in data["games"])
+    assert data["branches"][0]["advertised"] == 132 and data["branches"][0]["truncated"]
+    assert data["warning"] == "index incomplete: Wasserturm: VÖBB lists 132, index has 41"
 
     r = http.get("/api/v1/games", params={"available": "false"}, headers=auth)
     assert r.status_code == 200
     assert r.json()["count"] == 40  # Switch only (Splatoon raiders is Switch 2)
+    assert r.json()["branches"][0]["advertised"] == 132 and r.json()["branches"][0]["truncated"]
     r = http.post("/api/v1/games/refresh", json={"branch": "Wasserturm"}, headers=auth)
     assert r.status_code == 403  # scanned moments ago
 
