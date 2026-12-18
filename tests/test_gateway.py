@@ -10,6 +10,7 @@ from datetime import date, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
+from books import BookInfo
 from gateway.app import build_service, create_app
 from gateway.config import Settings
 from gateway.service import ActionNotAllowed
@@ -358,6 +359,32 @@ def test_wishlist_roundtrip(http):
     assert http.delete("/api/v1/wishlist/AK1", headers=AUTH).status_code == 200
 
 
+def test_followed_series_rest_roundtrip(http, fake, settings, monkeypatch):
+    async def search_books(**criteria):
+        return [
+            BookInfo("First", series="River", series_number="1"),
+            BookInfo("Second", series="River", series_number="2"),
+        ]
+
+    monkeypatch.setattr(http.app.state.discovery, "search_books", search_books)
+    path = "/api/v1/readers/default/followed-series"
+    response = http.post(path, headers=AUTH, json={"series": "River", "in_order": True})
+    assert response.status_code == 200
+    assert response.json()["follow"]["series_key"] == "river"
+    response = http.post(path, headers=AUTH, json={"series": "River", "language": "eng"})
+    assert response.json()["follow"]["in_order"]
+    response = http.get(path, headers=AUTH)
+    [followed] = response.json()["series"]
+    assert followed["next_volume"]["title"] == "First"
+    assert followed["status"] == "not_checked" and followed["as_of"]
+    assert fake.calls == {}
+    settings.discovery_voebb_checks = 0
+    response = http.get(f"{path}/river", headers=AUTH)
+    assert response.json()["volumes"][1]["after"] == 1
+    assert http.delete(f"{path}/river", headers=AUTH).status_code == 200
+    assert http.get(f"{path}/river", headers=AUTH).status_code == 404
+
+
 def test_wishlist_add_defaults_to_the_readers_branches(http):
     """Like the web app: without branches, alerts are for the reader's own libraries (not
     any branch in Berlin); an explicit empty list still means any."""
@@ -461,6 +488,9 @@ def test_mcp_initialize_list_and_call(http):
         "gateway_status",
         "list_games",
         "refresh_games",
+        "follow_series",
+        "unfollow_series",
+        "list_followed_series",
     } <= set(tools)
     assert tools["renew_loans"]["annotations"]["destructiveHint"] is True
     assert tools["get_account"]["annotations"]["readOnlyHint"] is True
@@ -470,6 +500,30 @@ def test_mcp_initialize_list_and_call(http):
     payload = result["structuredContent"]
     assert len(payload["loans"]) == 5
     assert "as of" in payload["as_of"]
+    assert tools["follow_series"]["inputSchema"]["properties"]["dry_run"]["default"] is True
+    assert tools["unfollow_series"]["inputSchema"]["properties"]["dry_run"]["default"] is True
+
+
+def test_mcp_series_writes_require_explicit_commit(http, fake, settings, monkeypatch):
+    async def search_books(**criteria):
+        return [BookInfo("First", series="River", series_number="1")]
+
+    monkeypatch.setattr(http.app.state.discovery, "search_books", search_books)
+
+    def call(name, **arguments):
+        return _rpc(http, "tools/call", {"name": name, "arguments": arguments})["result"]
+
+    assert call("follow_series", series="River")["structuredContent"]["dry_run"]
+    assert call("list_followed_series")["structuredContent"]["count"] == 0
+    settings.allow_follow_series = False
+    assert call("follow_series", series="River", dry_run=False)["isError"]
+    settings.allow_follow_series = True
+    assert not call("follow_series", series="River", dry_run=False)["structuredContent"]["dry_run"]
+    assert call("unfollow_series", key="river")["structuredContent"]["would_remove"]
+    assert call("list_followed_series")["structuredContent"]["count"] == 1
+    assert call("unfollow_series", key="river", dry_run=False)["structuredContent"]["removed"]
+    assert call("list_followed_series")["structuredContent"]["count"] == 0
+    assert fake.calls == {}
 
 
 def test_mcp_rejects_foreign_host_header(http):

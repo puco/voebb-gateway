@@ -123,14 +123,20 @@ class BookLookup:
         )
         return books[:limit]
 
-    async def series_volumes(self, series_ids: list[str], *, limit: int = 100) -> list[BookInfo]:
+    async def series_volumes(
+        self, series_ids: list[str], *, limit: int = 100, strict: bool = False
+    ) -> list[BookInfo]:
         """Volumes DNB links to the given series records (free; empty without DNB)."""
         dnb = next((p for p in self.providers if isinstance(p, DnbSru)), None)
+        if strict and dnb is None:
+            raise ProviderError("DNB is disabled")
         books: list[BookInfo] = []
         for record_id in series_ids if dnb else []:
             try:
                 books += await dnb.part_of(record_id, limit=limit)
             except (ProviderError, RateLimited) as err:
+                if strict:
+                    raise ProviderError(f"DNB series lookup failed: {err}") from err
                 log.info("dnb series volumes failed: %s", err)
         return books
 

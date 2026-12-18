@@ -11,6 +11,7 @@ Per-person routes live under ``/api/v1/accounts/{account}/...``; the un-prefixed
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
@@ -32,6 +33,7 @@ from voebb.throttle import today_berlin
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
+from .series_follow import UnknownFollowedSeries
 from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
 router = APIRouter(prefix="/api/v1")
@@ -383,6 +385,56 @@ async def unfollow(name: str, discovery: Discovery, account: str = "") -> dict:
     return {"removed": name}
 
 
+class FollowSeriesBody(BaseModel):
+    series: str
+    author: str | None = None
+    dnb_series_ids: list[str] | None = None
+    language: str | None = None
+    in_order: bool | None = None
+    watch_ahead: int | None = Field(None, ge=0)
+    notify_shelf: bool | None = None
+    notify_new: bool | None = None
+
+
+@router.get("/followed-series")
+@router.get("/readers/{reader}/followed-series")
+async def followed_series(discovery: Discovery, reader: str = "", refresh: bool = False) -> dict:
+    reader = discovery.voebb.resolve_reader(reader)
+    overviews = await discovery.series_follow.list_followed_series(reader, refresh=refresh)
+    return to_jsonable_python(
+        {
+            "reader": reader,
+            "as_of": datetime.now(UTC).isoformat(),
+            "count": len(overviews),
+            "series": [overview.as_dict() for overview in overviews],
+        }
+    )
+
+
+@router.get("/followed-series/{key}")
+@router.get("/readers/{reader}/followed-series/{key}")
+async def series_overview(
+    key: str, discovery: Discovery, reader: str = "", refresh: bool = False
+) -> dict:
+    overview = await discovery.series_follow.followed_series_overview(reader, key, refresh=refresh)
+    return to_jsonable_python(overview.as_dict(detail=True))
+
+
+@router.post("/followed-series")
+@router.post("/readers/{reader}/followed-series")
+async def follow_series(body: FollowSeriesBody, discovery: Discovery, reader: str = "") -> dict:
+    follow = await discovery.series_follow.follow_series(reader=reader, **body.model_dump())
+    return {"follow": to_jsonable_python(follow)}
+
+
+@router.delete("/followed-series/{key}")
+@router.delete("/readers/{reader}/followed-series/{key}")
+async def unfollow_series(key: str, discovery: Discovery, reader: str = "") -> dict:
+    if not await discovery.series_follow.unfollow_series(reader, key):
+        raise HTTPException(404, "series not followed")
+    return {"removed": True}
+
+
 # --------------------------------------------------------------------- errors
 
 
@@ -391,8 +443,6 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _limited(_: Request, err: TrafficLimited) -> JSONResponse:
         headers = {}
         if err.retry_at:
-            from datetime import datetime
-
             seconds = max(
                 1, int((err.retry_at - datetime.now(err.retry_at.tzinfo)).total_seconds())
             )
@@ -408,6 +458,7 @@ def install_error_handlers(app: FastAPI) -> None:
     # most specific first
     simple(UnknownItem, 404, "unknown_item")
     simple(UnknownAccount, 404, "unknown_account")
+    simple(UnknownFollowedSeries, 404, "unknown_followed_series")
     simple(NotSupportedYet, 501, "not_implemented_yet")
     simple(ProviderError, 503, "metadata_unavailable")
     simple(ValueError, 422, "invalid_input")

@@ -8,6 +8,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+- Readers can follow a series through MCP and REST, with edition language, reading progress, in-order watch windows, and pickup runs. The poller reports shelf availability and newly discovered DNB volumes. Subscriptions are stored in schema v10.
 - Series: "Wish all unread volumes" puts every volume the reader has not read, borrowed or wished yet on their wishlist in one click, in reading order. Volumes not checked in VÖBB yet are looked up in the background, at most 20 per click ("Wish the next 20 unread volumes").
 - Wishlist: wishes of a series stay together in volume order, where the first of them was added, so the next volume to read comes first. A wish shows its series and number ("Woodwalkers · vol. 5") and links to the Series page.
 - Search and book pages: a volume shows its own title with "Woodwalkers · vol. 5" under it, linking to the series; a series' own record ("Mehrteiliges Werk") gets "All volumes" instead of a wish button.
@@ -17,6 +18,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - A JSON API with a live event stream for the coming new web app (docs/SPA_API.md). Refreshing all cards, "Check now" on the Visit and Wishlist pages and renewals through it are tracked as jobs that survive a reload; one runs at a time, in the order they were asked for.
 
 ### Changed
+- VÖBB item details include the catalogue's series statements, audience and language labels.
 - Series: a continuation such as "Woodwalkers - die Rückkehr", numbered from 1 again, is shown as its own group after the main series instead of being mixed into it, and a volume no longer shows up twice when one record repeats the series name in its title. Volume numbers missing from the metadata are taken from VÖBB's titles.
 - A click no longer waits behind the background checks: when both wait for the next request to VÖBB, the person's request goes first. The pause between requests and the daily budget stay as they were.
 

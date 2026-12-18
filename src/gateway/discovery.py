@@ -17,6 +17,7 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cached_property
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -166,6 +167,12 @@ class DiscoveryService:
 
     async def aclose(self) -> None:
         await self.lookup.aclose()
+
+    @cached_property
+    def series_follow(self):
+        from .series_follow import SeriesFollowService
+
+        return SeriesFollowService(self)
 
     # ----------------------------------------------------------------- metadata
 

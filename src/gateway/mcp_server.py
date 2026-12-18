@@ -60,6 +60,8 @@ How to use it well:
   and the person's account - it marks what they have on loan, what is on the shelf at their
   libraries, elsewhere, all lent, or not in VÖBB. Then wishlist_add the missing ones
   (item_id from the overview; or isbn/title if VÖBB has no record yet).
+- For an ongoing series subscription, use follow_series with the reader's preferences.
+  Preview the change first and set dry_run=false only after the user confirms.
 - Discovery: book_info / discover_books / new_releases use open bibliographic data
   (German National Library, Open Library) and cost nothing at VÖBB; only the top few
   results are checked against the VÖBB catalogue. Use your own book knowledge for
@@ -793,6 +795,75 @@ def _register_discovery(
             ],
             "voebb_checked": overview.checked,
         }
+
+    @mcp.tool(annotations=READ)
+    @_friendly
+    async def list_followed_series(
+        reader: Reader = "", key: str = "", refresh: bool = False
+    ) -> dict:
+        """List subscriptions and each next volume. Give a series key for its full reading
+        progress and pickup run. The list uses cached VÖBB data unless refresh is requested."""
+        reader_id = reader_of(reader)
+        if key:
+            overview = await discovery.series_follow.followed_series_overview(
+                reader_id, key, refresh=refresh
+            )
+            return _dump(overview.as_dict(detail=True))
+        overviews = await discovery.series_follow.list_followed_series(reader_id, refresh=refresh)
+        return _dump(
+            {
+                "reader": reader_id,
+                "as_of": datetime.now(UTC).isoformat(),
+                "count": len(overviews),
+                "series": [overview.as_dict() for overview in overviews],
+            }
+        )
+
+    @mcp.tool(annotations=LOCAL_WRITE)
+    @_friendly
+    async def follow_series(
+        series: str,
+        reader: Reader = "",
+        author: str | None = None,
+        dnb_series_ids: list[str] | None = None,
+        language: str | None = None,
+        in_order: bool | None = None,
+        watch_ahead: Annotated[int | None, Field(ge=0)] = None,
+        notify_shelf: bool | None = None,
+        notify_new: bool | None = None,
+        dry_run: bool = True,
+    ) -> dict:
+        """Follow or update a reader's series. Language is ISO 639-2 (empty for any).
+        For in-order reading, watch_ahead=1 watches the next volume, 0 watches all eligible
+        unread volumes. Omitted settings keep their current values. Preview by default.
+        Set dry_run=false only after the user confirms."""
+        follow = await discovery.series_follow.follow_series(
+            series,
+            reader_of(reader),
+            author=author,
+            dnb_series_ids=dnb_series_ids,
+            language=language,
+            in_order=in_order,
+            watch_ahead=watch_ahead,
+            notify_shelf=notify_shelf,
+            notify_new=notify_new,
+            dry_run=dry_run,
+        )
+        return {"dry_run": dry_run, "follow": _dump(follow)}
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, openWorldHint=False, idempotentHint=True
+        )
+    )
+    @_friendly
+    async def unfollow_series(key: str, reader: Reader = "", dry_run: bool = True) -> dict:
+        """Stop following a series by key. Preview by default. Set dry_run=false only after
+        the user confirms."""
+        followed = await discovery.series_follow.unfollow_series(
+            reader_of(reader), key, dry_run=dry_run
+        )
+        return {"dry_run": dry_run, "would_remove" if dry_run else "removed": followed}
 
     @mcp.tool(annotations=READ)
     @_friendly

@@ -28,6 +28,7 @@ from .models import (
     Loan,
     OrderForm,
     SearchResult,
+    SeriesStatement,
 )
 from .session import attr
 
@@ -368,6 +369,20 @@ def _names(cell: Tag | None, role: str = "") -> list[str]:
     return [n for r in raw if role in r and (n := _ROLE.sub("", r).strip())]
 
 
+def _series_statements(cell: Tag | None) -> tuple[SeriesStatement, ...]:
+    if cell is None:
+        return ()
+    links = cell.find_all("a")
+    values = [_text(a) for a in links] if links else _cell_lines(cell)
+    statements = []
+    for raw in values:
+        text = raw.removeprefix("(").removesuffix(")") if raw.startswith("(") else raw
+        name, _, number = text.partition(" ; ")
+        if name := name.replace("¬", "").strip():
+            statements.append(SeriesStatement(name, number.strip()))
+    return tuple(statements)
+
+
 def _copies(soup: BeautifulSoup) -> list[Copy]:
     """The holdings table, header-driven. No table (e.g. e-media) -> []."""
     table = next(
@@ -455,6 +470,9 @@ def parse_item_detail(soup: BeautifulSoup, item_id: str, url: str = "") -> ItemD
         isbn=isbns[0] if isbns else "",
         copies=tuple(_copies(soup)),
         url=url,
+        series=_series_statements(fields.get("Gesamtwerk")),
+        audience=tuple(_cell_lines(audience)) if (audience := fields.get("Zielgruppe")) else (),
+        languages=tuple(_cell_lines(languages)) if (languages := fields.get("Sprache")) else (),
     )
 
 

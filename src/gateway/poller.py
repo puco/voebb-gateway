@@ -9,6 +9,7 @@
 * covers: after each account poll, ISBNs for new loans via metadata (free), then a few
   exact-edition matches via VÖBB (``covers_voebb_daily_requests``), images prefetched.
 * new releases: weekly, titles by followed authors (DNB/Open Library), VÖBB checks capped.
+* followed series: bounded shelf checks during opening hours and weekly DNB checks.
 * games: one branch scan per tick (every ``game_scan_interval_minutes``, in opening hours)
   when its last scan is older than ``game_refresh_days``, then a few game covers
   (docs/GAMES.md).
@@ -101,6 +102,8 @@ class Poller:
             loops.append(self._account_loop())
         if self.discovery and self.settings.new_releases_enabled:
             loops.append(self._new_releases_loop())
+        if self.discovery:
+            loops.append(self._series_loop())
         if self.settings.canary_enabled:
             loops.append(self._canary_loop())
         if self.games and self.settings.games_enabled:
@@ -196,6 +199,25 @@ class Poller:
                     log.info("new-release check: %d new title(s)", len(found))
             except Exception:
                 log.exception("new-release check crashed")
+
+    async def _series_loop(self) -> None:
+        interval = self.settings.wishlist_interval_minutes * 60
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self.poll_followed_series(
+                    shelf=in_active_window(datetime.now(BERLIN), self.settings)
+                )
+            except Exception:
+                log.exception("followed-series check crashed")
+
+    async def poll_followed_series(self, *, shelf: bool = True) -> None:
+        if self.discovery:
+            token = BACKGROUND.set(True)
+            try:
+                await self.discovery.series_follow.poll(shelf=shelf)
+            finally:
+                BACKGROUND.reset(token)
 
     async def _games_loop(self) -> None:
         """Weekly games index: at most one branch per tick, so the scans of several

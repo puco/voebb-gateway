@@ -10,12 +10,15 @@ match (2 requests), both cached. At most ``series_voebb_checks`` volumes per cal
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
 from books import BookInfo
 from books.models import nfc, normalize_title
+from voebb import Copy, ItemDetail
+
+from .pickup import is_magazin, is_preferred
 
 # Audio / e-book / film editions: a household reading a series wants the printed book.
 NOT_PRINT = re.compile(
@@ -31,9 +34,13 @@ _TITLE_NUMBERS = (
 )
 # publisher paperback lines, not the story series ("Arena-Taschenbuch", "dtv junior")
 PUBLISHER_SERIES = re.compile(
-    r"taschenbuch|junior|audio|lektüre|einfacher sprache|kalender", re.IGNORECASE
+    r"taschenbuch|junior|audio|lektüre|einfacher sprache|kalender|konsolenspiel",
+    re.IGNORECASE,
 )
-_FIRST_NUMBER = re.compile(r"\d{1,3}")
+_SERIES_NUMBER = re.compile(
+    r"\[?\s*(?:(?:Band|Bd\.?|Teil|Folge|Vol\.?|Nr\.?)\s*)?(\d{1,4})(?:\.\d+)?\s*\]?\.?",
+    re.IGNORECASE,
+)
 
 Status = Literal[
     "on_loan", "at_your_libraries", "elsewhere", "all_lent", "not_in_voebb", "not_checked"
@@ -54,13 +61,22 @@ class Volume:
     # every VÖBB version found (book, audiobook CD, eBook ...), printed first
     editions: list[dict] = field(default_factory=list)
     series: str = ""  # its (sub-)series, e.g. "Woodwalkers - die Rückkehr"; "" = the one asked for
+    books: list[BookInfo] = field(default_factory=list)  # metadata editions of this volume
+    shelf_copies: list[Copy] = field(default_factory=list)
+    shelf_items: dict[str, str] = field(default_factory=dict)
+    holdings_known: bool = False
+    holdings_complete: bool = False
+    unknown_branches: list[str] = field(default_factory=list)
+    other_language: bool = False
+    edition_languages: tuple[str, ...] = ()
+    as_of: str = ""  # catalogue data, where available
 
 
 def series_key(text: str) -> str:
     return normalize_title(text or "")
 
 
-_SEGMENT = re.compile(r"\s[-–:]\s")  # "Woodwalkers - die Rückkehr", "Reihe : die Rückkehr"
+_SEGMENT = re.compile(r"\s[-–]\s|\s*:\s+")  # "Reihe - die Rückkehr", "Reihe: die Rückkehr"
 _RESPONSIBILITY = re.compile(r"\s[/;]\s")
 
 
@@ -79,10 +95,9 @@ def volume_number(book: BookInfo) -> int | None:
     if (
         book.series_number
         and not PUBLISHER_SERIES.search(book.series)
-        and (found := _FIRST_NUMBER.search(book.series_number))
-        and int(found.group()) < 500
+        and (found := _SERIES_NUMBER.fullmatch(book.series_number.strip()))
     ):
-        return int(found.group())
+        return int(found.group(1))
     for pattern in _TITLE_NUMBERS:
         if found := pattern.search(f" {book.title} "):
             return int(found.group(1))
@@ -91,13 +106,15 @@ def volume_number(book: BookInfo) -> int | None:
 
 def in_series(book: BookInfo, want: str) -> bool:
     """The record belongs to the series asked for (series field, else the title)."""
-    key = series_key(want)
+    key = sub_series_key(want)
     if not key:
         return False
-    in_title = f" {key} " in f" {series_key(book.title)} "
+    in_title = f" {key} " in _words(book.title)
     if book.series and not PUBLISHER_SERIES.search(book.series):
-        series = series_key(book.series)
-        return in_title or series == key or series.startswith(key + " ")
+        series = sub_series_key(book.series)
+        return series == key or (
+            series.startswith(key + " ") and len(_SEGMENT.split(book.series)) > 1
+        )
     return in_title
 
 
@@ -106,9 +123,15 @@ SPIN_OFF = re.compile(
 )
 
 
-def _edition_rank(book: BookInfo) -> tuple:
+def _edition_rank(book: BookInfo, language: str = "") -> tuple:
     printed = not NOT_PRINT.search(f"{book.title} {book.subtitle} {book.publisher} {book.series}")
-    return (not printed, not book.isbn, book.language not in ("", "ger"), -(book.year or 0))
+    return (
+        not printed,
+        bool(language) and book.language != language,
+        not book.isbn,
+        book.language not in ("", "ger"),
+        -(book.year or 0),
+    )
 
 
 def _sub_series(book: BookInfo, want: str) -> tuple[str, str]:
@@ -117,28 +140,36 @@ def _sub_series(book: BookInfo, want: str) -> tuple[str, str]:
     volumes 1, 2, 3 ...), else the series asked for."""
     if book.series and not PUBLISHER_SERIES.search(book.series):
         key = sub_series_key(book.series)
-        if key.startswith(series_key(want) + " "):
+        if key.startswith(sub_series_key(want) + " ") and len(_SEGMENT.split(book.series)) > 1:
             return key, book.series.strip()
-    return series_key(want), ""
+    return sub_series_key(want), ""
 
 
-def _own_title(book: BookInfo, prefixes: list[str]) -> str:
+def volume_title(title: str, prefixes: set[str] | list[str]) -> str:
     """The volume's title without its series name: "Woodwalkers - feindliche Spuren" and
     "Feindliche Spuren" are the same book, and so are "Woodwalkers - die Rückkehr - Herr
     der Dinge" and "Herr der Dinge"."""
-    parts = _SEGMENT.split(nfc(book.title or ""))
+    if (part := parse_series_title(title)) and sub_series_key(part.series) in prefixes:
+        return part.title
+    parts = _SEGMENT.split(nfc(title or ""))
     for i in range(len(parts) - 1, 0, -1):  # the longest series name first
         if sub_series_key(" - ".join(parts[:i])) in prefixes:
-            return normalize_title(" - ".join(parts[i:]))
-    return normalize_title(book.title)
+            return " - ".join(parts[i:])
+    return title
 
 
-def group_volumes(books: list[BookInfo], series: str, *, limit: int = 80) -> list[Volume]:
+def _own_title(book: BookInfo, prefixes: list[str]) -> str:
+    return normalize_title(volume_title(book.title, prefixes))
+
+
+def group_volumes(
+    books: list[BookInfo], series: str, *, limit: int | None = 80, language: str = ""
+) -> list[Volume]:
     """One Volume per (sub-)series and number (best printed German edition): the series
     asked for first, then each continuation ("... - die Rückkehr", numbered from 1 again)
     in the order it appeared, each sorted by number. Records without a number are kept at
     the end of their series (max 10 in all, by year)."""
-    want = series_key(series)
+    want = sub_series_key(series)
     picked = [b for b in books if in_series(b, series) and not SPIN_OFF.search(b.title)]
     subs: dict[str, str] = {want: ""}  # key -> display name
     first_year: dict[str, int] = {want: 0}
@@ -151,9 +182,6 @@ def group_volumes(books: list[BookInfo], series: str, *, limit: int = 80) -> lis
     unnumbered: dict[str, list[BookInfo]] = {}
     for book in picked:
         key, _ = _sub_series(book, series)
-        if key == want:  # "Woodwalkers die Rückkehr das Grollen ..." (title only)
-            title = sub_series_key(book.title)
-            key = next((p for p in prefixes if p != want and title.startswith(p + " ")), want)
         number = volume_number(book)
         if number is None:
             unnumbered.setdefault(key, []).append(book)
@@ -163,20 +191,25 @@ def group_volumes(books: list[BookInfo], series: str, *, limit: int = 80) -> lis
     numbered: dict[str, list[Volume]] = {key: [] for key in order}
     seen: set[str] = set()
     for (key, number), editions in sorted(by_number.items(), key=lambda kv: kv[0][1]):
-        numbered[key].append(Volume(number, min(editions, key=_edition_rank), series=subs[key]))
+        editions = sorted(editions, key=lambda b: _edition_rank(b, language))
+        numbered[key].append(Volume(number, editions[0], series=subs[key], books=editions))
         seen.update(_own_title(b, prefixes) for b in editions)
     volumes: list[Volume] = []
     loose = 0
     for key in order:
         volumes += numbered[key]
-        rest = sorted(unnumbered.get(key, []), key=lambda b: (b.year or 9999, _edition_rank(b)))
-        for book in rest:
-            own = _own_title(book, prefixes)
-            if own in seen or loose >= 10:
+        loose_editions: dict[str, list[BookInfo]] = {}
+        for book in unnumbered.get(key, []):
+            loose_editions.setdefault(_own_title(book, prefixes), []).append(book)
+        for own, editions in sorted(
+            loose_editions.items(), key=lambda entry: min(b.year or 9999 for b in entry[1])
+        ):
+            if own in seen or (limit is not None and loose >= 10):
                 continue
             seen.add(own)
             loose += 1
-            volumes.append(Volume(None, book, series=subs[key]))
+            editions.sort(key=lambda b: _edition_rank(b, language))
+            volumes.append(Volume(None, editions[0], series=subs[key], books=editions))
     return volumes[:limit]
 
 
@@ -268,3 +301,183 @@ def loan_matches(volume: Volume, loan_title: str) -> bool:
     return bool(series and number is not None and f" {series} " in loan) and bool(
         re.search(rf"(?:^|[^\d.]){number}(?:\D|$)", loan_title.split(":")[0])
     )
+
+
+# ------------------------------------------------------------- Following
+
+
+def volume_key(volume: Volume, series: str) -> str:
+    group = sub_series_key(volume.series or series)
+    if volume.number is not None:
+        return f"{group}:{volume.number}"
+    title = _own_title(volume.book, [group, sub_series_key(series)])
+    return f"{group}:title:{title}"
+
+
+@dataclass(frozen=True)
+class CatalogueEdition:
+    item: ItemDetail
+    languages: tuple[str, ...] = ()
+
+
+def catalogue_volume(
+    volume: Volume, editions: list[CatalogueEdition], language: str, preferred: list[str]
+) -> Volume:
+    """Choose one edition using the reader's language, then shelf availability."""
+    if not editions:
+        return volume
+
+    def shelf(edition: CatalogueEdition) -> list[Copy]:
+        return [c for c in edition.item.copies if c.available and not is_magazin(c)]
+
+    def rank(edition: CatalogueEdition) -> tuple:
+        return (
+            bool(language) and language not in edition.languages,
+            bool(language) and bool(edition.languages) and language not in edition.languages,
+            bool(NOT_PRINT.search(edition.item.media_type)),
+            not any(is_preferred(copy.branch, preferred) for copy in shelf(edition)),
+            not shelf(edition),
+        )
+
+    ranked = sorted(editions, key=rank)
+    best = ranked[0]
+    item, languages = best.item, best.languages
+    same_language = (
+        [edition for edition in ranked if not language or language in edition.languages]
+        if not language or language in languages
+        else [best]
+    )
+    shelf_items = {}
+    copies = []
+    for edition in same_language:
+        for copy in shelf(edition):
+            if copy.branch not in shelf_items:
+                shelf_items[copy.branch] = edition.item.item_id
+                copies.append(copy)
+    branches = sorted(shelf_items)
+    status: Status = "not_checked"
+    if any(is_preferred(branch, preferred) for branch in branches):
+        status = "at_your_libraries"
+    elif branches:
+        status = "elsewhere"
+    elif item.copies and all(copy.available is False for copy in item.copies):
+        status = "all_lent"
+    return replace(
+        volume,
+        status=volume.status if volume.status == "on_loan" else status,
+        item_id=item.item_id,
+        voebb_title=item.title,
+        branches=branches,
+        earliest_due=(
+            volume.earliest_due
+            if volume.status == "on_loan"
+            else min((c.due_date for c in item.copies if c.due_date), default=None)
+        ),
+        shelf_copies=copies,
+        shelf_items=shelf_items,
+        holdings_known=any(
+            copy.available is not None for edition in same_language for copy in edition.item.copies
+        ),
+        holdings_complete=True,
+        unknown_branches=sorted(
+            {
+                copy.branch
+                for edition in same_language
+                for copy in edition.item.copies
+                if copy.available is None
+            }
+        ),
+        edition_languages=languages,
+        other_language=bool(language and languages and language not in languages),
+    )
+
+
+@dataclass
+class FollowedVolume(Volume):
+    key: str = ""
+    read: bool = False
+    next: bool = False
+    after: int | None = None
+    watched: bool = False
+
+
+@dataclass
+class SeriesProgress:
+    volumes: list[FollowedVolume]
+    next_volume: FollowedVolume | None
+    pickup_run: list[FollowedVolume]
+    suggest_in_order: bool
+
+
+def _longest_run(volumes: list[FollowedVolume]) -> int:
+    last = None
+    run = longest = 0
+    for volume in volumes:
+        run = run + 1 if last is not None and volume.number == last + 1 else 1
+        last = volume.number
+        longest = max(longest, run)
+    return longest if longest >= 2 else 0
+
+
+def series_progress(
+    volumes: list[Volume],
+    read: set[str],
+    *,
+    series: str,
+    in_order: bool,
+    watch_ahead: int,
+    language: str = "",
+) -> SeriesProgress:
+    """Annotate known volumes without inferring volumes or an order for sibling continuations."""
+    states = []
+    for volume in sort_volumes(volumes):
+        key = volume_key(volume, series)
+        states.append(FollowedVolume(**vars(volume), key=key, read=key in read))
+    numbered = [v for v in states if v.number is not None]
+    loose = [v for v in states if v.number is None]
+    main = sub_series_key(series)
+    groups: dict[str, list[FollowedVolume]] = {}
+    for volume in numbered:
+        groups.setdefault(sub_series_key(volume.series or series), []).append(volume)
+    main_unread = [v for v in groups.get(main, []) if not v.read]
+
+    if in_order:
+        for group, volumes_in_group in groups.items():
+            unread = [v for v in volumes_in_group if not v.read]
+            if not unread:
+                continue
+            if group.startswith(main + " ") and main_unread:
+                for volume in unread:
+                    volume.after = main_unread[-1].number
+                continue
+            unread[0].next = True
+            watched = unread[:watch_ahead] if watch_ahead else unread
+            for volume in watched:
+                volume.watched = True
+            for prerequisite, volume in zip(unread, unread[len(watched) :], strict=False):
+                volume.after = prerequisite.number
+        next_volume = next((v for v in numbered if v.next), None)
+    else:
+        for volume in states:
+            volume.watched = not volume.read
+        next_volume = min((v for v in numbered if not v.read), key=lambda v: v.number, default=None)
+        if next_volume:
+            next_volume.next = True
+
+    pickup_run = []
+    if next_volume:
+        remaining = groups[sub_series_key(next_volume.series or series)]
+        expected = next_volume.number
+        for volume in remaining[remaining.index(next_volume) :]:
+            if (
+                volume.number != expected
+                or not volume.watched
+                or volume.status != "at_your_libraries"
+                or volume.other_language
+                or (language and language not in volume.edition_languages)
+            ):
+                break
+            pickup_run.append(volume)
+            expected += 1
+    consecutive = sum(_longest_run(group) for group in groups.values())
+    return SeriesProgress(numbered + loose, next_volume, pickup_run, consecutive * 2 > len(states))

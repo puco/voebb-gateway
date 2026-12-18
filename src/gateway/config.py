@@ -176,6 +176,7 @@ class Settings(BaseSettings):
 
     # --- safety -----------------------------------------------------------------
     allow_renew: bool = True
+    allow_follow_series: bool = True  # local subscription writes
     allow_order: bool = False  # orders/reservations cost money - opt in explicitly
     max_order_fee: float = 2.00  # refuse options more expensive than this
     max_orders_per_day: int = 3
@@ -203,6 +204,8 @@ class Settings(BaseSettings):
     series_voebb_checks: int = (
         12  # max volumes checked in VÖBB per series overview (~5 requests each)
     )
+    series_poll_voebb_checks: int = Field(default=2, ge=0)
+    series_shelf_recheck_minutes: int = Field(default=120, ge=1)
     new_releases_enabled: bool = True
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)

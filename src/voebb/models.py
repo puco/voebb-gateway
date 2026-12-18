@@ -71,6 +71,14 @@ class Copy:
 
 
 @dataclass(frozen=True, slots=True)
+class SeriesStatement:
+    """A bibliographic series name and its printed volume designation, if any."""
+
+    name: str
+    number: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class ItemDetail:
     """A title's detail page ('Vollanzeige') with its copies."""
 
@@ -82,6 +90,9 @@ class ItemDetail:
     isbn: str = ""
     copies: tuple[Copy, ...] = ()
     url: str = ""
+    series: tuple[SeriesStatement, ...] = ()
+    audience: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ()  # labels as printed in "Sprache"
 
     @property
     def available_branches(self) -> list[str]:
