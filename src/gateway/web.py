@@ -65,7 +65,7 @@ from .discovery import DiscoveryService, is_print
 from .games import GamesService, copy_view, group_titles, in_scope, match_scopes, platform_label
 from .i18n import CURRENT, LANGUAGES, negotiate, ngettext, translate_generated
 from .i18n import gettext as _
-from .jobs import Job, Jobs
+from .jobs import Job, JobRunner
 from .pickup import BranchSplit, is_magazin, is_preferred, split_available
 from .places import (
     Places,
@@ -1093,8 +1093,13 @@ async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, s
     return in_bag, staying
 
 
-def _jobs(request: Request) -> Jobs:
+def _jobs(request: Request) -> JobRunner:
     return request.app.state.jobs
+
+
+def _origin(request: Request) -> str:
+    """Where a job was started (shown nowhere yet; the SPA sends its route)."""
+    return request.headers.get("x-origin", "") or request.headers.get("referer", "")
 
 
 VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
@@ -1391,7 +1396,7 @@ async def _wish_check_work(
                 break  # the record could not be read: don't ask again for the next reader
             newly = newly or bool(after.available and not entry.available)
         job.result["new"] += newly  # per title, not per reader
-        job.step()
+        await job.step()
 
 
 GAME_ITEM_CHECKS = 3  # live game search: item pages opened to show where hits stand
@@ -1778,7 +1783,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                         )
                 except VoebbError as err:
                     errors.append(f"{service.display_name(name)}: {translate_generated(str(err))}")
-                job.step()
+                await job.step()
             after = await cached_loans()
 
             def row(name: str, loan: Any) -> dict[str, str]:
@@ -1790,7 +1795,13 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 "errors": errors,
             }
 
-        job = _jobs(request).start("loans", work, total=len(service.account_names))
+        job = await _jobs(request).submit(
+            "refresh_loans",
+            work,
+            key="loans",
+            total=len(service.account_names),
+            origin=_origin(request),
+        )
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse(_job_view(job))
         return RedirectResponse(_safe_next(next), 303)
@@ -2020,9 +2031,16 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     if after and after.last_error and "budget" in after.last_error.casefold():
                         job.error = _("The daily VÖBB budget is used up - try again tomorrow.")
                         return
-                job.step()
+                await job.step()
 
-        job = _jobs(request).start("wish:" + site_key(branch), work, total=len(todo))
+        job = await _jobs(request).submit(
+            "check_wishes",
+            work,
+            key="wish:" + site_key(branch),
+            total=len(todo),
+            args={"branch": branch, "site": site_of(branch)},
+            origin=_origin(request),
+        )
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse(_job_view(job))
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'find'})}", 303)
@@ -2781,8 +2799,16 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             async def work(job: Job) -> None:
                 await _wish_check_work(service, groups, job)
 
-            job = jobs.start(key, work, total=len(groups))
-            job.result = result  # the task starts after this handler yields
+            job = await jobs.submit(
+                "check_wishes",
+                work,
+                key=key,
+                total=len(groups),
+                args={"reader": reader or "all"},
+                account=reader,
+                result=result,
+                origin=_origin(request),
+            )
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse(_job_view(job))
         status = status if status in WISH_FILTERS else ""

@@ -966,6 +966,25 @@ def test_loans_refresh_runs_in_the_background_and_lists_returns(web, monkeypatch
     assert "Returned and registered · 2" in page and 'class="sheet refresh-result"' in page
 
 
+def test_web_jobs_are_tracked_jobs_with_rows_and_events(web):
+    """The pages' background jobs run on the JobRunner: stored rows, job events, and the
+    account reads announce invalidations (docs/SPA_API.md)."""
+    login(web)
+    bus = web.app.state.events
+    start = bus.last_id
+    token = csrf(web, "/web/")
+    r = web.post("/web/loans/refresh", data={"csrf": token}, headers={"Accept": "application/json"})
+    assert r.json()["state"] in ("queued", "running", "done") and r.json()["id"]
+    status = _wait_job(web, "/web/loans/refresh")
+    assert status["state"] == "done"
+    [job] = web.portal.call(web.app.state.jobs.list)
+    assert job.kind == "refresh_loans" and job.key == "loans" and job.total == 2
+    events = bus.since(start)
+    assert [e.data["state"] for e in events if e.type == "job"][-1] == "done"
+    keys = {k for e in events if e.type == "invalidate" for k in e.data["keys"]}
+    assert {"account:martin", "account:anna"} <= keys
+
+
 async def _first_title(web) -> str:
     return (await web.app.state.service.account("anna")).data.loans[0].title
 

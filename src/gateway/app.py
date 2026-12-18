@@ -34,8 +34,9 @@ from .auth import BearerAuthMiddleware
 from .config import Settings
 from .covers import CoverService
 from .discovery import DiscoveryService
+from .events import EventBus
 from .games import GamesService
-from .jobs import Jobs
+from .jobs import JobRunner
 from .mcp_auth import build_mcp_auth
 from .mcp_server import build_mcp
 from .notify import Notifier
@@ -158,7 +159,9 @@ def create_app(
     places = places or Places(settings, service.store)
     games = GamesService(service)
     poller = Poller(service, settings, discovery, covers, games, places)
-    jobs = Jobs()
+    events = EventBus()  # the SPA's event stream (docs/SPA_API.md)
+    service.listeners.append(lambda key: events.invalidate([key]))
+    jobs = JobRunner(service.store, events)
 
     mcp = build_mcp(service, discovery, games)
     hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]
@@ -189,6 +192,8 @@ def create_app(
 
             await service.store.open()
             await service.load_readers()
+            await jobs.start()  # marks jobs a previous run left unfinished as failed
+            stack.push_async_callback(jobs.aclose)
             await places.locate_home()
             if cached := await service.cached_branch_directory():
                 entries, fetched_at = cached
@@ -196,7 +201,6 @@ def create_app(
                 places.apply_directory(entries, day)
 
             await stack.enter_async_context(mcp_app.lifespan(app))
-            stack.push_async_callback(jobs.aclose)
             poller.start()
             stack.push_async_callback(poller.stop)
             log.info(
@@ -216,6 +220,7 @@ def create_app(
     app.state.places = places
     app.state.games = games
     app.state.jobs = jobs
+    app.state.events = events
 
     @app.get("/", include_in_schema=False)
     async def root() -> Response:

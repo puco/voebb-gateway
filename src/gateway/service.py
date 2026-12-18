@@ -979,7 +979,7 @@ class VoebbService:
         """``branches``: only alert for these; None = the reader's preferred branches (like
         the web app), [] = any branch in Berlin."""
         reader = self.resolve_reader(account)
-        return await self.store.wishlist_add(
+        entry = await self.store.wishlist_add(
             reader,
             item_id.strip(),
             title=title,
@@ -988,6 +988,8 @@ class VoebbService:
             branches=self.reader_branches(reader) if branches is None else branches,
             **_series_of(title, series, series_number),
         )
+        self.changed(f"wishlist:{reader}")
+        return entry
 
     async def wishlist_add_book(
         self,
@@ -1010,7 +1012,7 @@ class VoebbService:
             raise ValueError(f"not a valid ISBN: {isbn!r}")
         key = pending_key(isbn=isbn, title=title, author=author)
         reader = self.resolve_reader(account)
-        return await self.store.wishlist_add(
+        entry = await self.store.wishlist_add(
             reader,
             key,
             title=title,
@@ -1019,9 +1021,15 @@ class VoebbService:
             branches=self.reader_branches(reader) if branches is None else branches,
             **_series_of(title, series, series_number),
         )
+        self.changed(f"wishlist:{reader}")
+        return entry
 
     async def wishlist_remove(self, item_id: str, account: str = "") -> bool:
-        return await self.store.wishlist_remove(self.resolve_reader(account), item_id.strip())
+        reader = self.resolve_reader(account)
+        removed = await self.store.wishlist_remove(reader, item_id.strip())
+        if removed:
+            self.changed(f"wishlist:{reader}")
+        return removed
 
     async def wishlist_check(
         self, entry: WishlistEntry, *, refresh: bool = False
@@ -1039,6 +1047,7 @@ class VoebbService:
             _, after = await self.store.wishlist_record_check(
                 entry.account, entry.item_id, available=None, branches=[], error=str(err)
             )
+            self.changed(f"wishlist:{entry.account}")
             return after
         detail = fetched.data
         branches = detail.available_branches
@@ -1047,6 +1056,7 @@ class VoebbService:
         before, after = await self.store.wishlist_record_check(
             entry.account, entry.item_id, available=bool(branches), branches=branches
         )
+        self.changed(f"wishlist:{entry.account}")
         if before and after and after.available and not before.available:
             title = detail.title or entry.title or entry.item_id
             await self.store.event(

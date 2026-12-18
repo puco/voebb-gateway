@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 8  # v8: VÖBB's advertised hit count per games scan (docs/GAMES.md)
+SCHEMA_VERSION = 9  # v9: tracked jobs for the SPA (docs/SPA_API.md); v8: games hit count
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -76,6 +76,37 @@ CREATE TABLE IF NOT EXISTS readers (
     created_at  REAL NOT NULL
 );
 """
+
+# Jobs (v9, docs/SPA_API.md): every action that talks to VÖBB on a person's behalf, run one
+# at a time by gateway.jobs.JobRunner. Finished ones are pruned after a few days; ones left
+# queued/running by a restart are marked failed, never run again.
+JOB_TABLES = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id           TEXT PRIMARY KEY,               -- time-sortable (microseconds + random)
+    kind         TEXT NOT NULL,                  -- refresh_loans, check_wishes, renew, ...
+    key          TEXT NOT NULL DEFAULT '',       -- one queued/running job per key (joins)
+    args         TEXT NOT NULL DEFAULT '{}',     -- for the label: branch, reader, titles ...
+    account      TEXT NOT NULL DEFAULT '',       -- card or reader it is for ('' = several)
+    state        TEXT NOT NULL,                  -- queued | running | done | failed | cancelled
+    background   INTEGER NOT NULL DEFAULT 0,
+    done         INTEGER NOT NULL DEFAULT 0,
+    total        INTEGER NOT NULL DEFAULT 0,
+    result       TEXT NOT NULL DEFAULT '{}',
+    error        TEXT NOT NULL DEFAULT '',
+    origin       TEXT NOT NULL DEFAULT '',       -- the SPA route that started it
+    created_at   REAL NOT NULL,
+    started_at   REAL,
+    finished_at  REAL
+);
+CREATE INDEX IF NOT EXISTS jobs_state ON jobs (state);
+CREATE INDEX IF NOT EXISTS jobs_created ON jobs (created_at);
+"""
+
+JOB_COLUMNS = (
+    "id", "kind", "key", "args", "account", "state", "background", "done", "total", "result",
+    "error", "origin", "created_at", "started_at", "finished_at",
+)  # fmt: skip
+JOB_JSON = ("args", "result")
 
 # Books a person marked as read (v5): read anywhere, not only borrowed through VÖBB. key =
 # ISBN, else VÖBB item id, else "t:<normalised title>|<author surname>" (gateway/readlog.py).
@@ -262,6 +293,7 @@ class Store:
             "game_scans",
             {"advertised": "INTEGER", "truncated": "INTEGER NOT NULL DEFAULT 0"},
         )
+        await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -794,6 +826,62 @@ class Store:
                 (time.time(), hits, int(complete), advertised, int(truncated), branch),
             )
         await self.db.commit()
+
+    # ------------------------------------------------------------------- jobs
+
+    @staticmethod
+    def _job(row: aiosqlite.Row) -> dict[str, Any]:
+        job = dict(row)
+        for key in JOB_JSON:
+            job[key] = json.loads(job[key] or "{}")
+        job["background"] = bool(job["background"])
+        return job
+
+    async def job_put(self, job: dict[str, Any]) -> None:
+        """Insert or replace a job row (all of JOB_COLUMNS)."""
+        values = [
+            json.dumps(to_jsonable_python(job.get(c) or {})) if c in JOB_JSON else job.get(c)
+            for c in JOB_COLUMNS
+        ]
+        values[JOB_COLUMNS.index("background")] = int(bool(job.get("background")))
+        await self.db.execute(
+            f"INSERT OR REPLACE INTO jobs ({', '.join(JOB_COLUMNS)}) "
+            f"VALUES ({', '.join('?' * len(JOB_COLUMNS))})",
+            values,
+        )
+        await self.db.commit()
+
+    async def job_get(self, job_id: str) -> dict[str, Any] | None:
+        async with self.db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)) as cur:
+            row = await cur.fetchone()
+        return self._job(row) if row else None
+
+    async def jobs(self, *, active: bool = False, limit: int = 50) -> list[dict[str, Any]]:
+        """Newest first; ``active`` = queued or running only (oldest first then: run order)."""
+        if active:
+            sql = "SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY id LIMIT ?"
+        else:
+            sql = "SELECT * FROM jobs ORDER BY id DESC LIMIT ?"
+        async with self.db.execute(sql, (limit,)) as cur:
+            return [self._job(r) for r in await cur.fetchall()]
+
+    async def jobs_fail_unfinished(self, error: str) -> int:
+        """Mark jobs a previous process left queued or running as failed (never re-run)."""
+        cur = await self.db.execute(
+            "UPDATE jobs SET state = 'failed', error = ?, finished_at = ? "
+            "WHERE state IN ('queued', 'running')",
+            (error, time.time()),
+        )
+        await self.db.commit()
+        return cur.rowcount
+
+    async def jobs_prune(self, before: float) -> int:
+        cur = await self.db.execute(
+            "DELETE FROM jobs WHERE state NOT IN ('queued', 'running') AND created_at < ?",
+            (before,),
+        )
+        await self.db.commit()
+        return cur.rowcount
 
     # ----------------------------------------------------------------- events
 

@@ -152,6 +152,13 @@ Loans shows "Refreshed 14:02" (the oldest card) on its refresh button
   that could not be read (with "Try again"). Closing it is remembered for that result.
 - A refresh within 2 minutes of the last read returns the cache (`MIN_REFRESH_SECONDS`).
 
+**Jobs:** "Refresh", the Visit page's and the Wishlist's "Check now" are tracked jobs
+(`gateway.jobs.JobRunner`, docs/SPA_API.md): stored in the `jobs` table, run one at a time in
+the order they were asked for, a second click joins the queued or running one. The status
+endpoints (`GET /web/loans/refresh`, `/web/trip/check`, `/web/wishlist/check`) keep their
+JSON (`running`, `done`, `total`, `result`, `error`, plus `id` and `state`). A job a restart
+interrupted is marked failed ("gateway restarted"), never run again.
+
 ## Service desk hours
 
 Many branches are open longer than they are staffed (Open Library), and some have no service
