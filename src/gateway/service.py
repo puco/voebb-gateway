@@ -122,6 +122,10 @@ class ActionNotAllowed(Exception):
     """A write action is disabled in the gateway settings."""
 
 
+class CacheMiss(LookupError):
+    """A cache-only lookup has no fresh result."""
+
+
 class UnknownAccount(ValueError):
     """An account name that is not configured (VOEBB_ACCOUNTS)."""
 
@@ -340,6 +344,7 @@ class VoebbService:
         *,
         refresh: bool = False,
         swr: bool = False,
+        cache_only: bool = False,
     ) -> Fetched[T]:
         def wrap(
             entry: Any,
@@ -360,6 +365,8 @@ class VoebbService:
             return wrap(entry, "cache")
         if entry and entry.fresh and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
             return wrap(entry, "cache", None)
+        if cache_only:
+            raise CacheMiss(key)
         if swr and not refresh and entry and entry.age_seconds < self.settings.stale_grace:
             # expired but usable: answer now, refresh behind the scenes (one at a time)
             return wrap(entry, "stale", None, self._revalidate(key, ttl, fetch, adapter))
@@ -493,6 +500,7 @@ class VoebbService:
         scope: str = "",
         pages: int = 1,
         refresh: bool = False,
+        cache_only: bool = False,
     ) -> Fetched[list[SearchResult]]:
         """A catalogue search, ``pages`` result pages of 22 hits (capped by
         ``search_max_pages``). Each page is cached on its own (``search:…:p2``), so "Show
@@ -506,7 +514,7 @@ class VoebbService:
             cost = await self.search_cost(query, formats, scope=scope, pages=pages)
             if refresh:
                 cost = 3 + 2 * bool(formats) + 2 * (pages - 1)
-            if cost:
+            if cost and not cache_only:
                 self.throttle.check(cost)
         # (one page is one client call: it checks itself, and a refusal falls back to stale)
         extra = {"scope": scope} if scope else {}
@@ -516,6 +524,7 @@ class VoebbService:
             lambda: self.client.search(query, formats, limit=50, **extra),
             RESULTS,
             refresh=refresh,
+            cache_only=cache_only,
         )
         parts = [first]
         for number in range(2, pages + 1):
@@ -528,6 +537,7 @@ class VoebbService:
                     lambda n=number: self.client.search_page(query, formats, n, scope=scope),
                     RESULTS,
                     refresh=refresh,
+                    cache_only=cache_only,
                 )
             )
         return _merge_pages(parts, limit)
@@ -605,7 +615,7 @@ class VoebbService:
         return ITEM.validate_python(entry.value) if entry and entry.fresh else None
 
     async def item(
-        self, item_id: str, *, refresh: bool = False, swr: bool = False
+        self, item_id: str, *, refresh: bool = False, swr: bool = False, cache_only: bool = False
     ) -> Fetched[ItemDetail]:
         return await self._cached(
             f"item:{item_id}",
@@ -614,6 +624,7 @@ class VoebbService:
             ITEM,
             refresh=refresh,
             swr=swr,
+            cache_only=cache_only,
         )
 
     # ================================================================= account
