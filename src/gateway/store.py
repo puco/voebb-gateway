@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,9 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 9  # v9: tracked jobs for the SPA (docs/SPA_API.md); v8: games hit count
+SCHEMA_VERSION = (
+    11  # v11: games watch list, return checks; v10: followed series; v9: jobs; v8: games hit count
+)
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -60,6 +63,32 @@ CREATE TABLE IF NOT EXISTS game_scans (
     complete     INTEGER NOT NULL DEFAULT 0,     -- all result pages read
     error        TEXT
 );
+"""
+
+WATCH_TABLES = """
+CREATE TABLE IF NOT EXISTS watched_games (
+    account          TEXT NOT NULL,  -- reader id (same convention as wishlist)
+    item_id          TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    notify           INTEGER NOT NULL,
+    created_at       REAL NOT NULL,
+    last_attempt_at  REAL NOT NULL,
+    branch_state     TEXT NOT NULL,  -- JSON: branch -> on the shelf (true/false/null)
+    PRIMARY KEY (account, item_id)
+);
+CREATE INDEX IF NOT EXISTS watched_games_item ON watched_games (item_id);
+"""
+
+RETURN_CHECK_TABLES = """
+CREATE TABLE IF NOT EXISTS return_checks (
+    site        TEXT PRIMARY KEY,
+    result      TEXT NOT NULL,
+    pending     TEXT NOT NULL,
+    recheck_at  REAL
+);
+CREATE INDEX IF NOT EXISTS return_checks_due ON return_checks (recheck_at)
+    WHERE recheck_at IS NOT NULL;
 """
 
 # Readers (v6, docs/READERS.md): the people whose reading and wishes are tracked. Not the
@@ -107,6 +136,33 @@ JOB_COLUMNS = (
     "error", "origin", "created_at", "started_at", "finished_at",
 )  # fmt: skip
 JOB_JSON = ("args", "result")
+
+# Series subscriptions belong to readers, like wishes and followed authors.
+SERIES_TABLES = """
+CREATE TABLE IF NOT EXISTS followed_series (
+    reader TEXT NOT NULL,
+    series_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    dnb_series_ids TEXT NOT NULL DEFAULT '[]',
+    language TEXT NOT NULL DEFAULT '',
+    in_order INTEGER NOT NULL DEFAULT 0,
+    watch_ahead INTEGER NOT NULL DEFAULT 1 CHECK (watch_ahead >= 0),
+    notify_shelf INTEGER NOT NULL DEFAULT 1,
+    notify_new INTEGER NOT NULL DEFAULT 1,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    last_new_check REAL,
+    known_volume_keys TEXT,                       -- NULL = no successful baseline yet
+    pending_volume_keys TEXT NOT NULL DEFAULT '[]',
+    shelf_state TEXT NOT NULL DEFAULT '{}',       -- volume key -> last check and shelf branches
+    PRIMARY KEY (reader, series_key)
+);
+"""
+
+SERIES_OPTIONS = (
+    "author", "dnb_series_ids", "language", "in_order", "watch_ahead", "notify_shelf", "notify_new"
+)  # fmt: skip
 
 # Books a person marked as read (v5): read anywhere, not only borrowed through VÖBB. key =
 # ISBN, else VÖBB item id, else "t:<normalised title>|<author surname>" (gateway/readlog.py).
@@ -294,6 +350,9 @@ class Store:
             {"advertised": "INTEGER", "truncated": "INTEGER NOT NULL DEFAULT 0"},
         )
         await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
+        await db.executescript(SERIES_TABLES)  # v9 -> v10: a new table only
+        await db.executescript(WATCH_TABLES)  # v10 -> v11: new tables only
+        await db.executescript(RETURN_CHECK_TABLES)
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -576,6 +635,21 @@ class Store:
         async with self.db.execute("SELECT * FROM loan_history") as cur:
             return [dict(row) for row in await cur.fetchall()]
 
+    async def history_for_bag(self, keys: set[str]) -> list[dict[str, Any]]:
+        """Recover packed loans a prior account read already removed from the loan list."""
+        if not keys:
+            return []
+        titles = {key.rpartition("|")[0] for key in keys if "|" in key}
+        key_marks = ", ".join("?" * len(keys))
+        title_marks = ", ".join("?" * len(titles)) or "NULL"
+        async with self.db.execute(
+            f"""SELECT * FROM loan_history WHERE key IN ({key_marks})
+                OR (key = title || '|' || author AND title IN ({title_marks}))
+                ORDER BY last_seen DESC""",
+            (*keys, *titles),
+        ) as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
     async def returned_pending(self, limit: int = 30) -> list[dict[str, Any]]:
         """Returned loans nobody has said "who read it?" for yet, newest first."""
         async with self.db.execute(
@@ -646,9 +720,10 @@ class Store:
 
     async def reader_delete(self, reader_id: str) -> None:
         """Remove a reader and their wishes, read marks and author subscriptions."""
-        for table in ("readers", "wishlist", "read_marks", "followed_authors"):
+        for table in ("readers", "wishlist", "read_marks", "followed_authors", "watched_games"):
             column = "id" if table == "readers" else "account"
             await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
+        await self.db.execute("DELETE FROM followed_series WHERE reader = ?", (reader_id,))
         await self.db.commit()
 
     # -------------------------------------------------------------- read marks
@@ -735,6 +810,107 @@ class Store:
             (time.time(), json.dumps(known), account, name),
         )
         await self.db.commit()
+
+    # --------------------------------------------------------- followed series
+
+    async def series_follows(
+        self, reader: str | None = None, *, key: str | None = None
+    ) -> list[dict[str, Any]]:
+        filters = {"reader": reader, "series_key": key}
+        where = " AND ".join(
+            f"{column} = ?" for column, value in filters.items() if value is not None
+        )
+        params = tuple(value for value in filters.values() if value is not None)
+        sql = "SELECT * FROM followed_series" + (f" WHERE {where}" if where else "")
+        async with self.db.execute(sql + " ORDER BY reader, series_key", params) as cur:
+            return [
+                {
+                    **dict(row),
+                    "dnb_series_ids": json.loads(row["dnb_series_ids"]),
+                    "in_order": bool(row["in_order"]),
+                    "notify_shelf": bool(row["notify_shelf"]),
+                    "notify_new": bool(row["notify_new"]),
+                    "known_volume_keys": json.loads(row["known_volume_keys"] or "null"),
+                    "pending_volume_keys": json.loads(row["pending_volume_keys"]),
+                    "shelf_state": json.loads(row["shelf_state"]),
+                }
+                for row in await cur.fetchall()
+            ]
+
+    async def series_follow(self, reader: str, key: str, name: str, **options: Any) -> None:
+        """Insert or update only the specified settings, keeping creation time and poll state."""
+        fields = [field for field in SERIES_OPTIONS if field in options]
+        values = [json.dumps(options[f]) if f == "dnb_series_ids" else options[f] for f in fields]
+        columns = ["reader", "series_key", "name", "created_at", "updated_at", *fields]
+        updates = [f"{f} = excluded.{f}" for f in ("name", "updated_at", *fields)]
+        if "dnb_series_ids" in fields:
+            for f in ("last_new_check", "known_volume_keys"):
+                updates.append(
+                    f"{f} = CASE WHEN dnb_series_ids = excluded.dnb_series_ids THEN {f} END"
+                )
+            updates.append(
+                "pending_volume_keys = CASE WHEN dnb_series_ids = excluded.dnb_series_ids "
+                "THEN pending_volume_keys ELSE '[]' END"
+            )
+        now = time.time()
+        await self.db.execute(
+            f"INSERT INTO followed_series ({', '.join(columns)}) "
+            f"VALUES ({', '.join('?' for _ in columns)}) "
+            f"ON CONFLICT(reader, series_key) DO UPDATE SET {', '.join(updates)}",
+            (reader, key, name, now, now, *values),
+        )
+        await self.db.commit()
+
+    async def series_unfollow(self, reader: str, key: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM followed_series WHERE reader = ? AND series_key = ?", (reader, key)
+        )
+        await self.db.commit()
+        return cur.rowcount > 0
+
+    async def series_poll_update(
+        self,
+        row: dict[str, Any],
+        *,
+        events: Sequence[tuple[str, dict[str, Any]]] = (),
+        **changes: Any,
+    ) -> bool:
+        """Commit a poll observation and its events together if the subscription is current."""
+        json_fields = ("dnb_series_ids", "known_volume_keys", "pending_volume_keys", "shelf_state")
+        allowed = (*json_fields, "last_new_check")
+        fields = [name for name in allowed if name in changes]
+        if not fields:
+            return False
+        args = [json.dumps(changes[f]) if f in json_fields else changes[f] for f in fields]
+        key = (row["reader"], row["series_key"], row["updated_at"], row["last_new_check"])
+        # A separate transaction keeps concurrent commits on the shared connection from
+        # splitting the state change and event insert across transactions.
+        async with aiosqlite.connect(self.path) as db:
+            async with db.execute(
+                "UPDATE followed_series SET "
+                + ", ".join(f"{field} = ?" for field in fields)
+                + " WHERE reader = ? AND series_key = ? AND updated_at = ?"
+                " AND last_new_check IS ? AND shelf_state = ? AND pending_volume_keys = ?",
+                (
+                    *args,
+                    *key,
+                    json.dumps(row["shelf_state"]),
+                    json.dumps(row["pending_volume_keys"]),
+                ),
+            ) as cur:
+                updated = cur.rowcount > 0
+            if updated and events:
+                await db.executemany(
+                    "INSERT INTO events (ts, kind, payload) VALUES (?, ?, ?)",
+                    [
+                        (time.time(), kind, json.dumps(to_jsonable_python(data)))
+                        for kind, data in events
+                    ],
+                )
+            await db.commit()
+        if updated:
+            row.update(changes)
+        return updated
 
     # ------------------------------------------------------------------ games
 
@@ -826,6 +1002,119 @@ class Store:
                 (time.time(), hits, int(complete), advertised, int(truncated), branch),
             )
         await self.db.commit()
+
+    # ------------------------------------------------------------- watched games
+
+    async def watched_games(
+        self, *, reader: str | None = None, item_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        async with self.db.execute(
+            """SELECT * FROM watched_games
+               WHERE (? IS NULL OR account = ?) AND (? IS NULL OR item_id = ?)
+               ORDER BY title COLLATE NOCASE, item_id, account""",
+            (reader, reader, item_id, item_id),
+        ) as cur:
+            return [
+                {
+                    **dict(row),
+                    "notify": bool(row["notify"]),
+                    "branch_state": json.loads(row["branch_state"]),
+                }
+                for row in await cur.fetchall()
+            ]
+
+    async def watch_game(
+        self,
+        reader: str,
+        item_id: str,
+        title: str,
+        kind: str,
+        notify: bool,
+        branch_state: dict[str, bool | None],
+    ) -> float:
+        now = time.time()
+        async with self.db.execute(
+            """INSERT INTO watched_games
+               (account, item_id, title, kind, notify, created_at, last_attempt_at, branch_state)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(account, item_id) DO UPDATE SET
+                   title = excluded.title, kind = excluded.kind, notify = excluded.notify
+               RETURNING created_at""",
+            (reader, item_id, title, kind, notify, now, now, json.dumps(branch_state)),
+        ) as cur:
+            row = await cur.fetchone()
+        await self.db.commit()
+        return row["created_at"]
+
+    async def unwatch_game(self, reader: str, item_id: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM watched_games WHERE account = ? AND item_id = ?", (reader, item_id)
+        )
+        await self.db.commit()
+        return bool(cur.rowcount)
+
+    async def watched_games_due(
+        self, before: float, limit: int, reader: str | None = None
+    ) -> list[str]:
+        async with self.db.execute(
+            """SELECT item_id FROM watched_games WHERE (? IS NULL OR account = ?)
+               GROUP BY item_id HAVING min(last_attempt_at) <= ?
+               ORDER BY min(last_attempt_at), item_id LIMIT ?""",
+            (reader, reader, before, limit),
+        ) as cur:
+            return [row["item_id"] for row in await cur.fetchall()]
+
+    async def watched_game_attempt(self, item_id: str) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET last_attempt_at = ? WHERE item_id = ?", (time.time(), item_id)
+        )
+        await self.db.commit()
+
+    async def watched_game_state(
+        self, reader: str, item_id: str, state: dict[str, bool | None]
+    ) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET branch_state = ? WHERE account = ? AND item_id = ?",
+            (json.dumps(state), reader, item_id),
+        )
+        await self.db.commit()
+
+    # ------------------------------------------------------------ return checks
+
+    async def return_check_get(self, site: str) -> dict[str, Any] | None:
+        async with self.db.execute("SELECT * FROM return_checks WHERE site = ?", (site,)) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            return None
+        return {
+            **dict(row),
+            "result": json.loads(row["result"]),
+            "pending": json.loads(row["pending"]),
+        }
+
+    async def return_check_put(
+        self, site: str, result: dict[str, Any], pending: dict[str, Any], recheck_at: float | None
+    ) -> None:
+        await self.db.execute(
+            """INSERT INTO return_checks (site, result, pending, recheck_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT(site) DO UPDATE SET result = excluded.result,
+                   pending = excluded.pending, recheck_at = excluded.recheck_at""",
+            (
+                site,
+                json.dumps(to_jsonable_python(result)),
+                json.dumps(to_jsonable_python(pending)),
+                recheck_at,
+            ),
+        )
+        await self.db.commit()
+
+    async def return_check_due(self, now: float) -> str | None:
+        async with self.db.execute(
+            "SELECT site FROM return_checks WHERE recheck_at <= ? ORDER BY recheck_at, site LIMIT 1",
+            (now,),
+        ) as cur:
+            row = await cur.fetchone()
+        return row["site"] if row else None
 
     # ------------------------------------------------------------------- jobs
 

@@ -4,6 +4,31 @@ Status: **built** (2026-12-11) – ROADMAP M7, see "As built" at the end. Goal: 
 games can I borrow right now at my branches?" as a list, plus alerts when a wanted game comes
 back. The design below is kept for context; where it differs, "As built" wins.
 
+## Watch list
+
+Find a specific game with the normal catalogue search and watch its record ID for a
+reader. Console games use the platform code from the title, or `console_game` when the
+platform is unspecified. Tabletop records labelled `Konventionelles Spiel`, `Brettspiel`
+or `Spiel` use `board_game`.
+
+The list reads item pages from the shared cache. It shows on-shelf copies at the reader's
+preferred branches, including shelf marks, the earliest known due date when all copies
+are lent, the number of copies outside those branches, and each page's `checked_at`.
+`stale` indicates a page older than `VOEBB_TTL_WATCHED_GAME` (10,800 seconds by default).
+
+During the poller's active hours, the gateway checks the oldest watches every
+`VOEBB_GAME_WATCH_INTERVAL_MINUTES` (180). Each round checks up to
+`VOEBB_GAME_WATCH_MAX_PER_ROUND` distinct records (5 by default, 0 to disable the round).
+Readers watching the same record share the item-page read. A new watch takes the current
+state as its starting point. Each later transition to on-shelf availability at a preferred
+branch sends one `game_available` alert if notifications are enabled for that watch.
+
+REST uses `GET` and `POST /api/v1/games/watch` and
+`DELETE /api/v1/games/watch/{record_id}`. MCP offers `watch_game`, `unwatch_game`,
+and `list_watched_games`. The two write operations preview by default. Set
+`dry_run=false` to apply the change. Adding may read one item page. Listing is
+cache-only by default and `refresh=true` checks up to the configured per-round cap.
+
 ## What VÖBB gives us
 
 - Games are their own media format: `Konsolenspiel` (`Format.CONSOLE_GAME`), filterable via

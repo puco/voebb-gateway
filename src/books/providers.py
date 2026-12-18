@@ -243,7 +243,7 @@ def parse_dnb_marcxml(content: bytes) -> list[BookInfo]:
                 publisher=_first(record, "264", "b")
                 or _first(record, "260", "b")
                 or _first(record, "710", "a"),
-                language=_first(record, "041", "a")[:3],
+                language=_first(record, "041", "a")[:3] or control.get("008", "")[35:38].strip(),
                 series=_clean_sort_marks(series),
                 series_number=series_number,
                 series_ids=tuple(dict.fromkeys(series_ids)),

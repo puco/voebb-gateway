@@ -43,7 +43,7 @@ class FakeLookup:
             return [b for b in self.books if any(kw["author"].split()[-1] in a for a in b.authors)]
         return list(self.books)
 
-    async def series_volumes(self, series_ids, *, limit=100):
+    async def series_volumes(self, series_ids, *, limit=100, strict=False):
         self.calls += 1
         return [b for b in self.part_of if set(b.series_ids) & set(series_ids)]
 

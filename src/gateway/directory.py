@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from voebb import BranchInfo, HoursBlock
 
@@ -178,3 +178,24 @@ def branch_status(
         return hours.parse(staffed or opened if desk else opened)
 
     return hours.status(week, now, week_on=schedule_on if place.get("special") else None)
+
+
+def next_opening_day(place: dict, now: datetime, delay: timedelta) -> datetime | None:
+    """Shortly after the first opening on a day whose first opening is still ahead."""
+    now = now.astimezone(hours.BERLIN)
+    for offset in range(366):
+        day = now.date() + timedelta(days=offset)
+        opening, _ = week_on(place, day)
+        week = hours.parse(opening)
+        if week is None:
+            return None
+        spans = week.days[day.weekday()]
+        if not spans or (week.closed_on_holidays and hours.berlin_public_holiday(day)):
+            continue
+        start, end = min(spans)
+        opens = datetime.combine(day, start, hours.BERLIN)
+        if opens <= now:
+            continue
+        closes = datetime.combine(day, end, hours.BERLIN)
+        return opens + min(delay, (closes - opens) / 2)
+    return None

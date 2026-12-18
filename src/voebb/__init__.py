@@ -35,6 +35,7 @@ from .models import (
     RenewResult,
     Reservation,
     SearchResult,
+    SeriesStatement,
 )
 from .throttle import BACKGROUND, Throttle, ThrottleStats
 
@@ -62,6 +63,7 @@ __all__ = [
     "RenewResult",
     "Reservation",
     "SearchResult",
+    "SeriesStatement",
     "SessionExpired",
     "Throttle",
     "ThrottleStats",

@@ -153,6 +153,10 @@ class Settings(BaseSettings):
     ttl_account: int = 12 * 3600
     ttl_search: int = 3600
     ttl_item: int = 30 * 60
+    ttl_watched_game: int = Field(default=3 * 3600, gt=0)  # age of the shared item page
+    shelf_miss_minutes: int = Field(default=120, gt=0)
+    shelf_recent_return_minutes: int = Field(default=120, gt=0)
+    return_check_delay_minutes: int = Field(default=15, gt=0)
     ttl_branch_directory: int = 7 * 24 * 3600  # hours, notices, special hours (~3 requests)
     stale_grace: int = 7 * 24 * 3600  # serve stale data this long when live is unavailable
 
@@ -163,6 +167,8 @@ class Settings(BaseSettings):
     )
     wishlist_interval_minutes: int = 20  # checks ONE item per tick
     wishlist_recheck_hours: float = 24.0  # min age before an item is checked again (daily)
+    game_watch_interval_minutes: int = Field(default=180, gt=0)
+    game_watch_max_per_round: int = Field(default=5, ge=0)  # distinct records; 0 disables polling
     # Branches are closed outside these hours; availability barely changes then.
     active_hours: tuple[int, int] = (8, 20)
     active_weekdays: Annotated[list[int], NoDecode] = Field(
@@ -176,6 +182,7 @@ class Settings(BaseSettings):
 
     # --- safety -----------------------------------------------------------------
     allow_renew: bool = True
+    allow_follow_series: bool = True  # local subscription writes
     allow_order: bool = False  # orders/reservations cost money - opt in explicitly
     max_order_fee: float = 2.00  # refuse options more expensive than this
     max_orders_per_day: int = 3
@@ -203,6 +210,8 @@ class Settings(BaseSettings):
     series_voebb_checks: int = (
         12  # max volumes checked in VÖBB per series overview (~5 requests each)
     )
+    series_poll_voebb_checks: int = Field(default=2, ge=0)
+    series_shelf_recheck_minutes: int = Field(default=120, ge=1)
     new_releases_enabled: bool = True
     new_releases_weekday: int = 0  # Monday
     new_releases_time: time = time(10, 10)

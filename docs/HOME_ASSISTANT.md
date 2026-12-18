@@ -61,6 +61,39 @@ rest:
         device_class: duration
 ```
 
+### Followed series
+
+Use the gateway bearer token and a reader id (see the MCP tool `list_accounts`). The unprefixed
+routes below select the default reader, or the reader named by `?reader=<id>`.
+
+| Method and path | Response or body |
+|---|---|
+| `GET /api/v1/readers/<reader>/followed-series` | `count`, `as_of` and `series[]` with `follow`, `next_volume`, `status` and `suggest_in_order`. It reads cached VÖBB availability. `?refresh=true` permits bounded live checks |
+| `GET /api/v1/readers/<reader>/followed-series/<key>` | all known volumes with read, next, watched and after states, plus the pickup run and unnumbered volume keys. Uses the discovery lookups cap |
+| `POST /api/v1/readers/<reader>/followed-series` | set `series` and optionally `language`, `in_order`, `watch_ahead`, `notify_shelf`, `notify_new`, `author` and `dnb_series_ids`. Posting the same series updates the supplied settings |
+| `DELETE /api/v1/readers/<reader>/followed-series/<key>` | remove the subscription by the returned `follow.series_key` |
+
+Each route also accepts `/api/v1/followed-series` and, where applicable, `/<key>`. If there
+is a next volume, `status` is its availability, such as `at_your_libraries` or `not_checked`.
+Otherwise the status is `no_volumes`, `no_numbered_unread` or `complete`.
+
+### Games watch list
+
+`GET /api/v1/games/watch?reader=<id>` returns `count`, `games` and `as_of` from the
+cache. Each game includes `on_shelf`, `earliest_due_date`, `outside_copies` and
+`checked_at`. Use the default cache-only read for sensors. To manage watches from an
+explicit action, send `POST /api/v1/games/watch` with
+`{"record_id":"…","reader":"…","notify":true,"dry_run":false}` or
+`DELETE /api/v1/games/watch/{record_id}?reader=<id>&dry_run=false`.
+
+### Return check
+
+Start a return check after dropping off the bag with `POST /api/v1/visit/return-check`
+and `{"branch":"…"}`. Read the job progress and most recent result with
+`GET /api/v1/visit/return-check?branch=<branch>`. The GET is cache-only.
+The scheduled follow-up sends `return_check_result` with outcome lists that HA can
+use to send a household notification. See [PICKUP.md](PICKUP.md#visit-return-check).
+
 ### Gateway → HA alerts
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts
@@ -71,13 +104,20 @@ so an automation can notify that person's phone; with several cards the title na
 | kind | when | extra fields |
 |---|---|---|
 | `wishlist_available` | a watched title became available (in your branches) | `item_id`, `branches`, `url` |
+| `game_available` | a watched game became available on the shelf at a reader's preferred branch | `reader`, `account`, `display_name`, `item_id`, `title`, `branch`, `shelf_mark`, `url` |
 | `due_soon` | after an account poll, loans due within `VOEBB_DUE_SOON_DAYS` | `loans[]` |
 | `parse_error` | VÖBB page could not be parsed (site changed?) | – |
 | `auth_error` | login rejected | – |
 | `new_releases` | weekly: new titles by followed authors | `books[]` (title, isbn, in_voebb) |
+| `series_next_available` | a watched volume is on the shelf at a reader's preferred library | `reader`, `account`, `display_name`, `series`, `series_key`, `sub_series`, `volume`, `volume_key`, `branch`, `shelf_mark`, `item_id`, `language` |
+| `series_new_volume` | a new DNB volume enters the reader's watch window after the first scan | `reader`, `account`, `display_name`, `series`, `series_key`, `sub_series`, `volume`, `volume_key` |
 | `ordered` | an order was placed | `item_id`, `fee` |
 | `loans_returned` | a read of a card (poll, refresh, any live account read) finds loans gone since the last read: returned and registered by the library. Once per read, only when something went | `titles[]` |
+| `return_check_result` | the one scheduled follow-up after the return branch opens | `branch`, `job_id`, `initial_job_id`, `booked_late[]`, `still_missing[]`, `unverified[]`, `refresh_errors` |
 | `canary_failed` | the daily page check (`VOEBB_CANARY_ENABLED`, docs/TRAFFIC_POLICY.md) could not parse VÖBB's pages | – (the error is the message) |
+
+For both series alerts, `title` is the volume title, `account` is the reader id, and
+`volume` is the catalogue volume number or `null` for an unnumbered volume.
 
 ### Barcode scan → "is it in the library?"
 

@@ -253,3 +253,14 @@ class Places:
     def all_by_distance(self) -> list[tuple[str, dict, float | None]]:
         rows = [(n, p, self.km(n)) for n, p in self.branches.items()]
         return sorted(rows, key=lambda r: (r[2] is None, r[2] or 0, r[0]))
+
+    def distance_between(self, first: str, second: str) -> float | None:
+        """Straight-line distance between branches when both have coordinates."""
+        coords = []
+        for name in (first, second):
+            place = self.branch(name) or {}
+            lat, lon = place.get("lat"), place.get("lon")
+            if lat is None or lon is None:
+                return None
+            coords.append((lat, lon))
+        return haversine_km(*coords)

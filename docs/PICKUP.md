@@ -103,3 +103,53 @@ is still `NotSupportedYet`) - capture both with the first real order.
 3. Account overview → "Ausgabeort" (default pickup branch setting).
 4. If there is **no** confirmation step before the order is placed, the dry run can only show
    our estimate – then orders should require an HA/chat confirmation with a lower cap.
+
+## Visit Find
+
+`GET /api/v1/visit/wishes?branch=<branch>&reader=<id>` reads the cached item pages for the
+household wishlist. Find rows carry the VÖBB record link, the last check (`checked_at`, Unix
+seconds), and each copy's `location` (Standort), `location_lines`, `area`, `sub_area` and
+`shelf_mark`. The two captured holdings tables supply Standort and Signatur. Separate
+Bereich and Unterbereich fields are populated where those headers appear.
+
+`returned_recently` flags a shelf location when the gateway saw a copy there switch from
+lent to available within `VOEBB_SHELF_RECENT_RETURN_MINUTES` (120). A copy may still be on
+the returns trolley. VÖBB's captured holdings tables have no copy barcode, so copies
+with identical branch, location and shelf mark share the hint.
+
+Report a miss with `POST /api/v1/visit/not-on-shelf` and the JSON fields `reader`,
+`record_id` and the copy's `branch`. The miss belongs to that reader and expires after
+`VOEBB_SHELF_MISS_MINUTES` (120). The first report forces one interactive item-page refresh
+(about two requests); repeats within the window reuse the cache. The response includes
+`copies`, `checked_at`, `source`, `warning` and the next on-shelf option (`next_branch`,
+`next_copy`). Preferred branches come first, then branches with known distances from the
+reported branch, then branches by name. Copies with an active miss for the reader carry
+`not_on_shelf` and `miss_expires_at` on both endpoints.
+
+## Visit return check
+
+After dropping off the books, `POST /api/v1/visit/return-check` with `{"branch":"…"}`
+queues a `return_check` job. `GET /api/v1/visit/return-check?branch=<branch>` returns the
+job (including its per-card progress) and the most recent saved result. Branches
+sharing a Visit bag share a return check.
+
+The check snapshots the packed bag. With an empty bag it uses the site's loans from
+the last account snapshot, excluding loans marked as staying home. A packed loan
+already seen as returned can be recovered from household loan history. Fresh reads
+classify the loans as `booked`, `still_on_loan`, `not_part_of_check` or `unverified`.
+`checked_at_by_card` and `observed_returned_at` are Unix seconds. The captured account
+pages show outstanding loans, so a return is confirmed by its disappearance.
+`booked_at` is null until a VÖBB source supplies the booking timestamp.
+
+The gateway preflights the budget for all cards and honors the two-minute refresh
+guard. `refresh_errors`, `missing_baseline` and `unmatched_bag_keys` explain checks that
+could only be completed in part. With an empty bag, returns already absent from
+the last snapshot cannot be attributed to this visit.
+
+If a loan is still outstanding, the poller runs one follow-up during the next opening
+day, `VOEBB_RETURN_CHECK_DELAY_MINUTES` after opening (15 by default, shortened when
+the opening span is shorter). It uses the bundled hours and cached VÖBB special
+hours, honors regular Berlin public holidays where the schedule says `PH off`, and
+reports `recheck_error` if it cannot determine an opening day. Follow-ups are stored
+in SQLite and use the background budget. The `return_check_result` event and notification
+report `booked_late`, `still_missing` and `unverified` loans.

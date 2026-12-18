@@ -11,6 +11,7 @@ Per-person routes live under ``/api/v1/accounts/{account}/...``; the un-prefixed
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
@@ -32,6 +33,8 @@ from voebb.throttle import today_berlin
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
+from .places import site_key
+from .series_follow import UnknownFollowedSeries
 from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
 router = APIRouter(prefix="/api/v1")
@@ -233,6 +236,30 @@ async def games_refresh(body: GamesRefresh, games: Games) -> dict:
     return await games.refresh(body.branch)
 
 
+class GameWatch(BaseModel):
+    record_id: str
+    reader: str = ""
+    notify: bool = True
+    dry_run: bool = True
+
+
+@router.get("/games/watch")
+async def list_watched_games(service: Service, reader: str = "", refresh: bool = False) -> dict:
+    return to_jsonable_python(await service.list_watched_games(reader, refresh=refresh))
+
+
+@router.post("/games/watch")
+async def watch_game(body: GameWatch, service: Service) -> dict:
+    return to_jsonable_python(await service.watch_game(**body.model_dump()))
+
+
+@router.delete("/games/watch/{record_id}")
+async def unwatch_game(
+    record_id: str, service: Service, reader: str = "", dry_run: bool = True
+) -> dict:
+    return await service.unwatch_game(record_id, reader, dry_run=dry_run)
+
+
 # ------------------------------------------------------------------- wishlist
 
 
@@ -270,6 +297,50 @@ async def wishlist_remove(item_id: str, service: Service, account: str = "") -> 
     if not await service.wishlist_remove(item_id, account):
         raise HTTPException(404, "not on the wishlist")
     return {"removed": item_id}
+
+
+# --------------------------------------------------------------------- visit
+
+
+@router.get("/visit/wishes")
+async def visit_wishes(service: Service, branch: str, reader: str = "") -> dict:
+    return to_jsonable_python(await service.wishes_at(branch, reader=reader))
+
+
+class ShelfMiss(BaseModel):
+    record_id: str
+    branch: str
+    reader: str = ""
+
+
+@router.post("/visit/not-on-shelf")
+async def not_on_shelf(body: ShelfMiss, service: Service) -> dict:
+    return to_jsonable_python(await service.not_on_shelf(**body.model_dump()))
+
+
+class ReturnCheck(BaseModel):
+    branch: str
+
+
+@router.post("/visit/return-check", status_code=202)
+async def start_return_check(body: ReturnCheck, service: Service, request: Request) -> dict:
+    job = await service.return_check(
+        body.branch, request.app.state.jobs, origin=request.headers.get("x-origin", "")
+    )
+    return job.row()
+
+
+@router.get("/visit/return-check")
+async def last_return_check(service: Service, request: Request, branch: str) -> dict:
+    branch = branch.strip()
+    if not branch:
+        raise ValueError("give the branch where you returned the loans")
+    jobs = request.app.state.jobs
+    result = await service.last_return_check(branch)
+    job = jobs.get(f"return_check:{site_key(branch)}")
+    if job is None and result:
+        job = await jobs.find(result["job_id"])
+    return {"job": job.row() if job else None, "result": result}
 
 
 # ----------------------------------------------------------- pickup & orders
@@ -383,6 +454,56 @@ async def unfollow(name: str, discovery: Discovery, account: str = "") -> dict:
     return {"removed": name}
 
 
+class FollowSeriesBody(BaseModel):
+    series: str
+    author: str | None = None
+    dnb_series_ids: list[str] | None = None
+    language: str | None = None
+    in_order: bool | None = None
+    watch_ahead: int | None = Field(None, ge=0)
+    notify_shelf: bool | None = None
+    notify_new: bool | None = None
+
+
+@router.get("/followed-series")
+@router.get("/readers/{reader}/followed-series")
+async def followed_series(discovery: Discovery, reader: str = "", refresh: bool = False) -> dict:
+    reader = discovery.voebb.resolve_reader(reader)
+    overviews = await discovery.series_follow.list_followed_series(reader, refresh=refresh)
+    return to_jsonable_python(
+        {
+            "reader": reader,
+            "as_of": datetime.now(UTC).isoformat(),
+            "count": len(overviews),
+            "series": [overview.as_dict() for overview in overviews],
+        }
+    )
+
+
+@router.get("/followed-series/{key}")
+@router.get("/readers/{reader}/followed-series/{key}")
+async def series_overview(
+    key: str, discovery: Discovery, reader: str = "", refresh: bool = False
+) -> dict:
+    overview = await discovery.series_follow.followed_series_overview(reader, key, refresh=refresh)
+    return to_jsonable_python(overview.as_dict(detail=True))
+
+
+@router.post("/followed-series")
+@router.post("/readers/{reader}/followed-series")
+async def follow_series(body: FollowSeriesBody, discovery: Discovery, reader: str = "") -> dict:
+    follow = await discovery.series_follow.follow_series(reader=reader, **body.model_dump())
+    return {"follow": to_jsonable_python(follow)}
+
+
+@router.delete("/followed-series/{key}")
+@router.delete("/readers/{reader}/followed-series/{key}")
+async def unfollow_series(key: str, discovery: Discovery, reader: str = "") -> dict:
+    if not await discovery.series_follow.unfollow_series(reader, key):
+        raise HTTPException(404, "series not followed")
+    return {"removed": True}
+
+
 # --------------------------------------------------------------------- errors
 
 
@@ -391,8 +512,6 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _limited(_: Request, err: TrafficLimited) -> JSONResponse:
         headers = {}
         if err.retry_at:
-            from datetime import datetime
-
             seconds = max(
                 1, int((err.retry_at - datetime.now(err.retry_at.tzinfo)).total_seconds())
             )
@@ -408,6 +527,7 @@ def install_error_handlers(app: FastAPI) -> None:
     # most specific first
     simple(UnknownItem, 404, "unknown_item")
     simple(UnknownAccount, 404, "unknown_account")
+    simple(UnknownFollowedSeries, 404, "unknown_followed_series")
     simple(NotSupportedYet, 501, "not_implemented_yet")
     simple(ProviderError, 503, "metadata_unavailable")
     simple(ValueError, 422, "invalid_input")

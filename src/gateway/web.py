@@ -120,7 +120,6 @@ from .viewmodels import wish_check_key as _wish_check_key
 from .viewmodels import wish_check_plan as _wish_check_plan
 from .viewmodels import wish_check_work as _wish_check_work
 from .viewmodels import wish_row as _wish_row
-from .viewmodels import wishes_at as _wishes_at
 
 log = logging.getLogger(__name__)
 
@@ -1328,7 +1327,9 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                         "branch": b,
                         "n": len(here),
                         "overdue": sum(_due_group(loan) == "overdue" for loan in here),
-                        "shelf": len((await _wishes_at(service, b))["shelf"]),
+                        "shelf": len(
+                            (await service.wishes_at(b, reader=_who(request, service)))["shelf"]
+                        ),
                         "open_state": _hours_status(state, now.weekday()) if state else "",
                         "open_now": bool(state and state.open_now),
                         "week": week,
@@ -1447,7 +1448,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         """Ask VÖBB now about the wishlist titles that have (or may have) a copy at this
         site, in the background (~2 requests each, at most VISIT_CHECKS titles, the ones
         checked longest ago first). The page polls /web/trip/check and swaps the list in."""
-        total, work = await visit_check_work(service, branch)
+        total, work = await visit_check_work(service, branch, _who(request, service))
         job = await _jobs(request).submit(
             "check_wishes",
             work,
