@@ -5,6 +5,7 @@ import { setCsrf } from "../api/client";
 import { sessionQuery } from "../api/queries";
 import { queryClient } from "./query";
 import { I18nContext, makeI18n, pickLang } from "../i18n";
+import { JobsProvider } from "../jobs/JobsProvider";
 import { TabBar } from "../ui/TabBar";
 import { directionFor, type Direction } from "./nav";
 
@@ -32,12 +33,14 @@ export function Shell() {
   }, [session.data?.csrf_token, lang]);
   return (
     <I18nContext.Provider value={i18n}>
-      <div className="shell">
-        <main className="main">
-          <PageTransition />
-        </main>
-        <TabBar />
-      </div>
+      <JobsProvider>
+        <div className="shell">
+          <main className="main">
+            <PageTransition />
+          </main>
+          <TabBar />
+        </div>
+      </JobsProvider>
     </I18nContext.Provider>
   );
 }

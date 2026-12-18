@@ -1,4 +1,79 @@
 {
+ "Can {who}'s loans be renewed?": "Dá sa {who} predĺžiť?",
+ "Check the wishlist": "Overiť zoznam želaní",
+ "Check wishes at {site}": "Overiť želania: {site}",
+ "Jobs": "Úlohy",
+ "Nothing running.": "Nič nebeží.",
+ "Refresh loans": "Aktualizovať výpožičky",
+ "Renew all · {who}": "Predĺžiť všetko · {who}",
+ "Renew {n} loan · {who}": [
+  "Predĺžiť {n} výpožičku · {who}",
+  "Predĺžiť {n} výpožičky · {who}",
+  "Predĺžiť {n} výpožičiek · {who}"
+ ],
+ "Return check": "Kontrola vrátenia",
+ "Update the games list": "Aktualizovať zoznam hier",
+ "Waiting for the connection": "Čaká na pripojenie",
  "as of {time}": "stav {time}",
- "refreshing ...": "aktualizuje sa …"
+ "cancelled": "zrušené",
+ "done": "hotovo",
+ "failed": "zlyhalo",
+ "no changes": "bez zmien",
+ "no live connection": "bez živého spojenia",
+ "nothing new": "nič nové",
+ "offline": "offline",
+ "refreshing ...": "aktualizuje sa …",
+ "running": "beží",
+ "waiting": "čaká",
+ "{done} of {total}": "{done} z {total}",
+ "{n} can be renewed": [
+  "{n} sa dá predĺžiť",
+  "{n} sa dajú predĺžiť",
+  "{n} sa dá predĺžiť"
+ ],
+ "{n} earlier today": [
+  "{n} dnes skôr",
+  "{n} dnes skôr",
+  "{n} dnes skôr"
+ ],
+ "{n} new": [
+  "{n} nová",
+  "{n} nové",
+  "{n} nových"
+ ],
+ "{n} new on the shelf": [
+  "{n} nová v regáli",
+  "{n} nové v regáli",
+  "{n} nových v regáli"
+ ],
+ "{n} offline": [
+  "{n} offline",
+  "{n} offline",
+  "{n} offline"
+ ],
+ "{n} refused": [
+  "{n} odmietnutá",
+  "{n} odmietnuté",
+  "{n} odmietnutých"
+ ],
+ "{n} renewed": [
+  "{n} predĺžená",
+  "{n} predĺžené",
+  "{n} predĺžených"
+ ],
+ "{n} returned": [
+  "{n} vrátená",
+  "{n} vrátené",
+  "{n} vrátených"
+ ],
+ "{n} running": [
+  "{n} beží",
+  "{n} bežia",
+  "{n} beží"
+ ],
+ "{n} waiting": [
+  "{n} čaká",
+  "{n} čakajú",
+  "{n} čaká"
+ ]
 }

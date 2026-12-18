@@ -1,4 +1,68 @@
 {
+ "Can {who}'s loans be renewed?": "Kann {who} verlängern?",
+ "Check the wishlist": "Merkliste prüfen",
+ "Check wishes at {site}": "Wünsche prüfen: {site}",
+ "Jobs": "Aufträge",
+ "Nothing running.": "Nichts läuft gerade.",
+ "Refresh loans": "Ausleihen aktualisieren",
+ "Renew all · {who}": "Alle verlängern · {who}",
+ "Renew {n} loan · {who}": [
+  "{n} Ausleihe verlängern · {who}",
+  "{n} Ausleihen verlängern · {who}"
+ ],
+ "Return check": "Rückgabe-Kontrolle",
+ "Update the games list": "Spieleliste aktualisieren",
+ "Waiting for the connection": "Wartet auf die Verbindung",
  "as of {time}": "Stand {time}",
- "refreshing ...": "wird aktualisiert …"
+ "cancelled": "abgebrochen",
+ "done": "erledigt",
+ "failed": "fehlgeschlagen",
+ "no changes": "keine Änderungen",
+ "no live connection": "keine Live-Verbindung",
+ "nothing new": "nichts Neues",
+ "offline": "offline",
+ "refreshing ...": "wird aktualisiert …",
+ "running": "läuft",
+ "waiting": "wartet",
+ "{done} of {total}": "{done} von {total}",
+ "{n} can be renewed": [
+  "{n} verlängerbar",
+  "{n} verlängerbar"
+ ],
+ "{n} earlier today": [
+  "{n} früher heute",
+  "{n} früher heute"
+ ],
+ "{n} new": [
+  "{n} neu",
+  "{n} neu"
+ ],
+ "{n} new on the shelf": [
+  "{n} neu im Regal",
+  "{n} neu im Regal"
+ ],
+ "{n} offline": [
+  "{n} offline",
+  "{n} offline"
+ ],
+ "{n} refused": [
+  "{n} abgelehnt",
+  "{n} abgelehnt"
+ ],
+ "{n} renewed": [
+  "{n} verlängert",
+  "{n} verlängert"
+ ],
+ "{n} returned": [
+  "{n} zurückgegeben",
+  "{n} zurückgegeben"
+ ],
+ "{n} running": [
+  "{n} läuft",
+  "{n} laufen"
+ ],
+ "{n} waiting": [
+  "{n} wartet",
+  "{n} warten"
+ ]
 }
