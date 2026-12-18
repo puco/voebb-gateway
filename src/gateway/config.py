@@ -176,6 +176,7 @@ class Settings(BaseSettings):
 
     # --- safety -----------------------------------------------------------------
     allow_renew: bool = True
+    allow_follow_series: bool = True  # local subscription writes
     allow_order: bool = False  # orders/reservations cost money - opt in explicitly
     max_order_fee: float = 2.00  # refuse options more expensive than this
     max_orders_per_day: int = 3

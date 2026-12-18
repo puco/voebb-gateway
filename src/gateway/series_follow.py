@@ -8,7 +8,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -34,7 +34,7 @@ from .series import (
     volume_key,
     volume_title,
 )
-from .service import ITEM, RESULTS, CacheMiss, Fetched
+from .service import ITEM, RESULTS, ActionNotAllowed, CacheMiss, Fetched
 
 if TYPE_CHECKING:
     from .discovery import DiscoveryService
@@ -99,6 +99,64 @@ class FollowedSeriesOverview:
     suggest_in_order: bool
     as_of: str
     warning: str = ""
+
+    def as_dict(self, *, detail: bool = False) -> dict[str, Any]:
+        next_volume = self.next_volume
+        if next_volume:
+            status = next_volume.status
+        elif not self.volumes:
+            status = "no_volumes"
+        elif any(not volume.read for volume in self.volumes):
+            status = "no_numbered_unread"
+        else:
+            status = "complete"
+        summary = {
+            "series": self.series,
+            "follow": asdict(self.follow),
+            "next_volume": _public_volume(next_volume) if next_volume else None,
+            "status": status,
+            "suggest_in_order": self.suggest_in_order,
+            "as_of": self.as_of,
+            "warning": self.warning,
+        }
+        if detail:
+            summary.update(
+                account=self.account,
+                preferred=self.preferred,
+                volumes=[_public_volume(v) for v in self.volumes],
+                unnumbered=[v.key for v in self.volumes if v.number is None],
+                pickup_run=[_public_volume(v) for v in self.pickup_run],
+                checked=self.checked,
+                cap=self.cap,
+            )
+        return summary
+
+
+def _public_volume(volume: FollowedVolume) -> dict[str, Any]:
+    return {
+        "key": volume.key,
+        "series": volume.series,
+        "number": volume.number,
+        "title": volume.book.title,
+        "isbn": volume.book.isbn,
+        "status": volume.status,
+        "item_id": volume.item_id,
+        "voebb_title": volume.voebb_title,
+        "branches": volume.branches,
+        "shelf_copies": [
+            {**asdict(copy), "item_id": volume.shelf_items[copy.branch]}
+            for copy in volume.shelf_copies
+        ],
+        "earliest_due": volume.earliest_due,
+        "on_loan_by": volume.on_loan_by,
+        "read": volume.read,
+        "next": volume.next,
+        "after": volume.after,
+        "watched": volume.watched,
+        "other_language": volume.other_language,
+        "edition_languages": volume.edition_languages,
+        "as_of": volume.as_of,
+    }
 
 
 class UnknownFollowedSeries(ValueError):
@@ -296,6 +354,7 @@ class SeriesFollowService:
         )
         changes = {field: value for field, value in options.items() if value is not None}
         if not dry_run:
+            self._allow_write()
             await self.store.series_follow(reader, key, name, **changes)
         rows = await self.store.series_follows(reader, key=key)
         current = SeriesFollow.from_row(rows[0]) if rows else SeriesFollow(reader, key, name)
@@ -305,7 +364,14 @@ class SeriesFollowService:
         reader, key = self.voebb.resolve_reader(reader), self._key(key)
         if dry_run:
             return bool(await self.store.series_follows(reader, key=key))
+        self._allow_write()
         return await self.store.series_unfollow(reader, key)
+
+    def _allow_write(self) -> None:
+        if not self.settings.allow_follow_series:
+            raise ActionNotAllowed(
+                "Series subscription writes are disabled by VOEBB_ALLOW_FOLLOW_SERIES"
+            )
 
     @staticmethod
     def _key(text: str) -> str:
