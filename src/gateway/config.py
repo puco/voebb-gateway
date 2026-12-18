@@ -156,6 +156,7 @@ class Settings(BaseSettings):
     ttl_watched_game: int = Field(default=3 * 3600, gt=0)  # age of the shared item page
     shelf_miss_minutes: int = Field(default=120, gt=0)
     shelf_recent_return_minutes: int = Field(default=120, gt=0)
+    return_check_delay_minutes: int = Field(default=15, gt=0)
     ttl_branch_directory: int = 7 * 24 * 3600  # hours, notices, special hours (~3 requests)
     stale_grace: int = 7 * 24 * 3600  # serve stale data this long when live is unavailable
 

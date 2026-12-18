@@ -81,7 +81,17 @@ from .series import SERIES_MEDIA, first_author, parse_series_title, sub_series_k
 from .service import ACCOUNT, ActionNotAllowed, VoebbService
 from .store import WishlistEntry, pending_key
 from .version import build_info
-from .visit import _shelf_key, _text_key, _wish_series
+from .visit import (
+    TRIP_TTL,
+    _shelf_key,
+    _text_key,
+    _wish_series,
+    loan_key,
+    trip_cache_key,
+    trip_keep_put,
+)
+from .visit import trip_bag as _trip_bag
+from .visit import trip_keep as _trip_keep
 
 log = logging.getLogger(__name__)
 
@@ -283,9 +293,6 @@ TRIP_SORTS: dict[str, Callable[[tuple[dict, Any]], Any]] = {
     "card": lambda r: (r[0].get("display_name", ""), _shelf_key(r[1].shelf_mark)),
 }
 BOOK_ITEM_CHECKS = 2
-TRIP_TTL = (
-    3 * 86400
-)  # a packed bag is remembered this long  # book page: item pages opened to see which branches have it
 # Discover's language filter: ISO 639-2 code -> name in that language (no translation needed)
 BOOK_LANGUAGES = {
     "ger": "Deutsch", "eng": "English", "slo": "Slovenčina", "cze": "Čeština",
@@ -1022,22 +1029,17 @@ def _service_text(state: hours.Status, weekday: int) -> str:
     return _("No service")
 
 
-def _loan_key(loan: Any) -> str:
-    """Identifies a loan in the trip bag (barcode; title + due date as a fallback)."""
-    return loan.barcode or f"{loan.title}|{loan.due_date}"
-
-
 async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: str) -> dict:
     """Totals for the trip header after a toggle (same numbers as the page)."""
     loans = [loan for p in await _people(service) for loan in p.get("loans", [])]
     keep = set((await _trip_keep(service, branch))["keep"])
     here = [
-        loan for loan in loans if same_site(loan.library, branch) and _loan_key(loan) not in keep
+        loan for loan in loans if same_site(loan.library, branch) and loan_key(loan) not in keep
     ]
     extra = [
-        loan for loan in loans if not same_site(loan.library, branch) and _loan_key(loan) in bag
+        loan for loan in loans if not same_site(loan.library, branch) and loan_key(loan) in bag
     ]
-    packed = sum(1 for loan in here if _loan_key(loan) in bag) + len(extra)
+    packed = sum(1 for loan in here if loan_key(loan) in bag) + len(extra)
     total = len(here) + len(extra)
     fees = len(extra) * service.settings.fee_return_transport
     return {
@@ -1048,29 +1050,6 @@ async def _bag_state(service: VoebbService, branch: str, bag: list[str], key: st
         "packed": packed,
         "total": total,
     }
-
-
-def _trip_cache_key(branch: str) -> str:
-    """Per site: AGB and KiJuBi share one bag (one building, the same return machines)."""
-    return "trip:" + hashlib.sha256(site_key(branch).encode()).hexdigest()[:16]
-
-
-async def _trip_bag(service: VoebbService, branch: str) -> list[str]:
-    entry = await service.store.cache_get(_trip_cache_key(branch))
-    return list(entry.value) if entry and entry.fresh and isinstance(entry.value, list) else []
-
-
-async def _trip_keep(service: VoebbService, branch: str) -> dict[str, Any]:
-    """Loans that stay home on this trip (to be renewed) and how their renewal went:
-    ``{"keep": [key, ...], "results": {key: {"ok": bool, "message": str}}}``."""
-    entry = await service.store.cache_get("keep" + _trip_cache_key(branch))
-    value = entry.value if entry and entry.fresh and isinstance(entry.value, dict) else {}
-    return {"keep": list(value.get("keep", [])), "results": dict(value.get("results", {}))}
-
-
-async def _trip_keep_put(service: VoebbService, branch: str, state: dict[str, Any]) -> None:
-    state = {"keep": state["keep"][:300], "results": state["results"]}
-    await service.store.cache_put("keep" + _trip_cache_key(branch), state, TRIP_TTL)
 
 
 async def _packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, str], set[str]]:
@@ -1610,7 +1589,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             and (not media or loan.media_type == media)
             and (
                 not due
-                or (due == "bag" and _loan_key(loan) in in_bag)
+                or (due == "bag" and loan_key(loan) in in_bag)
                 or (due != "bag" and _due_group(loan) == due)
             )
         ]
@@ -1634,7 +1613,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             counts={
                 "overdue": sum(_due_group(loan) == "overdue" for _p, loan in everything),
                 "week": sum(_due_group(loan) == "week" for _p, loan in everything),
-                "bag": sum(_loan_key(loan) in in_bag for _p, loan in everything),
+                "bag": sum(loan_key(loan) in in_bag for _p, loan in everything),
             },
             next_due=_day_date(min(dues)) if dues else "",
             card_names=[service.display_name(n) for n in service.account_names],  # refresh order
@@ -1642,7 +1621,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             loans_as_of=_as_of(
                 min((p["fetched_ts"] for p in people if p.get("fetched_ts")), default=0)
             ),
-            loan_key=_loan_key,
+            loan_key=loan_key,
             readlog=await _readlog(service),
             returned=len(await service.store.returned_pending()),
             covers=covers,
@@ -1679,7 +1658,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     account = ACCOUNT.validate_python(entry.value)
                 except ValueError:
                     continue
-                out.update({f"{name}|{_loan_key(loan)}": (name, loan) for loan in account.loans})
+                out.update({f"{name}|{loan_key(loan)}": (name, loan) for loan in account.loans})
             return out
 
         async def work(job: Job) -> None:
@@ -1831,30 +1810,30 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         keep_state = await _trip_keep(service, branch)
         keep = set(keep_state["keep"])
         here = [(p, loan) for p, loan in loans if same_site(loan.library, branch)]
-        kept = [(p, loan) for p, loan in here if _loan_key(loan) in keep]  # stays home
-        here = [(p, loan) for p, loan in here if _loan_key(loan) not in keep]
+        kept = [(p, loan) for p, loan in here if loan_key(loan) in keep]  # stays home
+        here = [(p, loan) for p, loan in here if loan_key(loan) not in keep]
         other = [(p, loan) for p, loan in loans if not same_site(loan.library, branch)]
-        extra = [loan for _p, loan in other if _loan_key(loan) in bag]
+        extra = [loan for _p, loan in other if loan_key(loan) in bag]
         if sort in TRIP_SORTS:
             request.session["trip_sort"] = sort
         sort = request.session.get("trip_sort", "shelf")
         here.sort(key=TRIP_SORTS.get(sort, TRIP_SORTS["shelf"]))
         order = {k: i for i, k in enumerate(await _trip_bag(service, branch))}
         bagged = sorted(  # the bag list: last packed first
-            [(p, loan) for p, loan in loans if _loan_key(loan) in bag],
-            key=lambda r: -order.get(_loan_key(r[1]), 0),
+            [(p, loan) for p, loan in loans if loan_key(loan) in bag],
+            key=lambda r: -order.get(loan_key(r[1]), 0),
         )
         place = places.branch(branch) or {}
         now = datetime.now(hours.BERLIN)
         week, staffed = _weeks(place, now)
         service_state = branch_status(place, staffed, now, desk=True)
         service_loans = [loan for _p, loan in here if needs_service(loan.media_type)] + [
-            loan for _p, loan in other if _loan_key(loan) in bag and needs_service(loan.media_type)
+            loan for _p, loan in other if loan_key(loan) in bag and needs_service(loan.media_type)
         ]
         covers: dict[str, str] = {}
         if service.settings.covers_enabled and (cover_service := _covers(request)):
             covers = await cover_service.cover_keys([loan for _p, loan in loans])
-        packed_here = sum(1 for _p, loan in here if _loan_key(loan) in bag)
+        packed_here = sum(1 for _p, loan in here if loan_key(loan) in bag)
         choices: dict[str, str] = {}
         for _p, loan in loans:
             if loan.library:
@@ -1882,7 +1861,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             staffed=staffed,
             weekday=now.weekday(),
             covers=covers,
-            loan_key=_loan_key,
+            loan_key=loan_key,
             choices=sorted(choices.items()),
             sort=sort,
             kept=kept,
@@ -1890,7 +1869,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             renew_pending=[
                 (p, loan)
                 for p, loan in kept
-                if not keep_state["results"].get(_loan_key(loan), {}).get("ok")
+                if not keep_state["results"].get(loan_key(loan), {}).get("ok")
             ],
             service=_service_text(service_state, now.weekday()) if service_state else "",
             service_now=bool(service_state and service_state.open_now),
@@ -1898,10 +1877,10 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             needs_service=lambda loan: needs_service(loan.media_type),
             expired_cards=[p["display_name"] for p in people if p.get("card_expired")],
             bagged=bagged,
-            unbagged=[(p, loan) for p, loan in here + other if _loan_key(loan) not in bag],
+            unbagged=[(p, loan) for p, loan in here + other if loan_key(loan) not in bag],
             packed_here=packed_here,
             same=same_site,
-            vt=lambda loan: "l" + hashlib.sha1(_loan_key(loan).encode()).hexdigest()[:12],
+            vt=lambda loan: "l" + hashlib.sha1(loan_key(loan).encode()).hexdigest()[:12],
             percent=round(100 * (packed_here + len(extra)) / (len(here) + len(extra)))
             if (here or extra)
             else 0,
@@ -1985,7 +1964,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     want = False
                 bag = [k for k in bag if k != key] + ([key] if want else [])
             bag = bag[:300]
-            await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
+            await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
         if "application/json" in request.headers.get("accept", ""):  # in-place toggle (JS)
             return JSONResponse(await _bag_state(service, branch, bag, key))
         anchor = f"#loan-{quote(key)}" if key else ""
@@ -2013,8 +1992,8 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             if put == "in":
                 state["keep"].append(key)
                 bag = [k for k in await _trip_bag(service, branch) if k != key]
-                await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
-            await _trip_keep_put(service, branch, state)
+                await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
+            await trip_keep_put(service, branch, state)
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303)
 
     @router.post("/trip/renew", dependencies=[CSRF])
@@ -2038,7 +2017,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             todo: dict[str, list[Any]] = {}
             for p in await _people(service):
                 for loan in p.get("loans", []):
-                    k = _loan_key(loan)
+                    k = loan_key(loan)
                     if k in keep and loan.barcode and not state["results"].get(k, {}).get("ok"):
                         todo.setdefault(p["name"], []).append(loan)
             if not todo:
@@ -2048,7 +2027,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
             for name, loans in todo.items():
                 if not service.settings.allow_renew_for(name):
                     for loan in loans:
-                        outcome[_loan_key(loan)] = {
+                        outcome[loan_key(loan)] = {
                             "ok": False,
                             "message": _("Renewing is switched off for this card."),
                         }
@@ -2059,12 +2038,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                     )
                 except VoebbError as err:
                     for loan in loans:
-                        outcome[_loan_key(loan)] = {"ok": False, "message": str(err)[:200]}
+                        outcome[loan_key(loan)] = {"ok": False, "message": str(err)[:200]}
                     continue
                 by_barcode = {r.barcode: r for r in results}
                 for loan in loans:
                     r = by_barcode.get(loan.barcode)
-                    outcome[_loan_key(loan)] = {
+                    outcome[loan_key(loan)] = {
                         "ok": bool(r and r.success),
                         "message": (r.message if r else _("VÖBB did not answer for this item."))[
                             :200
@@ -2082,7 +2061,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
                 state = await _trip_keep(service, branch)
                 state["results"].update(outcome)
                 state["keep"] = [k for k in state["keep"] if k not in failed]  # these go back
-                await _trip_keep_put(service, branch, state)
+                await trip_keep_put(service, branch, state)
         ok = len(outcome) - len(failed)
         if failed:
             flash(

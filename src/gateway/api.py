@@ -32,6 +32,7 @@ from voebb.throttle import today_berlin
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
+from .places import site_key
 from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
 router = APIRouter(prefix="/api/v1")
@@ -313,6 +314,31 @@ class ShelfMiss(BaseModel):
 @router.post("/visit/not-on-shelf")
 async def not_on_shelf(body: ShelfMiss, service: Service) -> dict:
     return to_jsonable_python(await service.not_on_shelf(**body.model_dump()))
+
+
+class ReturnCheck(BaseModel):
+    branch: str
+
+
+@router.post("/visit/return-check", status_code=202)
+async def start_return_check(body: ReturnCheck, service: Service, request: Request) -> dict:
+    job = await service.return_check(
+        body.branch, request.app.state.jobs, origin=request.headers.get("x-origin", "")
+    )
+    return job.row()
+
+
+@router.get("/visit/return-check")
+async def last_return_check(service: Service, request: Request, branch: str) -> dict:
+    branch = branch.strip()
+    if not branch:
+        raise ValueError("give the branch where you returned the loans")
+    jobs = request.app.state.jobs
+    result = await service.last_return_check(branch)
+    job = jobs.get(f"return_check:{site_key(branch)}")
+    if job is None and result:
+        job = await jobs.find(result["job_id"])
+    return {"job": job.row() if job else None, "result": result}
 
 
 # ----------------------------------------------------------- pickup & orders

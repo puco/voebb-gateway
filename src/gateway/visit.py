@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -12,11 +13,11 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from books.models import nfc
-from voebb import Copy
+from voebb import Copy, Loan
 from voebb.session import item_url
 
 from .pickup import is_magazin
-from .places import _key, same_site
+from .places import _key, same_site, site_key
 from .series import parse_series_title
 
 if TYPE_CHECKING:
@@ -182,3 +183,34 @@ async def wishes_at(service: VoebbService, branch: str, reader: str) -> dict[str
         w["item_id"] for k in ("shelf", "magazin", "lent", "unknown") for w in out[k]
     ]
     return out
+
+
+TRIP_TTL = 3 * 86400  # a packed bag is remembered this long
+
+
+def loan_key(loan: Loan) -> str:
+    """Identifies a loan in the trip bag (barcode; title + due date as a fallback)."""
+    return loan.barcode or f"{loan.title}|{loan.due_date}"
+
+
+def trip_cache_key(branch: str) -> str:
+    """Per site: AGB and KiJuBi share one bag (one building, the same return machines)."""
+    return "trip:" + hashlib.sha256(site_key(branch).encode()).hexdigest()[:16]
+
+
+async def trip_bag(service: VoebbService, branch: str) -> list[str]:
+    entry = await service.store.cache_get(trip_cache_key(branch))
+    return list(entry.value) if entry and entry.fresh and isinstance(entry.value, list) else []
+
+
+async def trip_keep(service: VoebbService, branch: str) -> dict[str, Any]:
+    """Loans that stay home on this trip (to be renewed) and how their renewal went:
+    ``{"keep": [key, ...], "results": {key: {"ok": bool, "message": str}}}``."""
+    entry = await service.store.cache_get("keep" + trip_cache_key(branch))
+    value = entry.value if entry and entry.fresh and isinstance(entry.value, dict) else {}
+    return {"keep": list(value.get("keep", [])), "results": dict(value.get("results", {}))}
+
+
+async def trip_keep_put(service: VoebbService, branch: str, state: dict[str, Any]) -> None:
+    state = {"keep": state["keep"][:300], "results": state["results"]}
+    await service.store.cache_put("keep" + trip_cache_key(branch), state, TRIP_TTL)

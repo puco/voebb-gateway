@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 11  # v11: games watch list; v10 is reserved on another branch
+SCHEMA_VERSION = 11  # v11: games watch list and return checks; v10 reserved
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -75,6 +75,17 @@ CREATE TABLE IF NOT EXISTS watched_games (
     PRIMARY KEY (account, item_id)
 );
 CREATE INDEX IF NOT EXISTS watched_games_item ON watched_games (item_id);
+"""
+
+RETURN_CHECK_TABLES = """
+CREATE TABLE IF NOT EXISTS return_checks (
+    site        TEXT PRIMARY KEY,
+    result      TEXT NOT NULL,
+    pending     TEXT NOT NULL,
+    recheck_at  REAL
+);
+CREATE INDEX IF NOT EXISTS return_checks_due ON return_checks (recheck_at)
+    WHERE recheck_at IS NOT NULL;
 """
 
 # Readers (v6, docs/READERS.md): the people whose reading and wishes are tracked. Not the
@@ -310,6 +321,7 @@ class Store:
         )
         await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
         await db.executescript(WATCH_TABLES)
+        await db.executescript(RETURN_CHECK_TABLES)
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -590,6 +602,21 @@ class Store:
     async def history_all(self) -> list[dict[str, Any]]:
         """Everyone's loan history (read notices in Search / Discover)."""
         async with self.db.execute("SELECT * FROM loan_history") as cur:
+            return [dict(row) for row in await cur.fetchall()]
+
+    async def history_for_bag(self, keys: set[str]) -> list[dict[str, Any]]:
+        """Recover packed loans a prior account read already removed from the loan list."""
+        if not keys:
+            return []
+        titles = {key.rpartition("|")[0] for key in keys if "|" in key}
+        key_marks = ", ".join("?" * len(keys))
+        title_marks = ", ".join("?" * len(titles)) or "NULL"
+        async with self.db.execute(
+            f"""SELECT * FROM loan_history WHERE key IN ({key_marks})
+                OR (key = title || '|' || author AND title IN ({title_marks}))
+                ORDER BY last_seen DESC""",
+            (*keys, *titles),
+        ) as cur:
             return [dict(row) for row in await cur.fetchall()]
 
     async def returned_pending(self, limit: int = 30) -> list[dict[str, Any]]:
@@ -918,6 +945,43 @@ class Store:
             (json.dumps(state), reader, item_id),
         )
         await self.db.commit()
+
+    # ------------------------------------------------------------ return checks
+
+    async def return_check_get(self, site: str) -> dict[str, Any] | None:
+        async with self.db.execute("SELECT * FROM return_checks WHERE site = ?", (site,)) as cur:
+            row = await cur.fetchone()
+        if row is None:
+            return None
+        return {
+            **dict(row),
+            "result": json.loads(row["result"]),
+            "pending": json.loads(row["pending"]),
+        }
+
+    async def return_check_put(
+        self, site: str, result: dict[str, Any], pending: dict[str, Any], recheck_at: float | None
+    ) -> None:
+        await self.db.execute(
+            """INSERT INTO return_checks (site, result, pending, recheck_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT(site) DO UPDATE SET result = excluded.result,
+                   pending = excluded.pending, recheck_at = excluded.recheck_at""",
+            (
+                site,
+                json.dumps(to_jsonable_python(result)),
+                json.dumps(to_jsonable_python(pending)),
+                recheck_at,
+            ),
+        )
+        await self.db.commit()
+
+    async def return_check_due(self, now: float) -> str | None:
+        async with self.db.execute(
+            "SELECT site FROM return_checks WHERE recheck_at <= ? ORDER BY recheck_at, site LIMIT 1",
+            (now,),
+        ) as cur:
+            row = await cur.fetchone()
+        return row["site"] if row else None
 
     # ------------------------------------------------------------------- jobs
 

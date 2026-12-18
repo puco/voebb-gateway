@@ -159,10 +159,10 @@ def create_app(
     places = places or Places(settings, service.store)
     service.places = places
     games = GamesService(service)
-    poller = Poller(service, settings, discovery, covers, games, places)
     events = EventBus()  # the SPA's event stream (docs/SPA_API.md)
     service.listeners.append(lambda key: events.invalidate([key]))
     jobs = JobRunner(service.store, events)
+    poller = Poller(service, settings, discovery, covers, games, places, jobs)
 
     mcp = build_mcp(service, discovery, games)
     hosts = ["localhost", "127.0.0.1", "voebb-gateway", *settings.public_hosts]

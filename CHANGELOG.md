@@ -8,6 +8,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 ## [Unreleased]
 
 ### Added
+- Visit return check refreshes every card, reconciles the return bag or branch loan list, and follows up once after the branch next opens.
 - Visit Find data includes the catalogue location, shelf mark, last check, and possible recent returns. A shelf miss refreshes the record and looks for another branch.
 - Games watch list for console and board games, with checked shelf marks, due dates and per-reader availability alerts.
 - Series: "Wish all unread volumes" puts every volume the reader has not read, borrowed or wished yet on their wishlist in one click, in reading order. Volumes not checked in VÖBB yet are looked up in the background, at most 20 per click ("Wish the next 20 unread volumes").

@@ -107,6 +107,27 @@ def span_text(spans: tuple[Span, ...]) -> str:
     return ", ".join(f"{a:%H:%M}–{b:%H:%M}" for a, b in spans)
 
 
+def berlin_public_holiday(day: date) -> bool:
+    """Regular Berlin public holidays, including those relative to Easter Sunday."""
+    fixed = {(1, 1), (3, 8), (5, 1), (10, 3), (12, 25), (12, 26)}
+    if (day.month, day.day) in fixed:
+        return True
+    # Gregorian computus.
+    year = day.year
+    golden = year % 19
+    century, year_in_century = divmod(year, 100)
+    leap_centuries, century_remainder = divmod(century, 4)
+    leap_years, year_remainder = divmod(year_in_century, 4)
+    lunar = (
+        19 * golden + century - leap_centuries - (century - (century + 8) // 25 + 1) // 3 + 15
+    ) % 30
+    weekday = (32 + 2 * century_remainder + 2 * leap_years - lunar - year_remainder) % 7
+    correction = (golden + 11 * lunar + 22 * weekday) // 451
+    month, day_index = divmod(lunar + weekday - 7 * correction + 114, 31)
+    easter = date(year, month, day_index + 1)
+    return (day - easter).days in (-2, 1, 39, 50)
+
+
 def service_differs(week: Week | None, staffed: Week | None, day: int) -> tuple[Span, ...] | None:
     """Staffed spans of ``day`` when they differ from the opening hours, else None.
     An empty tuple means: open, but no service desk at all that day."""

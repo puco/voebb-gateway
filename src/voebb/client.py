@@ -436,6 +436,7 @@ class VoebbClient:
     async def account(self) -> Account:
         """Account summary + current loans. Retries once on an expired session."""
         async with self._account_lock:
+            self.throttle.check(4)  # overview and loans when logged in; login checks separately
             try:
                 return await self._read_account()
             except SessionExpired:

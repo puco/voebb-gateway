@@ -61,6 +61,23 @@ rest:
         device_class: duration
 ```
 
+### Games watch list
+
+`GET /api/v1/games/watch?reader=<id>` returns `count`, `games` and `as_of` from the
+cache. Each game includes `on_shelf`, `earliest_due_date`, `outside_copies` and
+`checked_at`. Use the default cache-only read for sensors. To manage watches from an
+explicit action, send `POST /api/v1/games/watch` with
+`{"record_id":"…","reader":"…","notify":true,"dry_run":false}` or
+`DELETE /api/v1/games/watch/{record_id}?reader=<id>&dry_run=false`.
+
+### Return check
+
+Start a return check after dropping off the bag with `POST /api/v1/visit/return-check`
+and `{"branch":"…"}`. Read the job progress and most recent result with
+`GET /api/v1/visit/return-check?branch=<branch>`. The GET is cache-only.
+The scheduled follow-up sends `return_check_result` with outcome lists that HA can
+use to send a household notification. See [PICKUP.md](PICKUP.md#visit-return-check).
+
 ### Gateway → HA alerts
 
 Set `VOEBB_HA_WEBHOOK_URL=http://homeassistant:8123/api/webhook/voebb-gateway`. The gateway posts
@@ -78,6 +95,7 @@ so an automation can notify that person's phone; with several cards the title na
 | `new_releases` | weekly: new titles by followed authors | `books[]` (title, isbn, in_voebb) |
 | `ordered` | an order was placed | `item_id`, `fee` |
 | `loans_returned` | a read of a card (poll, refresh, any live account read) finds loans gone since the last read: returned and registered by the library. Once per read, only when something went | `titles[]` |
+| `return_check_result` | the one scheduled follow-up after the return branch opens | `branch`, `job_id`, `initial_job_id`, `booked_late[]`, `still_missing[]`, `unverified[]`, `refresh_errors` |
 | `canary_failed` | the daily page check (`VOEBB_CANARY_ENABLED`, docs/TRAFFIC_POLICY.md) could not parse VÖBB's pages | – (the error is the message) |
 
 ### Barcode scan → "is it in the library?"
@@ -102,11 +120,3 @@ through the tunnel.
   REST API (preferred: one throttle, one budget) and expose proper entities, a calendar and
   services. Do **not** run a second scraper inside HA next to the gateway.
 - HA OS users: package the image as an add-on (`config.yaml` + the existing Dockerfile).
-### Games watch list
-
-`GET /api/v1/games/watch?reader=<id>` returns `count`, `games` and `as_of` from the
-cache. Each game includes `on_shelf`, `earliest_due_date`, `outside_copies` and
-`checked_at`. Use the default cache-only read for sensors. To manage watches from an
-explicit action, send `POST /api/v1/games/watch` with
-`{"record_id":"…","reader":"…","notify":true,"dry_run":false}` or
-`DELETE /api/v1/games/watch/{record_id}?reader=<id>&dry_run=false`.

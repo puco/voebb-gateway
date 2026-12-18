@@ -62,6 +62,7 @@ from voebb.session import item_url
 from voebb.throttle import BERLIN, today_berlin
 
 from .config import Settings
+from .jobs import Job, JobRunner
 from .notify import Notifier
 from .pickup import (
     Fees,
@@ -73,6 +74,7 @@ from .pickup import (
     split_available,
 )
 from .places import Places, same_branch, site_of
+from .return_check import last_return_check, queue_due_return_check, start_return_check
 from .series import parse_series_title
 from .store import Store, WishlistEntry, pending_key
 from .visit import miss_key, record_shelf_returns, shelf_copy_views, wishes_at
@@ -353,6 +355,7 @@ class VoebbService:
         refresh: bool = False,
         swr: bool = False,
         force_refresh: bool = False,
+        require_live: bool = False,
     ) -> Fetched[T]:
         def wrap(
             entry: Any,
@@ -376,6 +379,7 @@ class VoebbService:
             and entry.fresh
             and refresh
             and not force_refresh
+            and not require_live
             and entry.age_seconds < MIN_REFRESH_SECONDS
         ):
             return wrap(entry, "cache", None)
@@ -387,7 +391,12 @@ class VoebbService:
         lock = self._flights.setdefault(key, asyncio.Lock())
         async with lock:
             entry = await self.store.cache_get(key)
-            if entry and entry.fresh and entry.fetched_at >= started:
+            if require_live and entry and entry.age_seconds < MIN_REFRESH_SECONDS:
+                raise ActionNotAllowed(
+                    f"{key} was read too recently for a fresh check. "
+                    f"Wait {max(1, MIN_REFRESH_SECONDS - int(entry.age_seconds))} seconds and try again."
+                )
+            if not require_live and entry and entry.fresh and entry.fetched_at >= started:
                 return wrap(entry, "cache")
             try:
                 data = await fetch()
@@ -395,7 +404,7 @@ class VoebbService:
                 raise
             except VoebbError as err:
                 await self._on_error(key, err)
-                if entry and entry.age_seconds < self.settings.stale_grace:
+                if not require_live and entry and entry.age_seconds < self.settings.stale_grace:
                     return wrap(entry, "stale", str(err))
                 raise
             entry = await self.store.cache_put(key, data, ttl)
@@ -734,14 +743,30 @@ class VoebbService:
         entry = await self.store.cache_get(f"account:{self.resolve(account)}")
         return ACCOUNT.validate_python(entry.value) if entry and entry.fresh else None
 
+    async def cached_account(self, account: str) -> Account | None:
+        """Read a pre-check account snapshot, including expired entries."""
+        entry = await self.store.cache_get(f"account:{self.resolve(account)}")
+        return ACCOUNT.validate_python(entry.value) if entry else None
+
     async def account(
-        self, account: str = "", *, refresh: bool = False, swr: bool = False
+        self,
+        account: str = "",
+        *,
+        refresh: bool = False,
+        swr: bool = False,
+        require_live: bool = False,
     ) -> Fetched[Account]:
         name = self.resolve(account)
         client = self.client_for(name)
 
         async def fetch() -> Account:
             data = await client.account()
+            if (
+                require_live
+                and data.summary.loans is not None
+                and data.summary.loans != len(data.loans)
+            ):
+                raise ParseError("the account loan count disagrees with the loans page")
             returned = await self.store.history_record(
                 name,
                 [
@@ -760,7 +785,13 @@ class VoebbService:
             return data
 
         return await self._cached(
-            f"account:{name}", self.settings.ttl_account, fetch, ACCOUNT, refresh=refresh, swr=swr
+            f"account:{name}",
+            self.settings.ttl_account,
+            fetch,
+            ACCOUNT,
+            refresh=refresh or require_live,
+            swr=swr,
+            require_live=require_live,
         )
 
     async def _loans_returned(self, account: str, rows: list[dict[str, Any]]) -> None:
@@ -790,6 +821,21 @@ class VoebbService:
             except VoebbError as err:
                 out[name] = err
         return out
+
+    async def return_check(self, branch: str, jobs: JobRunner, *, origin: str = "") -> Job:
+        """Start a tracked refresh and compare the household's loans against its return plan."""
+        branch = branch.strip()
+        if not branch:
+            raise ValueError("give the branch where you returned the loans")
+        if not self.settings.has_credentials:
+            raise AuthError("no VÖBB cards configured for the return check")
+        return await start_return_check(self, jobs, branch, origin=origin)
+
+    async def last_return_check(self, branch: str) -> dict[str, Any] | None:
+        return await last_return_check(self, branch)
+
+    async def queue_due_return_check(self, jobs: JobRunner) -> Job | None:
+        return await queue_due_return_check(self, jobs)
 
     async def renew(
         self, barcodes: list[str] | None, account: str = "", *, dry_run: bool = True

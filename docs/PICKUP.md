@@ -125,3 +125,31 @@ Report a miss with `POST /api/v1/visit/not-on-shelf` and the JSON fields `reader
 `next_copy`). Preferred branches come first, then branches with known distances from the
 reported branch, then branches by name. Copies with an active miss for the reader carry
 `not_on_shelf` and `miss_expires_at` on both endpoints.
+
+## Visit return check
+
+After dropping off the books, `POST /api/v1/visit/return-check` with `{"branch":"…"}`
+queues a `return_check` job. `GET /api/v1/visit/return-check?branch=<branch>` returns the
+job (including its per-card progress) and the most recent saved result. Branches
+sharing a Visit bag share a return check.
+
+The check snapshots the packed bag. With an empty bag it uses the site's loans from
+the last account snapshot, excluding loans marked as staying home. A packed loan
+already seen as returned can be recovered from household loan history. Fresh reads
+classify the loans as `booked`, `still_on_loan`, `not_part_of_check` or `unverified`.
+`checked_at_by_card` and `observed_returned_at` are Unix seconds. The captured account
+pages show outstanding loans, so a return is confirmed by its disappearance.
+`booked_at` is null until a VÖBB source supplies the booking timestamp.
+
+The gateway preflights the budget for all cards and honors the two-minute refresh
+guard. `refresh_errors`, `missing_baseline` and `unmatched_bag_keys` explain checks that
+could only be completed in part. With an empty bag, returns already absent from
+the last snapshot cannot be attributed to this visit.
+
+If a loan is still outstanding, the poller runs one follow-up during the next opening
+day, `VOEBB_RETURN_CHECK_DELAY_MINUTES` after opening (15 by default, shortened when
+the opening span is shorter). It uses the bundled hours and cached VÖBB special
+hours, honors regular Berlin public holidays where the schedule says `PH off`, and
+reports `recheck_error` if it cannot determine an opening day. Follow-ups are stored
+in SQLite and use the background budget. The `return_check_result` event and notification
+report `booked_late`, `still_missing` and `unverified` loans.
