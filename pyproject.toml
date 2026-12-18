@@ -39,6 +39,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/voebb", "src/books", "src/gateway"]
+# the SPA build (gitignored, written by `npm --prefix frontend run build`) ships in the wheel
+artifacts = ["src/gateway/spa/**"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,4 +1,4 @@
-"""Bearer-token auth for everything except /healthz and the web app.
+"""Bearer-token auth for everything except /healthz, the web app and the SPA shell (/app).
 
 The web app (/web/..., docs/WEB.md) authenticates people with OIDC (Pocket ID) and a
 session cookie instead - its router checks that on every page. Bare "/" only redirects
@@ -23,10 +23,13 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 OPEN_PATHS = frozenset({"/healthz", "/version", "/", "/favicon.ico"})
 SESSION_PREFIX = "/web"  # session-authenticated in gateway.web, not here
+APP_PREFIX = "/app"  # the SPA's static shell (gateway.spa): no data, it reads /web/api
 
 
 def is_open(path: str) -> bool:
-    return path in OPEN_PATHS or path == SESSION_PREFIX or path.startswith(SESSION_PREFIX + "/")
+    return path in OPEN_PATHS or any(
+        path == p or path.startswith(p + "/") for p in (SESSION_PREFIX, APP_PREFIX)
+    )
 
 
 class BearerAuthMiddleware:

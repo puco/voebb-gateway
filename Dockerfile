@@ -2,6 +2,16 @@
 # Multi-stage build with uv; CI builds amd64 (.github/workflows/ci.yml). arm64 builds work too.
 ARG PYTHON_VERSION=3.14
 
+# The React SPA (frontend/, served at /app): built here, copied into the Python package.
+FROM node:24-trixie-slim AS frontend
+WORKDIR /src/frontend
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,source=frontend/package.json,target=package.json \
+    --mount=type=bind,source=frontend/package-lock.json,target=package-lock.json \
+    npm ci --no-audit --no-fund
+COPY frontend ./
+RUN npm run build  # -> /src/src/gateway/spa
+
 FROM ghcr.io/astral-sh/uv:python${PYTHON_VERSION}-trixie-slim AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -12,6 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
+COPY --from=frontend /src/src/gateway/spa ./src/gateway/spa
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
 # Slimmer venv: no bundled test suites, no debug symbols in the C extensions.
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends binutils >/dev/null \

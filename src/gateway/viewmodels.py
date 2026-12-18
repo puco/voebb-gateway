@@ -8,22 +8,29 @@ translated with the request's language (``gateway.i18n``), like the pages.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
-from voebb import VoebbError
+from voebb import BudgetExhausted, TrafficLimited, VoebbError
+from voebb.parsers import split_platform
 from voebb.throttle import today_berlin
 
 from . import hours
+from .directory import branch_status, week_on
+from .games import platform_label
 from .i18n import CURRENT, ngettext, translate_generated
 from .i18n import gettext as _
 from .jobs import Job
-from .pickup import is_preferred
-from .places import same_site, site_of
+from .pickup import is_magazin, is_preferred, split_available
+from .places import Places, same_site, site_key, site_of
+from .readlog import ReadLog
+from .series import sub_series_key
 from .service import ACCOUNT, VoebbService
+from .store import WishlistEntry, pending_key
 from .visit import TRIP_TTL as TRIP_TTL  # re-exported for gateway.web
 from .visit import (
     loan_key,
@@ -132,6 +139,73 @@ async def bag_state(service: VoebbService, branch: str, bag: list[str], key: str
         "packed": packed,
         "total": total,
     }
+
+
+async def set_bag(
+    service: VoebbService, branch: str, key: str = "", put: str = "", clear: bool = False
+) -> list[str]:
+    """Tick a loan into (``put="in"``) or out of (``"out"``) the bag for this site's trip;
+    without ``put`` the key toggles, ``clear`` empties the bag first. A loan that stays home
+    never goes in. Returns the bag in packing order."""
+    key = key[:120]
+    async with service.trip_lock(site_key(branch)):
+        bag = [] if clear else await trip_bag(service, branch)
+        if key:
+            want = (key not in bag) if put not in ("in", "out") else put == "in"
+            if key in (await trip_keep(service, branch))["keep"]:
+                want = False
+            bag = [k for k in bag if k != key] + ([key] if want else [])
+        bag = bag[:300]
+        await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
+    return bag
+
+
+async def set_keep(service: VoebbService, branch: str, key: str, put: str = "in") -> dict[str, Any]:
+    """A loan stays home on this trip (``put="in"``, to renew it; it leaves the bag) or goes
+    back to the ones to return (``"out"``). Returns the keep state."""
+    key = key[:120]
+    async with service.trip_lock(site_key(branch)):
+        state = await trip_keep(service, branch)
+        state["keep"] = [k for k in state["keep"] if k != key]
+        state["results"].pop(key, None)
+        if put == "in":
+            state["keep"].append(key)
+            bag = [k for k in await trip_bag(service, branch) if k != key]
+            await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
+        await trip_keep_put(service, branch, state)
+    return state
+
+
+VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
+
+
+async def visit_check_work(
+    service: VoebbService, branch: str, reader: str = ""
+) -> tuple[int, Callable[[Job], Any]]:
+    """The "Check now" of a site's wishes: the titles that have (or may have) a copy there,
+    longest unchecked first, at most VISIT_CHECKS. Returns (count, job work)."""
+    wishes = await wishes_at(service, branch, reader)
+    entries = [e for e in await service.wishlist("all") if not e.pending]
+    by_item: dict[str, list[WishlistEntry]] = {}
+    for e in entries:
+        by_item.setdefault(e.item_id, []).append(e)
+    todo = sorted(
+        wishes["to_check"],
+        key=lambda i: (
+            min((e.last_checked_at or 0) for e in by_item.get(i, [])) if by_item.get(i) else 0
+        ),
+    )[:VISIT_CHECKS]
+
+    async def work(job: Job) -> None:
+        for item_id in todo:
+            for n, entry in enumerate(by_item.get(item_id, [])):
+                after = await service.wishlist_check(entry, refresh=n == 0)
+                if after and after.last_error and "budget" in after.last_error.casefold():
+                    job.error = _("The daily VÖBB budget is used up - try again tomorrow.")
+                    return
+            await job.step()
+
+    return len(todo), work
 
 
 async def packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, str], set[str]]:
@@ -266,6 +340,7 @@ async def visit(
     *,
     people: list[dict[str, Any]] | None = None,
     swr: bool = False,
+    reader: str = "",
 ) -> Visit:
     """Everything the visit page shows for ``branch`` (cached data; the cards may be read
     from VÖBB when their cache expired - with ``swr`` in the background)."""
@@ -288,7 +363,7 @@ async def visit(
         extra=[loan for _p, loan in other if loan_key(loan) in set(bag)],
         bag=bag,
         keep_state=keep_state,
-        wishes=await wishes_at(service, branch),
+        wishes=await wishes_at(service, branch, reader),
         ordered=await recent_orders(service, branch),
         fee=service.settings.fee_return_transport,
     )
@@ -337,6 +412,350 @@ async def refresh_loans(service: VoebbService, job: Job) -> None:
         "new": [row(*after[k]) for k in after if k not in before],
         "errors": errors,
     }
+
+
+# ------------------------------------------- wishlist, item, series (moved from web.py)
+
+
+BULK_DISCOVER_MAX = 20  # each placeholder costs one background catalogue search
+
+
+# wishlist status filters (chips) -> the row statuses they show
+WISH_FILTERS = {"shelf": ("shelf",), "magazin": ("magazin",), "lent": ("lent", "nothere")}
+
+
+WISH_PLACES = 2  # shelf marks shown per wish; the rest is "+N"
+
+
+WISH_CHECKS = VISIT_CHECKS  # titles per "Check now" on the wishlist page
+
+
+ITEM_COST = 2  # VÖBB requests per item page (voebb.client: get_item)
+
+
+async def readlog(service: VoebbService) -> ReadLog:
+    """Loan history + read marks of everyone (no VÖBB request)."""
+    return ReadLog(await history(service), await service.store.read_marks())
+
+
+async def history(service: VoebbService) -> list[dict[str, Any]]:
+    """Everyone's loan history (no VÖBB request). Rows from before v5 get their ISBN /
+    record id from the cover cache once."""
+    store = service.store
+    history = await store.history_all()
+    for row in history:
+        if not (row.get("isbn") or row.get("item_id")) and (
+            cached := await store.cache_get(f"cover:{row['key']}")
+        ):
+            isbn, item_id = cached.value.get("isbn", ""), cached.value.get("item_id", "")
+            if isbn or item_id:
+                await store.history_link(row["key"], isbn, item_id)
+                row["isbn"], row["item_id"] = isbn, item_id
+    return history
+
+
+def day_names() -> list[str]:
+    return [_("Mon"), _("Tue"), _("Wed"), _("Thu"), _("Fri"), _("Sat"), _("Sun")]
+
+
+def day_date(d: date) -> str:
+    """'Sat 13.12.'"""
+    return f"{day_names()[d.weekday()]} {d:%d.%m.}"
+
+
+def hours_status(state: hours.Status | None, weekday: int) -> str:
+    """'Open until 19:00' / 'Closed, opens Tue 10:00' (plain text, for the map)."""
+    if state is None:
+        return _("hours unknown")
+    if state.open_now and state.until:
+        return _("Open") + " " + _("until {time}", time=f"{state.until:%H:%M}")
+    if state.next_time is not None and state.next_day is not None:
+        when = f"{state.next_time:%H:%M}"
+        if state.next_day != weekday:
+            when = f"{day_names()[state.next_day]} {when}"
+        return _("Closed") + ", " + _("opens {when}", when=when)
+    return _("Closed")
+
+
+def weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:
+    """Opening and service-desk weeks in force on ``now``'s date (announced special hours
+    from VÖBB's directory win over the regular week)."""
+    opening, staffed = week_on(place, now.date())
+    return hours.parse(opening), hours.parse(staffed)
+
+
+def copy_rows(
+    item: Any, preferred: list[str], places: Places, show_all: bool
+) -> list[dict[str, Any]]:
+    """Item page: one row per copy - the person's libraries first, then nearest first.
+    Without ``show_all`` (and with preferred branches) only their libraries' copies."""
+    now = datetime.now(hours.BERLIN)
+    rows = []
+    for copy in item.copies:
+        mine = bool(preferred) and is_preferred(copy.branch, preferred)
+        if preferred and not show_all and not mine:
+            continue
+        place = places.branch(copy.branch) or {}
+        week, _staffed = weeks(place, now)
+        if copy.available and is_magazin(copy):
+            kind, text = "magazin", _("in the Magazin")
+        elif copy.available:
+            kind, text = "ok", _("available")
+        elif copy.due_date:
+            kind, text = "lent", _("lent until {date}", date=copy.due_date.strftime("%d.%m."))
+        else:
+            kind, text = "off", copy.status or _("not available")
+        rows.append(
+            {
+                "c": copy,
+                "mine": mine,
+                "km": places.km(copy.branch),
+                "hours": hours_status(branch_status(place, week, now), now.weekday())
+                if week
+                else "",
+                "kind": kind,
+                "text": text,
+            }
+        )
+    rows.sort(key=lambda r: (not r["mine"], r["km"] is None, r["km"] or 0.0, r["c"].branch))
+    return rows
+
+
+def series_marks(overview: Any, who: str, readlog: ReadLog, wished: list[Any]) -> dict:
+    """Series page: per volume (by index) whether the reader read it / wished it, and the
+    next volume for them (the first one neither read nor on loan)."""
+    wished_ids = {e.item_id for e in wished}
+    wished_titles = {e.title.casefold() for e in wished if e.title}
+    read, wish = set(), set()
+    nxt = None
+    for i, volume in enumerate(overview.volumes if overview else []):
+        book = volume.book
+        hits = readlog.find(
+            item_id=volume.item_id or "",
+            isbn=book.isbn or "",
+            title=book.title,
+            author=book.authors[0] if book.authors else "",
+        )
+        if any(h.account == who and h.kind != "now" for h in hits):
+            read.add(i)
+        if (volume.item_id and volume.item_id in wished_ids) or book.title.casefold() in (
+            wished_titles
+        ):
+            wish.add(i)
+        if nxt is None and i not in read and volume.status != "on_loan":
+            nxt = i
+    return {"read": read, "wished": wish, "next": nxt}
+
+
+def wish_all(overview: Any, marks: dict) -> dict[str, Any]:
+    """Series page, "Wish all unread": every volume the reader has not read, is not on loan
+    and not wished yet, in reading order. Volumes without a VÖBB record are looked up in the
+    background (one catalogue search each), so at most BULK_DISCOVER_MAX of those per click;
+    the next click adds the next ones."""
+    picks: list[str] = []
+    left = 0
+    lookups = 0
+    for i, v in enumerate(overview.volumes if overview else []):
+        if i in marks["read"] or i in marks["wished"] or v.status == "on_loan":
+            continue
+        if not v.item_id and lookups >= BULK_DISCOVER_MAX:
+            left += 1
+            continue
+        lookups += not v.item_id
+        pick = {
+            "id": v.item_id,
+            "isbn": v.book.isbn,
+            "title": v.book.title,
+            "author": v.book.authors[0] if v.book.authors else "",
+            "series": v.series or overview.series,
+            "no": v.number,
+        }
+        picks.append(json.dumps(pick, ensure_ascii=False))
+    return {"picks": picks, "left": left}
+
+
+def series_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Wishes in the order they were added, except that one reader's wishes of a series stay
+    together in volume order, where the first of them was added: in a series that is read
+    in order, the next volume comes first."""
+    first: dict[tuple[str, str], float] = {}
+    for row in rows:
+        e = row["entry"]
+        if row["series"]:
+            key = (e.account, sub_series_key(row["series"]))
+            first[key] = min(first.get(key, e.added_at), e.added_at)
+
+    def rank(row: dict[str, Any]) -> tuple:
+        e = row["entry"]
+        key = (e.account, sub_series_key(row["series"])) if row["series"] else None
+        number = row["number"]
+        return (
+            first[key] if key else e.added_at,
+            key[1] if key else "",
+            number is None,
+            number or 0,
+            e.added_at,
+        )
+
+    return sorted(rows, key=rank)
+
+
+def wish_row(
+    service: VoebbService, e: WishlistEntry, item: Any, preferred: list[str]
+) -> dict[str, Any]:
+    """One wish for the list / cards: status stamp, where it stands (shelf mark + library,
+    preferred libraries first), when it comes back, the Magazin copy to order, the cover.
+    From the wish and a cached item page only - no request."""
+    places: list[dict[str, str]] = []  # {mark, branch}
+    back = None
+    magazin = service.magazin_copy(item) if item else None
+    if e.pending:
+        status = "pending"
+    elif e.available is None:
+        status = "unchecked"
+    elif e.available:
+        status = "shelf"
+        if item:
+            here = [c for c in item.copies if c.available and c.branch in e.available_branches]
+            open_ = [c for c in here if not is_magazin(c)]
+            if not open_ and here:
+                status = "magazin"
+            order = split_available([c.branch for c in open_ or here], preferred)
+            rank = {b: i for i, b in enumerate(order.mine + order.other)}
+            for c in sorted(open_ or here, key=lambda c: rank.get(c.branch, 99)):
+                places.append({"mark": c.shelf_mark, "branch": c.branch})
+        else:
+            split = split_available(e.available_branches, preferred)
+            places = [{"mark": "", "branch": b} for b in split.mine + split.other]
+    else:
+        # on a shelf, but not at the wish's libraries / lent everywhere
+        status = "nothere" if item and any(c.available for c in item.copies) else "lent"
+        if item and status == "lent":
+            dates = [c.due_date for c in item.copies if c.due_date]
+            back = min(dates) if dates else None
+    cover = e.pending_isbn or (item.isbn if item and item.isbn else "")
+    title, code = split_platform(e.title or (item.title if item else ""))
+    code = code or (split_platform(item.title)[1] if item else "")
+    series, number, title = wish_series(e, title)
+    return {
+        "title": title or e.pending_isbn or e.item_id,
+        "series": series,
+        "number": number,
+        # console games: the system badge (the record's title says "[Nintendo Switch]")
+        "platform": platform_label(code) if code else "",
+        "game": (title, code) if code and title else None,  # IGDB cover lookup
+        "entry": e,
+        "status": status,
+        "places": places[:WISH_PLACES],
+        "more": max(0, len(places) - WISH_PLACES),
+        "back": back,
+        "magazin": magazin,
+        "cover": cover,
+        "media": item.media_type if item else "",
+        "ago": ago(e.last_checked_at) if e.last_checked_at else "",
+    }
+
+
+def wish_check_key(reader: str) -> str:
+    return "wishlist:" + (reader or "all")
+
+
+def wish_check_plan(
+    service: VoebbService, entries: list[WishlistEntry]
+) -> tuple[list[list[WishlistEntry]], int, str]:
+    """What "Check now" asks VÖBB about: one item page per record (every wish for it shares
+    it), the records checked longest ago first, at most WISH_CHECKS and what the daily
+    budget has left. Returns (records to check, records wanted, why it is capped)."""
+    by_item: dict[str, list[WishlistEntry]] = {}
+    for e in entries:
+        if not e.pending:
+            by_item.setdefault(e.item_id, []).append(e)
+    groups = sorted(
+        by_item.values(), key=lambda g: (min(e.last_checked_at or 0 for e in g), g[0].item_id)
+    )
+    fit = service.throttle.stats().remaining // ITEM_COST
+    n = min(len(groups), WISH_CHECKS, fit)
+    limited = "budget" if n < min(len(groups), WISH_CHECKS) else ""
+    return groups[:n], len(groups), limited or ("batch" if n < len(groups) else "")
+
+
+async def wish_check_work(
+    service: VoebbService, groups: list[list[WishlistEntry]], job: Job
+) -> None:
+    """Check the records one after the other (ITEM_COST requests each; the other wishes for
+    the same record read the fresh cache). Stops - never retries - when the throttle says
+    no; failures feed the circuit breaker, which then stops it too."""
+    for group in groups:
+        try:
+            service.throttle.check(ITEM_COST)
+        except BudgetExhausted:
+            job.result["limited"] = "budget"
+            return
+        except TrafficLimited:
+            job.result["limited"] = "paused"
+            return
+        newly = False
+        for n, entry in enumerate(group):
+            after = await service.wishlist_check(entry, refresh=n == 0)
+            if after is None or after.last_error:
+                job.result["errors"] += 1
+                break  # the record could not be read: don't ask again for the next reader
+            newly = newly or bool(after.available and not entry.available)
+        job.result["new"] += newly  # per title, not per reader
+        await job.step()
+
+
+def volume_no(text: str) -> int | None:
+    """A volume number from a form ("5"); None when empty or not a plausible number."""
+    text = (text or "").strip()
+    return int(text) if text.isdigit() and 0 < int(text) < 1000 else None
+
+
+async def add_wishes(
+    service: VoebbService, name: str, picks: list[dict[str, str]], kind: str, have: set[str]
+) -> tuple[list[WishlistEntry], int, int]:
+    """Add picked titles to a reader's wishlist (Search, Discover, Series "wish all unread").
+    ``kind="item"``: catalogue ids, no request; ``kind="book"``: titles without an id become
+    placeholders (looked up later, at most BULK_DISCOVER_MAX per call). A pick is
+    ``{id, isbn, title, author, series, no}``. Returns (added, already there, left out)."""
+    branches = service.reader_branches(name)
+    added: list[WishlistEntry] = []
+    skipped = 0
+    capped = 0
+    for p in picks:
+        series = {"series": p["series"][:200], "series_number": volume_no(p["no"])}
+        if kind == "book" and not p["id"].strip():
+            key = pending_key(isbn=p["isbn"].strip(), title=p["title"], author=p["author"])
+            if not (p["isbn"] or p["title"]) or key in have:
+                skipped += 1
+                continue
+            if len(added) >= BULK_DISCOVER_MAX:
+                capped += 1
+                continue
+            entry = await service.wishlist_add_book(
+                name,
+                isbn=p["isbn"].strip()[:20],
+                title=p["title"][:300],
+                author=p["author"][:200],
+                branches=branches,
+                **series,
+            )
+        else:  # a catalogue record (Search; Series volumes already checked): no request
+            item_id = p["id"].strip()
+            if not item_id or item_id in have:
+                skipped += 1
+                continue
+            entry = await service.wishlist_add(
+                item_id,
+                name,
+                title=p["title"][:300],
+                author=p["author"][:200],
+                branches=branches,
+                **series,
+            )
+        have.add(entry.item_id)
+        added.append(entry)
+    return added, skipped, capped
 
 
 async def wishes_at(service: VoebbService, branch: str, reader: str = "") -> dict[str, Any]:

@@ -5,4 +5,7 @@
 !uv.lock
 !README.md
 !src/
+!frontend/
+frontend/node_modules
+src/gateway/spa
 **/__pycache__

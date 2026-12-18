@@ -39,6 +39,24 @@ jobs:
           uv run playwright install --with-deps --only-shell chromium
           uv run pytest -q -m ui
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   # A tag must match the version in pyproject.toml and have a CHANGELOG section.
   release-check:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -53,7 +71,7 @@ jobs:
 
   # Pull requests: the image must build and start. main / tags: the same, then push.
   image:
-    needs: [test, release-check]
+    needs: [test, frontend, release-check]
     if: ${{ !failure() && !cancelled() }}  # release-check is skipped outside tags
     runs-on: ubuntu-latest
     permissions:
@@ -84,6 +102,7 @@ jobs:
           done
           curl -sf http://127.0.0.1:8080/healthz
           curl -sf http://127.0.0.1:8080/version | grep -q "${{ github.sha }}"
+          curl -sf http://127.0.0.1:8080/app/ | grep -q 'id="root"'  # the SPA is in the image
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/status)" = 401
           docker logs smoke
           docker rm -f smoke
