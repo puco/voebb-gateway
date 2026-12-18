@@ -66,8 +66,14 @@ export function nextExpiry(jobs: Job[], nowMs: number): number | null {
   return next;
 }
 
-/** Newest first, one row per id (an event replaces the stored row). */
+const RANK: Record<string, number> = { queued: 0, running: 1, done: 2, failed: 2, cancelled: 2 };
+
+/** Newest first, one row per id (an event replaces the stored row). A stale copy never
+ * wins: the 202 answer of a fast job can arrive after its "done" event. */
 export function upsertJob(list: Job[] | undefined, job: Job): Job[] {
+  const old = (list ?? []).find((j) => j.id === job.id);
+  if (old && (RANK[old.state] > RANK[job.state] || (old.state === job.state && old.done > job.done)))
+    return list ?? [];
   const rest = (list ?? []).filter((j) => j.id !== job.id);
   return [job, ...rest].sort((a, b) => (a.id < b.id ? 1 : -1)).slice(0, 60);
 }

@@ -232,6 +232,51 @@ def test_visit_lists_the_bag(api):
     assert api.get("/web/api/loans").json()["counts"]["bag"] == same
 
 
+def test_bag_and_stays_home_as_json(api):
+    loans = api.get("/web/api/loans").json()["loans"]
+    a = loans[0]
+    b = next(x for x in loans if x["key"] != a["key"])  # the fake cards share barcodes
+    branch = a["library"]
+    r = api.post("/web/api/visit/bag", json={"branch": branch, "key": a["key"], "put": "in"})
+    assert r.status_code == 200 and r.json()["bag"] == [a["key"]] and r.json()["total"] > 0
+    # put is idempotent (an offline queue may send it twice), '' toggles
+    assert api.post(
+        "/web/api/visit/bag", json={"branch": branch, "key": a["key"], "put": "in"}
+    ).json()["bag"] == [a["key"]]
+    assert api.post("/web/api/visit/bag", json={"branch": branch, "key": b["key"]}).json()[
+        "bag"
+    ] == [a["key"], b["key"]]
+    # staying home takes it out of the bag, and it cannot be packed while it stays
+    r = api.post("/web/api/visit/keep", json={"branch": branch, "key": a["key"], "put": "in"})
+    assert r.json() == {"keep": [a["key"]], "bag": [b["key"]]}
+    assert api.post(
+        "/web/api/visit/bag", json={"branch": branch, "key": a["key"], "put": "in"}
+    ).json()["bag"] == [b["key"]]
+    visit = api.get("/web/api/visit", params={"branch": branch}).json()
+    assert [x["key"] for x in visit["return"]["kept"]][:1] == [a["key"]]
+    r = api.post("/web/api/visit/keep", json={"branch": branch, "key": a["key"], "put": "out"})
+    assert r.json()["keep"] == []
+    assert (
+        api.post("/web/api/visit/bag", json={"branch": branch, "clear": True}).json()["bag"] == []
+    )
+
+
+def test_bag_needs_csrf(api):
+    api.headers.pop("X-CSRF-Token")
+    assert api.post("/web/api/visit/bag", json={"branch": AGB, "key": "x"}).status_code == 403
+
+
+def test_visit_check_is_a_job(api):
+    _site_items(api)
+    api.portal.call(api.app.state.service.wishlist_add, "AK1", "martin")
+    r = api.post("/web/api/visit/check", json={"branch": KIJUBI})
+    assert r.status_code == 202
+    job = r.json()
+    assert job["kind"] == "check_wishes" and job["key"].startswith("wish:")
+    assert job["args"]["site"] == "AGB / KiJuBi"
+    assert _wait(api, job["id"])["state"] == "done"
+
+
 # ---------------------------------------------------------------------- events
 
 

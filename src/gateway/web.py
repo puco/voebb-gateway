@@ -84,10 +84,13 @@ from .version import build_info
 from .viewmodels import (
     LOAN_SORTS,
     TRIP_SORTS,
-    TRIP_TTL,
+    VISIT_CHECKS,
     money,
     refresh_loans,
+    set_bag,
+    set_keep,
     visit,
+    visit_check_work,
     visit_sites,
 )
 from .viewmodels import ago as _ago
@@ -97,8 +100,6 @@ from .viewmodels import due_group as _due_group
 from .viewmodels import load_people as _people
 from .viewmodels import loan_key as _loan_key
 from .viewmodels import packing as _packing
-from .viewmodels import trip_bag as _trip_bag
-from .viewmodels import trip_cache_key as _trip_cache_key
 from .viewmodels import trip_keep as _trip_keep
 from .viewmodels import trip_keep_put as _trip_keep_put
 from .viewmodels import wish_series as _wish_series
@@ -988,9 +989,6 @@ def _origin(request: Request) -> str:
     return request.headers.get("x-origin", "") or request.headers.get("referer", "")
 
 
-VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
-
-
 def _job_view(job: Job | None) -> dict[str, Any] | None:
     if job is None:
         return None
@@ -1722,32 +1720,12 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         """Ask VÖBB now about the wishlist titles that have (or may have) a copy at this
         site, in the background (~2 requests each, at most VISIT_CHECKS titles, the ones
         checked longest ago first). The page polls /web/trip/check and swaps the list in."""
-        wishes = await _wishes_at(service, branch)
-        entries = [e for e in await service.wishlist("all") if not e.pending]
-        by_item: dict[str, list[WishlistEntry]] = {}
-        for e in entries:
-            by_item.setdefault(e.item_id, []).append(e)
-        todo = sorted(
-            wishes["to_check"],
-            key=lambda i: (
-                min((e.last_checked_at or 0) for e in by_item.get(i, [])) if by_item.get(i) else 0
-            ),
-        )[:VISIT_CHECKS]
-
-        async def work(job: Job) -> None:
-            for item_id in todo:
-                for n, entry in enumerate(by_item.get(item_id, [])):
-                    after = await service.wishlist_check(entry, refresh=n == 0)
-                    if after and after.last_error and "budget" in after.last_error.casefold():
-                        job.error = _("The daily VÖBB budget is used up - try again tomorrow.")
-                        return
-                await job.step()
-
+        total, work = await visit_check_work(service, branch)
         job = await _jobs(request).submit(
             "check_wishes",
             work,
             key="wish:" + site_key(branch),
-            total=len(todo),
+            total=total,
             args={"branch": branch, "site": site_of(branch)},
             origin=_origin(request),
         )
@@ -1774,15 +1752,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
         """Tick a loan into (or out of) the bag for this trip; ``clear`` empties the bag.
         ``put`` = "in" / "out" sets the state (JS, undo); without it the key toggles."""
         key = key[:120]
-        async with service.trip_lock(site_key(branch)):
-            bag = [] if clear else await _trip_bag(service, branch)
-            if key:
-                want = (key not in bag) if put not in ("in", "out") else put == "in"
-                if key in (await _trip_keep(service, branch))["keep"]:
-                    want = False
-                bag = [k for k in bag if k != key] + ([key] if want else [])
-            bag = bag[:300]
-            await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
+        bag = await set_bag(service, branch, key, put, clear)
         if "application/json" in request.headers.get("accept", ""):  # in-place toggle (JS)
             return JSONResponse(await _bag_state(service, branch, bag, key))
         anchor = f"#loan-{quote(key)}" if key else ""
@@ -1802,16 +1772,7 @@ def build_router(settings: Settings, oauth: OAuth | None) -> APIRouter:
     ) -> Response:
         """A loan stays home on this trip (``put=in``, to renew it) or goes back to the
         ones still to find (``put=out``)."""
-        key = key[:120]
-        async with service.trip_lock(site_key(branch)):
-            state = await _trip_keep(service, branch)
-            state["keep"] = [k for k in state["keep"] if k != key]
-            state["results"].pop(key, None)
-            if put == "in":
-                state["keep"].append(key)
-                bag = [k for k in await _trip_bag(service, branch) if k != key]
-                await service.store.cache_put(_trip_cache_key(branch), bag, TRIP_TTL)
-            await _trip_keep_put(service, branch, state)
+        await set_keep(service, branch, key, put)
         return RedirectResponse(f"/web/trip?{urlencode({'branch': branch, 'tab': 'return'})}", 303)
 
     @router.post("/trip/renew", dependencies=[CSRF])

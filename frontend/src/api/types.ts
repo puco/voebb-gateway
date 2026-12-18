@@ -15,3 +15,5 @@ export type WishAt = S["WishAtOut"];
 export type Copy = S["CopyOut"];
 export type Return = S["ReturnOut"];
 export type Pickup = S["PickupOut"];
+export type BagOut = S["BagOut"];
+export type KeepOut = S["KeepOut"];

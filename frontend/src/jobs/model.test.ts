@@ -50,4 +50,13 @@ describe("job dock", () => {
       [a.id, "running"],
     ]);
   });
+
+  it("keeps the newer state when a stale copy arrives late", () => {
+    const done = job({ id: "1", state: "done", done: 3, total: 3 });
+    const stale = job({ id: "1", state: "queued", done: 0, total: 3 });
+    expect(upsertJob([done], stale)[0].state).toBe("done");
+    const r1 = job({ id: "1", state: "running", done: 2, total: 3 });
+    expect(upsertJob([r1], job({ id: "1", state: "running", done: 1, total: 3 }))[0].done).toBe(2);
+    expect(upsertJob([stale], done)[0].state).toBe("done");
+  });
 });

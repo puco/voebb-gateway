@@ -188,10 +188,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/visit/bag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visit Bag
+         * @description Tick a loan into or out of the bag for this site's trip (no VÖBB request). The SPA
+         *     queues it while offline and sends it later: ``put`` makes it idempotent.
+         */
+        post: operations["visit_bag_web_api_visit_bag_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visit Check
+         * @description "Check now" for a site: ask VÖBB about the wishes that may be on the shelf there, as a
+         *     job ``check_wishes`` (~2 requests per title, at most 40); joins a running check.
+         */
+        post: operations["visit_check_web_api_visit_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visit Keep
+         * @description A loan stays home on this trip (``put="in"``, it leaves the bag) or goes back to the
+         *     ones to return (``"out"``).
+         */
+        post: operations["visit_keep_web_api_visit_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BagIn */
+        BagIn: {
+            /** Branch */
+            branch: string;
+            /**
+             * Clear
+             * @default false
+             */
+            clear: boolean;
+            /**
+             * Key
+             * @description Loan key (LoanOut.key); '' with clear=true empties the bag
+             * @default
+             */
+            key: string;
+            /**
+             * Put
+             * @description '' toggles
+             * @default
+             * @enum {string}
+             */
+            put: "in" | "out" | "";
+        };
+        /** BagOut */
+        BagOut: {
+            /**
+             * Bag
+             * @description Loan keys in the bag, in packing order
+             */
+            bag: string[];
+            /** Packed */
+            packed: number;
+            /** Percent */
+            percent: number;
+            /** Total */
+            total: number;
+        };
+        /** BranchIn */
+        BranchIn: {
+            /** Branch */
+            branch: string;
+        };
         /**
          * CardLoansOut
          * @description One card's account read: when, from where, or why not.
@@ -394,6 +499,29 @@ export interface components {
         JobsOut: {
             /** Jobs */
             jobs: components["schemas"]["JobOut"][];
+        };
+        /** KeepIn */
+        KeepIn: {
+            /** Branch */
+            branch: string;
+            /** Key */
+            key: string;
+            /**
+             * Put
+             * @default in
+             * @enum {string}
+             */
+            put: "in" | "out";
+        };
+        /** KeepOut */
+        KeepOut: {
+            /** Bag */
+            bag: string[];
+            /**
+             * Keep
+             * @description Loan keys that stay home on this trip
+             */
+            keep: string[];
         };
         /** LoanCountsOut */
         LoanCountsOut: {
@@ -1042,6 +1170,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visit_bag_web_api_visit_bag_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BagIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visit_check_web_api_visit_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visit_keep_web_api_visit_keep_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepOut"];
                 };
             };
             /** @description Validation Error */

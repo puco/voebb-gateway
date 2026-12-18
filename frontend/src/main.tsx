@@ -5,9 +5,11 @@ import { createRoot } from "react-dom/client";
 import { CACHE_BUSTER, persister, queryClient } from "./app/query";
 import { router } from "./app/router";
 import { applyTheme, storedTheme } from "./app/theme";
+import { registerMutations } from "./api/mutations";
 import "./styles/app.css";
 
 applyTheme(storedTheme());
+registerMutations(queryClient);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

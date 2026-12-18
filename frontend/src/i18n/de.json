@@ -1,30 +1,69 @@
 {
+ "Bring it back after all": "Doch zurückbringen",
  "Can {who}'s loans be renewed?": "Kann {who} verlängern?",
+ "Change": "Wechseln",
  "Check the wishlist": "Merkliste prüfen",
  "Check wishes at {site}": "Wünsche prüfen: {site}",
+ "Choose library": "Bibliothek wählen",
+ "From other libraries": "Aus anderen Bibliotheken",
+ "From the stacks (ask at the desk)": "Aus dem Magazin (an der Theke fragen)",
+ "It stays home": "Bleibt zu Hause",
  "Jobs": "Aufträge",
+ "Lent out": "Ausgeliehen",
+ "No libraries yet.": "Noch keine Bibliotheken.",
+ "No wishes for this library.": "Keine Wünsche für diese Bibliothek.",
+ "Not checked yet": "Noch nicht geprüft",
+ "Nothing on loan.": "Nichts ausgeliehen.",
  "Nothing running.": "Nichts läuft gerade.",
+ "Nothing to pick up here.": "Hier ist nichts abzuholen.",
+ "Nothing to return here.": "Hier ist nichts zurückzugeben.",
+ "Open in VÖBB": "Im VÖBB öffnen",
+ "Ordered here": "Hierher bestellt",
+ "Out of the bag": "Aus der Tasche",
+ "Put into the bag": "In die Tasche",
  "Refresh loans": "Ausleihen aktualisieren",
  "Renew all · {who}": "Alle verlängern · {who}",
+ "Renew {n}": [
+  "{n} verlängern",
+  "{n} verlängern"
+ ],
  "Renew {n} loan · {who}": [
   "{n} Ausleihe verlängern · {who}",
   "{n} Ausleihen verlängern · {who}"
  ],
+ "Renewals": "Verlängerungen",
+ "Renewing": "Wird verlängert",
+ "Renewing is off for this card": "Verlängern ist für diesen Ausweis aus",
  "Return check": "Rückgabe-Kontrolle",
+ "Swipe right: into the bag · swipe left: renew": "Nach rechts wischen: in die Tasche · nach links: verlängern",
+ "The card has expired.": "Der Ausweis ist abgelaufen.",
  "Update the games list": "Spieleliste aktualisieren",
+ "VÖBB won't renew it now": "VÖBB verlängert es gerade nicht",
  "Waiting for the connection": "Wartet auf die Verbindung",
+ "Which library are you going to?": "In welche Bibliothek geht ihr?",
  "as of {time}": "Stand {time}",
  "cancelled": "abgebrochen",
+ "checking ... {done} of {total}": "prüfe ... {done} von {total}",
+ "confirmed": "bestätigt",
  "done": "erledigt",
  "failed": "fehlgeschlagen",
+ "just now": "gerade eben",
+ "last time": "letztes Mal",
+ "let go to drop": "loslassen zum Ablegen",
  "no changes": "keine Änderungen",
  "no live connection": "keine Live-Verbindung",
+ "not confirmed yet": "noch nicht bestätigt",
  "nothing new": "nichts Neues",
  "offline": "offline",
+ "oldest check {ago}": "älteste Prüfung {ago}",
  "refreshing ...": "wird aktualisiert …",
+ "refused": "abgelehnt",
+ "renewed": "verlängert",
+ "returned today, probably on the returns trolley": "heute zurückgegeben, wohl noch auf dem Rückgabewagen",
  "running": "läuft",
  "waiting": "wartet",
  "{done} of {total}": "{done} von {total}",
+ "{fee} each": "je {fee}",
  "{n} can be renewed": [
   "{n} verlängerbar",
   "{n} verlängerbar"
@@ -32,6 +71,10 @@
  "{n} earlier today": [
   "{n} früher heute",
   "{n} früher heute"
+ ],
+ "{n} more wish is only in other libraries.": [
+  "{n} weiterer Wunsch ist nur in anderen Bibliotheken.",
+  "{n} weitere Wünsche sind nur in anderen Bibliotheken."
  ],
  "{n} new": [
   "{n} neu",
@@ -52,6 +95,14 @@
  "{n} renewed": [
   "{n} verlängert",
   "{n} verlängert"
+ ],
+ "{n} reservation is ready": [
+  "{n} Vormerkung liegt bereit",
+  "{n} Vormerkungen liegen bereit"
+ ],
+ "{n} reservation is still waiting.": [
+  "{n} Vormerkung wartet noch.",
+  "{n} Vormerkungen warten noch."
  ],
  "{n} returned": [
   "{n} zurückgegeben",

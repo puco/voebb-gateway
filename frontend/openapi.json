@@ -1,6 +1,86 @@
 {
  "components": {
   "schemas": {
+   "BagIn": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "clear": {
+      "default": false,
+      "title": "Clear",
+      "type": "boolean"
+     },
+     "key": {
+      "default": "",
+      "description": "Loan key (LoanOut.key); '' with clear=true empties the bag",
+      "title": "Key",
+      "type": "string"
+     },
+     "put": {
+      "default": "",
+      "description": "'' toggles",
+      "enum": [
+       "in",
+       "out",
+       ""
+      ],
+      "title": "Put",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch"
+    ],
+    "title": "BagIn",
+    "type": "object"
+   },
+   "BagOut": {
+    "properties": {
+     "bag": {
+      "description": "Loan keys in the bag, in packing order",
+      "items": {
+       "type": "string"
+      },
+      "title": "Bag",
+      "type": "array"
+     },
+     "packed": {
+      "title": "Packed",
+      "type": "integer"
+     },
+     "percent": {
+      "title": "Percent",
+      "type": "integer"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "bag",
+     "packed",
+     "total",
+     "percent"
+    ],
+    "title": "BagOut",
+    "type": "object"
+   },
+   "BranchIn": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch"
+    ],
+    "title": "BranchIn",
+    "type": "object"
+   },
    "CardLoansOut": {
     "description": "One card's account read: when, from where, or why not.",
     "properties": {
@@ -447,6 +527,58 @@
      "jobs"
     ],
     "title": "JobsOut",
+    "type": "object"
+   },
+   "KeepIn": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "put": {
+      "default": "in",
+      "enum": [
+       "in",
+       "out"
+      ],
+      "title": "Put",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "key"
+    ],
+    "title": "KeepIn",
+    "type": "object"
+   },
+   "KeepOut": {
+    "properties": {
+     "bag": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Bag",
+      "type": "array"
+     },
+     "keep": {
+      "description": "Loan keys that stay home on this trip",
+      "items": {
+       "type": "string"
+      },
+      "title": "Keep",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keep",
+     "bag"
+    ],
+    "title": "KeepOut",
     "type": "object"
    },
    "LoanCountsOut": {
@@ -1783,6 +1915,168 @@
      }
     },
     "summary": "Visit View",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/bag": {
+   "post": {
+    "description": "Tick a loan into or out of the bag for this site's trip (no VÖBB request). The SPA\nqueues it while offline and sends it later: ``put`` makes it idempotent.",
+    "operationId": "visit_bag_web_api_visit_bag_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BagIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BagOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit Bag",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/check": {
+   "post": {
+    "description": "\"Check now\" for a site: ask VÖBB about the wishes that may be on the shelf there, as a\njob ``check_wishes`` (~2 requests per title, at most 40); joins a running check.",
+    "operationId": "visit_check_web_api_visit_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BranchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit Check",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/keep": {
+   "post": {
+    "description": "A loan stays home on this trip (``put=\"in\"``, it leaves the bag) or goes back to the\nones to return (``\"out\"``).",
+    "operationId": "visit_keep_web_api_visit_keep_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeepIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeepOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit Keep",
     "tags": [
      "spa"
     ]

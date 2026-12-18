@@ -169,6 +169,71 @@ async def trip_keep_put(service: VoebbService, branch: str, state: dict[str, Any
     await service.store.cache_put("keep" + trip_cache_key(branch), state, TRIP_TTL)
 
 
+async def set_bag(
+    service: VoebbService, branch: str, key: str = "", put: str = "", clear: bool = False
+) -> list[str]:
+    """Tick a loan into (``put="in"``) or out of (``"out"``) the bag for this site's trip;
+    without ``put`` the key toggles, ``clear`` empties the bag first. A loan that stays home
+    never goes in. Returns the bag in packing order."""
+    key = key[:120]
+    async with service.trip_lock(site_key(branch)):
+        bag = [] if clear else await trip_bag(service, branch)
+        if key:
+            want = (key not in bag) if put not in ("in", "out") else put == "in"
+            if key in (await trip_keep(service, branch))["keep"]:
+                want = False
+            bag = [k for k in bag if k != key] + ([key] if want else [])
+        bag = bag[:300]
+        await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
+    return bag
+
+
+async def set_keep(service: VoebbService, branch: str, key: str, put: str = "in") -> dict[str, Any]:
+    """A loan stays home on this trip (``put="in"``, to renew it; it leaves the bag) or goes
+    back to the ones to return (``"out"``). Returns the keep state."""
+    key = key[:120]
+    async with service.trip_lock(site_key(branch)):
+        state = await trip_keep(service, branch)
+        state["keep"] = [k for k in state["keep"] if k != key]
+        state["results"].pop(key, None)
+        if put == "in":
+            state["keep"].append(key)
+            bag = [k for k in await trip_bag(service, branch) if k != key]
+            await service.store.cache_put(trip_cache_key(branch), bag, TRIP_TTL)
+        await trip_keep_put(service, branch, state)
+    return state
+
+
+VISIT_CHECKS = 40  # titles per wishlist check of one site (~2 VÖBB requests each)
+
+
+async def visit_check_work(service: VoebbService, branch: str) -> tuple[int, Callable[[Job], Any]]:
+    """The "Check now" of a site's wishes: the titles that have (or may have) a copy there,
+    longest unchecked first, at most VISIT_CHECKS. Returns (count, job work)."""
+    wishes = await wishes_at(service, branch)
+    entries = [e for e in await service.wishlist("all") if not e.pending]
+    by_item: dict[str, list[WishlistEntry]] = {}
+    for e in entries:
+        by_item.setdefault(e.item_id, []).append(e)
+    todo = sorted(
+        wishes["to_check"],
+        key=lambda i: (
+            min((e.last_checked_at or 0) for e in by_item.get(i, [])) if by_item.get(i) else 0
+        ),
+    )[:VISIT_CHECKS]
+
+    async def work(job: Job) -> None:
+        for item_id in todo:
+            for n, entry in enumerate(by_item.get(item_id, [])):
+                after = await service.wishlist_check(entry, refresh=n == 0)
+                if after and after.last_error and "budget" in after.last_error.casefold():
+                    job.error = _("The daily VÖBB budget is used up - try again tomorrow.")
+                    return
+            await job.step()
+
+    return len(todo), work
+
+
 async def packing(service: VoebbService, loans: list[Any]) -> tuple[dict[str, str], set[str]]:
     """For the Loans page: which loans are in a trip bag (key -> branch) or stay home."""
     in_bag: dict[str, str] = {}

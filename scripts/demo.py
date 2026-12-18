@@ -497,7 +497,8 @@ def build(settings: Settings):
 
 async def seed(settings: Settings) -> None:
     """Fill the data directory: account caches, covers, wishes, a packed trip bag."""
-    from gateway.web import _loan_key, _trip_cache_key
+    from gateway.viewmodels import loan_key as _loan_key
+    from gateway.viewmodels import trip_cache_key as _trip_cache_key
 
     service, _discovery, covers = build(settings)
     await service.store.open()

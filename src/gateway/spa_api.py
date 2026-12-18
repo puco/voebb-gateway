@@ -28,17 +28,22 @@ from pydantic import BaseModel, Field
 from .events import EventBus, parse_last_event_id
 from .i18n import LANGUAGES
 from .jobs import Job, JobNotCancellable, JobNotFound, JobRunner, kind_icon
-from .places import same_site, site_key
+from .places import same_site, site_key, site_of
 from .service import ActionNotAllowed, VoebbService
 from .version import build_info
 from .viewmodels import (
     LOAN_SORTS,
+    bag_state,
     due_group,
     load_people,
     loan_key,
     packing,
     refresh_loans,
+    set_bag,
+    set_keep,
+    trip_bag,
     visit,
+    visit_check_work,
     visit_sites,
     wishes_at,
 )
@@ -291,6 +296,35 @@ class RenewIn(BaseModel):
 
 class RefreshIn(BaseModel):
     origin: str = ""
+
+
+class BagIn(BaseModel):
+    branch: str
+    key: str = Field("", description="Loan key (LoanOut.key); '' with clear=true empties the bag")
+    put: Literal["in", "out", ""] = Field("", description="'' toggles")
+    clear: bool = False
+
+
+class BagOut(BaseModel):
+    bag: list[str] = Field(description="Loan keys in the bag, in packing order")
+    packed: int
+    total: int
+    percent: int
+
+
+class KeepIn(BaseModel):
+    branch: str
+    key: str
+    put: Literal["in", "out"] = "in"
+
+
+class KeepOut(BaseModel):
+    keep: list[str] = Field(description="Loan keys that stay home on this trip")
+    bag: list[str]
+
+
+class BranchIn(BaseModel):
+    branch: str
 
 
 # ------------------------------------------------------------ dependencies
@@ -666,6 +700,41 @@ async def visit_view(
             waiting_reservations=v.waiting_reservations,
         ),
     )
+
+
+@router.post("/visit/bag", response_model=BagOut, dependencies=[CSRF])
+async def visit_bag(user: User, service: Service, body: BagIn) -> BagOut:
+    """Tick a loan into or out of the bag for this site's trip (no VÖBB request). The SPA
+    queues it while offline and sends it later: ``put`` makes it idempotent."""
+    bag = await set_bag(service, body.branch, body.key, body.put, body.clear)
+    state = await bag_state(service, body.branch, bag, body.key)
+    return BagOut(bag=bag, packed=state["packed"], total=state["total"], percent=state["percent"])
+
+
+@router.post("/visit/keep", response_model=KeepOut, dependencies=[CSRF])
+async def visit_keep(user: User, service: Service, body: KeepIn) -> KeepOut:
+    """A loan stays home on this trip (``put="in"``, it leaves the bag) or goes back to the
+    ones to return (``"out"``)."""
+    state = await set_keep(service, body.branch, body.key, body.put)
+    return KeepOut(keep=state["keep"], bag=await trip_bag(service, body.branch))
+
+
+@router.post("/visit/check", status_code=202, response_model=JobOut, dependencies=[CSRF])
+async def visit_check(
+    request: Request, user: User, service: Service, runner: Runner, body: BranchIn
+) -> JobOut:
+    """ "Check now" for a site: ask VÖBB about the wishes that may be on the shelf there, as a
+    job ``check_wishes`` (~2 requests per title, at most 40); joins a running check."""
+    total, work = await visit_check_work(service, body.branch)
+    job = await runner.submit(
+        "check_wishes",
+        work,
+        key="wish:" + site_key(body.branch),
+        total=total,
+        args={"branch": body.branch, "site": site_of(body.branch)},
+        origin=_origin(request),
+    )
+    return job_out(job)
 
 
 @router.post("/renew", status_code=202, response_model=JobOut, dependencies=[CSRF])
