@@ -24,7 +24,12 @@ from voebb import (
     SearchResult,
     Throttle,
 )
-from voebb.parsers import parse_account_summary, parse_loans, parse_search_results
+from voebb.parsers import (
+    parse_account_summary,
+    parse_item_detail,
+    parse_loans,
+    parse_search_results,
+)
 
 from .conftest import soup
 
@@ -176,6 +181,65 @@ def http(settings, service):
 
 
 # ------------------------------------------------------------------- service
+
+
+async def test_game_watch_shared_check_and_alert(service, fake, monkeypatch):
+    detail = parse_item_detail(soup("item_game.html"), "AK35347153")
+    local = next(c for c in detail.copies if c.branch == JANUSZ)
+    other = next(c for c in detail.copies if c.branch != JANUSZ)
+    due = date(2027, 1, 2)
+    copies = (
+        replace(local, available=False, due_date=due),
+        replace(other, available=False, due_date=due + timedelta(days=1)),
+    )
+    notifications = []
+
+    async def get_item(_item_id):
+        fake._hit("item")
+        return replace(detail, copies=copies)
+
+    async def send(kind, title, message, **data):
+        notifications.append((kind, title, data))
+
+    monkeypatch.setattr(fake, "get_item", get_item)
+    monkeypatch.setattr(service.notifier, "send", send)
+    await service.store.open()
+    try:
+        reader = await service.reader_create("Test reader")
+        item_id = detail.item_id
+        await service.watch_game(item_id, dry_run=True)
+        assert not (await service.list_watched_games())["games"]
+        await service.watch_game(item_id)
+        await service.watch_game(item_id, reader, notify=False)
+        game = (await service.list_watched_games())["games"][0]
+        assert game["kind"] == "switch"
+        assert game["earliest_due_date"] == due and game["outside_copies"] == 1
+        assert not game["on_shelf"] and game["checked_at"]
+        assert fake.calls["item"] == 1
+
+        copies = (replace(local, available=True, due_date=None), copies[1])
+        service.settings.ttl_watched_game = 1
+        for _ in range(2):
+            await service.store.db.execute("UPDATE watched_games SET last_attempt_at = 0")
+            await service.store.db.execute("UPDATE cache SET fetched_at = 0, expires_at = 0")
+            await service.check_watched_games()
+
+        assert fake.calls["item"] == 3  # a single fetch per round for both readers
+        ((kind, title, data),) = notifications
+        assert (kind, title, data["branch"], data["shelf_mark"]) == (
+            "game_available",
+            detail.title,
+            JANUSZ,
+            local.shelf_mark,
+        )
+        events = await service.store.recent_events()
+        assert [e["reader"] for e in events if e["kind"] == "game_available"] == ["default"]
+        assert (await service.list_watched_games(reader))["games"][0]["on_shelf"] == [copies[0]]
+        assert (await service.unwatch_game(item_id, reader, dry_run=True))["would_remove"]
+        assert (await service.unwatch_game(item_id, reader))["removed"]
+        assert (await service.list_watched_games())["count"] == 1
+    finally:
+        await service.store.close()
 
 
 async def test_cache_hit_avoids_live_request(service, fake):
@@ -461,6 +525,9 @@ def test_mcp_initialize_list_and_call(http):
         "gateway_status",
         "list_games",
         "refresh_games",
+        "watch_game",
+        "unwatch_game",
+        "list_watched_games",
     } <= set(tools)
     assert tools["renew_loans"]["annotations"]["destructiveHint"] is True
     assert tools["get_account"]["annotations"]["readOnlyHint"] is True

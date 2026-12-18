@@ -233,6 +233,30 @@ async def games_refresh(body: GamesRefresh, games: Games) -> dict:
     return await games.refresh(body.branch)
 
 
+class GameWatch(BaseModel):
+    record_id: str
+    reader: str = ""
+    notify: bool = True
+    dry_run: bool = True
+
+
+@router.get("/games/watch")
+async def list_watched_games(service: Service, reader: str = "", refresh: bool = False) -> dict:
+    return to_jsonable_python(await service.list_watched_games(reader, refresh=refresh))
+
+
+@router.post("/games/watch")
+async def watch_game(body: GameWatch, service: Service) -> dict:
+    return to_jsonable_python(await service.watch_game(**body.model_dump()))
+
+
+@router.delete("/games/watch/{record_id}")
+async def unwatch_game(
+    record_id: str, service: Service, reader: str = "", dry_run: bool = True
+) -> dict:
+    return await service.unwatch_game(record_id, reader, dry_run=dry_run)
+
+
 # ------------------------------------------------------------------- wishlist
 
 

@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = 9  # v9: tracked jobs for the SPA (docs/SPA_API.md); v8: games hit count
+SCHEMA_VERSION = 11  # v11: games watch list; v10 is reserved on another branch
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -60,6 +60,21 @@ CREATE TABLE IF NOT EXISTS game_scans (
     complete     INTEGER NOT NULL DEFAULT 0,     -- all result pages read
     error        TEXT
 );
+"""
+
+WATCH_TABLES = """
+CREATE TABLE IF NOT EXISTS watched_games (
+    account          TEXT NOT NULL,  -- reader id (same convention as wishlist)
+    item_id          TEXT NOT NULL,
+    title            TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    notify           INTEGER NOT NULL,
+    created_at       REAL NOT NULL,
+    last_attempt_at  REAL NOT NULL,
+    branch_state     TEXT NOT NULL,  -- JSON: branch -> on the shelf (true/false/null)
+    PRIMARY KEY (account, item_id)
+);
+CREATE INDEX IF NOT EXISTS watched_games_item ON watched_games (item_id);
 """
 
 # Readers (v6, docs/READERS.md): the people whose reading and wishes are tracked. Not the
@@ -294,6 +309,7 @@ class Store:
             {"advertised": "INTEGER", "truncated": "INTEGER NOT NULL DEFAULT 0"},
         )
         await db.executescript(JOB_TABLES)  # v8 -> v9: a new table only
+        await db.executescript(WATCH_TABLES)
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -646,7 +662,7 @@ class Store:
 
     async def reader_delete(self, reader_id: str) -> None:
         """Remove a reader and their wishes, read marks and author subscriptions."""
-        for table in ("readers", "wishlist", "read_marks", "followed_authors"):
+        for table in ("readers", "wishlist", "read_marks", "followed_authors", "watched_games"):
             column = "id" if table == "readers" else "account"
             await self.db.execute(f"DELETE FROM {table} WHERE {column} = ?", (reader_id,))
         await self.db.commit()
@@ -825,6 +841,82 @@ class Store:
                    WHERE branch = ?""",
                 (time.time(), hits, int(complete), advertised, int(truncated), branch),
             )
+        await self.db.commit()
+
+    # ------------------------------------------------------------- watched games
+
+    async def watched_games(
+        self, *, reader: str | None = None, item_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        async with self.db.execute(
+            """SELECT * FROM watched_games
+               WHERE (? IS NULL OR account = ?) AND (? IS NULL OR item_id = ?)
+               ORDER BY title COLLATE NOCASE, item_id, account""",
+            (reader, reader, item_id, item_id),
+        ) as cur:
+            return [
+                {
+                    **dict(row),
+                    "notify": bool(row["notify"]),
+                    "branch_state": json.loads(row["branch_state"]),
+                }
+                for row in await cur.fetchall()
+            ]
+
+    async def watch_game(
+        self,
+        reader: str,
+        item_id: str,
+        title: str,
+        kind: str,
+        notify: bool,
+        branch_state: dict[str, bool | None],
+    ) -> float:
+        now = time.time()
+        async with self.db.execute(
+            """INSERT INTO watched_games
+               (account, item_id, title, kind, notify, created_at, last_attempt_at, branch_state)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(account, item_id) DO UPDATE SET
+                   title = excluded.title, kind = excluded.kind, notify = excluded.notify
+               RETURNING created_at""",
+            (reader, item_id, title, kind, notify, now, now, json.dumps(branch_state)),
+        ) as cur:
+            row = await cur.fetchone()
+        await self.db.commit()
+        return row["created_at"]
+
+    async def unwatch_game(self, reader: str, item_id: str) -> bool:
+        cur = await self.db.execute(
+            "DELETE FROM watched_games WHERE account = ? AND item_id = ?", (reader, item_id)
+        )
+        await self.db.commit()
+        return bool(cur.rowcount)
+
+    async def watched_games_due(
+        self, before: float, limit: int, reader: str | None = None
+    ) -> list[str]:
+        async with self.db.execute(
+            """SELECT item_id FROM watched_games WHERE (? IS NULL OR account = ?)
+               GROUP BY item_id HAVING min(last_attempt_at) <= ?
+               ORDER BY min(last_attempt_at), item_id LIMIT ?""",
+            (reader, reader, before, limit),
+        ) as cur:
+            return [row["item_id"] for row in await cur.fetchall()]
+
+    async def watched_game_attempt(self, item_id: str) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET last_attempt_at = ? WHERE item_id = ?", (time.time(), item_id)
+        )
+        await self.db.commit()
+
+    async def watched_game_state(
+        self, reader: str, item_id: str, state: dict[str, bool | None]
+    ) -> None:
+        await self.db.execute(
+            "UPDATE watched_games SET branch_state = ? WHERE account = ? AND item_id = ?",
+            (json.dumps(state), reader, item_id),
+        )
         await self.db.commit()
 
     # ------------------------------------------------------------------- jobs

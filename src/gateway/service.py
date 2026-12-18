@@ -57,6 +57,8 @@ from voebb import (
 from voebb.client import PAGE_SIZE
 from voebb.errors import OrderOutcomeUnknown
 from voebb.models import HOME_DELIVERY
+from voebb.parsers import game_kind
+from voebb.session import item_url
 from voebb.throttle import BERLIN, today_berlin
 
 from .config import Settings
@@ -956,6 +958,190 @@ class VoebbService:
     async def reading_history(self, limit: int = 100, account: str = "") -> list[dict[str, Any]]:
         return await self.store.history(self.resolve(account), limit)
 
+    # ============================================================= watched games
+
+    async def watch_game(
+        self, record_id: str, reader: str = "", *, notify: bool = True, dry_run: bool = False
+    ) -> dict[str, Any]:
+        """Validate a catalogue record and start watching it, using its current state as baseline."""
+        reader = self.resolve_reader(reader)
+        item_id = _record_id(record_id)
+        async with self._flights.setdefault(f"watch:{item_id}", asyncio.Lock()):
+            fetched = await self._watched_item(item_id)
+            if fetched.source == "stale":
+                raise NetworkError(fetched.warning or "game availability could not be refreshed")
+            detail = fetched.data
+            kind = game_kind(detail.media_type, detail.title)
+            if not kind:
+                raise ValueError(f"{item_id}: the catalogue record is not a game")
+            created = None
+            if not dry_run:
+                self.resolve_reader(reader)  # the reader may have been deleted during the fetch
+                created = await self.store.watch_game(
+                    reader, item_id, detail.title, kind, notify, _game_branch_state(detail.copies)
+                )
+                self.changed(f"watched_games:{reader}")
+            return {
+                **self._watched_game_view(reader, item_id, detail, fetched.fetched_at.timestamp()),
+                "title": detail.title,
+                "kind": kind,
+                "notify": notify,
+                "created_at": created,
+                "dry_run": dry_run,
+            }
+
+    async def unwatch_game(
+        self, record_id: str, reader: str = "", *, dry_run: bool = False
+    ) -> dict[str, Any]:
+        reader = self.resolve_reader(reader)
+        item_id = _record_id(record_id)
+        async with self._flights.setdefault(f"watch:{item_id}", asyncio.Lock()):
+            if dry_run:
+                found = await self.store.watched_games(reader=reader, item_id=item_id)
+                return {"dry_run": True, "would_remove": bool(found)}
+            removed = await self.store.unwatch_game(reader, item_id)
+            if removed:
+                self.changed(f"watched_games:{reader}")
+            return {"dry_run": False, "removed": removed}
+
+    async def list_watched_games(
+        self, reader: str = "", *, refresh: bool = False
+    ) -> dict[str, Any]:
+        """Show the last item page for each watch. A requested refresh is capped per round."""
+        reader = self.resolve_reader(reader)
+        errors = await self.check_watched_games(reader=reader, refresh=True) if refresh else {}
+        games = []
+        for row in await self.store.watched_games(reader=reader):
+            entry = await self.store.cache_get(f"item:{row['item_id']}")
+            games.append(
+                {
+                    **{k: row[k] for k in ("title", "kind", "notify", "created_at")},
+                    **self._watched_game_view(
+                        reader,
+                        row["item_id"],
+                        ITEM.validate_python(entry.value) if entry else None,
+                        entry.fetched_at if entry else None,
+                    ),
+                }
+            )
+        as_of = min((g["checked_at"] for g in games if g["checked_at"]), default=None)
+        return {
+            "reader": reader,
+            "as_of": as_of,
+            "count": len(games),
+            "games": games,
+            "errors": errors,
+        }
+
+    def _watched_game_view(
+        self, reader: str, item_id: str, detail: ItemDetail | None, checked_at: float | None
+    ) -> dict[str, Any]:
+        copies = detail.copies if detail else ()
+        preferred = self.reader_branches(reader)
+        local = [c for c in copies if is_preferred(c.branch, preferred)]
+        all_lent = bool(copies) and all(
+            c.available is False
+            and (
+                c.due_date
+                or any(word in c.status.casefold() for word in ("ausgeliehen", "entliehen"))
+            )
+            for c in copies
+        )
+        return {
+            "reader": reader,
+            "item_id": item_id,
+            "url": (detail.url if detail else "") or item_url(item_id),
+            "on_shelf": [c for c in local if c.available and not is_magazin(c)],
+            "earliest_due_date": min((c.due_date for c in copies if c.due_date), default=None)
+            if all_lent
+            else None,
+            "outside_copies": len(copies) - len(local) if detail else None,
+            "checked_at": datetime.fromtimestamp(checked_at, UTC)
+            if checked_at is not None
+            else None,
+            "stale": checked_at is None
+            or time.time() - checked_at >= self.settings.ttl_watched_game,
+        }
+
+    async def _watched_item(self, item_id: str, *, refresh: bool = False) -> Fetched[ItemDetail]:
+        entry = await self.store.cache_get(f"item:{item_id}")
+        if not refresh and entry and entry.age_seconds < self.settings.ttl_watched_game:
+            return Fetched(
+                ITEM.validate_python(entry.value),
+                datetime.fromtimestamp(entry.fetched_at, UTC),
+                "cache",
+            )
+        return await self.item(item_id, refresh=True)
+
+    async def check_watched_games(
+        self, *, reader: str | None = None, refresh: bool = False
+    ) -> dict[str, str]:
+        """Check the oldest watches first, sharing one item fetch across readers."""
+        age = MIN_REFRESH_SECONDS if refresh else self.settings.game_watch_interval_minutes * 60
+        before = time.time() - age
+        limit = self.settings.game_watch_max_per_round
+        errors: dict[str, str] = {}
+        for item_id in await self.store.watched_games_due(before, limit, reader):
+            async with self._flights.setdefault(f"watch:{item_id}", asyncio.Lock()):
+                rows = await self.store.watched_games(item_id=item_id)
+                if not any(
+                    (reader is None or row["account"] == reader)
+                    and row["last_attempt_at"] <= before
+                    for row in rows
+                ):
+                    continue
+                await self.store.watched_game_attempt(item_id)
+                try:
+                    fetched = await self._watched_item(item_id, refresh=refresh)
+                except TrafficLimited as err:
+                    errors[item_id] = str(err)
+                    break
+                except VoebbError as err:
+                    errors[item_id] = str(err)
+                    continue
+                if fetched.source == "stale":
+                    errors[item_id] = fetched.warning or "game availability could not be refreshed"
+                    break
+                await self._watched_game_changes(rows, fetched.data)
+        return errors
+
+    async def _watched_game_changes(self, rows: list[dict[str, Any]], detail: ItemDetail) -> None:
+        state = _game_branch_state(detail.copies)
+        for row in rows:
+            reader, before = row["account"], row["branch_state"]
+            known = {
+                b: before.get(b) if available is None else available
+                for b, available in state.items()
+            }
+            await self.store.watched_game_state(reader, row["item_id"], known)
+            if not row["notify"]:
+                continue
+            preferred = self.reader_branches(reader)
+            for branch, available in state.items():
+                if not available or before.get(branch) or not is_preferred(branch, preferred):
+                    continue
+                copy = next(
+                    c
+                    for c in detail.copies
+                    if c.branch == branch and c.available and not is_magazin(c)
+                )
+                payload = {
+                    "reader": reader,
+                    **self.who(reader),
+                    "item_id": row["item_id"],
+                    "branch": branch,
+                    "shelf_mark": copy.shelf_mark,
+                    "url": detail.url or item_url(row["item_id"]),
+                }
+                title = detail.title or row["title"]
+                await self.store.event("game_available", title=title, **payload)
+                await self.notifier.send(
+                    "game_available",
+                    title,
+                    f"On the shelf at {branch} ({copy.shelf_mark})",
+                    **payload,
+                )
+
     # ================================================================ wishlist
 
     async def wishlist(self, account: str = "") -> list[WishlistEntry]:
@@ -1140,6 +1326,22 @@ class VoebbService:
             "recent_events": await self.store.recent_events(10),
             "canary": (c.value if (c := await self.store.cache_get("canary")) else None),
         }
+
+
+def _record_id(record_id: str) -> str:
+    record_id = record_id.strip()
+    if not record_id.isascii() or not record_id.isalnum():
+        raise ValueError("give a VÖBB catalogue record id")
+    return record_id
+
+
+def _game_branch_state(copies: tuple[Copy, ...]) -> dict[str, bool | None]:
+    state: dict[str, bool | None] = {}
+    for copy in copies:
+        available = False if is_magazin(copy) else copy.available
+        if copy.branch not in state or (not state[copy.branch] and available is not None):
+            state[copy.branch] = available
+    return state
 
 
 def _series_of(title: str, series: str, number: int | None) -> dict[str, Any]:

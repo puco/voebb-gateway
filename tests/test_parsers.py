@@ -10,6 +10,7 @@ from voebb.models import Format
 from voebb.parsers import (
     _availability,
     format_checkbox_ids,
+    game_kind,
     next_page_control,
     parse_account_summary,
     parse_hit_count,
@@ -177,6 +178,22 @@ class TestItemDetail:
 
 class TestGames:
     """Scoped search 'Nintendo Switch' at one branch, Medienart = Konsolenspiel (2026-12-11)."""
+
+    @pytest.mark.parametrize(
+        ("label", "kind"),
+        [
+            ("Konsolenspiel", "switch"),
+            ("Konventionelles Spiel", "board_game"),
+            ("Brettspiel", "board_game"),
+            ("Spiel", "board_game"),
+            ("Hörspiel", ""),
+        ],
+    )
+    def test_watch_game_kind_from_item(self, label, kind):
+        page = soup("item_game.html")
+        page.find("img", alt="Konsolenspiel")["alt"] = label
+        item = parse_item_detail(page, "AK35347153")
+        assert game_kind(item.media_type, item.title) == kind
 
     def test_result_page_with_platform_and_ean(self):
         results = parse_search_results(soup("games_switch.html"))

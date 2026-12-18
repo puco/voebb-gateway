@@ -71,6 +71,7 @@ so an automation can notify that person's phone; with several cards the title na
 | kind | when | extra fields |
 |---|---|---|
 | `wishlist_available` | a watched title became available (in your branches) | `item_id`, `branches`, `url` |
+| `game_available` | a watched game became available on the shelf at a reader's preferred branch | `reader`, `account`, `display_name`, `item_id`, `title`, `branch`, `shelf_mark`, `url` |
 | `due_soon` | after an account poll, loans due within `VOEBB_DUE_SOON_DAYS` | `loans[]` |
 | `parse_error` | VÖBB page could not be parsed (site changed?) | – |
 | `auth_error` | login rejected | – |
@@ -101,3 +102,11 @@ through the tunnel.
   REST API (preferred: one throttle, one budget) and expose proper entities, a calendar and
   services. Do **not** run a second scraper inside HA next to the gateway.
 - HA OS users: package the image as an add-on (`config.yaml` + the existing Dockerfile).
+### Games watch list
+
+`GET /api/v1/games/watch?reader=<id>` returns `count`, `games` and `as_of` from the
+cache. Each game includes `on_shelf`, `earliest_due_date`, `outside_copies` and
+`checked_at`. Use the default cache-only read for sensors. To manage watches from an
+explicit action, send `POST /api/v1/games/watch` with
+`{"record_id":"…","reader":"…","notify":true,"dry_run":false}` or
+`DELETE /api/v1/games/watch/{record_id}?reader=<id>&dry_run=false`.

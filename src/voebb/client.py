@@ -379,6 +379,7 @@ class VoebbClient:
     async def get_item(self, item_id: str) -> ItemDetail:
         """Title detail page with per-branch copies (2 requests: permalink + its redirect)."""
         async with self._public_lock:
+            self.throttle.check(2)
             if self._public is None:
                 self._public = self._new_session()
             url = item_url(item_id)

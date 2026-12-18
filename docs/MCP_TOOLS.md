@@ -46,6 +46,9 @@ are shared.
 | `follow_author` / `unfollow_author` / `list_followed_authors` | local | 0 | weekly new-release alerts |
 | `list_games(platform?, available_only=true, branch?, query?, limit=60)` | read-only, local | 0 | games index of the household's branches (docs/GAMES.md); `query` filters titles (accents ignored); `platform`: `switch` (default setting), `switch2`, `all`, …; `as_of` = oldest branch scan |
 | `refresh_games(branch?)` | open-world, not destructive | ~5–25 | rescan one branch (default: the stalest), at most once a day per branch |
+| `watch_game(record_id, reader?, notify=true, dry_run=true)` | local write, may read VÖBB | 2 on miss | add a console or board game by its catalogue ID |
+| `unwatch_game(record_id, reader?, dry_run=true)` | local write | 0 | stop watching the game for this reader |
+| `list_watched_games(reader?, refresh=false)` | read-only | 0 by default | shelf marks at preferred branches, due dates, outside copies and check times |
 
 ## Example conversations this enables
 
@@ -63,7 +66,7 @@ are shared.
   → `wishlist_add(item_id, reader="laura")` for the missing ones (`branches` default to
   none in MCP - pass the person's libraries to alert only there).
 - "Which Switch games can we borrow at Wasserturm right now?" → `list_games(branch="Wasserturm")`
-  → "keep an eye on Mario Kart" → `wishlist_add(item_id)`.
+  → "keep an eye on this game" → `watch_game(record_id, dry_run=true)` → confirm and apply.
 - "Get it to my library." → `plan_pickup` → `order_item(dry_run=true)` → confirm fee → `order_item(dry_run=false)`.
 
 ## Design rules for new tools

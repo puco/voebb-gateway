@@ -105,6 +105,8 @@ class Poller:
             loops.append(self._canary_loop())
         if self.games and self.settings.games_enabled:
             loops.append(self._games_loop())
+        if self.settings.game_watch_max_per_round:
+            loops.append(self._game_watch_loop())
         self._tasks = [asyncio.create_task(loop) for loop in loops]
 
     async def stop(self) -> None:
@@ -210,6 +212,19 @@ class Poller:
                 except Exception:
                     log.exception("games scan crashed")
             await asyncio.sleep(interval)
+
+    async def _game_watch_loop(self) -> None:
+        BACKGROUND.set(True)
+        interval = self.settings.game_watch_interval_minutes * 60
+        while True:
+            await asyncio.sleep(interval)
+            if in_active_window(datetime.now(BERLIN), self.settings):
+                try:
+                    errors = await self.service.check_watched_games()
+                    if errors:
+                        log.info("games watch could not check: %s", errors)
+                except Exception:
+                    log.exception("games watch round failed")
 
     async def _canary_loop(self) -> None:
         BACKGROUND.set(True)
