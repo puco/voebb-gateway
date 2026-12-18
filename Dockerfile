@@ -10,6 +10,8 @@ RUN --mount=type=cache,target=/root/.npm \
     --mount=type=bind,source=frontend/package-lock.json,target=package-lock.json \
     npm ci --no-audit --no-fund
 COPY frontend ./
+# the SPA reuses the web app's translations (frontend/src/i18n imports them)
+COPY src/gateway/locales /src/src/gateway/locales
 RUN npm run build  # -> /src/src/gateway/spa
 
 FROM ghcr.io/astral-sh/uv:python${PYTHON_VERSION}-trixie-slim AS build
