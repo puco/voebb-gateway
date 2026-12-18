@@ -146,6 +146,11 @@ class TestItemDetail:
         assert item.year == "2002"
         assert item.media_type == "Band"
         assert item.isbn == "9783580633257"  # ISBN-10 on the page, same as in search results
+        assert [(part.name, part.number) for part in item.series] == [
+            ("Mentor-Lektüre-Durchblick", "325")
+        ]
+        assert item.audience == ("Erwachsene",)
+        assert item.languages == ("Deutsch",)
 
     def test_copies_from_holdings_table(self):
         item = parse_item_detail(soup("item.html"), "AK03318824")
@@ -235,6 +240,10 @@ class TestGames:
         item = parse_item_detail(soup("item_game.html"), "AK35347153")
         assert item.title == "Neva : [Nintendo Switch]"
         assert item.media_type == "Konsolenspiel"
+        assert [(part.name, part.number) for part in item.series] == [
+            ("Konsolenspiele für Nintendo Switch", "")
+        ]
+        assert item.audience == ("Jugend", "FSK/USK ab 12", "Junge Erwachsene", "Erwachsene")
         here = [c for c in item.copies if c.branch == "Pankow: Bibliothek am Wasserturm"]
         assert here and here[0].available
         assert "4 Wochen" in here[0].order_info
