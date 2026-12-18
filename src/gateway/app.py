@@ -43,6 +43,7 @@ from .notify import Notifier
 from .places import Places
 from .poller import Poller
 from .service import VoebbService
+from .spa import install_spa
 from .spa_api import install_spa_api
 from .store import Store
 from .version import build_info
@@ -256,6 +257,7 @@ def create_app(
     if settings.web_enabled:
         install_web(app, settings, oauth)  # /web: OIDC login + pages (docs/WEB.md)
         install_spa_api(app)  # /web/api: JSON + events for the SPA (docs/SPA_API.md)
+        install_spa(app)  # /app: the React SPA's files (gateway.spa)
     app.mount("/", mcp_app)  # serves /mcp; mounted last so API routes win
     app.add_middleware(BearerAuthMiddleware, token=token, passthrough=passthrough)
     return app

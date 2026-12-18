@@ -9,3 +9,7 @@ __pycache__/
 dist/
 docs/images/covers/
 .ui-screens/
+
+# React SPA build output (npm --prefix frontend run build) and its packages
+src/gateway/spa/
+frontend/node_modules/

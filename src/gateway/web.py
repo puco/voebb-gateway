@@ -409,8 +409,9 @@ CSRF = Depends(check_csrf)
 
 
 def _safe_next(url: str | None) -> str:
-    """Only local /web paths - never an open redirect."""
-    if not url or not url.startswith("/web") or url.startswith("//") or urlsplit(url).netloc:
+    """Only local /web and /app (the SPA) paths - never an open redirect."""
+    local = url and (url.startswith("/web") or url == "/app" or url.startswith("/app/"))
+    if not local or url.startswith("//") or urlsplit(url).netloc:
         return "/web/"
     return url
 

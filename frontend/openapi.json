@@ -1,0 +1,1792 @@
+{
+ "components": {
+  "schemas": {
+   "CardLoansOut": {
+    "description": "One card's account read: when, from where, or why not.",
+    "properties": {
+     "allow_renew": {
+      "default": false,
+      "title": "Allow Renew",
+      "type": "boolean"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "card_expired": {
+      "default": false,
+      "title": "Card Expired",
+      "type": "boolean"
+     },
+     "card_expires_soon": {
+      "default": false,
+      "title": "Card Expires Soon",
+      "type": "boolean"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The card could not be read at all",
+      "title": "Error"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "refreshing": {
+      "default": false,
+      "description": "A background read of this card is running",
+      "title": "Refreshing",
+      "type": "boolean"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "enum": [
+         "live",
+         "cache",
+         "stale"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SummaryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "warning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Warning"
+     }
+    },
+    "required": [
+     "name",
+     "display_name"
+    ],
+    "title": "CardLoansOut",
+    "type": "object"
+   },
+   "CardOut": {
+    "properties": {
+     "allow_order": {
+      "title": "Allow Order",
+      "type": "boolean"
+     },
+     "allow_renew": {
+      "title": "Allow Renew",
+      "type": "boolean"
+     },
+     "default": {
+      "title": "Default",
+      "type": "boolean"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "preferred_branches": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Preferred Branches",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "display_name",
+     "default",
+     "allow_renew",
+     "allow_order",
+     "preferred_branches"
+    ],
+    "title": "CardOut",
+    "type": "object"
+   },
+   "CopyOut": {
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "shelf_mark": {
+      "default": "",
+      "title": "Shelf Mark",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch"
+    ],
+    "title": "CopyOut",
+    "type": "object"
+   },
+   "FeaturesOut": {
+    "properties": {
+     "allow_order": {
+      "description": "Ordering is on for at least one card",
+      "title": "Allow Order",
+      "type": "boolean"
+     },
+     "allow_renew": {
+      "description": "Renewing is on for at least one card",
+      "title": "Allow Renew",
+      "type": "boolean"
+     },
+     "covers": {
+      "title": "Covers",
+      "type": "boolean"
+     },
+     "games": {
+      "title": "Games",
+      "type": "boolean"
+     },
+     "max_order_fee": {
+      "title": "Max Order Fee",
+      "type": "number"
+     },
+     "max_orders_per_day": {
+      "title": "Max Orders Per Day",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "allow_renew",
+     "allow_order",
+     "covers",
+     "games",
+     "max_orders_per_day",
+     "max_order_fee"
+    ],
+    "title": "FeaturesOut",
+    "type": "object"
+   },
+   "FindOut": {
+    "properties": {
+     "elsewhere": {
+      "description": "Checked, but no copy at this site",
+      "title": "Elsewhere",
+      "type": "integer"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The running/last 'Check now' of this site"
+     },
+     "lent": {
+      "items": {
+       "$ref": "#/components/schemas/WishAtOut"
+      },
+      "title": "Lent",
+      "type": "array"
+     },
+     "magazin": {
+      "description": "In the Magazin: order to the pickup shelf",
+      "items": {
+       "$ref": "#/components/schemas/WishAtOut"
+      },
+      "title": "Magazin",
+      "type": "array"
+     },
+     "oldest": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Oldest check of the listed titles",
+      "title": "Oldest"
+     },
+     "shelf": {
+      "description": "On the open shelf here, by shelf mark",
+      "items": {
+       "$ref": "#/components/schemas/WishAtOut"
+      },
+      "title": "Shelf",
+      "type": "array"
+     },
+     "unknown": {
+      "description": "Never checked",
+      "items": {
+       "$ref": "#/components/schemas/WishAtOut"
+      },
+      "title": "Unknown",
+      "type": "array"
+     }
+    },
+    "required": [
+     "shelf",
+     "magazin",
+     "lent",
+     "unknown",
+     "elsewhere",
+     "oldest"
+    ],
+    "title": "FindOut",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "JobOut": {
+    "description": "A tracked job (docs/SPA_API.md \"Jobs\").",
+    "properties": {
+     "account": {
+      "description": "Card or reader it is for ('' = several)",
+      "title": "Account",
+      "type": "string"
+     },
+     "args": {
+      "additionalProperties": true,
+      "description": "For the label: branch, reader, card, count ...",
+      "title": "Args",
+      "type": "object"
+     },
+     "background": {
+      "title": "Background",
+      "type": "boolean"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "done": {
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "icon": {
+      "description": "Suggested icon for the job button (lucide name)",
+      "title": "Icon",
+      "type": "string"
+     },
+     "id": {
+      "description": "Time-sortable id",
+      "title": "Id",
+      "type": "string"
+     },
+     "key": {
+      "description": "Jobs with the same key are joined, not started twice",
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "origin": {
+      "description": "The SPA route that started it",
+      "title": "Origin",
+      "type": "string"
+     },
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "state": {
+      "enum": [
+       "queued",
+       "running",
+       "done",
+       "failed",
+       "cancelled"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "icon",
+     "key",
+     "args",
+     "account",
+     "state",
+     "background",
+     "done",
+     "total",
+     "result",
+     "error",
+     "origin",
+     "created_at",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "JobOut",
+    "type": "object"
+   },
+   "JobsOut": {
+    "properties": {
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/JobOut"
+      },
+      "title": "Jobs",
+      "type": "array"
+     }
+    },
+    "required": [
+     "jobs"
+    ],
+    "title": "JobsOut",
+    "type": "object"
+   },
+   "LoanCountsOut": {
+    "properties": {
+     "bag": {
+      "title": "Bag",
+      "type": "integer"
+     },
+     "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+     },
+     "week": {
+      "title": "Week",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "overdue",
+     "week",
+     "bag"
+    ],
+    "title": "LoanCountsOut",
+    "type": "object"
+   },
+   "LoanOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "barcode": {
+      "title": "Barcode",
+      "type": "string"
+     },
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "cover": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Cover key: GET /web/cover/{cover}",
+      "title": "Cover"
+     },
+     "days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days Left"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "due_group": {
+      "enum": [
+       "overdue",
+       "week",
+       "later"
+      ],
+      "title": "Due Group",
+      "type": "string"
+     },
+     "in_bag": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Packed into the bag for this branch's visit",
+      "title": "In Bag"
+     },
+     "key": {
+      "description": "Identifies the loan in bag/keep lists (barcode, else title|due)",
+      "title": "Key",
+      "type": "string"
+     },
+     "library": {
+      "title": "Library",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "renewable": {
+      "description": "Renewing may work: not blocked and allowed for the card",
+      "title": "Renewable",
+      "type": "boolean"
+     },
+     "renewal_blocked": {
+      "description": "VÖBB says it cannot be renewed (yet)",
+      "title": "Renewal Blocked",
+      "type": "boolean"
+     },
+     "renewals": {
+      "title": "Renewals",
+      "type": "integer"
+     },
+     "shelf_mark": {
+      "title": "Shelf Mark",
+      "type": "string"
+     },
+     "stays_home": {
+      "default": false,
+      "title": "Stays Home",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "card",
+     "title",
+     "author",
+     "media_type",
+     "library",
+     "shelf_mark",
+     "barcode",
+     "due_date",
+     "days_left",
+     "due_group",
+     "renewals",
+     "renewal_blocked",
+     "renewable",
+     "note"
+    ],
+    "title": "LoanOut",
+    "type": "object"
+   },
+   "LoansOut": {
+    "properties": {
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardLoansOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/LoanCountsOut"
+     },
+     "loans": {
+      "description": "Every card's loans, by due date",
+      "items": {
+       "$ref": "#/components/schemas/LoanOut"
+      },
+      "title": "Loans",
+      "type": "array"
+     },
+     "next_due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Due"
+     }
+    },
+    "required": [
+     "cards",
+     "loans",
+     "counts",
+     "next_due"
+    ],
+    "title": "LoansOut",
+    "type": "object"
+   },
+   "OrderedOut": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "number"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media": {
+      "default": "",
+      "title": "Media",
+      "type": "string"
+     },
+     "pickup": {
+      "default": "",
+      "title": "Pickup",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "verified",
+     "at"
+    ],
+    "title": "OrderedOut",
+    "type": "object"
+   },
+   "PickupOut": {
+    "properties": {
+     "ordered": {
+      "description": "Orders placed here through the gateway",
+      "items": {
+       "$ref": "#/components/schemas/OrderedOut"
+      },
+      "title": "Ordered",
+      "type": "array"
+     },
+     "ready": {
+      "items": {
+       "$ref": "#/components/schemas/ReadyOut"
+      },
+      "title": "Ready",
+      "type": "array"
+     },
+     "waiting_reservations": {
+      "title": "Waiting Reservations",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "ready",
+     "ordered",
+     "waiting_reservations"
+    ],
+    "title": "PickupOut",
+    "type": "object"
+   },
+   "ReaderOut": {
+    "properties": {
+     "cards": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "linked": {
+      "description": "A login is linked to this reader",
+      "title": "Linked",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "cards",
+     "linked"
+    ],
+    "title": "ReaderOut",
+    "type": "object"
+   },
+   "ReadyOut": {
+    "properties": {
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "pickup_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Code"
+     },
+     "ready_for_pickup": {
+      "title": "Ready For Pickup",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "card",
+     "display_name",
+     "pickup_code",
+     "ready_for_pickup"
+    ],
+    "title": "ReadyOut",
+    "type": "object"
+   },
+   "RefreshIn": {
+    "properties": {
+     "origin": {
+      "default": "",
+      "title": "Origin",
+      "type": "string"
+     }
+    },
+    "title": "RefreshIn",
+    "type": "object"
+   },
+   "RenewIn": {
+    "properties": {
+     "barcodes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "None = every loan of the card",
+      "title": "Barcodes"
+     },
+     "card": {
+      "description": "The card (account name)",
+      "title": "Card",
+      "type": "string"
+     },
+     "dry_run": {
+      "default": true,
+      "description": "Only ask VÖBB whether renewal is possible",
+      "title": "Dry Run",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "card"
+    ],
+    "title": "RenewIn",
+    "type": "object"
+   },
+   "RenewResultOut": {
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "message"
+    ],
+    "title": "RenewResultOut",
+    "type": "object"
+   },
+   "ReturnOut": {
+    "properties": {
+     "bag": {
+      "description": "Loan keys in the bag, in packing order",
+      "items": {
+       "type": "string"
+      },
+      "title": "Bag",
+      "type": "array"
+     },
+     "extra": {
+      "description": "From other libraries, packed anyway (fee)",
+      "items": {
+       "$ref": "#/components/schemas/LoanOut"
+      },
+      "title": "Extra",
+      "type": "array"
+     },
+     "extra_fees": {
+      "title": "Extra Fees",
+      "type": "number"
+     },
+     "fee": {
+      "title": "Fee",
+      "type": "number"
+     },
+     "kept": {
+      "description": "Stay home on this trip (to renew)",
+      "items": {
+       "$ref": "#/components/schemas/LoanOut"
+      },
+      "title": "Kept",
+      "type": "array"
+     },
+     "loans": {
+      "description": "To bring back here",
+      "items": {
+       "$ref": "#/components/schemas/LoanOut"
+      },
+      "title": "Loans",
+      "type": "array"
+     },
+     "packed": {
+      "title": "Packed",
+      "type": "integer"
+     },
+     "percent": {
+      "title": "Percent",
+      "type": "integer"
+     },
+     "renew_results": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/RenewResultOut"
+      },
+      "title": "Renew Results",
+      "type": "object"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "loans",
+     "kept",
+     "extra",
+     "bag",
+     "renew_results",
+     "packed",
+     "total",
+     "percent",
+     "fee",
+     "extra_fees"
+    ],
+    "title": "ReturnOut",
+    "type": "object"
+   },
+   "SessionOut": {
+    "properties": {
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "csrf_token": {
+      "description": "Send as X-CSRF-Token on POST/PUT/DELETE",
+      "title": "Csrf Token",
+      "type": "string"
+     },
+     "event_id": {
+      "description": "The event stream's current id",
+      "title": "Event Id",
+      "type": "integer"
+     },
+     "features": {
+      "$ref": "#/components/schemas/FeaturesOut"
+     },
+     "language": {
+      "title": "Language",
+      "type": "string"
+     },
+     "languages": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Languages",
+      "type": "object"
+     },
+     "readers": {
+      "items": {
+       "$ref": "#/components/schemas/ReaderOut"
+      },
+      "title": "Readers",
+      "type": "array"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserOut"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user",
+     "readers",
+     "cards",
+     "language",
+     "languages",
+     "csrf_token",
+     "features",
+     "version",
+     "event_id"
+    ],
+    "title": "SessionOut",
+    "type": "object"
+   },
+   "SiteOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Km"
+     },
+     "loans": {
+      "title": "Loans",
+      "type": "integer"
+     },
+     "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+     },
+     "shelf": {
+      "description": "Wishes on the shelf there (cached item pages)",
+      "title": "Shelf",
+      "type": "integer"
+     },
+     "site": {
+      "title": "Site",
+      "type": "string"
+     }
+    },
+    "required": [
+     "site",
+     "branch",
+     "loans",
+     "overdue",
+     "shelf"
+    ],
+    "title": "SiteOut",
+    "type": "object"
+   },
+   "SummaryOut": {
+    "properties": {
+     "card_valid_until": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Card Valid Until"
+     },
+     "loans": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Loans"
+     },
+     "orders": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Orders"
+     },
+     "pickup_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pickup Code"
+     },
+     "ready_for_pickup": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ready For Pickup"
+     },
+     "reservations": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reservations"
+     }
+    },
+    "title": "SummaryOut",
+    "type": "object"
+   },
+   "UserOut": {
+    "properties": {
+     "anonymous": {
+      "default": false,
+      "title": "Anonymous",
+      "type": "boolean"
+     },
+     "email": {
+      "default": "",
+      "title": "Email",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "description": "The reader linked to this login ('' = none)",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "UserOut",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "VisitOut": {
+    "description": "The Visit page; without a branch only ``sites`` (choose a library).",
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardLoansOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "find": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FindOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pickup": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PickupOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "return": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReturnOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "site": {
+      "default": "",
+      "title": "Site",
+      "type": "string"
+     },
+     "sites": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/SiteOut"
+      },
+      "title": "Sites",
+      "type": "array"
+     }
+    },
+    "required": [
+     "branch",
+     "cards"
+    ],
+    "title": "VisitOut",
+    "type": "object"
+   },
+   "WishAtOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "copies": {
+      "default": [],
+      "items": {
+       "$ref": "#/components/schemas/CopyOut"
+      },
+      "title": "Copies",
+      "type": "array"
+     },
+     "due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media": {
+      "default": "",
+      "title": "Media",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "title": "Url",
+      "type": "string"
+     },
+     "who": {
+      "description": "Readers who wish for it",
+      "items": {
+       "type": "string"
+      },
+      "title": "Who",
+      "type": "array"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "author",
+     "who"
+    ],
+    "title": "WishAtOut",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "description": "JSON API of the web app (docs/SPA_API.md). Session cookie + X-CSRF-Token.",
+  "title": "voebb-gateway SPA API",
+  "version": "spa"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/web/api/events": {
+   "get": {
+    "description": "The event stream (docs/SPA_API.md \"Event stream\"): ``job`` (a job row), ``invalidate``\n(``{\"keys\": [...]}``) and ``reset`` (refetch everything). Resumes after\n``Last-Event-ID``. A ``: ping`` comment keeps idle connections open.",
+    "operationId": "events_web_api_events_get",
+    "parameters": [
+     {
+      "description": "Last-Event-ID for clients without it",
+      "in": "query",
+      "name": "last",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Last-Event-ID for clients without it",
+       "title": "Last"
+      }
+     },
+     {
+      "in": "header",
+      "name": "last-event-id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Last-Event-Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/event-stream": {
+        "itemSchema": {
+         "properties": {
+          "data": {
+           "type": "string"
+          },
+          "event": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          },
+          "retry": {
+           "minimum": 0,
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Server-Sent Events: hello, job, invalidate, reset"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Events",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/jobs": {
+   "get": {
+    "description": "Jobs, newest first; ``active=1``: queued and running ones in run order.",
+    "operationId": "jobs_web_api_jobs_get",
+    "parameters": [
+     {
+      "description": "Only queued and running ones",
+      "in": "query",
+      "name": "active",
+      "required": false,
+      "schema": {
+       "default": false,
+       "description": "Only queued and running ones",
+       "title": "Active",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Jobs",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/jobs/{job_id}": {
+   "get": {
+    "operationId": "job_web_api_jobs__job_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Job",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/jobs/{job_id}/cancel": {
+   "post": {
+    "description": "Cancel a queued job (409 once it runs: VÖBB flows are not stopped halfway).",
+    "operationId": "cancel_job_web_api_jobs__job_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "job_id",
+      "required": true,
+      "schema": {
+       "title": "Job Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Job",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans": {
+   "get": {
+    "description": "Every card's loans (cache; an expired card is refreshed in the background).",
+    "operationId": "loans_web_api_loans_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoansOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Loans",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans/refresh": {
+   "post": {
+    "description": "Read every card from VÖBB again (~9 requests each) as a job; joins a running one\n(also the web page's \"Refresh\").",
+    "operationId": "loans_refresh_web_api_loans_refresh_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/RefreshIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Loans Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/renew": {
+   "post": {
+    "description": "Renew (or with ``dry_run``, only ask VÖBB about) a card's loans as a job. The real\nrenewal needs VOEBB_ALLOW_RENEW for the card (403 otherwise) and is never retried; the\nsame request while it is queued or running joins it.",
+    "operationId": "renew_web_api_renew_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Renew",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/session": {
+   "get": {
+    "description": "Who is logged in, the household (readers, cards), language, the CSRF token for\nwrites and the feature switches. Start of every SPA load.",
+    "operationId": "session_web_api_session_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Session",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit": {
+   "get": {
+    "description": "The Visit page's view model: Return (bag, stays home), Find (everyone's wishes on\nthe shelf there) and Pick up. No VÖBB request besides expired cards (background).",
+    "operationId": "visit_view_web_api_visit_get",
+    "parameters": [
+     {
+      "description": "A branch of the site; '' = choose a library",
+      "in": "query",
+      "name": "branch",
+      "required": false,
+      "schema": {
+       "default": "",
+       "description": "A branch of the site; '' = choose a library",
+       "title": "Branch",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit View",
+    "tags": [
+     "spa"
+    ]
+   }
+  }
+ }
+}
