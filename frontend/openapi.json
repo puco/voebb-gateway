@@ -1,6 +1,24 @@
 {
  "components": {
   "schemas": {
+   "AuthorIn": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "AuthorIn",
+    "type": "object"
+   },
    "BackgroundJobOut": {
     "properties": {
      "last": {
@@ -96,6 +114,299 @@
     "title": "BagOut",
     "type": "object"
    },
+   "BookCardOut": {
+    "properties": {
+     "authors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Authors",
+      "type": "array"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "marked": {
+      "title": "Marked",
+      "type": "string"
+     },
+     "read": {
+      "items": {
+       "$ref": "#/components/schemas/FindReadOut"
+      },
+      "title": "Read",
+      "type": "array"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "series_number": {
+      "title": "Series Number",
+      "type": "string"
+     },
+     "subtitle": {
+      "title": "Subtitle",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "wished_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     },
+     "year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Year"
+     }
+    },
+    "required": [
+     "title",
+     "subtitle",
+     "authors",
+     "year",
+     "isbn",
+     "series",
+     "series_number",
+     "wished_by",
+     "read",
+     "marked"
+    ],
+    "title": "BookCardOut",
+    "type": "object"
+   },
+   "BookMetaOut": {
+    "properties": {
+     "authors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Authors",
+      "type": "array"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "page_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page Count"
+     },
+     "publisher": {
+      "title": "Publisher",
+      "type": "string"
+     },
+     "series": {
+      "title": "Series",
+      "type": "string"
+     },
+     "series_number": {
+      "title": "Series Number",
+      "type": "string"
+     },
+     "subjects": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Subjects",
+      "type": "array"
+     },
+     "subtitle": {
+      "title": "Subtitle",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Year"
+     }
+    },
+    "required": [
+     "title",
+     "subtitle",
+     "authors",
+     "isbn",
+     "year",
+     "publisher",
+     "page_count",
+     "series",
+     "series_number",
+     "description",
+     "subjects"
+    ],
+    "title": "BookMetaOut",
+    "type": "object"
+   },
+   "BookOut": {
+    "properties": {
+     "as_of_text": {
+      "title": "As Of Text",
+      "type": "string"
+     },
+     "book": {
+      "$ref": "#/components/schemas/BookMetaOut"
+     },
+     "checked": {
+      "description": "VÖBB was asked",
+      "title": "Checked",
+      "type": "boolean"
+     },
+     "following": {
+      "description": "The reader follows the first author",
+      "title": "Following",
+      "type": "boolean"
+     },
+     "marked": {
+      "title": "Marked",
+      "type": "string"
+     },
+     "marked_on": {
+      "title": "Marked On",
+      "type": "string"
+     },
+     "note": {
+      "description": "Why not / VÖBB's warning (translated)",
+      "title": "Note",
+      "type": "string"
+     },
+     "read": {
+      "items": {
+       "$ref": "#/components/schemas/FindReadOut"
+      },
+      "title": "Read",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "not_checked",
+       "not_found",
+       "mine",
+       "other",
+       "now",
+       "none",
+       "catalogue"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "versions": {
+      "description": "Printed books first, then other formats",
+      "items": {
+       "$ref": "#/components/schemas/VersionOut"
+      },
+      "title": "Versions",
+      "type": "array"
+     },
+     "where_mine": {
+      "description": "The reader's libraries with it on the shelf",
+      "items": {
+       "type": "string"
+      },
+      "title": "Where Mine",
+      "type": "array"
+     },
+     "wished_by": {
+      "description": "Readers with a wish for this book",
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     }
+    },
+    "required": [
+     "book",
+     "checked",
+     "note",
+     "status",
+     "where_mine",
+     "versions",
+     "as_of_text",
+     "following",
+     "wished_by",
+     "read",
+     "marked",
+     "marked_on"
+    ],
+    "title": "BookOut",
+    "type": "object"
+   },
+   "BookWishIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "BookWishIn",
+    "type": "object"
+   },
    "BorrowedOut": {
     "properties": {
      "author": {
@@ -172,6 +483,139 @@
      "branch"
     ],
     "title": "BranchIn",
+    "type": "object"
+   },
+   "BranchOut": {
+    "properties": {
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Distance from home (None = unknown)",
+      "title": "Km"
+     },
+     "mine": {
+      "description": "One of the reader's libraries (★)",
+      "title": "Mine",
+      "type": "boolean"
+     },
+     "name": {
+      "description": "VÖBB's branch name",
+      "title": "Name",
+      "type": "string"
+     },
+     "short": {
+      "description": "'Wasserturm'",
+      "title": "Short",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "short",
+     "mine",
+     "km"
+    ],
+    "title": "BranchOut",
+    "type": "object"
+   },
+   "BuildOut": {
+    "properties": {
+     "built_text": {
+      "title": "Built Text",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "url",
+     "built_text"
+    ],
+    "title": "BuildOut",
+    "type": "object"
+   },
+   "BulkIn": {
+    "properties": {
+     "do": {
+      "default": "wish",
+      "enum": [
+       "wish",
+       "read"
+      ],
+      "title": "Do",
+      "type": "string"
+     },
+     "kind": {
+      "default": "item",
+      "enum": [
+       "item",
+       "book"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "picks": {
+      "items": {
+       "$ref": "#/components/schemas/PickIn"
+      },
+      "maxItems": 200,
+      "title": "Picks",
+      "type": "array"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "picks"
+    ],
+    "title": "BulkIn",
+    "type": "object"
+   },
+   "BulkOut": {
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "integer"
+     },
+     "capped": {
+      "description": "Left out: at most this many lookups at once",
+      "title": "Capped",
+      "type": "integer"
+     },
+     "marked": {
+      "default": 0,
+      "description": "Marked as read (do=read)",
+      "title": "Marked",
+      "type": "integer"
+     },
+     "skipped": {
+      "description": "Already on the wishlist",
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "added",
+     "skipped",
+     "capped"
+    ],
+    "title": "BulkOut",
     "type": "object"
    },
    "CanaryOut": {
@@ -707,6 +1151,78 @@
     "title": "DayRequestsOut",
     "type": "object"
    },
+   "DiscoverOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "bulk_max": {
+      "description": "At most this many books at once to the wishlist",
+      "title": "Bulk Max",
+      "type": "integer"
+     },
+     "follows": {
+      "items": {
+       "$ref": "#/components/schemas/FollowedAuthorOut"
+      },
+      "title": "Follows",
+      "type": "array"
+     },
+     "language": {
+      "title": "Language",
+      "type": "string"
+     },
+     "languages": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Language filter: ISO 639-2 -> name",
+      "title": "Languages",
+      "type": "object"
+     },
+     "q": {
+      "title": "Q",
+      "type": "string"
+     },
+     "results": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/BookCardOut"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "None = nothing asked yet",
+      "title": "Results"
+     },
+     "similar": {
+      "title": "Similar",
+      "type": "string"
+     },
+     "subject": {
+      "title": "Subject",
+      "type": "string"
+     }
+    },
+    "required": [
+     "q",
+     "author",
+     "subject",
+     "similar",
+     "language",
+     "languages",
+     "results",
+     "follows",
+     "bulk_max"
+    ],
+    "title": "DiscoverOut",
+    "type": "object"
+   },
    "EventOut": {
     "properties": {
      "account": {
@@ -876,6 +1392,116 @@
     "title": "FindOut",
     "type": "object"
    },
+   "FindReadDateIn": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "read_on": {
+      "default": "",
+      "description": "YYYY-MM-DD, YYYY-MM or YYYY; '' clears it",
+      "title": "Read On",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "FindReadDateIn",
+    "type": "object"
+   },
+   "FindReadIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "undo": {
+      "default": "",
+      "description": "Key of the mark to take back",
+      "title": "Undo",
+      "type": "string"
+     }
+    },
+    "title": "FindReadIn",
+    "type": "object"
+   },
+   "FindReadOut": {
+    "properties": {
+     "exact": {
+      "description": "False: matched by title and author - other edition?",
+      "title": "Exact",
+      "type": "boolean"
+     },
+     "kind": {
+      "enum": [
+       "now",
+       "borrowed",
+       "marked"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "description": "Display name",
+      "title": "Name",
+      "type": "string"
+     },
+     "reader": {
+      "description": "Reader id (marks) or card (loans)",
+      "title": "Reader",
+      "type": "string"
+     },
+     "when": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Returned (borrowed) / marked at; None = now",
+      "title": "When"
+     }
+    },
+    "required": [
+     "reader",
+     "name",
+     "kind",
+     "when",
+     "exact"
+    ],
+    "title": "FindReadOut",
+    "type": "object"
+   },
    "FollowIn": {
     "properties": {
      "author": {
@@ -1005,6 +1631,27 @@
      "notify_new"
     ],
     "title": "FollowOut",
+    "type": "object"
+   },
+   "FollowedAuthorOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "readers": {
+      "items": {
+       "$ref": "#/components/schemas/FollowerOut"
+      },
+      "title": "Readers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "readers"
+    ],
+    "title": "FollowedAuthorOut",
     "type": "object"
    },
    "FollowedOut": {
@@ -1188,6 +1835,43 @@
      "watched"
     ],
     "title": "FollowedVolumeOut",
+    "type": "object"
+   },
+   "FollowerOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "FollowerOut",
+    "type": "object"
+   },
+   "FormatOut": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "main": {
+      "description": "Shown as a chip; the rest go in 'More formats'",
+      "title": "Main",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "key",
+     "main"
+    ],
+    "title": "FormatOut",
     "type": "object"
    },
    "GameBranchOut": {
@@ -1589,6 +2273,7 @@
       "type": "string"
      },
      "availability": {
+      "description": "VÖBB's text in the list ('Verfügbar' ...)",
       "title": "Availability",
       "type": "string"
      },
@@ -1607,6 +2292,20 @@
       "title": "Ean",
       "type": "string"
      },
+     "first_author": {
+      "title": "First Author",
+      "type": "string"
+     },
+     "full_title": {
+      "description": "VÖBB's title",
+      "title": "Full Title",
+      "type": "string"
+     },
+     "game": {
+      "description": "Games get no read marks",
+      "title": "Game",
+      "type": "boolean"
+     },
      "isbn": {
       "title": "Isbn",
       "type": "string"
@@ -1615,9 +2314,43 @@
       "title": "Item Id",
       "type": "string"
      },
+     "marked": {
+      "description": "Key of the reader's own read mark ('' = none)",
+      "title": "Marked",
+      "type": "string"
+     },
      "media_type": {
       "title": "Media Type",
       "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "page": {
+      "description": "Result page (22 hits each) the hit is on",
+      "title": "Page",
+      "type": "integer"
+     },
+     "platform": {
+      "description": "Console, e.g. 'Nintendo Switch' ('' = not a game)",
+      "title": "Platform",
+      "type": "string"
+     },
+     "read": {
+      "description": "Who had it / read it, strongest first",
+      "items": {
+       "$ref": "#/components/schemas/FindReadOut"
+      },
+      "title": "Read",
+      "type": "array"
      },
      "read_by": {
       "description": "Reader ids who had it before (loan or mark)",
@@ -1627,9 +2360,36 @@
       "title": "Read By",
       "type": "array"
      },
+     "series": {
+      "description": "Series from the title ('' = none)",
+      "title": "Series",
+      "type": "string"
+     },
+     "series_name": {
+      "description": "Series page name for a series record",
+      "title": "Series Name",
+      "type": "string"
+     },
+     "series_record": {
+      "description": "The record is a whole series: 'All volumes'",
+      "title": "Series Record",
+      "type": "boolean"
+     },
      "title": {
+      "description": "Own title (a series volume without its series)",
       "title": "Title",
       "type": "string"
+     },
+     "where": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WhereOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "From a cached item page / scoped search"
      },
      "wished_by": {
       "description": "Reader ids with this record on their wishlist",
@@ -1647,6 +2407,7 @@
     "required": [
      "item_id",
      "title",
+     "full_title",
      "author",
      "year",
      "media_type",
@@ -1654,8 +2415,19 @@
      "availability",
      "isbn",
      "ean",
+     "series",
+     "number",
+     "series_record",
+     "series_name",
+     "first_author",
+     "platform",
+     "game",
+     "page",
+     "where",
      "wished_by",
-     "read_by"
+     "read",
+     "read_by",
+     "marked"
     ],
     "title": "HitOut",
     "type": "object"
@@ -1827,8 +2599,16 @@
       "title": "Mine",
       "type": "boolean"
      },
+     "order_info": {
+      "title": "Order Info",
+      "type": "string"
+     },
      "shelf_mark": {
       "title": "Shelf Mark",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
       "type": "string"
      },
      "text": {
@@ -1839,10 +2619,12 @@
     },
     "required": [
      "branch",
+     "short",
      "shelf_mark",
      "location",
      "kind",
      "text",
+     "order_info",
      "mine",
      "km",
      "hours"
@@ -1864,8 +2646,17 @@
       ],
       "title": "As Of"
      },
+     "as_of_text": {
+      "title": "As Of Text",
+      "type": "string"
+     },
      "author": {
       "title": "Author",
+      "type": "string"
+     },
+     "card": {
+      "description": "The card the ways to get it are planned for",
+      "title": "Card",
       "type": "string"
      },
      "copies": {
@@ -1876,12 +2667,43 @@
       "title": "Copies",
       "type": "array"
      },
+     "first_author": {
+      "title": "First Author",
+      "type": "string"
+     },
+     "full_title": {
+      "title": "Full Title",
+      "type": "string"
+     },
+     "game": {
+      "title": "Game",
+      "type": "boolean"
+     },
      "isbn": {
       "title": "Isbn",
       "type": "string"
      },
      "item_id": {
       "title": "Item Id",
+      "type": "string"
+     },
+     "libraries": {
+      "description": "Libraries with a copy",
+      "title": "Libraries",
+      "type": "integer"
+     },
+     "magazin": {
+      "description": "Branch of a free Magazin copy to order ('' = none)",
+      "title": "Magazin",
+      "type": "string"
+     },
+     "marked": {
+      "title": "Marked",
+      "type": "string"
+     },
+     "marked_on": {
+      "description": "When the reader read it (YYYY[-MM[-DD]], '' = unknown)",
+      "title": "Marked On",
       "type": "string"
      },
      "media_type": {
@@ -1899,9 +2721,28 @@
       ],
       "title": "Number"
      },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/OptionOut"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "preferred": {
+      "description": "The reader's libraries",
+      "items": {
+       "type": "string"
+      },
+      "title": "Preferred",
+      "type": "array"
+     },
      "read": {
       "items": {
-       "$ref": "#/components/schemas/gateway__spa_api__ReadOut"
+       "$ref": "#/components/schemas/FindReadOut"
       },
       "title": "Read",
       "type": "array"
@@ -1911,6 +2752,14 @@
       "title": "Series",
       "type": "string"
      },
+     "series_name": {
+      "title": "Series Name",
+      "type": "string"
+     },
+     "series_record": {
+      "title": "Series Record",
+      "type": "boolean"
+     },
      "title": {
       "title": "Title",
       "type": "string"
@@ -1918,6 +2767,14 @@
      "url": {
       "title": "Url",
       "type": "string"
+     },
+     "visit_branch": {
+      "description": "'Plan a visit': nearest library with it on the shelf",
+      "title": "Visit Branch",
+      "type": "string"
+     },
+     "where": {
+      "$ref": "#/components/schemas/WhereOut"
      },
      "wished_by": {
       "items": {
@@ -1934,17 +2791,33 @@
     "required": [
      "item_id",
      "title",
+     "full_title",
      "author",
+     "first_author",
      "year",
      "media_type",
      "isbn",
      "url",
      "series",
      "number",
+     "series_record",
+     "series_name",
+     "platform",
+     "game",
      "copies",
+     "libraries",
+     "where",
+     "preferred",
+     "magazin",
+     "visit_branch",
+     "card",
+     "options",
      "wished_by",
      "read",
-     "as_of"
+     "marked",
+     "marked_on",
+     "as_of",
+     "as_of_text"
     ],
     "title": "ItemOut",
     "type": "object"
@@ -2720,6 +3593,59 @@
     "title": "LoanOut",
     "type": "object"
    },
+   "LoanReadIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "undo": {
+      "default": "",
+      "description": "The mark's key: remove it instead",
+      "title": "Undo",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reader"
+    ],
+    "title": "LoanReadIn",
+    "type": "object"
+   },
+   "LoanReadOut": {
+    "properties": {
+     "marked": {
+      "description": "The mark's key ('' after undo)",
+      "title": "Marked",
+      "type": "string"
+     }
+    },
+    "required": [
+     "marked"
+    ],
+    "title": "LoanReadOut",
+    "type": "object"
+   },
    "LoansOut": {
     "properties": {
      "cards": {
@@ -2900,6 +3826,65 @@
      "marked"
     ],
     "title": "MarkedOut",
+    "type": "object"
+   },
+   "OptionOut": {
+    "description": "One way to get the title (pickup.PickupOption).",
+    "properties": {
+     "available_now": {
+      "title": "Available Now",
+      "type": "boolean"
+     },
+     "expected": {
+      "description": "Translated",
+      "title": "Expected",
+      "type": "string"
+     },
+     "fee": {
+      "title": "Fee",
+      "type": "number"
+     },
+     "kind": {
+      "enum": [
+       "walk_in",
+       "hold",
+       "order_to_branch",
+       "reserve",
+       "home_delivery"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "needs_order": {
+      "title": "Needs Order",
+      "type": "boolean"
+     },
+     "note": {
+      "description": "Translated",
+      "title": "Note",
+      "type": "string"
+     },
+     "pickup_branch": {
+      "description": "'' = home delivery",
+      "title": "Pickup Branch",
+      "type": "string"
+     },
+     "source_branch": {
+      "title": "Source Branch",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "pickup_branch",
+     "source_branch",
+     "fee",
+     "available_now",
+     "expected",
+     "note",
+     "needs_order"
+    ],
+    "title": "OptionOut",
     "type": "object"
    },
    "OrderCardOut": {
@@ -3265,6 +4250,42 @@
     "title": "PendingOut",
     "type": "object"
    },
+   "PickIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "id": {
+      "default": "",
+      "title": "Id",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "no": {
+      "default": "",
+      "title": "No",
+      "type": "string"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "PickIn",
+    "type": "object"
+   },
    "PickupOut": {
     "properties": {
      "ordered": {
@@ -3356,43 +4377,42 @@
     "title": "ReadDateIn",
     "type": "object"
    },
-   "ReadIn": {
+   "ReadDateOut": {
     "properties": {
-     "author": {
-      "default": "",
-      "title": "Author",
+     "key": {
+      "title": "Key",
       "type": "string"
      },
-     "isbn": {
-      "default": "",
-      "title": "Isbn",
+     "read_on": {
+      "title": "Read On",
       "type": "string"
      },
-     "item_id": {
-      "default": "",
-      "title": "Item Id",
-      "type": "string"
-     },
-     "reader": {
-      "title": "Reader",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     },
-     "undo": {
-      "default": "",
-      "description": "The mark's key: remove it instead",
-      "title": "Undo",
+     "text": {
+      "description": "'read in March 2025' style, translated ('' = no date)",
+      "title": "Text",
       "type": "string"
      }
     },
     "required": [
-     "reader"
+     "key",
+     "read_on",
+     "text"
     ],
-    "title": "ReadIn",
+    "title": "ReadDateOut",
+    "type": "object"
+   },
+   "ReadMarkOut": {
+    "properties": {
+     "marked": {
+      "description": "The mark's key ('' after undo)",
+      "title": "Marked",
+      "type": "string"
+     }
+    },
+    "required": [
+     "marked"
+    ],
+    "title": "ReadMarkOut",
     "type": "object"
    },
    "ReaderAddIn": {
@@ -3839,10 +4859,39 @@
       ],
       "title": "As Of"
      },
+     "as_of_text": {
+      "description": "'data as of … (cache, 3 min old)', translated",
+      "title": "As Of Text",
+      "type": "string"
+     },
+     "format": {
+      "title": "Format",
+      "type": "string"
+     },
+     "formats": {
+      "items": {
+       "$ref": "#/components/schemas/FormatOut"
+      },
+      "title": "Formats",
+      "type": "array"
+     },
+     "max_pages": {
+      "title": "Max Pages",
+      "type": "integer"
+     },
      "more": {
       "description": "Another page of 22 may follow (pages + 1)",
       "title": "More",
       "type": "boolean"
+     },
+     "more_cost": {
+      "description": "Worst-case VÖBB requests of 'Show more' (0 = cached)",
+      "title": "More Cost",
+      "type": "integer"
+     },
+     "pages": {
+      "title": "Pages",
+      "type": "integer"
      },
      "q": {
       "title": "Q",
@@ -3854,13 +4903,45 @@
       },
       "title": "Results",
       "type": "array"
+     },
+     "shelf": {
+      "description": "Only titles on the shelf at the reader's libraries",
+      "title": "Shelf",
+      "type": "boolean"
+     },
+     "shelf_branches": {
+      "description": "The reader's libraries ([] = no chip)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Shelf Branches",
+      "type": "array"
+     },
+     "shelf_info": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ShelfOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
      "q",
+     "format",
+     "shelf",
+     "shelf_branches",
+     "pages",
      "results",
      "more",
-     "as_of"
+     "more_cost",
+     "max_pages",
+     "as_of",
+     "as_of_text",
+     "shelf_info",
+     "formats"
     ],
     "title": "SearchOut",
     "type": "object"
@@ -4094,10 +5175,78 @@
     "title": "ShelfMissOut",
     "type": "object"
    },
+   "ShelfOut": {
+    "description": "'At my libraries': what the scoped searches checked.",
+    "properties": {
+     "checked": {
+      "description": "Branch scopes searched",
+      "items": {
+       "type": "string"
+      },
+      "title": "Checked",
+      "type": "array"
+     },
+     "more": {
+      "title": "More",
+      "type": "boolean"
+     },
+     "scanned": {
+      "description": "Hits checked",
+      "title": "Scanned",
+      "type": "integer"
+     },
+     "skipped": {
+      "description": "Not searched (over the cap)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Skipped",
+      "type": "array"
+     },
+     "unknown": {
+      "description": "Hits without availability in the list, left out",
+      "title": "Unknown",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "checked",
+     "skipped",
+     "unknown",
+     "scanned",
+     "more"
+    ],
+    "title": "ShelfOut",
+    "type": "object"
+   },
+   "ShellBuildOut": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "short": {
+      "description": "Short commit id ('' outside git / CI builds)",
+      "title": "Short",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "short",
+     "label"
+    ],
+    "title": "ShellBuildOut",
+    "type": "object"
+   },
    "ShellOut": {
     "properties": {
      "build": {
-      "$ref": "#/components/schemas/gateway__spa_api_loans__BuildOut"
+      "$ref": "#/components/schemas/ShellBuildOut"
      },
      "traffic": {
       "$ref": "#/components/schemas/TrafficOut"
@@ -4313,7 +5462,7 @@
       "type": "integer"
      },
      "build": {
-      "$ref": "#/components/schemas/gateway__spa_api_household__BuildOut"
+      "$ref": "#/components/schemas/BuildOut"
      },
      "canary": {
       "anyOf": [
@@ -4704,6 +5853,94 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VersionOut": {
+    "description": "One VÖBB record of the work (book page).",
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "availability": {
+      "title": "Availability",
+      "type": "string"
+     },
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "print": {
+      "description": "A printed edition (else CD, eBook, DVD ...)",
+      "title": "Print",
+      "type": "boolean"
+     },
+     "this": {
+      "description": "The edition the page is about (same ISBN)",
+      "title": "This",
+      "type": "boolean"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "where": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WhereOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "From the item page (at most 2 are opened)"
+     },
+     "wished_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     },
+     "year": {
+      "title": "Year",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "author",
+     "year",
+     "isbn",
+     "media_type",
+     "print",
+     "this",
+     "available",
+     "availability",
+     "where",
+     "wished_by"
+    ],
+    "title": "VersionOut",
     "type": "object"
    },
    "VisitLibraryOut": {
@@ -5221,6 +6458,41 @@
     "title": "WatchedGamesOut",
     "type": "object"
    },
+   "WhereOut": {
+    "description": "Where a title is on the shelf (pickup.BranchSplit): the reader's libraries first,\nthe rest nearest first. ``known`` is false when the reader has no libraries set.",
+    "properties": {
+     "any": {
+      "title": "Any",
+      "type": "boolean"
+     },
+     "known": {
+      "title": "Known",
+      "type": "boolean"
+     },
+     "mine": {
+      "items": {
+       "$ref": "#/components/schemas/BranchOut"
+      },
+      "title": "Mine",
+      "type": "array"
+     },
+     "other": {
+      "items": {
+       "$ref": "#/components/schemas/BranchOut"
+      },
+      "title": "Other",
+      "type": "array"
+     }
+    },
+    "required": [
+     "mine",
+     "other",
+     "known",
+     "any"
+    ],
+    "title": "WhereOut",
+    "type": "object"
+   },
    "WishAddedOut": {
     "properties": {
      "added": {
@@ -5602,103 +6874,6 @@
     ],
     "title": "WishlistOut",
     "type": "object"
-   },
-   "gateway__spa_api__ReadOut": {
-    "properties": {
-     "exact": {
-      "title": "Exact",
-      "type": "boolean"
-     },
-     "kind": {
-      "description": "now | borrowed | marked",
-      "title": "Kind",
-      "type": "string"
-     },
-     "reader": {
-      "title": "Reader",
-      "type": "string"
-     },
-     "when": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "When"
-     }
-    },
-    "required": [
-     "reader",
-     "kind",
-     "when",
-     "exact"
-    ],
-    "title": "ReadOut",
-    "type": "object"
-   },
-   "gateway__spa_api_household__BuildOut": {
-    "properties": {
-     "built_text": {
-      "title": "Built Text",
-      "type": "string"
-     },
-     "label": {
-      "title": "Label",
-      "type": "string"
-     },
-     "url": {
-      "title": "Url",
-      "type": "string"
-     }
-    },
-    "required": [
-     "label",
-     "url",
-     "built_text"
-    ],
-    "title": "BuildOut",
-    "type": "object"
-   },
-   "gateway__spa_api_loans__BuildOut": {
-    "properties": {
-     "label": {
-      "title": "Label",
-      "type": "string"
-     },
-     "short": {
-      "description": "Short commit id ('' outside git / CI builds)",
-      "title": "Short",
-      "type": "string"
-     },
-     "version": {
-      "title": "Version",
-      "type": "string"
-     }
-    },
-    "required": [
-     "version",
-     "short",
-     "label"
-    ],
-    "title": "BuildOut",
-    "type": "object"
-   },
-   "gateway__spa_api_loans__ReadOut": {
-    "properties": {
-     "marked": {
-      "description": "The mark's key ('' after undo)",
-      "title": "Marked",
-      "type": "string"
-     }
-    },
-    "required": [
-     "marked"
-    ],
-    "title": "ReadOut",
-    "type": "object"
    }
   }
  },
@@ -5709,6 +6884,255 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/web/api/authors": {
+   "post": {
+    "description": "Follow an author: new titles are looked up weekly and announced (poller).",
+    "operationId": "author_follow_web_api_authors_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FollowedAuthorOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Author Follow",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/authors/remove": {
+   "post": {
+    "operationId": "author_unfollow_web_api_authors_remove_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Author Unfollow Web Api Authors Remove Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Author Unfollow",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/book": {
+   "get": {
+    "description": "One book: metadata (free) + whether VÖBB has it: one catalogue search (~3 requests,\ncached 1 h) and the item pages of at most ``BOOK_ITEM_CHECKS`` available matches (2\nrequests each, cached) for where they stand. 422 without ISBN or title.",
+    "operationId": "book_web_api_book_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "isbn",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Isbn",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "title",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Title",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "author",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Author",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "refresh",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Refresh",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Book",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/book/wish": {
+   "post": {
+    "description": "Wish for a book from Discover / the book page without asking VÖBB first: a\nplaceholder, looked up in the background right away (one catalogue search, background\nbudget) - or later by the poller if VÖBB does not have it yet.",
+    "operationId": "book_wish_web_api_book_wish_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookWishIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WishAddedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Book Wish",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/cards": {
    "get": {
     "description": "Each card: validity, counters, pickup code, the renew/order switches (cache; an\nexpired card is read again in the background). Never the card number or password.",
@@ -5801,6 +7225,100 @@
     ]
    }
   },
+  "/web/api/discover": {
+   "get": {
+    "description": "Book search in DNB / Open Library - no VÖBB request (``similar``: books like this\nISBN, the book page's \"More like this\"). Plus the followed authors of everyone.",
+    "operationId": "discover_web_api_discover_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "author",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Author",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "subject",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Subject",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "similar",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Similar",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "language",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Language",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DiscoverOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Discover",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/events": {
    "get": {
     "description": "The event stream (docs/SPA_API.md \"Event stream\"): ``job`` (a job row), ``invalidate``\n(``{\"keys\": [...]}``) and ``reset`` (refetch everything). Resumes after\n``Last-Event-ID``. A ``: ping`` comment keeps idle connections open.",
@@ -5879,6 +7397,60 @@
      }
     },
     "summary": "Events",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/find/bulk": {
+   "post": {
+    "description": "Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover\n(``kind=book``: placeholders, looked up one by one in the background, at most\n``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only).",
+    "operationId": "bulk_web_api_find_bulk_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Bulk",
     "tags": [
      "spa"
     ]
@@ -6293,7 +7865,7 @@
   },
   "/web/api/item/{item_id}": {
    "get": {
-    "description": "A title with every copy (the reader's libraries first, distance, opening hours),\nwho wishes for it and who read it before. 2 requests when not cached.",
+    "description": "A title with every copy (the reader's libraries first, distance, opening hours),\nwhere it is on the shelf, the ways to get it (for ``card``, default the reader's),\nwho wishes for it and who read it before. 2 requests when not cached; a stale page\nanswers at once and is read again in the background (``invalidate`` item:<id>).",
     "operationId": "item_web_api_item__item_id__get",
     "parameters": [
      {
@@ -6312,6 +7884,16 @@
       "schema": {
        "default": "",
        "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "card",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Card",
        "type": "string"
       }
      }
@@ -6659,7 +8241,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ReadIn"
+        "$ref": "#/components/schemas/LoanReadIn"
        }
       }
      },
@@ -6670,7 +8252,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/gateway__spa_api_loans__ReadOut"
+         "$ref": "#/components/schemas/LoanReadOut"
         }
        }
       },
@@ -6966,6 +8548,114 @@
      }
     },
     "summary": "Order Place",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/read": {
+   "post": {
+    "description": "✓ Read for a reader (Search, item, book, Discover), or ``undo`` a mark. Local only.",
+    "operationId": "read_mark_web_api_read_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FindReadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadMarkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Mark",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/read/date": {
+   "post": {
+    "description": "When a marked book was read (day, month or year; '' clears it). 422 with the\nreason for a date that is not one or lies in the future.",
+    "operationId": "read_date_web_api_read_date_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FindReadDateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadDateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Date",
     "tags": [
      "spa"
     ]
@@ -7633,7 +9323,7 @@
   },
   "/web/api/search": {
    "get": {
-    "description": "Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2\nrequests per new page). Throttled like every VÖBB read: 503 when traffic is limited.",
+    "description": "Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2\nrequests per new page). ``shelf``: only titles on the shelf at the reader's libraries\n(the search runs scoped per library, at most ``search_shelf_branches``). Availability\nper library only from cached item pages (no request). 503 when traffic is limited.",
     "operationId": "search_web_api_search_get",
     "parameters": [
      {
@@ -7666,6 +9356,26 @@
        "minimum": 1,
        "title": "Pages",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "shelf",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Shelf",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
       }
      }
     ],

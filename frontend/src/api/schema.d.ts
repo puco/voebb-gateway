@@ -4,6 +4,87 @@
  */
 
 export interface paths {
+    "/web/api/authors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Author Follow
+         * @description Follow an author: new titles are looked up weekly and announced (poller).
+         */
+        post: operations["author_follow_web_api_authors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/authors/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Author Unfollow */
+        post: operations["author_unfollow_web_api_authors_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Book
+         * @description One book: metadata (free) + whether VÖBB has it: one catalogue search (~3 requests,
+         *     cached 1 h) and the item pages of at most ``BOOK_ITEM_CHECKS`` available matches (2
+         *     requests each, cached) for where they stand. 422 without ISBN or title.
+         */
+        get: operations["book_web_api_book_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/book/wish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book Wish
+         * @description Wish for a book from Discover / the book page without asking VÖBB first: a
+         *     placeholder, looked up in the background right away (one catalogue search, background
+         *     budget) - or later by the poller if VÖBB does not have it yet.
+         */
+        post: operations["book_wish_web_api_book_wish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/cards": {
         parameters: {
             query?: never;
@@ -45,6 +126,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discover
+         * @description Book search in DNB / Open Library - no VÖBB request (``similar``: books like this
+         *     ISBN, the book page's "More like this"). Plus the followed authors of everyone.
+         */
+        get: operations["discover_web_api_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/events": {
         parameters: {
             query?: never;
@@ -61,6 +163,28 @@ export interface paths {
         get: operations["events_web_api_events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/find/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk
+         * @description Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
+         *     (``kind=book``: placeholders, looked up one by one in the background, at most
+         *     ``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only).
+         */
+        post: operations["bulk_web_api_find_bulk_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -202,7 +326,9 @@ export interface paths {
         /**
          * Item
          * @description A title with every copy (the reader's libraries first, distance, opening hours),
-         *     who wishes for it and who read it before. 2 requests when not cached.
+         *     where it is on the shelf, the ways to get it (for ``card``, default the reader's),
+         *     who wishes for it and who read it before. 2 requests when not cached; a stale page
+         *     answers at once and is read again in the background (``invalidate`` item:<id>).
          */
         get: operations["item_web_api_item__item_id__get"];
         put?: never;
@@ -463,6 +589,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Mark
+         * @description ✓ Read for a reader (Search, item, book, Discover), or ``undo`` a mark. Local only.
+         */
+        post: operations["read_mark_web_api_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/read/date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Date
+         * @description When a marked book was read (day, month or year; '' clears it). 422 with the
+         *     reason for a date that is not one or lies in the future.
+         */
+        post: operations["read_date_web_api_read_date_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/readers": {
         parameters: {
             query?: never;
@@ -709,7 +876,9 @@ export interface paths {
         /**
          * Search
          * @description Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2
-         *     requests per new page). Throttled like every VÖBB read: 503 when traffic is limited.
+         *     requests per new page). ``shelf``: only titles on the shelf at the reader's libraries
+         *     (the search runs scoped per library, at most ``search_shelf_branches``). Availability
+         *     per library only from cached item pages (no request). 503 when traffic is limited.
          */
         get: operations["search_web_api_search_get"];
         put?: never;
@@ -1184,6 +1353,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AuthorIn */
+        AuthorIn: {
+            /** Name */
+            name: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
         /** BackgroundJobOut */
         BackgroundJobOut: {
             /** Last */
@@ -1232,6 +1411,131 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BookCardOut */
+        BookCardOut: {
+            /** Authors */
+            authors: string[];
+            /** Isbn */
+            isbn: string;
+            /** Marked */
+            marked: string;
+            /** Read */
+            read: components["schemas"]["FindReadOut"][];
+            /** Series */
+            series: string;
+            /** Series Number */
+            series_number: string;
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Wished By */
+            wished_by: string[];
+            /** Year */
+            year: number | null;
+        };
+        /** BookMetaOut */
+        BookMetaOut: {
+            /** Authors */
+            authors: string[];
+            /** Description */
+            description: string;
+            /** Isbn */
+            isbn: string;
+            /** Page Count */
+            page_count: number | null;
+            /** Publisher */
+            publisher: string;
+            /** Series */
+            series: string;
+            /** Series Number */
+            series_number: string;
+            /** Subjects */
+            subjects: string[];
+            /** Subtitle */
+            subtitle: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+        };
+        /** BookOut */
+        BookOut: {
+            /** As Of Text */
+            as_of_text: string;
+            book: components["schemas"]["BookMetaOut"];
+            /**
+             * Checked
+             * @description VÖBB was asked
+             */
+            checked: boolean;
+            /**
+             * Following
+             * @description The reader follows the first author
+             */
+            following: boolean;
+            /** Marked */
+            marked: string;
+            /** Marked On */
+            marked_on: string;
+            /**
+             * Note
+             * @description Why not / VÖBB's warning (translated)
+             */
+            note: string;
+            /** Read */
+            read: components["schemas"]["FindReadOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_checked" | "not_found" | "mine" | "other" | "now" | "none" | "catalogue";
+            /**
+             * Versions
+             * @description Printed books first, then other formats
+             */
+            versions: components["schemas"]["VersionOut"][];
+            /**
+             * Where Mine
+             * @description The reader's libraries with it on the shelf
+             */
+            where_mine: string[];
+            /**
+             * Wished By
+             * @description Readers with a wish for this book
+             */
+            wished_by: string[];
+        };
+        /** BookWishIn */
+        BookWishIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** BorrowedOut */
         BorrowedOut: {
             /** Author */
@@ -1263,6 +1567,81 @@ export interface components {
              * @default
              */
             reader: string;
+        };
+        /** BranchOut */
+        BranchOut: {
+            /**
+             * Km
+             * @description Distance from home (None = unknown)
+             */
+            km: number | null;
+            /**
+             * Mine
+             * @description One of the reader's libraries (★)
+             */
+            mine: boolean;
+            /**
+             * Name
+             * @description VÖBB's branch name
+             */
+            name: string;
+            /**
+             * Short
+             * @description 'Wasserturm'
+             */
+            short: string;
+        };
+        /** BuildOut */
+        BuildOut: {
+            /** Built Text */
+            built_text: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** BulkIn */
+        BulkIn: {
+            /**
+             * Do
+             * @default wish
+             * @enum {string}
+             */
+            do: "wish" | "read";
+            /**
+             * Kind
+             * @default item
+             * @enum {string}
+             */
+            kind: "item" | "book";
+            /** Picks */
+            picks: components["schemas"]["PickIn"][];
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** BulkOut */
+        BulkOut: {
+            /** Added */
+            added: number;
+            /**
+             * Capped
+             * @description Left out: at most this many lookups at once
+             */
+            capped: number;
+            /**
+             * Marked
+             * @description Marked as read (do=read)
+             * @default 0
+             */
+            marked: number;
+            /**
+             * Skipped
+             * @description Already on the wishlist
+             */
+            skipped: number;
         };
         /** CanaryOut */
         CanaryOut: {
@@ -1513,6 +1892,38 @@ export interface components {
             /** Requests */
             requests: number;
         };
+        /** DiscoverOut */
+        DiscoverOut: {
+            /** Author */
+            author: string;
+            /**
+             * Bulk Max
+             * @description At most this many books at once to the wishlist
+             */
+            bulk_max: number;
+            /** Follows */
+            follows: components["schemas"]["FollowedAuthorOut"][];
+            /** Language */
+            language: string;
+            /**
+             * Languages
+             * @description Language filter: ISO 639-2 -> name
+             */
+            languages: {
+                [key: string]: string;
+            };
+            /** Q */
+            q: string;
+            /**
+             * Results
+             * @description None = nothing asked yet
+             */
+            results: components["schemas"]["BookCardOut"][] | null;
+            /** Similar */
+            similar: string;
+            /** Subject */
+            subject: string;
+        };
         /** EventOut */
         EventOut: {
             /** Account */
@@ -1588,6 +1999,84 @@ export interface components {
              */
             unknown: components["schemas"]["WishAtOut"][];
         };
+        /** FindReadDateIn */
+        FindReadDateIn: {
+            /** Key */
+            key: string;
+            /**
+             * Read On
+             * @description YYYY-MM-DD, YYYY-MM or YYYY; '' clears it
+             * @default
+             */
+            read_on: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** FindReadIn */
+        FindReadIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Undo
+             * @description Key of the mark to take back
+             * @default
+             */
+            undo: string;
+        };
+        /** FindReadOut */
+        FindReadOut: {
+            /**
+             * Exact
+             * @description False: matched by title and author - other edition?
+             */
+            exact: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "now" | "borrowed" | "marked";
+            /**
+             * Name
+             * @description Display name
+             */
+            name: string;
+            /**
+             * Reader
+             * @description Reader id (marks) or card (loans)
+             */
+            reader: string;
+            /**
+             * When
+             * @description Returned (borrowed) / marked at; None = now
+             */
+            when: number | null;
+        };
         /** FollowIn */
         FollowIn: {
             /** Author */
@@ -1643,6 +2132,13 @@ export interface components {
              * @description In order: how many next volumes are watched
              */
             watch_ahead: number;
+        };
+        /** FollowedAuthorOut */
+        FollowedAuthorOut: {
+            /** Name */
+            name: string;
+            /** Readers */
+            readers: components["schemas"]["FollowerOut"][];
         };
         /** FollowedOut */
         FollowedOut: {
@@ -1713,6 +2209,23 @@ export interface components {
             title: string;
             /** Watched */
             watched: boolean;
+        };
+        /** FollowerOut */
+        FollowerOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** FormatOut */
+        FormatOut: {
+            /** Key */
+            key: string;
+            /**
+             * Main
+             * @description Shown as a chip; the rest go in 'More formats'
+             */
+            main: boolean;
         };
         /** GameBranchOut */
         GameBranchOut: {
@@ -1887,25 +2400,82 @@ export interface components {
         HitOut: {
             /** Author */
             author: string;
-            /** Availability */
+            /**
+             * Availability
+             * @description VÖBB's text in the list ('Verfügbar' ...)
+             */
             availability: string;
             /** Available */
             available: boolean | null;
             /** Ean */
             ean: string;
+            /** First Author */
+            first_author: string;
+            /**
+             * Full Title
+             * @description VÖBB's title
+             */
+            full_title: string;
+            /**
+             * Game
+             * @description Games get no read marks
+             */
+            game: boolean;
             /** Isbn */
             isbn: string;
             /** Item Id */
             item_id: string;
+            /**
+             * Marked
+             * @description Key of the reader's own read mark ('' = none)
+             */
+            marked: string;
             /** Media Type */
             media_type: string;
+            /** Number */
+            number: number | null;
+            /**
+             * Page
+             * @description Result page (22 hits each) the hit is on
+             */
+            page: number;
+            /**
+             * Platform
+             * @description Console, e.g. 'Nintendo Switch' ('' = not a game)
+             */
+            platform: string;
+            /**
+             * Read
+             * @description Who had it / read it, strongest first
+             */
+            read: components["schemas"]["FindReadOut"][];
             /**
              * Read By
              * @description Reader ids who had it before (loan or mark)
              */
             read_by: string[];
-            /** Title */
+            /**
+             * Series
+             * @description Series from the title ('' = none)
+             */
+            series: string;
+            /**
+             * Series Name
+             * @description Series page name for a series record
+             */
+            series_name: string;
+            /**
+             * Series Record
+             * @description The record is a whole series: 'All volumes'
+             */
+            series_record: boolean;
+            /**
+             * Title
+             * @description Own title (a series volume without its series)
+             */
             title: string;
+            /** @description From a cached item page / scoped search */
+            where: components["schemas"]["WhereOut"] | null;
             /**
              * Wished By
              * @description Reader ids with this record on their wishlist
@@ -2008,8 +2578,12 @@ export interface components {
              * @description One of the reader's libraries
              */
             mine: boolean;
+            /** Order Info */
+            order_info: string;
             /** Shelf Mark */
             shelf_mark: string;
+            /** Short */
+            short: string;
             /**
              * Text
              * @description 'available', 'lent until 12.01.' ... (translated)
@@ -2020,32 +2594,81 @@ export interface components {
         ItemOut: {
             /** As Of */
             as_of: string | null;
+            /** As Of Text */
+            as_of_text: string;
             /** Author */
             author: string;
+            /**
+             * Card
+             * @description The card the ways to get it are planned for
+             */
+            card: string;
             /**
              * Copies
              * @description Every copy; the reader's libraries first
              */
             copies: components["schemas"]["ItemCopyOut"][];
+            /** First Author */
+            first_author: string;
+            /** Full Title */
+            full_title: string;
+            /** Game */
+            game: boolean;
             /** Isbn */
             isbn: string;
             /** Item Id */
             item_id: string;
+            /**
+             * Libraries
+             * @description Libraries with a copy
+             */
+            libraries: number;
+            /**
+             * Magazin
+             * @description Branch of a free Magazin copy to order ('' = none)
+             */
+            magazin: string;
+            /** Marked */
+            marked: string;
+            /**
+             * Marked On
+             * @description When the reader read it (YYYY[-MM[-DD]], '' = unknown)
+             */
+            marked_on: string;
             /** Media Type */
             media_type: string;
             /** Number */
             number: number | null;
+            /** Options */
+            options: components["schemas"]["OptionOut"][];
+            /** Platform */
+            platform: string;
+            /**
+             * Preferred
+             * @description The reader's libraries
+             */
+            preferred: string[];
             /** Read */
-            read: components["schemas"]["gateway__spa_api__ReadOut"][];
+            read: components["schemas"]["FindReadOut"][];
             /**
              * Series
              * @description Series from the record's title ('' = none)
              */
             series: string;
+            /** Series Name */
+            series_name: string;
+            /** Series Record */
+            series_record: boolean;
             /** Title */
             title: string;
             /** Url */
             url: string;
+            /**
+             * Visit Branch
+             * @description 'Plan a visit': nearest library with it on the shelf
+             */
+            visit_branch: string;
+            where: components["schemas"]["WhereOut"];
             /** Wished By */
             wished_by: string[];
             /** Year */
@@ -2413,6 +3036,45 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** LoanReadIn */
+        LoanReadIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /** Reader */
+            reader: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Undo
+             * @description The mark's key: remove it instead
+             * @default
+             */
+            undo: string;
+        };
+        /** LoanReadOut */
+        LoanReadOut: {
+            /**
+             * Marked
+             * @description The mark's key ('' after undo)
+             */
+            marked: string;
+        };
         /** LoansOut */
         LoansOut: {
             /** Cards */
@@ -2499,6 +3161,40 @@ export interface components {
             key: string;
             /** Marked */
             marked: boolean;
+        };
+        /**
+         * OptionOut
+         * @description One way to get the title (pickup.PickupOption).
+         */
+        OptionOut: {
+            /** Available Now */
+            available_now: boolean;
+            /**
+             * Expected
+             * @description Translated
+             */
+            expected: string;
+            /** Fee */
+            fee: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walk_in" | "hold" | "order_to_branch" | "reserve" | "home_delivery";
+            /** Needs Order */
+            needs_order: boolean;
+            /**
+             * Note
+             * @description Translated
+             */
+            note: string;
+            /**
+             * Pickup Branch
+             * @description '' = home delivery
+             */
+            pickup_branch: string;
+            /** Source Branch */
+            source_branch: string;
         };
         /** OrderCardOut */
         OrderCardOut: {
@@ -2698,6 +3394,39 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PickIn */
+        PickIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * No
+             * @default
+             */
+            no: string;
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** PickupOut */
         PickupOut: {
             /**
@@ -2743,36 +3472,25 @@ export interface components {
              */
             reader: string;
         };
-        /** ReadIn */
-        ReadIn: {
+        /** ReadDateOut */
+        ReadDateOut: {
+            /** Key */
+            key: string;
+            /** Read On */
+            read_on: string;
             /**
-             * Author
-             * @default
+             * Text
+             * @description 'read in March 2025' style, translated ('' = no date)
              */
-            author: string;
+            text: string;
+        };
+        /** ReadMarkOut */
+        ReadMarkOut: {
             /**
-             * Isbn
-             * @default
+             * Marked
+             * @description The mark's key ('' after undo)
              */
-            isbn: string;
-            /**
-             * Item Id
-             * @default
-             */
-            item_id: string;
-            /** Reader */
-            reader: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /**
-             * Undo
-             * @description The mark's key: remove it instead
-             * @default
-             */
-            undo: string;
+            marked: string;
         };
         /** ReaderAddIn */
         ReaderAddIn: {
@@ -2974,14 +3692,43 @@ export interface components {
             /** As Of */
             as_of: string | null;
             /**
+             * As Of Text
+             * @description 'data as of … (cache, 3 min old)', translated
+             */
+            as_of_text: string;
+            /** Format */
+            format: string;
+            /** Formats */
+            formats: components["schemas"]["FormatOut"][];
+            /** Max Pages */
+            max_pages: number;
+            /**
              * More
              * @description Another page of 22 may follow (pages + 1)
              */
             more: boolean;
+            /**
+             * More Cost
+             * @description Worst-case VÖBB requests of 'Show more' (0 = cached)
+             */
+            more_cost: number;
+            /** Pages */
+            pages: number;
             /** Q */
             q: string;
             /** Results */
             results: components["schemas"]["HitOut"][];
+            /**
+             * Shelf
+             * @description Only titles on the shelf at the reader's libraries
+             */
+            shelf: boolean;
+            /**
+             * Shelf Branches
+             * @description The reader's libraries ([] = no chip)
+             */
+            shelf_branches: string[];
+            shelf_info: components["schemas"]["ShelfOut"] | null;
         };
         /** SeriesIn */
         SeriesIn: {
@@ -3093,9 +3840,49 @@ export interface components {
              */
             warning: string;
         };
+        /**
+         * ShelfOut
+         * @description 'At my libraries': what the scoped searches checked.
+         */
+        ShelfOut: {
+            /**
+             * Checked
+             * @description Branch scopes searched
+             */
+            checked: string[];
+            /** More */
+            more: boolean;
+            /**
+             * Scanned
+             * @description Hits checked
+             */
+            scanned: number;
+            /**
+             * Skipped
+             * @description Not searched (over the cap)
+             */
+            skipped: string[];
+            /**
+             * Unknown
+             * @description Hits without availability in the list, left out
+             */
+            unknown: number;
+        };
+        /** ShellBuildOut */
+        ShellBuildOut: {
+            /** Label */
+            label: string;
+            /**
+             * Short
+             * @description Short commit id ('' outside git / CI builds)
+             */
+            short: string;
+            /** Version */
+            version: string;
+        };
         /** ShellOut */
         ShellOut: {
-            build: components["schemas"]["gateway__spa_api_loans__BuildOut"];
+            build: components["schemas"]["ShellBuildOut"];
             traffic: components["schemas"]["TrafficOut"];
         };
         /** SiteInfoOut */
@@ -3212,7 +3999,7 @@ export interface components {
             background_used: number;
             /** Budget */
             budget: number;
-            build: components["schemas"]["gateway__spa_api_household__BuildOut"];
+            build: components["schemas"]["BuildOut"];
             canary: components["schemas"]["CanaryOut"] | null;
             /** @description The last 'Check now' of this process */
             canary_job?: components["schemas"]["JobOut"] | null;
@@ -3360,6 +4147,42 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VersionOut
+         * @description One VÖBB record of the work (book page).
+         */
+        VersionOut: {
+            /** Author */
+            author: string;
+            /** Availability */
+            availability: string;
+            /** Available */
+            available: boolean | null;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Print
+             * @description A printed edition (else CD, eBook, DVD ...)
+             */
+            print: boolean;
+            /**
+             * This
+             * @description The edition the page is about (same ISBN)
+             */
+            this: boolean;
+            /** Title */
+            title: string;
+            /** @description From the item page (at most 2 are opened) */
+            where: components["schemas"]["WhereOut"] | null;
+            /** Wished By */
+            wished_by: string[];
+            /** Year */
+            year: string;
         };
         /**
          * VisitLibraryOut
@@ -3616,6 +4439,21 @@ export interface components {
             /** Reader */
             reader: string;
         };
+        /**
+         * WhereOut
+         * @description Where a title is on the shelf (pickup.BranchSplit): the reader's libraries first,
+         *     the rest nearest first. ``known`` is false when the reader has no libraries set.
+         */
+        WhereOut: {
+            /** Any */
+            any: boolean;
+            /** Known */
+            known: boolean;
+            /** Mine */
+            mine: components["schemas"]["BranchOut"][];
+            /** Other */
+            other: components["schemas"]["BranchOut"][];
+        };
         /** WishAddedOut */
         WishAddedOut: {
             /** Added */
@@ -3815,49 +4653,6 @@ export interface components {
              */
             rows: components["schemas"]["WishOut"][];
         };
-        /** ReadOut */
-        gateway__spa_api__ReadOut: {
-            /** Exact */
-            exact: boolean;
-            /**
-             * Kind
-             * @description now | borrowed | marked
-             */
-            kind: string;
-            /** Reader */
-            reader: string;
-            /** When */
-            when: number | null;
-        };
-        /** BuildOut */
-        gateway__spa_api_household__BuildOut: {
-            /** Built Text */
-            built_text: string;
-            /** Label */
-            label: string;
-            /** Url */
-            url: string;
-        };
-        /** BuildOut */
-        gateway__spa_api_loans__BuildOut: {
-            /** Label */
-            label: string;
-            /**
-             * Short
-             * @description Short commit id ('' outside git / CI builds)
-             */
-            short: string;
-            /** Version */
-            version: string;
-        };
-        /** ReadOut */
-        gateway__spa_api_loans__ReadOut: {
-            /**
-             * Marked
-             * @description The mark's key ('' after undo)
-             */
-            marked: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -3867,6 +4662,148 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    author_follow_web_api_authors_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowedAuthorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    author_unfollow_web_api_authors_remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_web_api_book_get: {
+        parameters: {
+            query?: {
+                isbn?: string;
+                title?: string;
+                author?: string;
+                refresh?: boolean;
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    book_wish_web_api_book_wish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookWishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishAddedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cards_web_api_cards_get: {
         parameters: {
             query?: never;
@@ -3924,6 +4861,42 @@ export interface operations {
             };
         };
     };
+    discover_web_api_discover_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                author?: string;
+                subject?: string;
+                similar?: string;
+                language?: string;
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     events_web_api_events_get: {
         parameters: {
             query?: {
@@ -3945,6 +4918,41 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_web_api_find_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
                 };
             };
             /** @description Validation Error */
@@ -4201,6 +5209,7 @@ export interface operations {
         parameters: {
             query?: {
                 reader?: string;
+                card?: string;
             };
             header?: never;
             path: {
@@ -4444,7 +5453,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReadIn"];
+                "application/json": components["schemas"]["LoanReadIn"];
             };
         };
         responses: {
@@ -4454,7 +5463,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["gateway__spa_api_loans__ReadOut"];
+                    "application/json": components["schemas"]["LoanReadOut"];
                 };
             };
             /** @description Validation Error */
@@ -4626,6 +5635,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_mark_web_api_read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadMarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_date_web_api_read_date_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindReadDateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadDateOut"];
                 };
             };
             /** @description Validation Error */
@@ -5079,6 +6158,8 @@ export interface operations {
                 q?: string;
                 format?: string;
                 pages?: number;
+                shelf?: boolean;
+                reader?: string;
             };
             header?: never;
             path?: never;

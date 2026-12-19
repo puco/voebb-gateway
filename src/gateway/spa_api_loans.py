@@ -38,7 +38,7 @@ class TrafficOut(BaseModel):
     circuit_open: bool
 
 
-class BuildOut(BaseModel):
+class ShellBuildOut(BaseModel):
     version: str
     short: str = Field(description="Short commit id ('' outside git / CI builds)")
     label: str
@@ -46,7 +46,7 @@ class BuildOut(BaseModel):
 
 class ShellOut(BaseModel):
     traffic: TrafficOut
-    build: BuildOut
+    build: ShellBuildOut
 
 
 class LanguageIn(BaseModel):
@@ -84,7 +84,7 @@ class LoanExtrasOut(BaseModel):
     returned: list[ReturnedOut] = Field(description="Returned loans: who read them? (newest)")
 
 
-class ReadIn(BaseModel):
+class LoanReadIn(BaseModel):
     reader: str
     isbn: str = ""
     item_id: str = ""
@@ -93,7 +93,7 @@ class ReadIn(BaseModel):
     undo: str = Field("", description="The mark's key: remove it instead")
 
 
-class ReadOut(BaseModel):
+class LoanReadOut(BaseModel):
     marked: str = Field(description="The mark's key ('' after undo)")
 
 
@@ -129,7 +129,7 @@ async def shell(user: User, service: Service) -> ShellOut:
             remaining=stats.remaining,
             circuit_open=stats.circuit_open,
         ),
-        build=BuildOut(version=build["version"], short=build["short"], label=build["label"]),
+        build=ShellBuildOut(version=build["version"], short=build["short"], label=build["label"]),
     )
 
 
@@ -198,13 +198,15 @@ async def loans_extras(request: Request, user: User, service: Service) -> LoanEx
     return LoanExtrasOut(loans=out, returned=returned)
 
 
-@router.post("/loans/read", response_model=ReadOut, dependencies=[CSRF])
-async def loans_read(request: Request, user: User, service: Service, body: ReadIn) -> ReadOut:
+@router.post("/loans/read", response_model=LoanReadOut, dependencies=[CSRF])
+async def loans_read(
+    request: Request, user: User, service: Service, body: LoanReadIn
+) -> LoanReadOut:
     """✓ Read for a reader, or ``undo`` their mark (no VÖBB request)."""
     name = service.resolve_reader(body.reader)
     if body.undo:
         await service.store.read_unmark(name, body.undo)
-        return ReadOut(marked="")
+        return LoanReadOut(marked="")
     book: dict[str, Any] = {
         "item_id": body.item_id,
         "isbn": body.isbn,
@@ -214,7 +216,7 @@ async def loans_read(request: Request, user: User, service: Service, body: ReadI
     if not any(book.values()):
         raise HTTPException(422, "nothing to mark")
     await _mark_read(service, name, _me(request), **book)
-    return ReadOut(marked=mark_key(**{k: v.strip()[:300] for k, v in book.items()}))
+    return LoanReadOut(marked=mark_key(**{k: v.strip()[:300] for k, v in book.items()}))
 
 
 @router.post("/loans/returned", response_model=ReturnedAnswerOut, dependencies=[CSRF])
