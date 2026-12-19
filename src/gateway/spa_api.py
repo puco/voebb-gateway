@@ -1588,6 +1588,11 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
     return request.app.state.spa_openapi
 
 
+from .spa_api_loans import router as loans_router  # noqa: E402 - needs the names above
+
+router.include_router(loans_router)  # shell + Loans page
+
+
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
     app.include_router(router)

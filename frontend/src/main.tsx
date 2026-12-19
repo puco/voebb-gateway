@@ -11,6 +11,10 @@ import "./styles/app.css";
 applyTheme(storedTheme());
 registerMutations(queryClient);
 
+// offline: the saved app shell and covers (public/sw.js, scope /app/); not in `npm run dev`
+if (import.meta.env.PROD && "serviceWorker" in navigator && window.isSecureContext)
+  navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(() => {});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PersistQueryClientProvider

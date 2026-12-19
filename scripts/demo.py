@@ -497,6 +497,7 @@ def build(settings: Settings):
 
 async def seed(settings: Settings) -> None:
     """Fill the data directory: account caches, covers, wishes, a packed trip bag."""
+    from gateway.readlog import mark_key as _mark_key
     from gateway.viewmodels import loan_key as _loan_key
     from gateway.viewmodels import trip_cache_key as _trip_cache_key
 
@@ -548,6 +549,20 @@ async def seed(settings: Settings) -> None:
         ben = accounts["ben"].data.loans
         bag = [_loan_key(anna[0]), _loan_key(ben[0])]  # two things already packed
         await service.store.cache_put(_trip_cache_key(WASSERTURM), bag, 3 * 86400)
+        # Loans: a book Lea brought back ("who read it?") and one Anna marked as read
+        lea_now = [
+            {"barcode": x.barcode, "title": x.title, "author": x.author, "media_type": x.media_type}
+            for x in accounts["lea"].data.loans
+        ]
+        gone = {
+            "barcode": "DEMO-RETURNED-1",
+            "title": "Die kleine Hexe",
+            "author": "Otfried Preußler",
+        }
+        await service.store.history_record("lea", [*lea_now, {**gone, "media_type": "Buch"}])
+        await service.store.history_record("lea", lea_now)
+        read = {"title": anna[1].title, "author": anna[1].author}
+        await service.store.read_mark("anna", _mark_key(**read), **read)
         await covers.prefetch_images([loan for f in accounts.values() for loan in f.data.loans])
     finally:
         await service.store.close()

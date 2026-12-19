@@ -87,6 +87,30 @@
     "title": "BranchIn",
     "type": "object"
    },
+   "BuildOut": {
+    "properties": {
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "short": {
+      "description": "Short commit id ('' outside git / CI builds)",
+      "title": "Short",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "short",
+     "label"
+    ],
+    "title": "BuildOut",
+    "type": "object"
+   },
    "CardLoansOut": {
     "description": "One card's account read: when, from where, or why not.",
     "properties": {
@@ -997,7 +1021,7 @@
      },
      "read": {
       "items": {
-       "$ref": "#/components/schemas/ReadOut"
+       "$ref": "#/components/schemas/gateway__spa_api__ReadOut"
       },
       "title": "Read",
       "type": "array"
@@ -1231,6 +1255,32 @@
     "title": "KeepOut",
     "type": "object"
    },
+   "LanguageIn": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "LanguageIn",
+    "type": "object"
+   },
+   "LanguageOut": {
+    "properties": {
+     "language": {
+      "title": "Language",
+      "type": "string"
+     }
+    },
+    "required": [
+     "language"
+    ],
+    "title": "LanguageOut",
+    "type": "object"
+   },
    "LoanCountsOut": {
     "properties": {
      "bag": {
@@ -1252,6 +1302,87 @@
      "bag"
     ],
     "title": "LoanCountsOut",
+    "type": "object"
+   },
+   "LoanExtraOut": {
+    "properties": {
+     "branch_preferred": {
+      "description": "One of the card's preferred branches (★)",
+      "title": "Branch Preferred",
+      "type": "boolean"
+     },
+     "branch_short": {
+      "title": "Branch Short",
+      "type": "string"
+     },
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "key": {
+      "description": "LoanOut.key",
+      "title": "Key",
+      "type": "string"
+     },
+     "marked": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Reader id -> key of their read mark",
+      "title": "Marked",
+      "type": "object"
+     },
+     "read_before": {
+      "description": "Someone borrowed or marked it before",
+      "title": "Read Before",
+      "type": "boolean"
+     },
+     "readable": {
+      "description": "Not a game: it can be marked as read",
+      "title": "Readable",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "card",
+     "key",
+     "branch_short",
+     "branch_preferred",
+     "readable",
+     "read_before",
+     "marked"
+    ],
+    "title": "LoanExtraOut",
+    "type": "object"
+   },
+   "LoanExtrasOut": {
+    "properties": {
+     "loans": {
+      "items": {
+       "$ref": "#/components/schemas/LoanExtraOut"
+      },
+      "title": "Loans",
+      "type": "array"
+     },
+     "returned": {
+      "description": "Returned loans: who read them? (newest)",
+      "items": {
+       "$ref": "#/components/schemas/ReturnedOut"
+      },
+      "title": "Returned",
+      "type": "array"
+     }
+    },
+    "required": [
+     "loans",
+     "returned"
+    ],
+    "title": "LoanExtrasOut",
     "type": "object"
    },
    "LoanOut": {
@@ -1523,40 +1654,43 @@
     "title": "PlaceOut",
     "type": "object"
    },
-   "ReadOut": {
+   "ReadIn": {
     "properties": {
-     "exact": {
-      "title": "Exact",
-      "type": "boolean"
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
      },
-     "kind": {
-      "description": "now | borrowed | marked",
-      "title": "Kind",
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
       "type": "string"
      },
      "reader": {
       "title": "Reader",
       "type": "string"
      },
-     "when": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "When"
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "undo": {
+      "default": "",
+      "description": "The mark's key: remove it instead",
+      "title": "Undo",
+      "type": "string"
      }
     },
     "required": [
-     "reader",
-     "kind",
-     "when",
-     "exact"
+     "reader"
     ],
-    "title": "ReadOut",
+    "title": "ReadIn",
     "type": "object"
    },
    "ReaderIn": {
@@ -1810,6 +1944,100 @@
      "extra_fees"
     ],
     "title": "ReturnOut",
+    "type": "object"
+   },
+   "ReturnedAnswerOut": {
+    "properties": {
+     "marked": {
+      "default": "",
+      "title": "Marked",
+      "type": "string"
+     }
+    },
+    "title": "ReturnedAnswerOut",
+    "type": "object"
+   },
+   "ReturnedIn": {
+    "properties": {
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "description": "Who read it; '' = nobody",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "key"
+    ],
+    "title": "ReturnedIn",
+    "type": "object"
+   },
+   "ReturnedOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "readers": {
+      "description": "The card's readers: asked first",
+      "items": {
+       "type": "string"
+      },
+      "title": "Readers",
+      "type": "array"
+     },
+     "returned_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Returned At"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "key",
+     "title",
+     "author",
+     "media_type",
+     "isbn",
+     "returned_at",
+     "readers"
+    ],
+    "title": "ReturnedOut",
     "type": "object"
    },
    "SearchOut": {
@@ -2081,6 +2309,22 @@
     "title": "ShelfMissOut",
     "type": "object"
    },
+   "ShellOut": {
+    "properties": {
+     "build": {
+      "$ref": "#/components/schemas/BuildOut"
+     },
+     "traffic": {
+      "$ref": "#/components/schemas/TrafficOut"
+     }
+    },
+    "required": [
+     "traffic",
+     "build"
+    ],
+    "title": "ShellOut",
+    "type": "object"
+   },
    "SiteOut": {
     "properties": {
      "branch": {
@@ -2124,6 +2368,19 @@
      "shelf"
     ],
     "title": "SiteOut",
+    "type": "object"
+   },
+   "SkippedOut": {
+    "properties": {
+     "skipped": {
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "skipped"
+    ],
+    "title": "SkippedOut",
     "type": "object"
    },
    "SummaryOut": {
@@ -2197,6 +2454,34 @@
      }
     },
     "title": "SummaryOut",
+    "type": "object"
+   },
+   "TrafficOut": {
+    "properties": {
+     "budget": {
+      "title": "Budget",
+      "type": "integer"
+     },
+     "circuit_open": {
+      "title": "Circuit Open",
+      "type": "boolean"
+     },
+     "remaining": {
+      "title": "Remaining",
+      "type": "integer"
+     },
+     "used": {
+      "title": "Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "used",
+     "budget",
+     "remaining",
+     "circuit_open"
+    ],
+    "title": "TrafficOut",
     "type": "object"
    },
    "UnfollowIn": {
@@ -2962,6 +3247,56 @@
     ],
     "title": "WishlistOut",
     "type": "object"
+   },
+   "gateway__spa_api__ReadOut": {
+    "properties": {
+     "exact": {
+      "title": "Exact",
+      "type": "boolean"
+     },
+     "kind": {
+      "description": "now | borrowed | marked",
+      "title": "Kind",
+      "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "when": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "When"
+     }
+    },
+    "required": [
+     "reader",
+     "kind",
+     "when",
+     "exact"
+    ],
+    "title": "ReadOut",
+    "type": "object"
+   },
+   "gateway__spa_api_loans__ReadOut": {
+    "properties": {
+     "marked": {
+      "description": "The mark's key ('' after undo)",
+      "title": "Marked",
+      "type": "string"
+     }
+    },
+    "required": [
+     "marked"
+    ],
+    "title": "ReadOut",
+    "type": "object"
    }
   }
  },
@@ -3488,6 +3823,60 @@
     ]
    }
   },
+  "/web/api/language": {
+   "post": {
+    "description": "Choose the language: the web app's cookie (path /web, a year).",
+    "operationId": "language_web_api_language_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LanguageIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LanguageOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Language",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/loans": {
    "get": {
     "description": "Every card's loans (cache; an expired card is refreshed in the background).",
@@ -3505,6 +3894,82 @@
      }
     },
     "summary": "Loans",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans/extras": {
+   "get": {
+    "description": "Branch names, read marks and returned loans for the Loans page (no VÖBB request:\nthe loans come from the cache, like ``GET /loans``).",
+    "operationId": "loans_extras_web_api_loans_extras_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoanExtrasOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Loans Extras",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans/read": {
+   "post": {
+    "description": "✓ Read for a reader, or ``undo`` their mark (no VÖBB request).",
+    "operationId": "loans_read_web_api_loans_read_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/gateway__spa_api_loans__ReadOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Loans Read",
     "tags": [
      "spa"
     ]
@@ -3566,6 +4031,104 @@
      }
     },
     "summary": "Loans Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans/returned": {
+   "post": {
+    "description": "A returned loan: who read it (marked as read for them), or nobody.",
+    "operationId": "loans_returned_web_api_loans_returned_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReturnedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReturnedAnswerOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Loans Returned",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/loans/returned/skip-all": {
+   "post": {
+    "description": "Nobody read any of the waiting returned loans.",
+    "operationId": "loans_returned_skip_all_web_api_loans_returned_skip_all_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SkippedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Loans Returned Skip All",
     "tags": [
      "spa"
     ]
@@ -4043,6 +4606,28 @@
      }
     },
     "summary": "Session",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/shell": {
+   "get": {
+    "description": "The rail's footer: VÖBB requests today and the running build (no request).",
+    "operationId": "shell_web_api_shell_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShellOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Shell",
     "tags": [
      "spa"
     ]

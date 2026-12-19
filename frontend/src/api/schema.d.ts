@@ -165,6 +165,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Language
+         * @description Choose the language: the web app's cookie (path /web, a year).
+         */
+        post: operations["language_web_api_language_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/loans": {
         parameters: {
             query?: never;
@@ -179,6 +199,47 @@ export interface paths {
         get: operations["loans_web_api_loans_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/loans/extras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Loans Extras
+         * @description Branch names, read marks and returned loans for the Loans page (no VÖBB request:
+         *     the loans come from the cache, like ``GET /loans``).
+         */
+        get: operations["loans_extras_web_api_loans_extras_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/loans/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Loans Read
+         * @description ✓ Read for a reader, or ``undo`` their mark (no VÖBB request).
+         */
+        post: operations["loans_read_web_api_loans_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -200,6 +261,46 @@ export interface paths {
          *     (also the web page's "Refresh").
          */
         post: operations["loans_refresh_web_api_loans_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/loans/returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Loans Returned
+         * @description A returned loan: who read it (marked as read for them), or nobody.
+         */
+        post: operations["loans_returned_web_api_loans_returned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/loans/returned/skip-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Loans Returned Skip All
+         * @description Nobody read any of the waiting returned loans.
+         */
+        post: operations["loans_returned_skip_all_web_api_loans_returned_skip_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -384,6 +485,26 @@ export interface paths {
          *     writes and the feature switches. Start of every SPA load.
          */
         get: operations["session_web_api_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/shell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shell
+         * @description The rail's footer: VÖBB requests today and the running build (no request).
+         */
+        get: operations["shell_web_api_shell_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -635,6 +756,18 @@ export interface components {
              * @default
              */
             reader: string;
+        };
+        /** BuildOut */
+        BuildOut: {
+            /** Label */
+            label: string;
+            /**
+             * Short
+             * @description Short commit id ('' outside git / CI builds)
+             */
+            short: string;
+            /** Version */
+            version: string;
         };
         /**
          * CardLoansOut
@@ -1022,7 +1155,7 @@ export interface components {
             /** Number */
             number: number | null;
             /** Read */
-            read: components["schemas"]["ReadOut"][];
+            read: components["schemas"]["gateway__spa_api__ReadOut"][];
             /**
              * Series
              * @description Series from the record's title ('' = none)
@@ -1128,6 +1261,16 @@ export interface components {
              */
             keep: string[];
         };
+        /** LanguageIn */
+        LanguageIn: {
+            /** Code */
+            code: string;
+        };
+        /** LanguageOut */
+        LanguageOut: {
+            /** Language */
+            language: string;
+        };
         /** LoanCountsOut */
         LoanCountsOut: {
             /** Bag */
@@ -1136,6 +1279,55 @@ export interface components {
             overdue: number;
             /** Week */
             week: number;
+        };
+        /** LoanExtraOut */
+        LoanExtraOut: {
+            /**
+             * Branch Preferred
+             * @description One of the card's preferred branches (★)
+             */
+            branch_preferred: boolean;
+            /** Branch Short */
+            branch_short: string;
+            /** Card */
+            card: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Key
+             * @description LoanOut.key
+             */
+            key: string;
+            /**
+             * Marked
+             * @description Reader id -> key of their read mark
+             */
+            marked: {
+                [key: string]: string;
+            };
+            /**
+             * Read Before
+             * @description Someone borrowed or marked it before
+             */
+            read_before: boolean;
+            /**
+             * Readable
+             * @description Not a game: it can be marked as read
+             */
+            readable: boolean;
+        };
+        /** LoanExtrasOut */
+        LoanExtrasOut: {
+            /** Loans */
+            loans: components["schemas"]["LoanExtraOut"][];
+            /**
+             * Returned
+             * @description Returned loans: who read them? (newest)
+             */
+            returned: components["schemas"]["ReturnedOut"][];
         };
         /** LoanOut */
         LoanOut: {
@@ -1258,19 +1450,36 @@ export interface components {
              */
             mark: string;
         };
-        /** ReadOut */
-        ReadOut: {
-            /** Exact */
-            exact: boolean;
+        /** ReadIn */
+        ReadIn: {
             /**
-             * Kind
-             * @description now | borrowed | marked
+             * Author
+             * @default
              */
-            kind: string;
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
             /** Reader */
             reader: string;
-            /** When */
-            when: number | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Undo
+             * @description The mark's key: remove it instead
+             * @default
+             */
+            undo: string;
         };
         /** ReaderIn */
         ReaderIn: {
@@ -1387,6 +1596,49 @@ export interface components {
             };
             /** Total */
             total: number;
+        };
+        /** ReturnedAnswerOut */
+        ReturnedAnswerOut: {
+            /**
+             * Marked
+             * @default
+             */
+            marked: string;
+        };
+        /** ReturnedIn */
+        ReturnedIn: {
+            /** Card */
+            card: string;
+            /** Key */
+            key: string;
+            /**
+             * Reader
+             * @description Who read it; '' = nobody
+             * @default
+             */
+            reader: string;
+        };
+        /** ReturnedOut */
+        ReturnedOut: {
+            /** Author */
+            author: string;
+            /** Card */
+            card: string;
+            /** Isbn */
+            isbn: string;
+            /** Key */
+            key: string;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Readers
+             * @description The card's readers: asked first
+             */
+            readers: string[];
+            /** Returned At */
+            returned_at: number | null;
+            /** Title */
+            title: string;
         };
         /** SearchOut */
         SearchOut: {
@@ -1512,6 +1764,11 @@ export interface components {
              */
             warning: string;
         };
+        /** ShellOut */
+        ShellOut: {
+            build: components["schemas"]["BuildOut"];
+            traffic: components["schemas"]["TrafficOut"];
+        };
         /** SiteOut */
         SiteOut: {
             /** Branch */
@@ -1530,6 +1787,11 @@ export interface components {
             /** Site */
             site: string;
         };
+        /** SkippedOut */
+        SkippedOut: {
+            /** Skipped */
+            skipped: number;
+        };
         /** SummaryOut */
         SummaryOut: {
             /** Card Valid Until */
@@ -1544,6 +1806,17 @@ export interface components {
             ready_for_pickup?: number | null;
             /** Reservations */
             reservations?: number | null;
+        };
+        /** TrafficOut */
+        TrafficOut: {
+            /** Budget */
+            budget: number;
+            /** Circuit Open */
+            circuit_open: boolean;
+            /** Remaining */
+            remaining: number;
+            /** Used */
+            used: number;
         };
         /** UnfollowIn */
         UnfollowIn: {
@@ -1905,6 +2178,28 @@ export interface components {
              */
             rows: components["schemas"]["WishOut"][];
         };
+        /** ReadOut */
+        gateway__spa_api__ReadOut: {
+            /** Exact */
+            exact: boolean;
+            /**
+             * Kind
+             * @description now | borrowed | marked
+             */
+            kind: string;
+            /** Reader */
+            reader: string;
+            /** When */
+            when: number | null;
+        };
+        /** ReadOut */
+        gateway__spa_api_loans__ReadOut: {
+            /**
+             * Marked
+             * @description The mark's key ('' after undo)
+             */
+            marked: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2217,6 +2512,41 @@ export interface operations {
             };
         };
     };
+    language_web_api_language_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     loans_web_api_loans_get: {
         parameters: {
             query?: never;
@@ -2233,6 +2563,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoansOut"];
+                };
+            };
+        };
+    };
+    loans_extras_web_api_loans_extras_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanExtrasOut"];
+                };
+            };
+        };
+    };
+    loans_read_web_api_loans_read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["gateway__spa_api_loans__ReadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2259,6 +2644,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    loans_returned_web_api_loans_returned_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnedAnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    loans_returned_skip_all_web_api_loans_returned_skip_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkippedOut"];
                 };
             };
             /** @description Validation Error */
@@ -2561,6 +3012,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    shell_web_api_shell_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellOut"];
                 };
             };
         };
