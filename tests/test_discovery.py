@@ -220,7 +220,7 @@ def test_group_volumes_gives_a_continuation_its_own_numbers():
         b("Herr der Dinge", "Waldläufer : die Rückkehr", "2", year=2022),
         b("Waldläufer - die Rückkehr - Herr der Dinge", year=2022),  # = volume 2, no number
         b("Waldläufer - die Spur", year=2016),  # = volume 2 of the first series
-        b("Waldläufer - das Geheimnis", year=2019),  # unnumbered, kept
+        b("Waldläufer - das Geheimnis", "Waldläufer", year=2019),  # explicit unnumbered member
     ]
     volumes = group_volumes(books, "Waldläufer")
     assert [(v.series, v.number, v.book.title) for v in volumes] == [
@@ -292,6 +292,19 @@ def test_loan_matching_needs_the_volume_not_just_the_series():
     assert not loan_matches(v5, "Waldläufer. - 2. Die Spur")
     bare = Volume(None, BookInfo(title="Waldläufer - feindliche Spuren"))
     assert not loan_matches(bare, "Waldläufer. - 2. Die Spur")
+
+
+async def test_series_overview_keeps_title_only_continuation_editions_out_of_main(discovery):
+    discovery.lookup.books = [
+        BookInfo("Erster", series="Reihe", series_number="1", isbn="111", year=2018),
+        BookInfo("Neu Eins", series="Reihe - Die Rückkehr", series_number="1", isbn="333"),
+        BookInfo("Reihe - Die Rückkehr (1). Neu Eins", isbn="444", year=2023),
+    ]
+    overview = await discovery.series_overview(series="Reihe", max_checks=0)
+    main, continuation = overview.volumes
+    assert [b.isbn for b in main.books] == ["111"]
+    assert {b.isbn for b in continuation.books} == {"333", "444"}
+    assert continuation.number == main.number == 1
 
 
 async def test_series_overview_fills_gaps_from_the_dnb_series_record(discovery):

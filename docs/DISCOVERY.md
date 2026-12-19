@@ -77,10 +77,9 @@ errors stop the remaining checks. Web: `/web/series` (from Discover, or "all vol
 book page) shows the free data first; "Check VÖBB" spends the requests. Every row has ♡,
 which watches only the selected person's favourite branches.
 
-**Continuations** ("Woodwalkers - die Rückkehr", numbered from 1 again) are kept apart: a
-record whose series field is the series asked for plus more (`sub_series_key`) gets its own
-group, after the series asked for, each in volume order; records without a number that only
-repeat a numbered volume's title ("Woodwalkers - feindliche Spuren" = vol. 5) are dropped.
+**Continuations** ("Woodwalkers - die Rückkehr", numbered from 1 again) get their own
+group after the main series. The gateway uses the series field or a title that gives both
+the continuation's name and volume number. Each group is sorted by volume number.
 VÖBB titles carry the number ("Woodwalkers. - [Band 5]. Feindliche Spuren",
 `parse_series_title`), which fills numbers the metadata did not have.
 
@@ -105,17 +104,18 @@ alert requires evidence that the copy matches the follow language.
 
 - Reading progress uses the reader's read marks, including marks for other editions. A
   returned loan on a card used only by that reader counts while its review is unresolved.
-  Shared cards rely on the reader's marks. Current loans are shown as loans.
-- In order, the lowest known unread number is next. `watch_ahead=1` watches that volume,
-  `N` watches the next N unread volumes, and `0` watches all eligible unread volumes.
+  Shared cards rely on the reader's marks. Volumes on loan anywhere in the household
+  count as in progress and free up a watch slot.
+- In order, the lowest eligible unread number is next. `watch_ahead=1` watches that volume,
+  `N` watches the next N eligible unread volumes, and `0` watches them all.
   Unread volumes outside the window have `after` set to the volume that opens their slot
   when reading proceeds in order.
-- A continuation with its own matching series statement waits until the main series'
-  known numbered volumes are read. Until then its `after` refers to the highest unread main
-  series number. Each continuation has its own numbering and watch window once it opens.
-- Unnumbered volumes go in a separate group at the end. With in-order reading they stay
-  outside the watch window. Without in-order reading, every unread volume is watched and
-  the lowest unread number is shown as next if one exists.
+- A continuation waits until the main series' known numbered volumes are read or on loan.
+  Until then its `after` refers to the highest unread main series number eligible for
+  watching. Each continuation has its own numbering and watch window once it opens.
+- Up to ten unnumbered volumes appear in the overview, outside the watch window and
+  alerts. In unordered mode every numbered, unread volume eligible for watching is
+  watched. The next volume comes from the first group with one available to watch.
 - `pickup_run` starts at next and continues through adjacent watched numbers with a
   confirmed shelf copy at a preferred library. A gap or a volume without a matching shelf
   copy ends the run. `suggest_in_order` is a hint when most known volumes belong to
@@ -124,21 +124,27 @@ alert requires evidence that the copy matches the follow language.
 The followed overview uses DNB series statements (MARC 490 `$a` / `$v` and linked
 800/830 entries queried with `partof`), search metadata, and the VÖBB item page's
 `Gesamtwerk` and `Sprache`. `Gesamtwerk` often includes publisher lines or media collections,
-which are filtered using generic patterns. Numbered titles supply a last fallback. A title
-alone supplies no continuation relationship. DNB primarily covers German publications, so
+which are filtered using generic patterns. Title-based membership requires both the series
+name and a volume number. DNB primarily covers German publications, so
 English originals can be sparse. Catalogue search and metadata can leave volumes, ordering
 and editions unknown. The gateway reports the evidence it has.
 
 The poller checks watched shelf copies during the configured opening window, on the
 wishlist tick. It reuses cached search matches and item pages. At most
 `VOEBB_SERIES_POLL_VOEBB_CHECKS` live searches or item lookups run per tick (default 2),
-also capped by `VOEBB_DISCOVERY_VOEBB_CHECKS`. Shelf observations are due again after
-`VOEBB_SERIES_SHELF_RECHECK_MINUTES` (default 120). A shelf alert can repeat after the
+also capped by `VOEBB_DISCOVERY_VOEBB_CHECKS`. The series poll can spend up to
+`VOEBB_SERIES_POLL_DAILY_REQUESTS` HTTP requests per Berlin calendar day (default 30,
+including redirects and retries). Set it to 0 for cache-only polling. Shelf observations
+are due again after `VOEBB_SERIES_SHELF_RECHECK_MINUTES` (default 120). A volume with no
+catalogue match is cached and skipped for `VOEBB_SERIES_NO_MATCH_DAYS` (default 7).
+A shelf alert can repeat after the
 gateway observes that the branch has no copy on the shelf and later observes one again.
 
-DNB `partof` results are checked at most weekly. The first successful scan seeds the
-known volumes. Later scans report new volume keys, with in-order alerts held until the
-volume enters the watch window. A series without linked DNB records can still have shelf
+DNB `partof` results and background series metadata discovery are checked at most weekly.
+The poller records an attempt even when the providers are unavailable. The first
+successful scan seeds the known numbered volumes. Later scans report new volume keys, with
+in-order alerts held until the volume enters the watch window. The poller drops pending
+keys that disappear from the overview. A series without linked DNB records can still have shelf
 alerts for volumes identified from the available data. See the [MCP tools](MCP_TOOLS.md)
 and [Home Assistant routes and events](HOME_ASSISTANT.md).
 

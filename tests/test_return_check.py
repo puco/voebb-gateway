@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from gateway.app import build_service, create_app
 from gateway.directory import next_opening_day
 from gateway.jobs import JobRunner
+from gateway.places import site_key
 from gateway.service import MIN_REFRESH_SECONDS
 from gateway.visit import TRIP_TTL, trip_cache_key
 from voebb import BACKGROUND, Account, AccountSummary, NetworkError, Throttle
@@ -53,6 +55,13 @@ async def _age_accounts(service):
     await service.store.db.execute(
         "UPDATE cache SET fetched_at = fetched_at - ?, expires_at = 0 WHERE key LIKE 'account:%'",
         (MIN_REFRESH_SECONDS + 1,),
+    )
+    await service.store.db.commit()
+
+
+async def _make_due(service):
+    await service.store.db.execute(
+        "UPDATE return_checks SET recheck_at = 0 WHERE site = ?", (site_key(JANUSZ),)
     )
     await service.store.db.commit()
 
@@ -106,8 +115,7 @@ async def test_return_check_and_one_persistent_recheck(cards, monkeypatch):
         jobs = JobRunner(service.store)
         await jobs.start()
         assert (await service.last_return_check(JANUSZ))["job_id"] == job.id
-        await service.store.db.execute("UPDATE return_checks SET recheck_at = 0")
-        await service.store.db.commit()
+        await _make_due(service)
         await _age_accounts(service)
         current["martin"] = ()
         calls.clear()
@@ -147,13 +155,21 @@ async def test_return_check_explains_refresh_guard_budget_and_network_error(card
     try:
         await service.all_accounts()
         calls.clear()
+        service.throttle.daily_budget = 1
+        job = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, job)
+        assert job.state == "done" and job.done == 2 and not calls
+        assert len(job.result["still_on_loan"]) == 2 and not job.result["refresh_errors"]
+
+        service.throttle.daily_budget = 50
         # Even an explicitly expired loan entry was still read within the refresh guard.
         await service.expire("account:martin")
         job = await service.return_check(JANUSZ, jobs)
         await _finished(jobs, job)
         assert job.state == "failed" and job.done == 2 and not calls
         assert "too recently" in job.result["refresh_errors"]["martin"]
-        assert len(job.result["unverified"]) == 2 and not job.result["booked"]
+        assert [r["account"] for r in job.result["unverified"]] == ["martin"]
+        assert not job.result["booked"]
 
         await _age_accounts(service)
         service.throttle.daily_budget = 17
@@ -191,7 +207,7 @@ def test_return_check_rest_starts_job_and_reads_result(cards):
             "/api/v1/visit/return-check", headers=AUTH, params={"branch": JANUSZ}
         ).json()
         assert payload["job"]["id"] == payload["result"]["job_id"] == job.id
-        assert payload["job"]["state"] == "failed" and payload["result"]["refresh_errors"]
+        assert payload["job"]["state"] == "done" and not payload["result"]["refresh_errors"]
 
 
 def test_next_opening_day_uses_special_hours_and_holidays():
@@ -209,3 +225,189 @@ def test_next_opening_day_uses_special_hours_and_holidays():
     assert next_opening_day(place, before_opening, timedelta(minutes=15)) == datetime(
         2026, 12, 24, 10, 15, tzinfo=BERLIN
     )
+
+
+async def test_unverified_loans_wait_for_next_opening_day_and_retry_only_their_card(cards):
+    _, service, clients, current, calls = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    try:
+        await service.all_accounts()
+        await _age_accounts(service)
+        clients["anna"].fail_with = NetworkError("fixture outage")
+        initial = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, initial)
+        saved = await service.store.return_check_get(site_key(JANUSZ))
+        assert {r["account"] for r in saved["pending"]["loans"]} == {"martin", "anna"}
+
+        current["martin"] = ()
+        await _age_accounts(service)
+        await _make_due(service)
+        followup = await service.queue_due_return_check(jobs)
+        await _finished(jobs, followup)
+        assert [row["account"] for row in followup.result["booked"]] == ["martin"]
+        assert [row["account"] for row in followup.result["unverified"]] == ["anna"]
+        retry = datetime.fromtimestamp(followup.result["recheck_at"], BERLIN)
+        assert retry.date() > datetime.now(BERLIN).date()
+        assert await service.queue_due_return_check(jobs) is None
+
+        clients["anna"].fail_with = None
+        current["anna"] = ()
+        calls.clear()
+        await _make_due(service)
+        followup = await service.queue_due_return_check(jobs)
+        await _finished(jobs, followup)
+        assert followup.state == "done" and calls == [("anna", True)]
+        assert followup.result["initial_job_id"] == initial.id
+        assert [row["account"] for row in followup.result["booked"]] == ["anna"]
+        assert followup.result["recheck_at"] is None
+    finally:
+        await jobs.aclose()
+        await service.store.close()
+
+
+async def test_unverified_followups_stop_after_three_attempts(cards):
+    _, service, _, _, calls = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    try:
+        await service.all_accounts()
+        initial = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, initial)
+        await _age_accounts(service)
+        service.throttle.daily_budget = 1
+        calls.clear()
+        for attempt in range(1, 4):
+            await _make_due(service)
+            followup = await service.queue_due_return_check(jobs)
+            await _finished(jobs, followup)
+            assert followup.state == "failed" and len(followup.result["unverified"]) == 2
+            assert bool(followup.result["recheck_at"]) == (attempt < 3)
+            assert await service.queue_due_return_check(jobs) is None
+        assert "attempt limit" in followup.result["recheck_error"]
+        assert not calls
+        events = await service.store.recent_events()
+        assert len([e for e in events if e["kind"] == "return_check_result"]) == 1
+    finally:
+        await jobs.aclose()
+        await service.store.close()
+
+
+async def test_followup_job_crash_does_not_resubmit_the_same_due_row(cards):
+    _, service, clients, _, calls = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    try:
+        await service.all_accounts()
+        initial = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, initial)
+        await _age_accounts(service)
+        await _make_due(service)
+        clients["martin"].fail_with = RuntimeError("fixture crashed")
+        calls.clear()
+        followup = await service.queue_due_return_check(jobs)
+        await _finished(jobs, followup)
+        assert followup.state == "failed" and not followup.result
+        assert await service.queue_due_return_check(jobs) is None
+        assert await service.queue_due_return_check(jobs) is None
+        saved = await service.store.return_check_get(site_key(JANUSZ))
+        assert saved["pending"]["attempts"] == 1
+        assert (
+            datetime.fromtimestamp(saved["recheck_at"], BERLIN).date() > datetime.now(BERLIN).date()
+        )
+        assert calls == [("martin", True)]
+    finally:
+        await jobs.aclose()
+        await service.store.close()
+
+
+async def test_queued_followup_cancellation_sticks_across_restart(cards):
+    _, service, _, _, calls = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    try:
+        await service.all_accounts()
+        initial = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, initial)
+        await _make_due(service)
+        gate = asyncio.Event()
+        await jobs.submit("blocker", lambda _: gate.wait())
+        calls.clear()
+        queued = await service.queue_due_return_check(jobs)
+        assert queued.state == "queued"
+        assert await service.store.return_check_due(float("inf")) is None
+        await jobs.cancel(queued.id)
+        gate.set()
+        await jobs.aclose()
+        jobs = JobRunner(service.store)
+        await jobs.start()
+        assert await service.queue_due_return_check(jobs) is None
+        saved = await service.store.return_check_get(site_key(JANUSZ))
+        assert saved["pending"] == {} and saved["recheck_at"] is None
+        assert "cancelled" in saved["result"]["recheck_error"]
+        assert not calls
+    finally:
+        await jobs.aclose()
+        await service.store.close()
+
+
+async def test_manual_check_snapshots_current_bag_while_followup_is_queued(cards):
+    _, service, _, current, _ = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    gate = asyncio.Event()
+    try:
+        await service.all_accounts()
+        original = current["martin"][0].barcode
+        later = current["martin"][1].barcode
+        await service.store.cache_put(trip_cache_key(JANUSZ), [original], TRIP_TTL)
+        initial = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, initial)
+        blocker = await jobs.submit("blocker", lambda _: gate.wait())
+        await _make_due(service)
+        followup = await service.queue_due_return_check(jobs)
+        assert followup.state == "queued"
+        await service.store.cache_put(trip_cache_key(JANUSZ), [later], TRIP_TTL)
+        manual = await service.return_check(JANUSZ, jobs)
+        assert manual.id != followup.id and not manual.background
+        await jobs.cancel(followup.id)
+        gate.set()
+        await _finished(jobs, manual, blocker)
+        assert manual.result["basis"] == "bag"
+        assert [row["barcode"] for row in manual.result["still_on_loan"]] == [later]
+        saved = await service.store.return_check_get(site_key(JANUSZ))
+        assert saved["pending"]["initial_job_id"] == manual.id
+    finally:
+        gate.set()
+        await jobs.aclose()
+        await service.store.close()
+
+
+async def test_loan_count_mismatch_warns_without_failing_the_card(cards, monkeypatch):
+    _, service, clients, current, _ = cards
+    await service.store.open()
+    jobs = JobRunner(service.store)
+    await jobs.start()
+    try:
+        await service.all_accounts()
+        await _age_accounts(service)
+
+        async def fewer_loans():
+            return Account(AccountSummary(loans=2), current["martin"][1:])
+
+        monkeypatch.setattr(clients["martin"], "account", fewer_loans)
+        job = await service.return_check(JANUSZ, jobs)
+        await _finished(jobs, job)
+        assert job.state == "done" and not job.result["refresh_errors"]
+        assert list(job.result["refresh_warnings"]) == ["martin"]
+        assert [row["account"] for row in job.result["unverified"]] == ["martin"]
+        assert not job.result["booked"]
+        assert not [e for e in await service.store.recent_events() if e["kind"] == "parse_error"]
+    finally:
+        await jobs.aclose()
+        await service.store.close()

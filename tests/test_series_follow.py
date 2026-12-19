@@ -58,7 +58,7 @@ async def test_overview_uses_read_marks_exclusive_returned_loans_and_dnb(discove
     assert overview.follow.dnb_series_ids == ["123"]
     assert [v.read for v in overview.volumes] == [True, True, False, False]
     assert overview.next_volume.number == 3
-    assert overview.volumes[3].after == 3
+    assert overview.volumes[3].after is None and not overview.volumes[3].watched
     assert overview.volumes[3].status == "on_loan"
     assert discovery.fake_client.calls == {}
 

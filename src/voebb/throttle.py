@@ -34,8 +34,8 @@ import random
 import statistics
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
-from contextlib import asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -48,6 +48,7 @@ log = logging.getLogger(__name__)
 
 BERLIN = ZoneInfo("Europe/Berlin")
 BACKGROUND: ContextVar[bool] = ContextVar("voebb_background", default=False)
+_DAILY_SHARE: ContextVar[tuple[str, int] | None] = ContextVar("voebb_daily_share", default=None)
 
 
 class PrioritySlot:
@@ -128,6 +129,7 @@ class ThrottleState:
     open_until: str | None = None  # ISO datetime, Berlin tz
     background_used: int = 0  # part of ``used`` sent by background work
     history: list = field(default_factory=list)  # [[day, used, background_used], ...] past days
+    shares_used: dict[str, int] = field(default_factory=dict)
 
 
 HISTORY_DAYS = 30
@@ -226,6 +228,7 @@ class Throttle:
             self._state.day = today
             self._state.used = 0
             self._state.background_used = 0
+            self._state.shares_used.clear()
             self._save()
 
     @property
@@ -261,6 +264,15 @@ class Throttle:
 
     # ----------------------------------------------------------------- checks
 
+    @contextmanager
+    def daily_share(self, name: str, limit: int) -> Iterator[None]:
+        """Apply a feature's cap to each exchange in this task, including redirects."""
+        token = _DAILY_SHARE.set((name, limit))
+        try:
+            yield
+        finally:
+            _DAILY_SHARE.reset(token)
+
     def _next_midnight(self) -> datetime:
         now = self._now().astimezone(self.tz)
         return datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), self.tz)
@@ -286,6 +298,13 @@ class Throttle:
                 f"{kind} of {limit} requests to voebb.de used up ({self._state.used} sent today)",
                 retry_at=self._next_midnight(),
             )
+        if share := _DAILY_SHARE.get():
+            name, limit = share
+            if self._state.shares_used.get(name, 0) + needed > limit:
+                raise BudgetExhausted(
+                    f"{name} daily budget of {limit} requests to voebb.de reached",
+                    retry_at=self._next_midnight(),
+                )
 
     # ------------------------------------------------------------------- slot
 
@@ -323,6 +342,9 @@ class Throttle:
             self._state.used += 1
             if background:
                 self._state.background_used += 1
+            if share := _DAILY_SHARE.get():
+                name, _ = share
+                self._state.shares_used[name] = self._state.shares_used.get(name, 0) + 1
             self._slot_background = background
             self._last_request_at = self._now()
             self._save()

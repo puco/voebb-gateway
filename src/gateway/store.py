@@ -18,9 +18,7 @@ from pydantic_core import to_jsonable_python
 
 from books.isbn import normalize
 
-SCHEMA_VERSION = (
-    11  # v11: games watch list, return checks; v10: followed series; v9: jobs; v8: games hit count
-)
+SCHEMA_VERSION = 12  # v12: canonical DNB series IDs; v11: games watch list and return checks
 
 # Shared tables, unchanged since v1.
 SHARED = """
@@ -353,6 +351,18 @@ class Store:
         await db.executescript(SERIES_TABLES)  # v9 -> v10: a new table only
         await db.executescript(WATCH_TABLES)  # v10 -> v11: new tables only
         await db.executescript(RETURN_CHECK_TABLES)
+        if version < 12:
+            async with db.execute(
+                "SELECT reader, series_key, dnb_series_ids FROM followed_series"
+            ) as cur:
+                follows = await cur.fetchall()
+            await db.executemany(
+                "UPDATE followed_series SET dnb_series_ids = ? WHERE reader = ? AND series_key = ?",
+                [
+                    (json.dumps(sorted(set(json.loads(ids)))), reader, key)
+                    for reader, key, ids in follows
+                ],
+            )
         await db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         await db.commit()
 
@@ -840,7 +850,9 @@ class Store:
     async def series_follow(self, reader: str, key: str, name: str, **options: Any) -> None:
         """Insert or update only the specified settings, keeping creation time and poll state."""
         fields = [field for field in SERIES_OPTIONS if field in options]
-        values = [json.dumps(options[f]) if f == "dnb_series_ids" else options[f] for f in fields]
+        if "dnb_series_ids" in options:
+            options["dnb_series_ids"] = json.dumps(sorted(set(options["dnb_series_ids"])))
+        values = [options[f] for f in fields]
         columns = ["reader", "series_key", "name", "created_at", "updated_at", *fields]
         updates = [f"{f} = excluded.{f}" for f in ("name", "updated_at", *fields)]
         if "dnb_series_ids" in fields:
@@ -881,6 +893,8 @@ class Store:
         fields = [name for name in allowed if name in changes]
         if not fields:
             return False
+        if "dnb_series_ids" in changes:
+            changes["dnb_series_ids"] = sorted(set(changes["dnb_series_ids"]))
         args = [json.dumps(changes[f]) if f in json_fields else changes[f] for f in fields]
         key = (row["reader"], row["series_key"], row["updated_at"], row["last_new_check"])
         # A separate transaction keeps concurrent commits on the shared connection from
@@ -1116,6 +1130,12 @@ class Store:
             row = await cur.fetchone()
         return row["site"] if row else None
 
+    async def return_checks_claimed(self) -> list[str]:
+        async with self.db.execute(
+            "SELECT site FROM return_checks WHERE json_extract(pending, '$.claim') IS NOT NULL"
+        ) as cur:
+            return [row["site"] for row in await cur.fetchall()]
+
     # ------------------------------------------------------------------- jobs
 
     @staticmethod
@@ -1144,6 +1164,13 @@ class Store:
         async with self.db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)) as cur:
             row = await cur.fetchone()
         return self._job(row) if row else None
+
+    async def job_by_key(self, key: str) -> dict[str, Any] | None:
+        async with self.db.execute(
+            "SELECT * FROM jobs WHERE key = ? ORDER BY id DESC LIMIT 1", (key,)
+        ) as cur:
+            row = await cur.fetchone()
+            return self._job(row) if row else None
 
     async def jobs(self, *, active: bool = False, limit: int = 50) -> list[dict[str, Any]]:
         """Newest first; ``active`` = queued or running only (oldest first then: run order)."""

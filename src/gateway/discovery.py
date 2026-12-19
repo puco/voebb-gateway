@@ -32,6 +32,7 @@ from .series import (
     Volume,
     group_volumes,
     in_series,
+    linked_series_book,
     loan_matches,
     parse_series_title,
     sort_volumes,
@@ -193,13 +194,15 @@ class DiscoveryService:
         books = await self.search_books(title=title, author=author, limit=1)
         return books[0] if books else None
 
-    async def search_books(self, **criteria: Any) -> list[BookInfo]:
+    async def search_books(self, *, cache_only: bool = False, **criteria: Any) -> list[BookInfo]:
         limit = criteria.pop("limit", 10)
         depth = max(limit, 10)
         normalized = {k: str(v).casefold() for k, v in criteria.items() if v}
         key = f"meta:search2:{depth}:" + json.dumps(normalized, sort_keys=True)  # 2: ranked
-        if (entry := await self.store.cache_get(key)) and entry.fresh:
+        if (entry := await self.store.cache_get(key)) and (entry.fresh or cache_only):
             return BOOKS.validate_python(entry.value)[:limit]
+        if cache_only:
+            return []
         books = await self.lookup.search(**criteria, limit=depth)
         await self.store.cache_put(
             key, books, self.settings.ttl_metadata if books else NEGATIVE_TTL
@@ -412,17 +415,18 @@ class DiscoveryService:
         counts = Counter(
             record_id for book in books if in_series(book, series) for record_id in book.series_ids
         )
-        ids = [record_id for record_id, _n in counts.most_common(3)]
+        ids = sorted(record_id for record_id, _n in counts.most_common(3))
         if not ids:
             return []
-        key = "meta:series:" + ",".join(sorted(ids))
+        key = "meta:series:" + ",".join(ids)
         if (entry := await self.store.cache_get(key)) and entry.fresh:
-            return BOOKS.validate_python(entry.value)
-        found = await self.lookup.series_volumes(ids)
-        await self.store.cache_put(
-            key, found, self.settings.ttl_metadata if found else NEGATIVE_TTL
-        )
-        return found
+            found = BOOKS.validate_python(entry.value)
+        else:
+            found = await self.lookup.series_volumes(ids)
+            await self.store.cache_put(
+                key, found, self.settings.ttl_metadata if found else NEGATIVE_TTL
+            )
+        return [linked_series_book(book, series, ids) for book in found]
 
     async def series_overview(
         self,

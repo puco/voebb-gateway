@@ -33,7 +33,7 @@ from voebb.throttle import today_berlin
 
 from .discovery import Discovered, DiscoveryService
 from .games import GamesService
-from .places import site_key
+from .return_check import return_check_status
 from .series_follow import UnknownFollowedSeries
 from .service import ActionNotAllowed, Fetched, UnknownAccount, VoebbService
 
@@ -335,12 +335,7 @@ async def last_return_check(service: Service, request: Request, branch: str) -> 
     branch = branch.strip()
     if not branch:
         raise ValueError("give the branch where you returned the loans")
-    jobs = request.app.state.jobs
-    result = await service.last_return_check(branch)
-    job = jobs.get(f"return_check:{site_key(branch)}")
-    if job is None and result:
-        job = await jobs.find(result["job_id"])
-    return {"job": job.row() if job else None, "result": result}
+    return await return_check_status(service, request.app.state.jobs, branch)
 
 
 # ----------------------------------------------------------- pickup & orders
@@ -463,6 +458,7 @@ class FollowSeriesBody(BaseModel):
     watch_ahead: int | None = Field(None, ge=0)
     notify_shelf: bool | None = None
     notify_new: bool | None = None
+    dry_run: bool = True
 
 
 @router.get("/followed-series")
@@ -493,15 +489,17 @@ async def series_overview(
 @router.post("/readers/{reader}/followed-series")
 async def follow_series(body: FollowSeriesBody, discovery: Discovery, reader: str = "") -> dict:
     follow = await discovery.series_follow.follow_series(reader=reader, **body.model_dump())
-    return {"follow": to_jsonable_python(follow)}
+    return {"follow": to_jsonable_python(follow), "dry_run": body.dry_run}
 
 
 @router.delete("/followed-series/{key}")
 @router.delete("/readers/{reader}/followed-series/{key}")
-async def unfollow_series(key: str, discovery: Discovery, reader: str = "") -> dict:
-    if not await discovery.series_follow.unfollow_series(reader, key):
+async def unfollow_series(
+    key: str, discovery: Discovery, reader: str = "", dry_run: bool = True
+) -> dict:
+    if not await discovery.series_follow.unfollow_series(reader, key, dry_run=dry_run):
         raise HTTPException(404, "series not followed")
-    return {"removed": True}
+    return {"removed": not dry_run, "dry_run": dry_run}
 
 
 # --------------------------------------------------------------------- errors

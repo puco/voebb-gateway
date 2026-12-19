@@ -13,13 +13,15 @@ from fastapi.testclient import TestClient
 from books import BookInfo
 from gateway.app import build_service, create_app
 from gateway.config import Settings
-from gateway.service import ActionNotAllowed
+from gateway.service import MIN_REFRESH_SECONDS, ActionNotAllowed
+from gateway.visit import miss_key
 from voebb import (
     BACKGROUND,
     Account,
     BudgetExhausted,
     Copy,
     ItemDetail,
+    NetworkError,
     NotSupportedYet,
     OrderPreview,
     ParseError,
@@ -208,6 +210,11 @@ async def test_visit_shelf_miss_rechecks_and_marks_recent_return(service, fake, 
         result = await service.wishes_at(lent.branch)
         assert not result["lent"][0]["returned_recently"]
         copies = (available, other)
+        await service.store.db.execute(
+            "UPDATE cache SET fetched_at = fetched_at - ? WHERE key = ?",
+            (MIN_REFRESH_SECONDS + 1, f"item:{detail.item_id}"),
+        )
+        await service.store.db.commit()
         token = BACKGROUND.set(True)
         try:
             miss = await service.not_on_shelf("", detail.item_id, lent.branch)
@@ -226,6 +233,40 @@ async def test_visit_shelf_miss_rechecks_and_marks_recent_return(service, fake, 
         await service.store.db.execute("UPDATE cache SET expires_at = 0 WHERE key LIKE 'shelf_%'")
         shelf = (await service.wishes_at(lent.branch))["shelf"][0]
         assert not shelf["returned_recently"] and not shelf["not_on_shelf"]
+    finally:
+        await service.store.close()
+
+
+async def test_shelf_misses_validate_branches_and_share_the_items_refresh_guard(service, fake):
+    await service.store.open()
+    try:
+        with pytest.raises(ValueError, match="known VÖBB branch"):
+            await service.not_on_shelf("", "AK1", "Invented branch")
+        assert not fake.calls
+        first, second = await asyncio.gather(
+            service.not_on_shelf("", "AK1", JANUSZ),
+            service.not_on_shelf("", "AK1", WASSERTURM),
+        )
+        assert fake.calls["item"] == 1
+        assert first["checked_at"] == second["checked_at"]
+        repeat = await service.not_on_shelf("", "AK1", f" {JANUSZ.upper()} ")
+        assert repeat["miss_expires_at"] == first["miss_expires_at"]
+        assert repeat["copies"][0].not_on_shelf
+    finally:
+        await service.store.close()
+
+
+async def test_shelf_miss_failed_fetch_leaves_the_report_retryable(service, fake):
+    await service.store.open()
+    try:
+        fake.fail_with = NetworkError("fixture outage")
+        with pytest.raises(NetworkError, match="fixture outage"):
+            await service.not_on_shelf("", "AK1", JANUSZ)
+        key = miss_key(service.resolve_reader(""), "AK1", JANUSZ)
+        assert await service.store.cache_get(key) is None
+        fake.fail_with = None
+        retry = await service.not_on_shelf("", "AK1", JANUSZ)
+        assert retry["source"] == "live" and retry["copies"][0].not_on_shelf
     finally:
         await service.store.close()
 
@@ -481,7 +522,12 @@ def test_followed_series_rest_roundtrip(http, fake, settings, monkeypatch):
     response = http.post(path, headers=AUTH, json={"series": "River", "in_order": True})
     assert response.status_code == 200
     assert response.json()["follow"]["series_key"] == "river"
-    response = http.post(path, headers=AUTH, json={"series": "River", "language": "eng"})
+    assert http.get(path, headers=AUTH).json()["count"] == 0
+    assert response.json()["dry_run"]
+    http.post(path, headers=AUTH, json={"series": "River", "in_order": True, "dry_run": False})
+    response = http.post(
+        path, headers=AUTH, json={"series": "River", "language": "eng", "dry_run": False}
+    )
     assert response.json()["follow"]["in_order"]
     response = http.get(path, headers=AUTH)
     [followed] = response.json()["series"]
@@ -491,7 +537,10 @@ def test_followed_series_rest_roundtrip(http, fake, settings, monkeypatch):
     settings.discovery_voebb_checks = 0
     response = http.get(f"{path}/river", headers=AUTH)
     assert response.json()["volumes"][1]["after"] == 1
-    assert http.delete(f"{path}/river", headers=AUTH).status_code == 200
+    preview = http.delete(f"{path}/river", headers=AUTH)
+    assert preview.json() == {"dry_run": True, "removed": False}
+    assert http.get(path, headers=AUTH).json()["count"] == 1
+    assert http.delete(f"{path}/river?dry_run=false", headers=AUTH).status_code == 200
     assert http.get(f"{path}/river", headers=AUTH).status_code == 404
 
 

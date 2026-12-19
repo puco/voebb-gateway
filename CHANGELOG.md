@@ -11,8 +11,8 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 - Home Assistant package: sensors for followed series and watched games, a return-check command, alerts routed to each person's phone with "Open in VÖBB" and "Check again" buttons.
 - Readers can follow a series through MCP and REST, with edition language, reading progress, in-order watch windows, and pickup runs. The poller reports shelf availability and newly discovered DNB volumes. Subscriptions are stored in schema v10.
-- Visit return check refreshes every card, reconciles the return bag or branch loan list, and follows up once after the branch next opens.
-- Visit Find data includes the catalogue location, shelf mark, last check, and possible recent returns. A shelf miss refreshes the record and looks for another branch.
+- Visit return check reconciles the return bag or branch loan list and follows up after the branch next opens.
+- Visit Find data includes the catalogue location, shelf mark, last check, and possible recent returns. A shelf miss checks the record and looks for another branch.
 - Games watch list for console and board games, with checked shelf marks, due dates and per-reader availability alerts.
 - Series: "Wish all unread volumes" puts every volume the reader has not read, borrowed or wished yet on their wishlist in one click, in reading order. Volumes not checked in VÖBB yet are looked up in the background, at most 20 per click ("Wish the next 20 unread volumes").
 - Wishlist: wishes of a series stay together in volume order, where the first of them was added, so the next volume to read comes first. A wish shows its series and number ("Woodwalkers · vol. 5") and links to the Series page.
@@ -28,6 +28,9 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - A click no longer waits behind the background checks: when both wait for the next request to VÖBB, the person's request goes first. The pause between requests and the daily budget stay as they were.
 
 ### Fixed
+- Series follows require catalogue or metadata evidence of membership. Numbered continuations retain their own order, and unnumbered and on-loan volumes stay out of shelf polling and alerts. The series poll has a daily request cap, caches catalogue misses and backs off after metadata failures.
+- Return checks can reuse recent card reads and report loan-count warnings. Unverified loans get up to three scheduled attempts, cancelled follow-ups stay cancelled, and manual checks use their own bag snapshot.
+- Shelf miss reports validate the branch, share the item refresh guard, and can be retried after a failed fetch. REST series follows and unfollows default to dry runs.
 - Wishes added from Home Assistant (`POST /api/v1/wishlist`) without a list of libraries alerted when a copy was on the shelf anywhere in Berlin. They now alert for the person's own libraries, like wishes added in the web app or by Claude; an empty list still means any library.
 
 ## [0.3.1] - 2026-12-15

@@ -40,7 +40,7 @@ def test_order_holds_back_continuations_and_separates_unnumbered_volumes():
     assert [v.after for v in skipped.volumes if v.series] == [2, 2]
 
 
-def test_title_guess_does_not_create_a_separate_order():
+def test_numbered_titles_identify_continuations_without_series_fields():
     volumes = group_volumes(
         [
             BookInfo("River (1). First"),
@@ -49,7 +49,7 @@ def test_title_guess_does_not_create_a_separate_order():
         ],
         "River",
     )
-    assert [(v.series, v.number) for v in volumes] == [("", 1), ("", 2), ("", None)]
+    assert [(v.series, v.number) for v in volumes] == [("", 1), ("River - North", 2)]
     assert PUBLISHER_SERIES.search("Mentor-Lektüre-Durchblick")
     assert PUBLISHER_SERIES.search("Konsolenspiele für Nintendo Switch")
 
@@ -59,7 +59,7 @@ def test_watch_ahead_all_and_unordered_reading():
     for in_order, ahead, expected in [
         (True, 2, [1, 3]),
         (True, 0, [1, 3, 5]),
-        (False, 1, [1, 3, 5, None]),
+        (False, 1, [1, 3, 5]),
     ]:
         result = series_progress(
             volumes, set(), series="River", in_order=in_order, watch_ahead=ahead
@@ -68,7 +68,24 @@ def test_watch_ahead_all_and_unordered_reading():
         assert result.next_volume.number == 1
         assert [v.number for v in result.volumes if v.watched] == expected
     loose = series_progress(volumes[-1:], set(), series="River", in_order=False, watch_ahead=0)
-    assert loose.next_volume is None and loose.volumes[0].watched
+    assert loose.next_volume is None and not loose.volumes[0].watched
+
+
+def test_unordered_next_uses_group_order_before_volume_numbers():
+    volumes = group_volumes(
+        [
+            BookInfo("First", series="River", series_number="10"),
+            BookInfo("Second", series="River", series_number="11"),
+            BookInfo("River - North (1). Third"),
+        ],
+        "River",
+    )
+    options = dict(series="River", in_order=False, watch_ahead=1)
+    assert series_progress(volumes, {"river:10"}, **options).next_volume.key == "river:11"
+    assert (
+        series_progress(volumes, {"river:10", "river:11"}, **options).next_volume.key
+        == "river north:1"
+    )
 
 
 def test_after_points_to_the_volume_that_opens_each_watch_slot():

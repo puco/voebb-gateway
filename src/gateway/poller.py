@@ -223,7 +223,10 @@ class Poller:
         if self.discovery:
             token = BACKGROUND.set(True)
             try:
-                await self.discovery.series_follow.poll(shelf=shelf)
+                with self.service.throttle.daily_share(
+                    "series poll", self.settings.series_poll_daily_requests
+                ):
+                    await self.discovery.series_follow.poll(shelf=shelf)
             finally:
                 BACKGROUND.reset(token)
 

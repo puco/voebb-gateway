@@ -77,7 +77,7 @@ from .places import Places, same_branch, site_of
 from .return_check import last_return_check, queue_due_return_check, start_return_check
 from .series import parse_series_title
 from .store import Store, WishlistEntry, pending_key
-from .visit import miss_key, record_shelf_returns, shelf_copy_views, wishes_at
+from .visit import miss_key, record_shelf_returns, shelf_branch, shelf_copy_views, wishes_at
 
 log = logging.getLogger(__name__)
 
@@ -359,7 +359,6 @@ class VoebbService:
         refresh: bool = False,
         swr: bool = False,
         cache_only: bool = False,
-        force_refresh: bool = False,
         require_live: bool = False,
     ) -> Fetched[T]:
         def wrap(
@@ -379,14 +378,7 @@ class VoebbService:
         entry = await self.store.cache_get(key)
         if entry and entry.fresh and not refresh:
             return wrap(entry, "cache")
-        if (
-            entry
-            and entry.fresh
-            and refresh
-            and not force_refresh
-            and not require_live
-            and entry.age_seconds < MIN_REFRESH_SECONDS
-        ):
+        if entry and entry.fresh and refresh and entry.age_seconds < MIN_REFRESH_SECONDS:
             return wrap(entry, "cache", None)
         if cache_only:
             raise CacheMiss(key)
@@ -399,6 +391,8 @@ class VoebbService:
         async with lock:
             entry = await self.store.cache_get(key)
             if require_live and entry and entry.age_seconds < MIN_REFRESH_SECONDS:
+                if entry.fresh:
+                    return wrap(entry, "cache")
                 raise ActionNotAllowed(
                     f"{key} was read too recently for a fresh check. "
                     f"Wait {max(1, MIN_REFRESH_SECONDS - int(entry.age_seconds))} seconds and try again."
@@ -649,7 +643,7 @@ class VoebbService:
         refresh: bool = False,
         swr: bool = False,
         cache_only: bool = False,
-        force_refresh: bool = False,
+        require_live: bool = False,
     ) -> Fetched[ItemDetail]:
         async def fetch() -> ItemDetail:
             detail = await self.client.get_item(item_id)
@@ -661,10 +655,10 @@ class VoebbService:
             self.settings.ttl_item,
             fetch,
             ITEM,
-            refresh=refresh or force_refresh,
+            refresh=refresh or require_live,
             swr=swr,
             cache_only=cache_only,
-            force_refresh=force_refresh,
+            require_live=require_live,
         )
 
     async def cached_item(self, item_id: str) -> Fetched[ItemDetail] | None:
@@ -690,34 +684,33 @@ class VoebbService:
         return await wishes_at(self, branch, self.resolve_reader(reader))
 
     async def not_on_shelf(self, reader: str, record_id: str, branch: str) -> dict[str, Any]:
-        """Record a shelf miss and check one item page interactively, even if recently fetched."""
+        """Check the item interactively within the refresh guard, then record the shelf miss."""
         reader = self.resolve_reader(reader)
         item_id = _record_id(record_id)
-        branch = branch.strip()
-        if not branch:
-            raise ValueError("give the branch where you looked for the item")
+        places = self.places or Places(self.settings, self.store)
+        cached = await self.cached_item(item_id)
+        branch = await shelf_branch(self, branch, places, cached.data.copies if cached else ())
         key = miss_key(reader, item_id, branch)
         async with self._flights.setdefault(key, asyncio.Lock()):
             miss = await self.store.cache_get(key)
-            if miss is None or not miss.fresh:
-                miss = await self.store.cache_put(key, True, self.settings.shelf_miss_minutes * 60)
+            fetched = await self.cached_item(item_id) if miss and miss.fresh else None
+            if fetched is None:
                 token = BACKGROUND.set(False)
                 try:
-                    fetched = await self.item(item_id, force_refresh=True)
+                    fetched = await self.item(item_id, require_live=True)
                 finally:
                     BACKGROUND.reset(token)
-            else:
-                fetched = await self.cached_item(item_id)
-                if fetched is None:
-                    raise NetworkError(
-                        "the shelf miss was recorded but the item page is unavailable"
-                    )
-                if fetched.fetched_at.timestamp() < miss.fetched_at:
-                    fetched = replace(
-                        fetched,
-                        source="stale",
-                        warning="the item page has not refreshed since the miss",
-                    )
+                miss = await self.store.cache_put(
+                    key, fetched.fetched_at.timestamp(), self.settings.shelf_miss_minutes * 60
+                )
+            checked_at = fetched.fetched_at.timestamp()
+            miss_check = miss.fetched_at if miss.value is True else miss.value
+            if checked_at < miss_check:
+                fetched = replace(
+                    fetched,
+                    source="stale",
+                    warning="the item page has not refreshed since the miss",
+                )
 
         detail = fetched.data
         copies = await shelf_copy_views(self, reader, item_id, detail.copies)
@@ -729,8 +722,7 @@ class VoebbService:
             and not is_magazin(c)
             and not same_branch(c.branch, branch)
         }
-        places = self.places or Places(self.settings, self.store)
-        if fetched.fetched_at.timestamp() >= miss.fetched_at:
+        if checked_at >= miss_check:
             split = split_available(
                 tuple(alternatives),
                 self.reader_branches(reader),
@@ -744,7 +736,7 @@ class VoebbService:
             "item_id": item_id,
             "branch": branch,
             "url": detail.url or item_url(item_id),
-            "checked_at": fetched.fetched_at.timestamp(),
+            "checked_at": checked_at,
             "source": fetched.source,
             "warning": fetched.warning,
             "miss_expires_at": miss.expires_at,
@@ -772,6 +764,7 @@ class VoebbService:
         refresh: bool = False,
         swr: bool = False,
         require_live: bool = False,
+        cache_only: bool = False,
     ) -> Fetched[Account]:
         name = self.resolve(account)
         client = self.client_for(name)
@@ -781,9 +774,9 @@ class VoebbService:
             if (
                 require_live
                 and data.summary.loans is not None
-                and data.summary.loans != len(data.loans)
+                and data.summary.loans > len(data.loans)
             ):
-                raise ParseError("the account loan count disagrees with the loans page")
+                return data  # Missing rows are insufficient evidence of returned loans.
             returned = await self.store.history_record(
                 name,
                 [
@@ -809,6 +802,7 @@ class VoebbService:
             refresh=refresh or require_live,
             swr=swr,
             require_live=require_live,
+            cache_only=cache_only,
         )
 
     async def _loans_returned(self, account: str, rows: list[dict[str, Any]]) -> None:
