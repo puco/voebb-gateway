@@ -153,10 +153,22 @@ def test_cards_show_counters_and_switches_never_credentials(api):  # noqa: F811
     assert cards["martin"]["loans"] == 5 and cards["martin"]["summary"]
     assert body["max_orders"] >= 0 and body["orders_today"] == 0
     settings = api.app.state.service.settings
-    text = str(body)
+    # compare whole values: the test card numbers ("111") also occur inside timestamps
+    values = set(_strings(body))
     for cfg in settings.account_configs.values():
-        assert cfg.card_number not in text
-        assert cfg.password.get_secret_value() not in text
+        assert cfg.card_number not in values
+        assert not any(cfg.password.get_secret_value() in v for v in values)
+
+
+def _strings(value):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+    else:
+        yield str(value)
 
 
 def test_refresh_one_card_is_a_job(api, monkeypatch):  # noqa: F811
