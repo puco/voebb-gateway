@@ -2076,6 +2076,15 @@
       "title": "Series",
       "type": "string"
      },
+     "short": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "description": "Short names of the libraries named above",
+      "title": "Short",
+      "type": "object"
+     },
      "unchecked": {
       "description": "Volumes not looked up in VÖBB yet",
       "title": "Unchecked",
@@ -3325,6 +3334,15 @@
       },
       "title": "Rows",
       "type": "array"
+     },
+     "short": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "default": {},
+      "description": "Short names of the libraries named above",
+      "title": "Short",
+      "type": "object"
      }
     },
     "required": [

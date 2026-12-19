@@ -22,6 +22,7 @@ from pydantic_core import to_jsonable_python
 
 from .jobs import Job
 from .pickup import is_preferred
+from .places import short_name
 from .series import sub_series_key
 from .series_follow import SeriesFollow
 from .spa_api import (
@@ -127,6 +128,7 @@ class WishlistOut(BaseModel):
     last_check: float | None = Field(None, description="Unix time of the newest check")
     never_checked: int
     checks: int = Field(WISH_CHECKS, description="Titles one 'Check now' asks VÖBB about at most")
+    short: dict[str, str] = Field({}, description="Short names of the libraries named above")
     job: JobOut | None = Field(description="The wishlist check, while it runs")
 
 
@@ -219,6 +221,7 @@ class SeriesOut(BaseModel):
     wish_all: int = Field(description="Volumes 'wish all unread' would add now")
     wish_all_left: int = Field(0, description="Unread volumes left for the next 'wish all'")
     follow: FollowOut | None = Field(description="The reader follows this series")
+    short: dict[str, str] = Field({}, description="Short names of the libraries named above")
 
 
 class SeriesIn(BaseModel):
@@ -333,7 +336,17 @@ async def wishlist(request: Request, user: User, service: Service, runner: Runne
         last_check=max((t for t in times if t), default=None),
         never_checked=sum(1 for t in times if not t),
         job=job_out(job) if job and job.running else None,
+        short=_short(
+            [p.branch for w in out for p in w.places]
+            + [b for w in out for b in w.branches]
+            + [w.magazin_branch for w in out]
+        ),
     )
+
+
+def _short(branches: list[str]) -> dict[str, str]:
+    """'Pankow: Bibliothek am Wasserturm' -> 'Wasserturm', as the old pages show them."""
+    return {b: short_name(b) for b in dict.fromkeys(branches) if b}
 
 
 def _wish_row_out(r: dict[str, Any], fmt: dict[str, Any] | None, read_by: list[str]) -> WishOut:
@@ -618,6 +631,9 @@ async def series(
         wish_all=len(picks["picks"]),
         wish_all_left=picks["left"],
         follow=follow,
+        short=_short(
+            list(overview.preferred or []) + [b for v in overview.volumes for b in v.branches]
+        ),
     )
 
 

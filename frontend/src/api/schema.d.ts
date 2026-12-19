@@ -1662,6 +1662,14 @@ export interface components {
             /** Series */
             series: string;
             /**
+             * Short
+             * @description Short names of the libraries named above
+             * @default {}
+             */
+            short: {
+                [key: string]: string;
+            };
+            /**
              * Unchecked
              * @description Volumes not looked up in VÖBB yet
              */
@@ -2266,6 +2274,14 @@ export interface components {
              * @description Everyone's wishes; a series stays in volume order
              */
             rows: components["schemas"]["WishOut"][];
+            /**
+             * Short
+             * @description Short names of the libraries named above
+             * @default {}
+             */
+            short: {
+                [key: string]: string;
+            };
         };
     };
     responses: never;

@@ -27,6 +27,10 @@ export function jobTitle(job: Job, { t, nt }: I18n): string {
       return t("Update the games list");
     case "return_check":
       return t("Return check");
+    case "find_editions":
+      return str(a.title) ? t("Look for the book: {title}", { title: str(a.title) }) : t("Look for the book");
+    case "check_series":
+      return t("Check VÖBB: {series}", { series: str(a.series) });
     default:
       return job.kind;
   }
@@ -67,6 +71,12 @@ export function jobLine(job: Job, i18n: I18n): string {
     }
     case "check_wishes":
       return num(r.new) ? nt("{n} new on the shelf", "{n} new on the shelf", num(r.new)) : t("nothing new");
+    case "find_editions":
+      return num(r.printed)
+        ? nt("{n} printed edition found.", "{n} printed editions found.", num(r.printed))
+        : t("No printed edition at VÖBB.");
+    case "check_series":
+      return nt("{n} volume checked", "{n} volumes checked", num(r.checked));
     default:
       return t("done");
   }
