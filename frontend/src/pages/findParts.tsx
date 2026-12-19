@@ -108,8 +108,9 @@ export function ReadToggle({ book, marked, full = false }: { book: BookRef; mark
   const on = shown ?? marked;
   const name = readers.find((r) => r.id === reader)?.name ?? reader;
   const toggle = useMutation({
-    mutationFn: () => (on ? markRead({ reader, undo: on }) : markRead({ reader, ...book })),
-    onMutate: () => setShown(on ? "" : "pending"),
+    // the mark as it was on the click (onMutate re-renders before mutationFn runs)
+    mutationFn: (was: string) => (was ? markRead({ reader, undo: was }) : markRead({ reader, ...book })),
+    onMutate: (was: string) => setShown(was ? "" : "pending"),
     onSuccess: (r) => setShown(r.marked),
     onError: () => setShown(null),
     onSettled: () => refetchFind(qc, ["reading"]),
@@ -125,7 +126,7 @@ export function ReadToggle({ book, marked, full = false }: { book: BookRef; mark
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        toggle.mutate();
+        toggle.mutate(on);
       }}
     >
       <Icon name="check" size={16} />
