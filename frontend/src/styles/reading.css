@@ -1,0 +1,46 @@
+/* Reading (docs/READERS.md): "who read it?" for returned loans, a reader's read books with
+ * their dates, borrowed before. Shared pieces (paper sheets, desktop width) in household.css. */
+.rd-readers { padding-top: 0; }
+.rd-intro { margin: 8px 14px 6px; }
+.rd-row { align-items: flex-start; }
+.rd-row .row-text { gap: 3px; }
+.rd-title { color: var(--ink); }
+.rd-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.rd-who .icon-btn { width: 1.9rem; height: 1.9rem; }
+.rd-select {
+  height: 1.9rem; max-width: 11rem; padding: 0 .5rem; border-radius: 999px; border: 1px solid var(--paper-line);
+  background: var(--paper-card); color: var(--ink); font-size: .84rem;
+}
+.rd-stamp-s .stamp { font-size: 10px; line-height: 15px; margin-right: 4px; }
+.rd-stamp { display: none; }
+.rd-when { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: .82rem; color: var(--ink-muted); }
+.rd-when-btn { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; }
+.rd-when-btn:hover .rd-on, .rd-when-btn:hover .rd-add { text-decoration: underline; text-decoration-color: var(--paper-line); text-underline-offset: 2px; }
+.rd-on { color: var(--ink); font-weight: 600; }
+.rd-add { font-style: italic; }
+.rd-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rd-date.field { width: 9.5rem; height: 2rem; padding: 0 .6rem; border-radius: 8px; font-size: .86rem; }
+.rd-date[aria-invalid="true"] { border-color: var(--bad); }
+.rd-err { flex-basis: 100%; color: var(--bad); font-size: .8rem; }
+.rd-remove { flex: none; width: 2rem; padding: 0; border-radius: 999px; }
+.rd-strip { list-style: none; margin: 0; padding: 4px 14px 12px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.rd-strip::-webkit-scrollbar { display: none; }
+.rd-strip li { flex: none; width: 92px; }
+.rd-strip a { display: flex; flex-direction: column; gap: 3px; color: inherit; }
+.rd-strip-cover.cover { width: 92px; height: 132px; border-radius: 4px; }
+.rd-strip-title { font-weight: 650; font-size: .8rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rd-strip-when { font-size: .72rem; }
+.rd-borrowed .pad { padding: 4px 14px 12px; }
+
+@media (min-width: 1024px) {
+  .rd-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; align-items: start; }
+  .rd-layout.one { grid-template-columns: minmax(0, 1fr); }
+  .rd-intro { margin: 10px 18px 4px; }
+  .rd-row { padding: 10px 18px; }
+  .rd-stamp { display: block; align-self: center; }
+  .rd-stamp-s { display: none; }
+  .rd-remove { width: auto; padding: 0 .7rem; gap: 5px; }
+  .rd-strip { flex-wrap: wrap; overflow: visible; padding: 10px 18px 14px; gap: 16px; }
+  .rd-strip li { width: 104px; }
+  .rd-strip-cover.cover { width: 104px; height: 150px; }
+}

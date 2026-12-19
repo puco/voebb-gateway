@@ -12,6 +12,7 @@ export function queriesFor(keys: string[]): QueryKey[] {
       case "reservations":
         add(["loans"]);
         add(["visit"]);
+        add(["cards"]);
         break;
       case "wishlist":
         add(["wishlist"]);
@@ -40,8 +41,11 @@ export function queriesFor(keys: string[]): QueryKey[] {
 export function queriesAfter(job: Job): QueryKey[] {
   switch (job.kind) {
     case "refresh_loans":
+      return [["loans"], ["visit"], ["cards"], ["reading"]];
     case "renew":
       return [["loans"], ["visit"]];
+    case "canary":
+      return [["status"]];
     case "check_wishes":
       return [["visit"], ["wishlist"]];
     case "scan_games":
