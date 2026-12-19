@@ -165,12 +165,15 @@ export function LoanSheet({
   onClose,
   renewAdd,
   branch,
+  children,
 }: {
   loan: Loan | null;
   cards: Record<string, Card>;
   onClose: () => void;
   renewAdd: (loan: Loan) => void;
   branch?: string;
+  /** More for this loan (Loans: the ✓ Read toggle) */
+  children?: React.ReactNode;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -243,6 +246,7 @@ export function LoanSheet({
             </button>
           </div>
           {refusal ? <p className="muted small pad">{refusal}</p> : null}
+          {children}
         </div>
       ) : null}
     </Sheet>

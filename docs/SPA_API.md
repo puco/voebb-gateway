@@ -64,6 +64,12 @@ to read one card. So:
 | `GET /web/api/games/index?platform=&q=&branch=&all=` | the games index (docs/GAMES.md): cards with copies by library, cover/IGDB cover, wished_by; scanned branches (`scanned_at`, `games`, `error`); platforms; counts | 0 |
 | `GET /web/api/games/live?q=` | "Missing a game?": live catalogue search for games (cached like `/search`) | 1-2 |
 | `POST /web/api/games/refresh` | job `scan_games` for `branch` (`""` = the stalest), once a day per branch; refused scans fail with "Not rescanned: …" | ~1/page |
+| `GET /web/api/shell` | the rail's footer: today's VÖBB requests (`used`, `budget`, `remaining`, `circuit_open`) and the build (`version`, `short`, `label`) | 0 |
+| `POST /web/api/language` | `{"code": "de"}`: the web app's language cookie (path `/web`, like `/web/lang/{code}`), so `/web` and `/app` stay in one language; 422 for an unknown code | 0 |
+| `GET /web/api/loans/extras` | per loan (`card` + `key`): `branch_short`, `branch_preferred` (★), `readable` (not a game), `read_before`, `marked` (reader id → read mark key), `isbn`; `returned`: returned loans waiting for "who read it?" (`readers` = the card's readers) | 0 (cache) |
+| `POST /web/api/loans/read` | ✓ Read: `{"reader", "isbn", "title", "author"}` marks it, `{"reader", "undo": key}` removes the mark | 0 |
+| `POST /web/api/loans/returned` | `{"card", "key", "reader"}`: who read a returned loan (marked as read for them); `reader: ""` = nobody | 0 |
+| `POST /web/api/loans/returned/skip-all` | nobody read any of the waiting ones | 0 |
 | `GET /web/api/openapi.json` | OpenAPI of these routes only (session auth) | 0 |
 
 The bag and "stays home" toggles, "Check now" and the rest stay on the form routes of the web
@@ -179,9 +185,15 @@ along).
 - The old pages' JSON status endpoints (`GET /web/loans/refresh`, `/web/trip/check`,
   `/web/wishlist/check`) keep their shape (`running`, `done`, `total`, `result`, `error`,
   `started_at` = when it was asked for) plus `id` and `state`.
-- The old renew pages (`/web/renew/check`, `/web/renew`) stay synchronous; the SPA uses
-  `POST /web/api/renew` (first `dry_run: true`, then the ticked barcodes with
-  `dry_run: false`).
+- The old renew pages (`/web/renew/check`, `/web/renew`) stay synchronous; the SPA's
+  `/app/renew` uses `POST /web/api/renew` (first `dry_run: true` on a click, then the ticked
+  barcodes with `dry_run: false`, posted once: no retry, not queued offline). The jobs' ids
+  are in the URL (`?job=` the check, `?done=` the renewal), so a reload never posts again.
+- `/app` installs on its own (`frontend/public/manifest.webmanifest`, scope `/app/`) and has
+  its own service worker (`/app/sw.js`): the app shell network-first with a 4 s timeout,
+  built files, fonts and covers cache-first, `/app/offline.html` for a first visit without a
+  connection. It never caches `/web/api` (the app keeps its data in IndexedDB) or `/web`
+  pages (the web app's worker has those). Logging out from the app deletes both.
 - Next routes to add, same pattern: wishlist (read: SWR item pages; "Check now" → job
   `check_wishes`), bag / stays home / renew-all of the visit, order (job `order`, the
   existing guards of `order_magazin`), games rescan (job `scan_games`, background), search.

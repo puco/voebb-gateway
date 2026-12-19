@@ -1,0 +1,21 @@
+{
+  "name": "VÖBB",
+  "short_name": "VÖBB",
+  "description": "The household's library cards: loans, visits, wishlist.",
+  "id": "/app/",
+  "start_url": "/app/loans",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#0a7d6f",
+  "icons": [
+    { "src": "/web/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/web/static/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/web/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Visit", "url": "/app/visit" },
+    { "name": "Wishlist", "url": "/app/wishlist" },
+    { "name": "Search", "url": "/app/search" }
+  ]
+}

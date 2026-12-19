@@ -1591,6 +1591,8 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
 
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
+    from .spa_api_loans import router as loans_router  # local: it imports this module
+
     app.include_router(router)
     from .spa_api_household import router as household  # imports this module
 
@@ -1598,3 +1600,4 @@ def install_spa_api(app: FastAPI) -> None:
     from . import spa_api_visit  # visit, order, games (it imports this module)
 
     app.include_router(spa_api_visit.router)
+    app.include_router(loans_router)  # shell + Loans page
