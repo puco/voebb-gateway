@@ -87,6 +87,79 @@
     "title": "BranchIn",
     "type": "object"
    },
+   "BulkIn": {
+    "properties": {
+     "do": {
+      "default": "wish",
+      "description": "Add to the wishlist / mark read",
+      "enum": [
+       "wish",
+       "read"
+      ],
+      "title": "Do",
+      "type": "string"
+     },
+     "kind": {
+      "default": "item",
+      "description": "item: catalogue records (Search); book: placeholders (Discover)",
+      "enum": [
+       "item",
+       "book"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "picks": {
+      "items": {
+       "$ref": "#/components/schemas/PickIn"
+      },
+      "maxItems": 200,
+      "title": "Picks",
+      "type": "array"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "picks"
+    ],
+    "title": "BulkIn",
+    "type": "object"
+   },
+   "BulkOut": {
+    "properties": {
+     "added": {
+      "title": "Added",
+      "type": "integer"
+     },
+     "capped": {
+      "description": "Left out: at most this many lookups at once",
+      "title": "Capped",
+      "type": "integer"
+     },
+     "marked": {
+      "default": 0,
+      "description": "do=read: titles marked as read",
+      "title": "Marked",
+      "type": "integer"
+     },
+     "skipped": {
+      "description": "Already on the wishlist",
+      "title": "Skipped",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "added",
+     "skipped",
+     "capped"
+    ],
+    "title": "BulkOut",
+    "type": "object"
+   },
    "CardLoansOut": {
     "description": "One card's account read: when, from where, or why not.",
     "properties": {
@@ -285,6 +358,47 @@
      "branch"
     ],
     "title": "CopyOut",
+    "type": "object"
+   },
+   "EditionOut": {
+    "description": "Another VÖBB version of the same work (book, audiobook CD, eBook ...).",
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media_type": {
+      "default": "",
+      "title": "Media Type",
+      "type": "string"
+     },
+     "print": {
+      "description": "A printed book",
+      "title": "Print",
+      "type": "boolean"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "print"
+    ],
+    "title": "EditionOut",
     "type": "object"
    },
    "FeaturesOut": {
@@ -1474,6 +1588,54 @@
     "title": "OrderedOut",
     "type": "object"
    },
+   "PickIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "id": {
+      "default": "",
+      "description": "VÖBB record ('' = look it up by ISBN/title)",
+      "title": "Id",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": "",
+      "description": "Volume number",
+      "title": "No"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "PickIn",
+    "type": "object"
+   },
    "PickupOut": {
     "properties": {
      "ordered": {
@@ -1897,6 +2059,15 @@
       ],
       "description": "The reader follows this series"
      },
+     "preferred": {
+      "default": [],
+      "description": "The reader's libraries",
+      "items": {
+       "type": "string"
+      },
+      "title": "Preferred",
+      "type": "array"
+     },
      "reader": {
       "title": "Reader",
       "type": "string"
@@ -1920,6 +2091,12 @@
      "wish_all": {
       "description": "Volumes 'wish all unread' would add now",
       "title": "Wish All",
+      "type": "integer"
+     },
+     "wish_all_left": {
+      "default": 0,
+      "description": "Unread volumes left for the next 'wish all'",
+      "title": "Wish All Left",
       "type": "integer"
      }
     },
@@ -2199,6 +2376,44 @@
     "title": "SummaryOut",
     "type": "object"
    },
+   "SwitchIn": {
+    "properties": {
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "to": {
+      "description": "One of the wish's known editions",
+      "title": "To",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "to"
+    ],
+    "title": "SwitchIn",
+    "type": "object"
+   },
+   "SwitchedOut": {
+    "properties": {
+     "item_id": {
+      "description": "The record the wish now points to",
+      "title": "Item Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "SwitchedOut",
+    "type": "object"
+   },
    "UnfollowIn": {
     "properties": {
      "key": {
@@ -2359,6 +2574,7 @@
       "type": "string"
      },
      "branches": {
+      "description": "Libraries with a copy on the shelf",
       "items": {
        "type": "string"
       },
@@ -2377,6 +2593,15 @@
       ],
       "title": "Earliest Due"
      },
+     "editions": {
+      "default": [],
+      "description": "Other VÖBB versions ('Also at VÖBB')",
+      "items": {
+       "$ref": "#/components/schemas/EditionOut"
+      },
+      "title": "Editions",
+      "type": "array"
+     },
      "index": {
       "title": "Index",
       "type": "integer"
@@ -2388,6 +2613,15 @@
      "item_id": {
       "title": "Item Id",
       "type": "string"
+     },
+     "mine": {
+      "default": [],
+      "description": "Of those, the reader's libraries",
+      "items": {
+       "type": "string"
+      },
+      "title": "Mine",
+      "type": "array"
      },
      "next": {
       "description": "The reader's next volume: the first neither read nor on loan",
@@ -2711,6 +2945,86 @@
     "title": "WishAtOut",
     "type": "object"
    },
+   "WishBookIn": {
+    "description": "A book without a VÖBB record yet: looked up in the background (one search).",
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "series": {
+      "default": "",
+      "title": "Series",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "WishBookIn",
+    "type": "object"
+   },
+   "WishFormatOut": {
+    "description": "The wish's format and the work's other versions (cached, 0 requests).",
+    "properties": {
+     "media": {
+      "description": "Media type of the wished record ('' = unknown)",
+      "title": "Media",
+      "type": "string"
+     },
+     "others": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/EditionOut"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Other versions; null = never looked up ('Look for the book')",
+      "title": "Others"
+     },
+     "print": {
+      "description": "The wished record is a printed book",
+      "title": "Print",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "media",
+     "print",
+     "others"
+    ],
+    "title": "WishFormatOut",
+    "type": "object"
+   },
    "WishIn": {
     "properties": {
      "author": {
@@ -2797,6 +3111,14 @@
       "description": "Lent everywhere: the earliest due date",
       "title": "Back"
      },
+     "branches": {
+      "description": "The wish's libraries ('only: …' when not there)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Branches",
+      "type": "array"
+     },
      "checked_at": {
       "anyOf": [
        {
@@ -2809,13 +3131,30 @@
       "title": "Checked At"
      },
      "cover": {
-      "description": "ISBN for /web/cover/{isbn} ('' = none)",
+      "description": "Key for /web/cover/{key}: ISBN or igdb-… ('' = none)",
       "title": "Cover",
       "type": "string"
      },
      "error": {
       "default": "",
       "title": "Error",
+      "type": "string"
+     },
+     "format": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/WishFormatOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Set when the format is worth a word"
+     },
+     "isbn": {
+      "default": "",
+      "description": "Placeholder's ISBN (pending wishes), for the book page",
+      "title": "Isbn",
       "type": "string"
      },
      "item_id": {
@@ -2827,6 +3166,12 @@
       "description": "A copy in the stacks can be ordered",
       "title": "Magazin",
       "type": "boolean"
+     },
+     "magazin_branch": {
+      "default": "",
+      "description": "The library whose stacks have it",
+      "title": "Magazin Branch",
+      "type": "string"
      },
      "media": {
       "title": "Media",
@@ -2860,6 +3205,14 @@
       "description": "Console badge, e.g. 'Switch' ('' = not a game)",
       "title": "Platform",
       "type": "string"
+     },
+     "read_by": {
+      "description": "Readers who had it before (loan history or mark)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Read By",
+      "type": "array"
      },
      "reader": {
       "title": "Reader",
@@ -2902,13 +3255,22 @@
      "cover",
      "media",
      "added_at",
-     "checked_at"
+     "checked_at",
+     "branches",
+     "read_by",
+     "format"
     ],
     "title": "WishOut",
     "type": "object"
    },
    "WishlistOut": {
     "properties": {
+     "checks": {
+      "default": 40,
+      "description": "Titles one 'Check now' asks VÖBB about at most",
+      "title": "Checks",
+      "type": "integer"
+     },
      "counts": {
       "additionalProperties": {
        "type": "integer"
@@ -2927,6 +3289,18 @@
        }
       ],
       "description": "The wishlist check, while it runs"
+     },
+     "last_check": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Unix time of the newest check",
+      "title": "Last Check"
      },
      "never_checked": {
       "title": "Never Checked",
@@ -3693,7 +4067,7 @@
   },
   "/web/api/series": {
    "get": {
-    "description": "A series' volumes for a reader: read / next / wished and where they stand. Without\n``check`` only free data (metadata, loans, cache); ``check`` looks volumes up in VÖBB\n(~5 requests each, capped).",
+    "description": "A series' volumes for a reader: read / next / wished and where they stand. Without\n``check`` only free data (metadata, loans, cache). ``check`` looks volumes up in VÖBB\n(~5 requests each, capped) - the app asks for it only after a ``check_series`` job has\nfilled the cache (POST /series/check).",
     "operationId": "series_web_api_series_get",
     "parameters": [
      {
@@ -3759,6 +4133,60 @@
      }
     },
     "summary": "Series",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/series/check": {
+   "post": {
+    "description": "\"Check VÖBB\" for a series' volumes as a job ``check_series``: one catalogue search\nand the best match's item page per volume (~5 requests), at most ``series_voebb_checks``\nvolumes; it stops - never retries - when the budget or the circuit breaker says no.\nJoins a running check of the same series for the same reader.",
+    "operationId": "series_check_web_api_series_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeriesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Series Check",
     "tags": [
      "spa"
     ]
@@ -3974,7 +4402,7 @@
   },
   "/web/api/series/wish-all": {
    "post": {
-    "description": "\"Wish all unread\": every volume the reader has not read, is not on loan and not\nwished yet. Volumes without a VÖBB record are looked up in the background (at most 20\nper call; the next call adds the next ones).",
+    "description": "\"Wish all unread\": every volume the reader has not read, is not on loan and not\nwished yet. Volumes without a VÖBB record are looked up in the background (at most\nBULK_DISCOVER_MAX per call; the next call adds the next ones).",
     "operationId": "series_wish_all_web_api_series_wish_all_post",
     "parameters": [
      {
@@ -4419,7 +4847,7 @@
   },
   "/web/api/wishlist": {
    "get": {
-    "description": "Everyone's wishes with status and places (cached item pages only, 0 requests).",
+    "description": "Everyone's wishes with status, places, editions and read notices (cached item pages\nonly, 0 requests).",
     "operationId": "wishlist_web_api_wishlist_get",
     "responses": {
      "200": {
@@ -4491,7 +4919,165 @@
     ]
    }
   },
+  "/web/api/wishlist/book": {
+   "post": {
+    "description": "Wish for a book by ISBN or title/author (Discover, a series volume, typed in): a\nplaceholder that is looked up in VÖBB in the background right away (one catalogue\nsearch, background budget) - also works as \"tell me when the library gets it\".",
+    "operationId": "wishlist_add_book_web_api_wishlist_book_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WishBookIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WishAddedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Add Book",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist/bulk": {
+   "post": {
+    "description": "Several titles at once (ticked Search results: ``kind=item``, no request; Discover\nresults or a typed list: ``kind=book``, placeholders looked up one after the other in\nthe background, at most BULK_DISCOVER_MAX per call). ``do=read`` marks them as read\ninstead (local only).",
+    "operationId": "wishlist_bulk_web_api_wishlist_bulk_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BulkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BulkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Bulk",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/wishlist/check": {
+   "get": {
+    "description": "The latest check for this reader filter (running, or finished a little while ago).",
+    "operationId": "wishlist_check_status_web_api_wishlist_check_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/JobOut"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Wishlist Check Status Web Api Wishlist Check Get"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Check Status",
+    "tags": [
+     "spa"
+    ]
+   },
    "post": {
     "description": "Ask VÖBB about the wishes, checked longest ago first (2 requests per record, at most\n40 and what the daily budget allows), as a job ``check_wishes``; joins a running one.",
     "operationId": "wishlist_check_web_api_wishlist_check_post",
@@ -4540,6 +5126,60 @@
      }
     },
     "summary": "Wishlist Check",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist/editions": {
+   "post": {
+    "description": "\"Look for the book\": the other VÖBB versions of a wish (one catalogue search, about\n3 requests, cached 30 days) as a job ``find_editions``. The result says how many\nprinted editions were found; the wishlist then offers \"Switch to the book\".",
+    "operationId": "wishlist_editions_web_api_wishlist_editions_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WishKeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Editions",
     "tags": [
      "spa"
     ]
@@ -4597,6 +5237,60 @@
      }
     },
     "summary": "Wishlist Remove",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/wishlist/switch": {
+   "post": {
+    "description": "Point a wish at another version of the same work (e.g. the book instead of the\naudiobook CD), keeping the reader, note and libraries. Only to a version found for this\nwish - never an arbitrary record. No request.",
+    "operationId": "wishlist_switch_web_api_wishlist_switch_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwitchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SwitchedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Wishlist Switch",
     "tags": [
      "spa"
     ]

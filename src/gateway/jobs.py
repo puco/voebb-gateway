@@ -49,6 +49,8 @@ KIND_ICONS = {
     "order": "package",
     "scan_games": "gamepad-2",
     "return_check": "package-check",
+    "find_editions": "search",
+    "check_series": "search-check",
 }
 
 
