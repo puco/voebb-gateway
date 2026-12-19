@@ -1570,7 +1570,8 @@ def spa_openapi(app: FastAPI) -> dict[str, Any]:
     routes = [
         r
         for r in app.routes
-        if getattr(r, "original_router", None) is router
+        if getattr(getattr(r, "original_router", None), "prefix", None)
+        == PREFIX  # area modules too
         or getattr(r, "path", "").startswith(PREFIX)
     ]
     return get_openapi(
@@ -1591,3 +1592,6 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
     app.include_router(router)
+    from . import spa_api_visit  # visit, order, games (it imports this module)
+
+    app.include_router(spa_api_visit.router)

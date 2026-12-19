@@ -229,6 +229,29 @@
     "title": "CardOut",
     "type": "object"
    },
+   "ChoiceOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "fav": {
+      "title": "Fav",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "branch",
+     "fav"
+    ],
+    "title": "ChoiceOut",
+    "type": "object"
+   },
    "CopyOut": {
     "properties": {
      "available": {
@@ -714,6 +737,192 @@
     "title": "FollowedVolumeOut",
     "type": "object"
    },
+   "GameBranchOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "games": {
+      "default": 0,
+      "title": "Games",
+      "type": "integer"
+     },
+     "scanned_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scanned At"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "short"
+    ],
+    "title": "GameBranchOut",
+    "type": "object"
+   },
+   "GameCardOut": {
+    "properties": {
+     "available_at": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Available At",
+      "type": "array"
+     },
+     "cover": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Key for /web/cover/{key} (IGDB)",
+      "title": "Cover"
+     },
+     "ean": {
+      "title": "Ean",
+      "type": "string"
+     },
+     "ean_cover": {
+      "default": false,
+      "description": "/web/game-cover/{ean} has an image",
+      "title": "Ean Cover",
+      "type": "boolean"
+     },
+     "item_id": {
+      "description": "The record to link / wish (one that is on a shelf)",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "item_ids": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Item Ids",
+      "type": "array"
+     },
+     "places": {
+      "items": {
+       "$ref": "#/components/schemas/GamePlaceOut"
+      },
+      "title": "Places",
+      "type": "array"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "platform_label": {
+      "title": "Platform Label",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "wished_by": {
+      "description": "Readers with one of its records on the wishlist",
+      "items": {
+       "type": "string"
+      },
+      "title": "Wished By",
+      "type": "array"
+     },
+     "year": {
+      "title": "Year",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "platform",
+     "platform_label",
+     "year",
+     "ean",
+     "item_id",
+     "item_ids",
+     "available_at",
+     "places",
+     "wished_by"
+    ],
+    "title": "GameCardOut",
+    "type": "object"
+   },
+   "GameCopyOut": {
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "due": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "shelf_mark": {
+      "default": "",
+      "title": "Shelf Mark",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "short"
+    ],
+    "title": "GameCopyOut",
+    "type": "object"
+   },
    "GameOut": {
     "properties": {
      "available_at": {
@@ -770,6 +979,110 @@
     "title": "GameOut",
     "type": "object"
    },
+   "GamePlaceOut": {
+    "properties": {
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "copies": {
+      "description": "From cached item pages ([] = none cached)",
+      "items": {
+       "$ref": "#/components/schemas/GameCopyOut"
+      },
+      "title": "Copies",
+      "type": "array"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "short",
+     "item_id",
+     "copies"
+    ],
+    "title": "GamePlaceOut",
+    "type": "object"
+   },
+   "GamesIndexOut": {
+    "description": "The old games page: the index filtered by platform, library, shelf and title.",
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "branches": {
+      "description": "Every indexed library (scan state)",
+      "items": {
+       "$ref": "#/components/schemas/GameBranchOut"
+      },
+      "title": "Branches",
+      "type": "array"
+     },
+     "games": {
+      "items": {
+       "$ref": "#/components/schemas/GameCardOut"
+      },
+      "title": "Games",
+      "type": "array"
+     },
+     "igdb_credit": {
+      "title": "Igdb Credit",
+      "type": "boolean"
+     },
+     "n_games": {
+      "description": "Games of the platform(s) in the whole index",
+      "title": "N Games",
+      "type": "integer"
+     },
+     "n_shelf": {
+      "title": "N Shelf",
+      "type": "integer"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "platforms": {
+      "description": "The configured consoles",
+      "items": {
+       "$ref": "#/components/schemas/PlatformOut"
+      },
+      "title": "Platforms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "games",
+     "branches",
+     "platforms",
+     "platform",
+     "branch",
+     "n_games",
+     "n_shelf",
+     "igdb_credit"
+    ],
+    "title": "GamesIndexOut",
+    "type": "object"
+   },
    "GamesOut": {
     "properties": {
      "games": {
@@ -789,6 +1102,18 @@
      "platform"
     ],
     "title": "GamesOut",
+    "type": "object"
+   },
+   "GamesRefreshIn": {
+    "properties": {
+     "branch": {
+      "default": "",
+      "description": "'' = the library scanned longest ago",
+      "title": "Branch",
+      "type": "string"
+     }
+    },
+    "title": "GamesRefreshIn",
     "type": "object"
    },
    "HTTPValidationError": {
@@ -1231,6 +1556,185 @@
     "title": "KeepOut",
     "type": "object"
    },
+   "LibraryOut": {
+    "description": "A library (branch) as the visit page heads it: hours today, service desk, address.",
+    "properties": {
+     "address": {
+      "default": "",
+      "title": "Address",
+      "type": "string"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "desk": {
+      "default": "",
+      "description": "Service desk today when it differs from the hours",
+      "title": "Desk",
+      "type": "string"
+     },
+     "fav": {
+      "description": "One of the reader's preferred libraries",
+      "title": "Fav",
+      "type": "boolean"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     },
+     "no_desk": {
+      "default": false,
+      "description": "Open today but without a service desk",
+      "title": "No Desk",
+      "type": "boolean"
+     },
+     "notice": {
+      "default": "",
+      "description": "The library's current notice (VÖBB directory)",
+      "title": "Notice",
+      "type": "string"
+     },
+     "open_now": {
+      "default": false,
+      "title": "Open Now",
+      "type": "boolean"
+     },
+     "open_state": {
+      "default": "",
+      "description": "'Open until 19:00' / 'Closed, opens Tue 10:00'",
+      "title": "Open State",
+      "type": "string"
+     },
+     "service": {
+      "default": "",
+      "description": "'Service until 18:00' / 'No service now - next ...'",
+      "title": "Service",
+      "type": "string"
+     },
+     "service_now": {
+      "default": false,
+      "title": "Service Now",
+      "type": "boolean"
+     },
+     "site": {
+      "title": "Site",
+      "type": "string"
+     },
+     "title": {
+      "description": "What to call it: the site, else the branch's short name",
+      "title": "Title",
+      "type": "string"
+     },
+     "today": {
+      "default": "",
+      "description": "Today's opening hours ('' = closed or unknown)",
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "site",
+     "title",
+     "fav"
+    ],
+    "title": "LibraryOut",
+    "type": "object"
+   },
+   "LiveGameOut": {
+    "properties": {
+     "availability": {
+      "default": "",
+      "title": "Availability",
+      "type": "string"
+     },
+     "available": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Available"
+     },
+     "copies": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/GameCopyOut"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "For the first hits only",
+      "title": "Copies"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "platform": {
+      "default": "",
+      "title": "Platform",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "title"
+    ],
+    "title": "LiveGameOut",
+    "type": "object"
+   },
+   "LiveGamesOut": {
+    "properties": {
+     "hits": {
+      "items": {
+       "$ref": "#/components/schemas/LiveGameOut"
+      },
+      "title": "Hits",
+      "type": "array"
+     },
+     "q": {
+      "title": "Q",
+      "type": "string"
+     }
+    },
+    "required": [
+     "q",
+     "hits"
+    ],
+    "title": "LiveGamesOut",
+    "type": "object"
+   },
    "LoanCountsOut": {
     "properties": {
      "bag": {
@@ -1431,6 +1935,245 @@
     "title": "LoansOut",
     "type": "object"
    },
+   "OrderCardOut": {
+    "properties": {
+     "allowed": {
+      "description": "VOEBB_ALLOW_ORDER for this card",
+      "title": "Allowed",
+      "type": "boolean"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "display_name",
+     "allowed"
+    ],
+    "title": "OrderCardOut",
+    "type": "object"
+   },
+   "OrderCopyOut": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "location": {
+      "default": "",
+      "title": "Location",
+      "type": "string"
+     },
+     "shelf_mark": {
+      "default": "",
+      "title": "Shelf Mark",
+      "type": "string"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "short"
+    ],
+    "title": "OrderCopyOut",
+    "type": "object"
+   },
+   "OrderIn": {
+    "properties": {
+     "account": {
+      "title": "Account",
+      "type": "string"
+     },
+     "branch": {
+      "default": "",
+      "description": "The plan's ``pickup``",
+      "title": "Branch",
+      "type": "string"
+     },
+     "dry_run": {
+      "default": true,
+      "description": "Must be false: a real order (GET /order previews)",
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_id",
+     "account"
+    ],
+    "title": "OrderIn",
+    "type": "object"
+   },
+   "OrderInfoOut": {
+    "description": "An order placed through the gateway for pickup at this site (last days).",
+    "properties": {
+     "account": {
+      "title": "Account",
+      "type": "string"
+     },
+     "at": {
+      "title": "At",
+      "type": "number"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "magazin": {
+      "title": "Magazin",
+      "type": "boolean"
+     },
+     "media": {
+      "default": "",
+      "title": "Media",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "verified": {
+      "title": "Verified",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "account",
+     "display_name",
+     "at",
+     "verified",
+     "magazin"
+    ],
+    "title": "OrderInfoOut",
+    "type": "object"
+   },
+   "OrderPlanOut": {
+    "description": "The dry run of a Magazin order: nothing was sent to VÖBB.",
+    "properties": {
+     "account": {
+      "description": "The card it would be ordered on",
+      "title": "Account",
+      "type": "string"
+     },
+     "allowed": {
+      "description": "Ordering is switched on for that card",
+      "title": "Allowed",
+      "type": "boolean"
+     },
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/OrderCardOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "copy": {
+      "$ref": "#/components/schemas/OrderCopyOut"
+     },
+     "dry_run": {
+      "default": true,
+      "title": "Dry Run",
+      "type": "boolean"
+     },
+     "expected_fee": {
+      "title": "Expected Fee",
+      "type": "number"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "limit_reached": {
+      "title": "Limit Reached",
+      "type": "boolean"
+     },
+     "max_orders": {
+      "title": "Max Orders",
+      "type": "integer"
+     },
+     "media": {
+      "default": "",
+      "title": "Media",
+      "type": "string"
+     },
+     "orders_today": {
+      "title": "Orders Today",
+      "type": "integer"
+     },
+     "pickup": {
+      "description": "Where it waits (send this as ``branch`` to place it)",
+      "title": "Pickup",
+      "type": "string"
+     },
+     "pickup_short": {
+      "title": "Pickup Short",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "wishers": {
+      "description": "Display names of the readers who wish it",
+      "items": {
+       "type": "string"
+      },
+      "title": "Wishers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "item_id",
+     "title",
+     "wishers",
+     "copy",
+     "pickup",
+     "pickup_short",
+     "expected_fee",
+     "account",
+     "allowed",
+     "orders_today",
+     "max_orders",
+     "limit_reached",
+     "cards"
+    ],
+    "title": "OrderPlanOut",
+    "type": "object"
+   },
    "OrderedOut": {
     "properties": {
      "at": {
@@ -1521,6 +2264,24 @@
      "branch"
     ],
     "title": "PlaceOut",
+    "type": "object"
+   },
+   "PlatformOut": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code",
+     "label"
+    ],
+    "title": "PlatformOut",
     "type": "object"
    },
    "ReadOut": {
@@ -1700,6 +2461,19 @@
      "message"
     ],
     "title": "RenewResultOut",
+    "type": "object"
+   },
+   "RenewVisitIn": {
+    "properties": {
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch"
+    ],
+    "title": "RenewVisitIn",
     "type": "object"
    },
    "ReturnCheckOut": {
@@ -2081,6 +2855,136 @@
     "title": "ShelfMissOut",
     "type": "object"
    },
+   "SiteInfoOut": {
+    "properties": {
+     "address": {
+      "default": "",
+      "title": "Address",
+      "type": "string"
+     },
+     "branch": {
+      "title": "Branch",
+      "type": "string"
+     },
+     "desk": {
+      "default": "",
+      "description": "Service desk today when it differs from the hours",
+      "title": "Desk",
+      "type": "string"
+     },
+     "fav": {
+      "description": "One of the reader's preferred libraries",
+      "title": "Fav",
+      "type": "boolean"
+     },
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Km"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "loans": {
+      "title": "Loans",
+      "type": "integer"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     },
+     "no_desk": {
+      "default": false,
+      "description": "Open today but without a service desk",
+      "title": "No Desk",
+      "type": "boolean"
+     },
+     "notice": {
+      "default": "",
+      "description": "The library's current notice (VÖBB directory)",
+      "title": "Notice",
+      "type": "string"
+     },
+     "open_now": {
+      "default": false,
+      "title": "Open Now",
+      "type": "boolean"
+     },
+     "open_state": {
+      "default": "",
+      "description": "'Open until 19:00' / 'Closed, opens Tue 10:00'",
+      "title": "Open State",
+      "type": "string"
+     },
+     "overdue": {
+      "title": "Overdue",
+      "type": "integer"
+     },
+     "service": {
+      "default": "",
+      "description": "'Service until 18:00' / 'No service now - next ...'",
+      "title": "Service",
+      "type": "string"
+     },
+     "service_now": {
+      "default": false,
+      "title": "Service Now",
+      "type": "boolean"
+     },
+     "shelf": {
+      "description": "Wishes on the shelf there (cached item pages)",
+      "title": "Shelf",
+      "type": "integer"
+     },
+     "site": {
+      "title": "Site",
+      "type": "string"
+     },
+     "title": {
+      "description": "What to call it: the site, else the branch's short name",
+      "title": "Title",
+      "type": "string"
+     },
+     "today": {
+      "default": "",
+      "description": "Today's opening hours ('' = closed or unknown)",
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "site",
+     "title",
+     "fav",
+     "loans",
+     "overdue",
+     "shelf"
+    ],
+    "title": "SiteInfoOut",
+    "type": "object"
+   },
    "SiteOut": {
     "properties": {
      "branch": {
@@ -2287,6 +3191,101 @@
     "title": "ValidationError",
     "type": "object"
    },
+   "VisitMoreOut": {
+    "description": "The visit page besides ``GET /visit``: the library, the site picker, every loan from\nother libraries (they can be packed here for a fee) and the notes.",
+    "properties": {
+     "choices": {
+      "description": "Sites with loans, the chosen one, favourites",
+      "items": {
+       "$ref": "#/components/schemas/ChoiceOut"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "expired_cards": {
+      "description": "Display names of cards that expired",
+      "items": {
+       "type": "string"
+      },
+      "title": "Expired Cards",
+      "type": "array"
+     },
+     "fee": {
+      "title": "Fee",
+      "type": "number"
+     },
+     "library": {
+      "$ref": "#/components/schemas/LibraryOut"
+     },
+     "needs_service": {
+      "description": "Keys of loans that need the service desk",
+      "items": {
+       "type": "string"
+      },
+      "title": "Needs Service",
+      "type": "array"
+     },
+     "orders": {
+      "items": {
+       "$ref": "#/components/schemas/OrderInfoOut"
+      },
+      "title": "Orders",
+      "type": "array"
+     },
+     "other": {
+      "description": "Loans from other libraries, by due date",
+      "items": {
+       "$ref": "#/components/schemas/LoanOut"
+      },
+      "title": "Other",
+      "type": "array"
+     },
+     "renew_pending": {
+      "description": "Loans staying home that are not renewed yet",
+      "title": "Renew Pending",
+      "type": "integer"
+     },
+     "sections": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Copy branch -> section tag (AGB / KiJuBi)",
+      "title": "Sections",
+      "type": "object"
+     },
+     "service_loans": {
+      "description": "Titles to return here (or packed) that need the service desk",
+      "items": {
+       "type": "string"
+      },
+      "title": "Service Loans",
+      "type": "array"
+     },
+     "short_names": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Loan library -> its short name",
+      "title": "Short Names",
+      "type": "object"
+     }
+    },
+    "required": [
+     "library",
+     "choices",
+     "other",
+     "needs_service",
+     "service_loans",
+     "expired_cards",
+     "sections",
+     "short_names",
+     "orders",
+     "renew_pending",
+     "fee"
+    ],
+    "title": "VisitMoreOut",
+    "type": "object"
+   },
    "VisitOut": {
     "description": "The Visit page; without a branch only ``sites`` (choose a library).",
     "properties": {
@@ -2350,6 +3349,28 @@
      "cards"
     ],
     "title": "VisitOut",
+    "type": "object"
+   },
+   "VisitSitesOut": {
+    "properties": {
+     "fee": {
+      "description": "Return-transport fee per loan from another library",
+      "title": "Fee",
+      "type": "number"
+     },
+     "sites": {
+      "items": {
+       "$ref": "#/components/schemas/SiteInfoOut"
+      },
+      "title": "Sites",
+      "type": "array"
+     }
+    },
+    "required": [
+     "sites",
+     "fee"
+    ],
+    "title": "VisitSitesOut",
     "type": "object"
    },
    "VolumeOut": {
@@ -3129,6 +4150,186 @@
     ]
    }
   },
+  "/web/api/games/index": {
+   "get": {
+    "description": "The games index like the old page (0 requests): one card per title and console with\nevery place, the shelf marks and due dates from cached item pages, covers, who wishes\nit; the indexed libraries with their last scan.",
+    "operationId": "games_index_web_api_games_index_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "platform",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Platform",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "branch",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Branch",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "all",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "All",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GamesIndexOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Games Index",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/games/live": {
+   "get": {
+    "description": "\"Search VÖBB\": one catalogue search for console games (cached, about 3-9 requests)\nplus the item pages of the first 3 hits (2 requests each, cached).",
+    "operationId": "games_live_web_api_games_live_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 2,
+       "title": "Q",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LiveGamesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Games Live",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/games/refresh": {
+   "post": {
+    "description": "Rescan one library's games (the one scanned longest ago without ``branch``) as job\n``scan_games``: at most once a day per library; the budget is checked first.",
+    "operationId": "games_refresh_web_api_games_refresh_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/GamesRefreshIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Games Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/games/unwatch": {
    "post": {
     "operationId": "unwatch_game_web_api_games_unwatch_post",
@@ -3566,6 +4767,125 @@
      }
     },
     "summary": "Loans Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/order": {
+   "get": {
+    "description": "The dry run of a free Magazin order (to the pickup shelf of the copy's own library):\nthe copy, where it waits, the expected fee, the cards and the guards. Cached data\nonly - no VÖBB request. 409 with the reason when it cannot be ordered.",
+    "operationId": "order_preview_web_api_order_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "description": "A card or a reader ('' = default card)",
+      "in": "query",
+      "name": "account",
+      "required": false,
+      "schema": {
+       "default": "",
+       "description": "A card or a reader ('' = default card)",
+       "title": "Account",
+       "type": "string"
+      }
+     },
+     {
+      "description": "The visit's branch: the copy nearest to it",
+      "in": "query",
+      "name": "branch",
+      "required": false,
+      "schema": {
+       "default": "",
+       "description": "The visit's branch: the copy nearest to it",
+       "title": "Branch",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrderPlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Order Preview",
+    "tags": [
+     "spa"
+    ]
+   },
+   "post": {
+    "description": "Place the order as job ``order``: one VÖBB order flow (about 12 requests), the final\nstep sent once and never retried. Needs ``dry_run: false`` (422 otherwise),\nVOEBB_ALLOW_ORDER for the card and the daily cap (403 otherwise); the service checks\nthe guards again before anything reaches VÖBB.",
+    "operationId": "order_place_web_api_order_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OrderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Order Place",
     "tags": [
      "spa"
     ]
@@ -4268,6 +5588,61 @@
     ]
    }
   },
+  "/web/api/visit/more": {
+   "get": {
+    "description": "The rest of the visit page for ``branch`` (cached data, 0 requests).",
+    "operationId": "visit_more_web_api_visit_more_get",
+    "parameters": [
+     {
+      "description": "A branch of the site",
+      "in": "query",
+      "name": "branch",
+      "required": true,
+      "schema": {
+       "description": "A branch of the site",
+       "title": "Branch",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitMoreOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit More",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/visit/not-on-shelf": {
    "post": {
     "description": "\"Not on the shelf\": remember the miss for the reader and read the item page again\n(2 requests) - the answer says where the nearest other copy is on the shelf.",
@@ -4317,6 +5692,60 @@
      }
     },
     "summary": "Not On Shelf",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/renew": {
+   "post": {
+    "description": "\"Renew all\" of the loans that stay home on this trip, as a ``renew`` job: one VÖBB\nrenewal per card (only cards with VOEBB_ALLOW_RENEW), sent once. Renewed loans stay\nhome; the others go back to the ones to return, with VÖBB's reason. Same trip state\nand locks as the old visit page.",
+    "operationId": "visit_renew_web_api_visit_renew_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenewVisitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit Renew",
     "tags": [
      "spa"
     ]
@@ -4412,6 +5841,50 @@
      }
     },
     "summary": "Return Check",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/visit/sites": {
+   "get": {
+    "description": "Choose a library: sites with loans or a favourite library, nearest first, with\ntoday's hours and the service desk (bundled data, cached loans: 0 requests).",
+    "operationId": "visit_sites_view_web_api_visit_sites_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitSitesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Visit Sites View",
     "tags": [
      "spa"
     ]
