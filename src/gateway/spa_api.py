@@ -1566,11 +1566,12 @@ async def return_check_result(
 
 def spa_openapi(app: FastAPI) -> dict[str, Any]:
     """OpenAPI of the /web/api routes only (for the SPA's TypeScript types)."""
-    # FastAPI keeps an included router as one entry (``original_router``), not its routes
+    # FastAPI keeps an included router as one entry (``original_router``), not its routes;
+    # this module's router and the area routers (spa_api_<area>.py) share the prefix
     routes = [
         r
         for r in app.routes
-        if getattr(r, "original_router", None) is router
+        if getattr(getattr(r, "original_router", None), "prefix", "") == PREFIX
         or getattr(r, "path", "").startswith(PREFIX)
     ]
     return get_openapi(
@@ -1591,3 +1592,6 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
     app.include_router(router)
+    from .spa_api_household import router as household  # imports this module
+
+    app.include_router(household)

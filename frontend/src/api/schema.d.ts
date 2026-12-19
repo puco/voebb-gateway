@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/web/api/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cards
+         * @description Each card: validity, counters, pickup code, the renew/order switches (cache; an
+         *     expired card is read again in the background). Never the card number or password.
+         */
+        get: operations["cards_web_api_cards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/cards/{card}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Card Refresh
+         * @description Read one card from VÖBB again (~9 requests) as a job; joins a running one.
+         */
+        post: operations["card_refresh_web_api_cards__card__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/events": {
         parameters: {
             query?: never;
@@ -165,6 +206,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Libraries
+         * @description Every VÖBB branch by distance from home, opening and service-desk hours (today, the
+         *     week, announced special hours), notices, the reader's libraries (★). Bundled data and
+         *     the weekly directory - no request.
+         */
+        get: operations["libraries_web_api_libraries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/loans": {
         parameters: {
             query?: never;
@@ -200,6 +263,220 @@ export interface paths {
          *     (also the web page's "Refresh").
          */
         post: operations["loans_refresh_web_api_loans_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readers
+         * @description The household: readers, their cards, linked logins, libraries, wishes, follows.
+         */
+        get: operations["readers_web_api_readers_get"];
+        put?: never;
+        /** Reader Add */
+        post: operations["reader_add_web_api_readers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/readers/{reader}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reader Save
+         * @description Name and cards (in order: the first card sets libraries and alerts).
+         */
+        post: operations["reader_save_web_api_readers__reader__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/readers/{reader}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reader Delete
+         * @description Removes the reader with their wishes and read marks (not a card's own reader).
+         */
+        post: operations["reader_delete_web_api_readers__reader__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/readers/{reader}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reader Me
+         * @description Link this reader to the login (a login links to one reader).
+         */
+        post: operations["reader_me_web_api_readers__reader__me_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/readers/{reader}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reader Unlink */
+        post: operations["reader_unlink_web_api_readers__reader__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reading
+         * @description Returned loans waiting for "who read it?", what the reader read (with dates) and
+         *     what went back from their cards. No VÖBB request.
+         */
+        get: operations["reading_web_api_reading_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reading Date
+         * @description When a book was read (day, month or year; empty clears it). 422 with a translated
+         *     message for what is not a date or lies in the future.
+         */
+        post: operations["reading_date_web_api_reading_date_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reading Mark
+         * @description ✓ Read for a reader (local, no request). ``marked`` is False if it already was.
+         */
+        post: operations["reading_mark_web_api_reading_mark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/returned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reading Returned
+         * @description A returned loan: who read it (becomes their read mark), or nobody (``reader=''``).
+         */
+        post: operations["reading_returned_web_api_reading_returned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/returned/skip-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reading Skip All */
+        post: operations["reading_skip_all_web_api_reading_returned_skip_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/unmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reading Unmark */
+        post: operations["reading_unmark_web_api_reading_unmark_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -386,6 +663,47 @@ export interface paths {
         get: operations["session_web_api_session_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Traffic budget (today and 14 days), circuit breaker, voebb.de latency, the daily
+         *     page check, cache ages, background work, recent events, the build. No request.
+         */
+        get: operations["status_web_api_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/status/canary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Status Canary
+         * @description Check VÖBB pages now: one search and one item page (~5 requests), as a job.
+         */
+        post: operations["status_canary_web_api_status_canary_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -588,6 +906,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BackgroundJobOut */
+        BackgroundJobOut: {
+            /** Last */
+            last: string;
+            /** Name */
+            name: string;
+            /** Tone */
+            tone: string;
+            /** When */
+            when: string;
+        };
         /** BagIn */
         BagIn: {
             /** Branch */
@@ -625,6 +954,27 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BorrowedOut */
+        BorrowedOut: {
+            /** Author */
+            author: string;
+            /** Card */
+            card: string;
+            /** Card Name */
+            card_name: string;
+            /** Cover */
+            cover?: string | null;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Media Type */
+            media_type: string;
+            /** Returned At */
+            returned_at: number;
+            /** Title */
+            title: string;
+        };
         /** BranchIn */
         BranchIn: {
             /** Branch */
@@ -635,6 +985,44 @@ export interface components {
              * @default
              */
             reader: string;
+        };
+        /** BuildOut */
+        BuildOut: {
+            /** Built Text */
+            built_text: string;
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** CanaryOut */
+        CanaryOut: {
+            /** At */
+            at?: number | null;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Ok
+             * @default false
+             */
+            ok: boolean;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
+        };
+        /** CardCacheOut */
+        CardCacheOut: {
+            /** Age Minutes */
+            age_minutes: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Name */
+            name: string;
         };
         /**
          * CardLoansOut
@@ -679,6 +1067,13 @@ export interface components {
             /** Warning */
             warning?: string | null;
         };
+        /** CardNameOut */
+        CardNameOut: {
+            /** Display Name */
+            display_name: string;
+            /** Name */
+            name: string;
+        };
         /** CardOut */
         CardOut: {
             /** Allow Order */
@@ -693,6 +1088,83 @@ export interface components {
             name: string;
             /** Preferred Branches */
             preferred_branches: string[];
+        };
+        /** CardRefreshIn */
+        CardRefreshIn: {
+            /**
+             * Origin
+             * @default
+             */
+            origin: string;
+        };
+        /** CardStatusOut */
+        CardStatusOut: {
+            /**
+             * Allow Order
+             * @default false
+             */
+            allow_order: boolean;
+            /**
+             * Allow Renew
+             * @default false
+             */
+            allow_renew: boolean;
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Card Expired
+             * @default false
+             */
+            card_expired: boolean;
+            /**
+             * Card Expires Soon
+             * @default false
+             */
+            card_expires_soon: boolean;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Error
+             * @description The card could not be read at all
+             */
+            error?: string | null;
+            /**
+             * Loans
+             * @description Loans on the card
+             * @default 0
+             */
+            loans: number;
+            /** Name */
+            name: string;
+            /**
+             * Refreshing
+             * @description A background read of this card is running
+             * @default false
+             */
+            refreshing: boolean;
+            /** Source */
+            source?: ("live" | "cache" | "stale") | null;
+            /**
+             * Stale
+             * @description Older data: VÖBB could not be asked just now
+             * @default false
+             */
+            stale: boolean;
+            summary?: components["schemas"]["SummaryOut"] | null;
+            /** Warning */
+            warning?: string | null;
+        };
+        /** CardsOut */
+        CardsOut: {
+            /** Cards */
+            cards: components["schemas"]["CardStatusOut"][];
+            /** Max Orders */
+            max_orders: number;
+            /**
+             * Orders Today
+             * @description Orders placed today (whole household)
+             */
+            orders_today: number;
         };
         /** CopyOut */
         CopyOut: {
@@ -724,6 +1196,66 @@ export interface components {
              * @default
              */
             shelf_mark: string;
+        };
+        /** DayHoursOut */
+        DayHoursOut: {
+            /**
+             * Day
+             * @description Short weekday name
+             */
+            day: string;
+            /**
+             * Desk
+             * @description Service desk hours where they differ; '' = no service desk
+             */
+            desk?: string | null;
+            /**
+             * Hours
+             * @description '10:00–19:00', '' = closed
+             */
+            hours: string;
+            /**
+             * Today
+             * @default false
+             */
+            today: boolean;
+        };
+        /** DayRequestsOut */
+        DayRequestsOut: {
+            /** Background */
+            background: number;
+            /** Bg Pct */
+            bg_pct: number;
+            /** Date */
+            date: string;
+            /** Fg Pct */
+            fg_pct: number;
+            /** Label */
+            label: string;
+            /** Requests */
+            requests: number;
+        };
+        /** EventOut */
+        EventOut: {
+            /** Account */
+            account: string;
+            /** Account Name */
+            account_name: string;
+            /** Detail */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /** Tone */
+            tone: string;
+            /** Ts */
+            ts: number;
+        };
+        /** FeatureOut */
+        FeatureOut: {
+            /** Mark */
+            mark: string;
+            /** Name */
+            name: string;
         };
         /** FeaturesOut */
         FeaturesOut: {
@@ -971,6 +1503,77 @@ export interface components {
             /** Year */
             year: string;
         };
+        /** HouseholdOut */
+        HouseholdOut: {
+            /**
+             * Can Link
+             * @description Logged in (not the home network): 'This is me' works
+             */
+            can_link: boolean;
+            /** Cards */
+            cards: components["schemas"]["CardNameOut"][];
+            /**
+             * Created
+             * @description Id of the reader just added
+             * @default
+             */
+            created: string;
+            /**
+             * Default Card
+             * @description Display name of the default card
+             */
+            default_card: string;
+            /** My Reader */
+            my_reader: string;
+            /** Readers */
+            readers: components["schemas"]["HouseholdReaderOut"][];
+        };
+        /** HouseholdReaderOut */
+        HouseholdReaderOut: {
+            /**
+             * Branches
+             * @description Short names of the reader's libraries
+             */
+            branches: string[];
+            /**
+             * Cards
+             * @description Card names; the first sets libraries and alerts
+             */
+            cards: string[];
+            /**
+             * Deletable
+             * @description Not a card's own reader
+             */
+            deletable: boolean;
+            /**
+             * Follows
+             * @description Followed authors
+             */
+            follows: string[];
+            /** Id */
+            id: string;
+            /**
+             * Linked
+             * @description A login is linked
+             */
+            linked: boolean;
+            /** Login Name */
+            login_name: string;
+            /**
+             * Me
+             * @description Linked to the login using the app
+             */
+            me: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Tone
+             * @description Avatar colour 0-5, stable per reader
+             */
+            tone: number;
+            /** Wishes */
+            wishes: number;
+        };
         /** ItemCopyOut */
         ItemCopyOut: {
             /** Branch */
@@ -1128,6 +1731,118 @@ export interface components {
              */
             keep: string[];
         };
+        /** LibrariesOut */
+        LibrariesOut: {
+            /**
+             * Directory
+             * @description Hours from voebb.de (else OpenStreetMap)
+             */
+            directory: boolean;
+            /** Home */
+            home: number[] | null;
+            /**
+             * Libraries
+             * @description Nearest first
+             */
+            libraries: components["schemas"]["LibraryOut"][];
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Reader */
+            reader: string;
+            /** Reader Name */
+            reader_name: string;
+            /** Weekday */
+            weekday: number;
+        };
+        /** LibraryOut */
+        LibraryOut: {
+            /** Address */
+            address: string;
+            /** Closed On Holidays */
+            closed_on_holidays: boolean;
+            /** Closed Today */
+            closed_today: boolean;
+            /** Distance */
+            distance: string;
+            /**
+             * Fav
+             * @description One of the reader's libraries
+             */
+            fav: boolean;
+            /** Features */
+            features: components["schemas"]["FeatureOut"][];
+            /** Hours Checked */
+            hours_checked: string;
+            /** Hours Source */
+            hours_source: string;
+            /**
+             * Hours Text
+             * @description Raw hours when they could not be read as a week
+             */
+            hours_text: string;
+            /** Km */
+            km: number | null;
+            /**
+             * Known
+             * @description Opening hours known
+             */
+            known: boolean;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** No Return Box */
+            no_return_box: boolean;
+            /** Notice */
+            notice: string;
+            /** Open Now */
+            open_now: boolean;
+            /** Phone */
+            phone: string;
+            /** Return Box */
+            return_box: string;
+            /**
+             * Self Service
+             * @description Open, but nobody at the desk now
+             */
+            self_service: boolean;
+            /** Short */
+            short: string;
+            /**
+             * Special From
+             * @description Special hours announced from
+             */
+            special_from?: string | null;
+            /**
+             * State
+             * @description 'Open until 19:00' / 'opens Mon 10:00' / 'Closed'
+             */
+            state: string;
+            /**
+             * Status
+             * @description Longer form for the map: 'Closed, opens Mon 10:00'
+             */
+            status: string;
+            /**
+             * Today
+             * @description Today's opening hours
+             */
+            today: string;
+            /**
+             * Today Desk
+             * @description Today's desk hours where they differ
+             */
+            today_desk?: string | null;
+            /** Upcoming */
+            upcoming: components["schemas"]["UpcomingOut"][];
+            /** Week */
+            week: components["schemas"]["DayHoursOut"][];
+        };
         /** LoanCountsOut */
         LoanCountsOut: {
             /** Bag */
@@ -1210,6 +1925,80 @@ export interface components {
             /** Next Due */
             next_due: string | null;
         };
+        /** MarkIn */
+        MarkIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /** MarkKeyIn */
+        MarkKeyIn: {
+            /** Key */
+            key: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** MarkOut */
+        MarkOut: {
+            /** Author */
+            author: string;
+            /** Cover */
+            cover?: string | null;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Key */
+            key: string;
+            /** Marked At */
+            marked_at: number | null;
+            /** Marked By */
+            marked_by: string;
+            /**
+             * Read On
+             * @description YYYY-MM-DD, YYYY-MM, YYYY or ''
+             */
+            read_on: string;
+            /**
+             * Read On Text
+             * @description '12 Mar 2026' / 'Mar 2026' / '2026'
+             */
+            read_on_text: string;
+            /** Title */
+            title: string;
+        };
+        /** MarkedOut */
+        MarkedOut: {
+            /** Key */
+            key: string;
+            /** Marked */
+            marked: boolean;
+        };
         /** OrderedOut */
         OrderedOut: {
             /** At */
@@ -1236,6 +2025,37 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /**
+         * PendingOut
+         * @description A returned loan waiting for "who read it?".
+         */
+        PendingOut: {
+            /** Author */
+            author: string;
+            /** Card */
+            card: string;
+            /** Card Name */
+            card_name: string;
+            /** Cover */
+            cover?: string | null;
+            /** Isbn */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Key */
+            key: string;
+            /** Media Type */
+            media_type: string;
+            /**
+             * Readers
+             * @description The card's readers (one button each)
+             */
+            readers: string[];
+            /** Returned At */
+            returned_at: number | null;
+            /** Title */
+            title: string;
+        };
         /** PickupOut */
         PickupOut: {
             /**
@@ -1258,6 +2078,22 @@ export interface components {
              */
             mark: string;
         };
+        /** ReadDateIn */
+        ReadDateIn: {
+            /** Key */
+            key: string;
+            /**
+             * Read On
+             * @description YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026; '' clears
+             * @default
+             */
+            read_on: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
         /** ReadOut */
         ReadOut: {
             /** Exact */
@@ -1271,6 +2107,16 @@ export interface components {
             reader: string;
             /** When */
             when: number | null;
+        };
+        /** ReaderAddIn */
+        ReaderAddIn: {
+            /**
+             * Cards
+             * @default []
+             */
+            cards: string[];
+            /** Name */
+            name: string;
         };
         /** ReaderIn */
         ReaderIn: {
@@ -1294,6 +2140,27 @@ export interface components {
             linked: boolean;
             /** Name */
             name: string;
+        };
+        /** ReadingOut */
+        ReadingOut: {
+            /**
+             * Borrowed
+             * @description Went back from the reader's cards
+             */
+            borrowed: components["schemas"]["BorrowedOut"][];
+            /**
+             * Marks
+             * @description Newest read first, undated last
+             */
+            marks: components["schemas"]["MarkOut"][];
+            /** Pending */
+            pending: components["schemas"]["PendingOut"][];
+            /** Reader */
+            reader: string;
+            /** Reader Name */
+            reader_name: string;
+            /** Several Cards */
+            several_cards: boolean;
         };
         /** ReadyOut */
         ReadyOut: {
@@ -1387,6 +2254,19 @@ export interface components {
             };
             /** Total */
             total: number;
+        };
+        /** ReturnedIn */
+        ReturnedIn: {
+            /** Card */
+            card: string;
+            /** Key */
+            key: string;
+            /**
+             * Reader
+             * @description Who read it; '' = nobody
+             * @default
+             */
+            reader: string;
         };
         /** SearchOut */
         SearchOut: {
@@ -1530,6 +2410,75 @@ export interface components {
             /** Site */
             site: string;
         };
+        /** StatusOut */
+        StatusOut: {
+            /** Background Limit */
+            background_limit: number;
+            /** Background Used */
+            background_used: number;
+            /** Budget */
+            budget: number;
+            build: components["schemas"]["BuildOut"];
+            canary: components["schemas"]["CanaryOut"] | null;
+            /** @description The last 'Check now' of this process */
+            canary_job?: components["schemas"]["JobOut"] | null;
+            /** Cards Cached */
+            cards_cached: components["schemas"]["CardCacheOut"][];
+            /** Circuit Open */
+            circuit_open: boolean;
+            /**
+             * Days
+             * @description Last 14 days, today last
+             */
+            days: components["schemas"]["DayRequestsOut"][];
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /** Failures */
+            failures: number;
+            /** Headline */
+            headline: string;
+            /** Interactive */
+            interactive: number;
+            /**
+             * Jobs
+             * @description Background work that is switched on
+             */
+            jobs: components["schemas"]["BackgroundJobOut"][];
+            /** Last Request At */
+            last_request_at: string | null;
+            /** Latency Median */
+            latency_median: string;
+            /** Latency P95 */
+            latency_p95: string;
+            /** Latency Samples */
+            latency_samples: number;
+            /** Max H */
+            max_h: number;
+            /** Notifications */
+            notifications: boolean;
+            /** Pause Min */
+            pause_min: number;
+            /** Paused Until */
+            paused_until: string | null;
+            /** Remaining */
+            remaining: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Threshold */
+            threshold: number;
+            /**
+             * Tone
+             * @description ok | warn | bad
+             */
+            tone: string;
+            /** Uptime */
+            uptime: string;
+            /** Used */
+            used: number;
+        };
         /** SummaryOut */
         SummaryOut: {
             /** Card Valid Until */
@@ -1557,6 +2506,21 @@ export interface components {
              * @default
              */
             reader: string;
+        };
+        /** UpcomingOut */
+        UpcomingOut: {
+            /**
+             * Regular
+             * @description Regular hours again (else: special hours)
+             */
+            regular: boolean;
+            /**
+             * Starts
+             * Format: date
+             */
+            starts: string;
+            /** Week */
+            week: components["schemas"]["DayHoursOut"][];
         };
         /** UserOut */
         UserOut: {
@@ -1914,6 +2878,63 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    cards_web_api_cards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardsOut"];
+                };
+            };
+        };
+    };
+    card_refresh_web_api_cards__card__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path: {
+                card: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CardRefreshIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     events_web_api_events_get: {
         parameters: {
             query?: {
@@ -2217,6 +3238,37 @@ export interface operations {
             };
         };
     };
+    libraries_web_api_libraries_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrariesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     loans_web_api_loans_get: {
         parameters: {
             query?: never;
@@ -2259,6 +3311,405 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readers_web_api_readers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+        };
+    };
+    reader_add_web_api_readers_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reader_save_web_api_readers__reader__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReaderAddIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reader_delete_web_api_readers__reader__delete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reader_me_web_api_readers__reader__me_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reader_unlink_web_api_readers__reader__unlink_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path: {
+                reader: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_web_api_reading_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_date_web_api_reading_date_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadDateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_mark_web_api_reading_mark_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_returned_web_api_reading_returned_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_skip_all_web_api_reading_returned_skip_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_unmark_web_api_reading_unmark_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -2561,6 +4012,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+        };
+    };
+    status_web_api_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    status_canary_web_api_status_canary_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
