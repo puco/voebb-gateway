@@ -28,15 +28,12 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
-from voebb import Format
-from voebb.client import PAGE_SIZE
-
 from .events import EventBus, parse_last_event_id
 from .games import group_titles
 from .i18n import LANGUAGES
 from .jobs import Job, JobNotCancellable, JobNotFound, JobRunner, kind_icon
 from .places import same_site, site_key, site_of
-from .series import parse_series_title, sub_series_key
+from .series import sub_series_key
 from .series_follow import SeriesFollow
 from .service import ActionNotAllowed, VoebbService
 from .version import build_info
@@ -45,7 +42,6 @@ from .viewmodels import (
     WISH_FILTERS,
     add_wishes,
     bag_state,
-    copy_rows,
     due_group,
     load_people,
     loan_key,
@@ -419,61 +415,6 @@ class WishAddedOut(BaseModel):
     added: int
     skipped: int = Field(description="Already on the wishlist")
     capped: int = Field(description="Left out: at most this many lookups at once")
-
-
-class HitOut(BaseModel):
-    item_id: str
-    title: str
-    author: str
-    year: str
-    media_type: str
-    available: bool | None
-    availability: str
-    isbn: str
-    ean: str
-    wished_by: list[str] = Field(description="Reader ids with this record on their wishlist")
-    read_by: list[str] = Field(description="Reader ids who had it before (loan or mark)")
-
-
-class SearchOut(BaseModel):
-    q: str
-    results: list[HitOut]
-    more: bool = Field(description="Another page of 22 may follow (pages + 1)")
-    as_of: datetime | None
-
-
-class ItemCopyOut(BaseModel):
-    branch: str
-    shelf_mark: str
-    location: str
-    kind: Literal["ok", "magazin", "lent", "off"]
-    text: str = Field(description="'available', 'lent until 12.01.' ... (translated)")
-    mine: bool = Field(description="One of the reader's libraries")
-    km: float | None
-    hours: str = Field(description="'Open until 19:00' ('' = unknown)")
-
-
-class ReadOut(BaseModel):
-    reader: str
-    kind: str = Field(description="now | borrowed | marked")
-    when: float | None
-    exact: bool
-
-
-class ItemOut(BaseModel):
-    item_id: str
-    title: str
-    author: str
-    year: str
-    media_type: str
-    isbn: str
-    url: str
-    series: str = Field(description="Series from the record's title ('' = none)")
-    number: int | None
-    copies: list[ItemCopyOut] = Field(description="Every copy; the reader's libraries first")
-    wished_by: list[str]
-    read: list[ReadOut]
-    as_of: datetime | None
 
 
 class VolumeOut(BaseModel):
@@ -1201,97 +1142,6 @@ async def wishlist_check(
     return job_out(job)
 
 
-# ------------------------------------------------------------- search, item
-
-
-@router.get("/search", response_model=SearchOut)
-async def search(
-    user: User,
-    service: Service,
-    q: str = "",
-    format: str = "",
-    pages: Annotated[int, Query(ge=1, le=10)] = 1,
-) -> SearchOut:
-    """Catalogue search, ``pages`` result pages of 22 (each page cached on its own, ~2
-    requests per new page). Throttled like every VÖBB read: 503 when traffic is limited."""
-    q = " ".join(q.split())[:200]
-    if len(q) < 2:
-        return SearchOut(q=q, results=[], more=False, as_of=None)
-    fmts = [Format[format.upper()]] if format.upper() in Format.__members__ else []
-    pages = service._search_pages(pages)
-    fetched = await service.search(q, fmts, limit=PAGE_SIZE * pages, pages=pages)
-    wished: dict[str, list[str]] = {}
-    for e in await service.wishlist("all"):
-        wished.setdefault(e.item_id, []).append(e.account)
-    log = await readlog(service)
-    hits = []
-    for r in fetched.data:
-        found = log.find(item_id=r.item_id, isbn=r.isbn, title=r.title, author=r.author)
-        hits.append(
-            HitOut(
-                item_id=r.item_id,
-                title=r.title,
-                author=r.author,
-                year=r.year,
-                media_type=r.media_type,
-                available=r.available,
-                availability=r.availability,
-                isbn=r.isbn,
-                ean=r.ean,
-                wished_by=wished.get(r.item_id, []),
-                read_by=sorted({h.account for h in found if h.kind != "now"}),
-            )
-        )
-    more = len(fetched.data) >= PAGE_SIZE * pages and pages < service.settings.search_max_pages
-    return SearchOut(q=q, results=hits, more=more, as_of=fetched.fetched_at)
-
-
-@router.get("/item/{item_id}", response_model=ItemOut)
-async def item(
-    request: Request, user: User, service: Service, item_id: str, reader: str = ""
-) -> ItemOut:
-    """A title with every copy (the reader's libraries first, distance, opening hours),
-    who wishes for it and who read it before. 2 requests when not cached."""
-    name = service.resolve_reader(reader)
-    fetched = await service.item(item_id.strip())
-    detail = fetched.data
-    rows = copy_rows(detail, service.reader_branches(name), _places(request), True)
-    log = await readlog(service)
-    found = log.find(
-        item_id=detail.item_id, isbn=detail.isbn or "", title=detail.title, author=detail.author
-    )
-    part = parse_series_title(detail.title)
-    return ItemOut(
-        item_id=detail.item_id,
-        title=part.title if part else detail.title,
-        author=detail.author,
-        year=detail.year,
-        media_type=detail.media_type,
-        isbn=detail.isbn or "",
-        url=detail.url,
-        series=part.series if part else "",
-        number=part.number if part else None,
-        copies=[
-            ItemCopyOut(
-                branch=r["c"].branch,
-                shelf_mark=r["c"].shelf_mark,
-                location=r["c"].location,
-                kind=r["kind"],
-                text=r["text"],
-                mine=r["mine"],
-                km=r["km"],
-                hours=r["hours"],
-            )
-            for r in rows
-        ],
-        wished_by=sorted(
-            {e.account for e in await service.wishlist("all") if e.item_id == detail.item_id}
-        ),
-        read=[ReadOut(reader=h.account, kind=h.kind, when=h.when, exact=h.exact) for h in found],
-        as_of=fetched.fetched_at,
-    )
-
-
 # ------------------------------------------------------------------ series
 
 
@@ -1591,3 +1441,8 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
     app.include_router(router)
+
+
+from .spa_api_find import router as _find_router  # noqa: E402 - needs the names above
+
+router.include_router(_find_router)

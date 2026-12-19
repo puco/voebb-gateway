@@ -216,7 +216,11 @@ class DemoClient:
         loans = self._loans()
         return Account(summary=replace(SUMMARIES[self.name], loans=len(loans)), loans=loans)
 
-    async def search(self, query, formats=None, limit=20):
+    async def search_scopes(self) -> list[str]:
+        """The search box's library dropdown ("At my libraries" searches per branch)."""
+        return sorted({c[0] for row in CATALOGUE for c in row[6]})
+
+    async def search(self, query, formats=None, limit=20, *, scope=""):
         self.throttle.charge(3)
         words = [w for w in query.casefold().replace(".", " ").split() if len(w) > 2]
         hits = []
@@ -224,7 +228,7 @@ class DemoClient:
             text = f"{title} {author}".casefold()
             score = sum(w in text for w in words)
             if words and score >= max(1, (len(words) + 1) // 2):
-                available = any(c[2] for c in copies)
+                available = any(c[2] for c in copies if not scope or c[0] == scope)
                 hits.append((score, item_id, title, author, year, media, isbn_no, available))
         hits.sort(key=lambda h: -h[0])
         return [
