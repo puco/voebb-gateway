@@ -899,12 +899,36 @@ export interface paths {
         /**
          * Series
          * @description A series' volumes for a reader: read / next / wished and where they stand. Without
-         *     ``check`` only free data (metadata, loans, cache); ``check`` looks volumes up in VÖBB
-         *     (~5 requests each, capped).
+         *     ``check`` only free data (metadata, loans, cache). ``check`` looks volumes up in VÖBB
+         *     (~5 requests each, capped) - the app asks for it only after a ``check_series`` job has
+         *     filled the cache (POST /series/check).
          */
         get: operations["series_web_api_series_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/series/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Series Check
+         * @description "Check VÖBB" for a series' volumes as a job ``check_series``: one catalogue search
+         *     and the best match's item page per volume (~5 requests), at most ``series_voebb_checks``
+         *     volumes; it stops - never retries - when the budget or the circuit breaker says no.
+         *     Joins a running check of the same series for the same reader.
+         */
+        post: operations["series_check_web_api_series_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1001,8 +1025,8 @@ export interface paths {
         /**
          * Series Wish All
          * @description "Wish all unread": every volume the reader has not read, is not on loan and not
-         *     wished yet. Volumes without a VÖBB record are looked up in the background (at most 20
-         *     per call; the next call adds the next ones).
+         *     wished yet. Volumes without a VÖBB record are looked up in the background (at most
+         *     BULK_DISCOVER_MAX per call; the next call adds the next ones).
          */
         post: operations["series_wish_all_web_api_series_wish_all_post"];
         delete?: never;
@@ -1296,7 +1320,8 @@ export interface paths {
         };
         /**
          * Wishlist
-         * @description Everyone's wishes with status and places (cached item pages only, 0 requests).
+         * @description Everyone's wishes with status, places, editions and read notices (cached item pages
+         *     only, 0 requests).
          */
         get: operations["wishlist_web_api_wishlist_get"];
         put?: never;
@@ -1311,7 +1336,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/web/api/wishlist/check": {
+    "/web/api/wishlist/book": {
         parameters: {
             query?: never;
             header?: never;
@@ -1321,11 +1346,82 @@ export interface paths {
         get?: never;
         put?: never;
         /**
+         * Wishlist Add Book
+         * @description Wish for a book by ISBN or title/author (Discover, a series volume, typed in): a
+         *     placeholder that is looked up in VÖBB in the background right away (one catalogue
+         *     search, background budget) - also works as "tell me when the library gets it".
+         */
+        post: operations["wishlist_add_book_web_api_wishlist_book_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wishlist Bulk
+         * @description Several titles at once (ticked Search results: ``kind=item``, no request; Discover
+         *     results or a typed list: ``kind=book``, placeholders looked up one after the other in
+         *     the background, at most BULK_DISCOVER_MAX per call). ``do=read`` marks them as read
+         *     instead (local only).
+         */
+        post: operations["wishlist_bulk_web_api_wishlist_bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wishlist Check Status
+         * @description The latest check for this reader filter (running, or finished a little while ago).
+         */
+        get: operations["wishlist_check_status_web_api_wishlist_check_get"];
+        put?: never;
+        /**
          * Wishlist Check
          * @description Ask VÖBB about the wishes, checked longest ago first (2 requests per record, at most
          *     40 and what the daily budget allows), as a job ``check_wishes``; joins a running one.
          */
         post: operations["wishlist_check_web_api_wishlist_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wishlist Editions
+         * @description "Look for the book": the other VÖBB versions of a wish (one catalogue search, about
+         *     3 requests, cached 30 days) as a job ``find_editions``. The result says how many
+         *     printed editions were found; the wishlist then offers "Switch to the book".
+         */
+        post: operations["wishlist_editions_web_api_wishlist_editions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1343,6 +1439,28 @@ export interface paths {
         put?: never;
         /** Wishlist Remove */
         post: operations["wishlist_remove_web_api_wishlist_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/wishlist/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wishlist Switch
+         * @description Point a wish at another version of the same work (e.g. the book instead of the
+         *     audiobook CD), keeping the reader, note and libraries. Only to a version found for this
+         *     wish - never an arbitrary record. No request.
+         */
+        post: operations["wishlist_switch_web_api_wishlist_switch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1604,12 +1722,14 @@ export interface components {
         BulkIn: {
             /**
              * Do
+             * @description Add to the wishlist / mark read
              * @default wish
              * @enum {string}
              */
             do: "wish" | "read";
             /**
              * Kind
+             * @description item: catalogue records (Search); book: placeholders (Discover)
              * @default item
              * @enum {string}
              */
@@ -1633,7 +1753,7 @@ export interface components {
             capped: number;
             /**
              * Marked
-             * @description Marked as read (do=read)
+             * @description do=read: titles marked as read
              * @default 0
              */
             marked: number;
@@ -1924,6 +2044,31 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /**
+         * EditionOut
+         * @description Another VÖBB version of the same work (book, audiobook CD, eBook ...).
+         */
+        EditionOut: {
+            /** Available */
+            available?: boolean | null;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Media Type
+             * @default
+             */
+            media_type: string;
+            /**
+             * Print
+             * @description A printed book
+             */
+            print: boolean;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** EventOut */
         EventOut: {
             /** Account */
@@ -1967,6 +2112,49 @@ export interface components {
             /** Max Orders Per Day */
             max_orders_per_day: number;
         };
+        /** FindBulkIn */
+        FindBulkIn: {
+            /**
+             * Do
+             * @default wish
+             * @enum {string}
+             */
+            do: "wish" | "read";
+            /**
+             * Kind
+             * @default item
+             * @enum {string}
+             */
+            kind: "item" | "book";
+            /** Picks */
+            picks: components["schemas"]["FindPickIn"][];
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** FindBulkOut */
+        FindBulkOut: {
+            /** Added */
+            added: number;
+            /**
+             * Capped
+             * @description Left out: at most this many lookups at once
+             */
+            capped: number;
+            /**
+             * Marked
+             * @description Marked as read (do=read)
+             * @default 0
+             */
+            marked: number;
+            /**
+             * Skipped
+             * @description Already on the wishlist
+             */
+            skipped: number;
+        };
         /** FindOut */
         FindOut: {
             /**
@@ -1998,6 +2186,39 @@ export interface components {
              * @description Never checked
              */
             unknown: components["schemas"]["WishAtOut"][];
+        };
+        /** FindPickIn */
+        FindPickIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * No
+             * @default
+             */
+            no: string;
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** FindReadDateIn */
         FindReadDateIn: {
@@ -3403,6 +3624,7 @@ export interface components {
             author: string;
             /**
              * Id
+             * @description VÖBB record ('' = look it up by ISBN/title)
              * @default
              */
             id: string;
@@ -3413,9 +3635,10 @@ export interface components {
             isbn: string;
             /**
              * No
+             * @description Volume number
              * @default
              */
-            no: string;
+            no: string | number | null;
             /**
              * Series
              * @default
@@ -3756,10 +3979,24 @@ export interface components {
             cap: number;
             /** @description The reader follows this series */
             follow: components["schemas"]["FollowOut"] | null;
+            /**
+             * Preferred
+             * @description The reader's libraries
+             * @default []
+             */
+            preferred: string[];
             /** Reader */
             reader: string;
             /** Series */
             series: string;
+            /**
+             * Short
+             * @description Short names of the libraries named above
+             * @default {}
+             */
+            short: {
+                [key: string]: string;
+            };
             /**
              * Unchecked
              * @description Volumes not looked up in VÖBB yet
@@ -3772,6 +4009,12 @@ export interface components {
              * @description Volumes 'wish all unread' would add now
              */
             wish_all: number;
+            /**
+             * Wish All Left
+             * @description Unread volumes left for the next 'wish all'
+             * @default 0
+             */
+            wish_all_left: number;
         };
         /** SessionOut */
         SessionOut: {
@@ -4075,6 +4318,29 @@ export interface components {
             /** Reservations */
             reservations?: number | null;
         };
+        /** SwitchIn */
+        SwitchIn: {
+            /** Item Id */
+            item_id: string;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * To
+             * @description One of the wish's known editions
+             */
+            to: string;
+        };
+        /** SwitchedOut */
+        SwitchedOut: {
+            /**
+             * Item Id
+             * @description The record the wish now points to
+             */
+            item_id: string;
+        };
         /** TrafficOut */
         TrafficOut: {
             /** Budget */
@@ -4352,16 +4618,31 @@ export interface components {
         VolumeOut: {
             /** Author */
             author: string;
-            /** Branches */
+            /**
+             * Branches
+             * @description Libraries with a copy on the shelf
+             */
             branches: string[];
             /** Earliest Due */
             earliest_due: string | null;
+            /**
+             * Editions
+             * @description Other VÖBB versions ('Also at VÖBB')
+             * @default []
+             */
+            editions: components["schemas"]["EditionOut"][];
             /** Index */
             index: number;
             /** Isbn */
             isbn: string;
             /** Item Id */
             item_id: string;
+            /**
+             * Mine
+             * @description Of those, the reader's libraries
+             * @default []
+             */
+            mine: string[];
             /**
              * Next
              * @description The reader's next volume: the first neither read nor on loan
@@ -4525,6 +4806,60 @@ export interface components {
              */
             who: string[];
         };
+        /**
+         * WishBookIn
+         * @description A book without a VÖBB record yet: looked up in the background (one search).
+         */
+        WishBookIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /** Number */
+            number?: number | null;
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Series
+             * @default
+             */
+            series: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * WishFormatOut
+         * @description The wish's format and the work's other versions (cached, 0 requests).
+         */
+        WishFormatOut: {
+            /**
+             * Media
+             * @description Media type of the wished record ('' = unknown)
+             */
+            media: string;
+            /**
+             * Others
+             * @description Other versions; null = never looked up ('Look for the book')
+             */
+            others: components["schemas"]["EditionOut"][] | null;
+            /**
+             * Print
+             * @description The wished record is a printed book
+             */
+            print: boolean;
+        };
         /** WishIn */
         WishIn: {
             /**
@@ -4576,11 +4911,16 @@ export interface components {
              * @description Lent everywhere: the earliest due date
              */
             back: string | null;
+            /**
+             * Branches
+             * @description The wish's libraries ('only: …' when not there)
+             */
+            branches: string[];
             /** Checked At */
             checked_at: number | null;
             /**
              * Cover
-             * @description ISBN for /web/cover/{isbn} ('' = none)
+             * @description Key for /web/cover/{key}: ISBN or igdb-… ('' = none)
              */
             cover: string;
             /**
@@ -4588,6 +4928,14 @@ export interface components {
              * @default
              */
             error: string;
+            /** @description Set when the format is worth a word */
+            format: components["schemas"]["WishFormatOut"] | null;
+            /**
+             * Isbn
+             * @description Placeholder's ISBN (pending wishes), for the book page
+             * @default
+             */
+            isbn: string;
             /**
              * Item Id
              * @description VÖBB record, or a placeholder 'find:…' while pending
@@ -4598,6 +4946,12 @@ export interface components {
              * @description A copy in the stacks can be ordered
              */
             magazin: boolean;
+            /**
+             * Magazin Branch
+             * @description The library whose stacks have it
+             * @default
+             */
+            magazin_branch: string;
             /** Media */
             media: string;
             /**
@@ -4617,6 +4971,11 @@ export interface components {
              * @description Console badge, e.g. 'Switch' ('' = not a game)
              */
             platform: string;
+            /**
+             * Read By
+             * @description Readers who had it before (loan history or mark)
+             */
+            read_by: string[];
             /** Reader */
             reader: string;
             /** Series */
@@ -4632,6 +4991,12 @@ export interface components {
         /** WishlistOut */
         WishlistOut: {
             /**
+             * Checks
+             * @description Titles one 'Check now' asks VÖBB about at most
+             * @default 40
+             */
+            checks: number;
+            /**
              * Counts
              * @description Per status filter: shelf, magazin, lent
              */
@@ -4640,6 +5005,11 @@ export interface components {
             };
             /** @description The wishlist check, while it runs */
             job: components["schemas"]["JobOut"] | null;
+            /**
+             * Last Check
+             * @description Unix time of the newest check
+             */
+            last_check?: number | null;
             /** Never Checked */
             never_checked: number;
             /**
@@ -4652,6 +5022,14 @@ export interface components {
              * @description Everyone's wishes; a series stays in volume order
              */
             rows: components["schemas"]["WishOut"][];
+            /**
+             * Short
+             * @description Short names of the libraries named above
+             * @default {}
+             */
+            short: {
+                [key: string]: string;
+            };
         };
     };
     responses: never;
@@ -4942,7 +5320,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BulkIn"];
+                "application/json": components["schemas"]["FindBulkIn"];
             };
         };
         responses: {
@@ -4952,7 +5330,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkOut"];
+                    "application/json": components["schemas"]["FindBulkOut"];
                 };
             };
             /** @description Validation Error */
@@ -6221,6 +6599,41 @@ export interface operations {
             };
         };
     };
+    series_check_web_api_series_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     follow_series_web_api_series_follow_post: {
         parameters: {
             query?: never;
@@ -6877,6 +7290,107 @@ export interface operations {
             };
         };
     };
+    wishlist_add_book_web_api_wishlist_book_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishBookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishAddedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_bulk_web_api_wishlist_bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_check_status_web_api_wishlist_check_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     wishlist_check_web_api_wishlist_check_post: {
         parameters: {
             query?: never;
@@ -6889,6 +7403,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReaderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_editions_web_api_wishlist_editions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishKeyIn"];
             };
         };
         responses: {
@@ -6936,6 +7485,41 @@ export interface operations {
                     "application/json": {
                         [key: string]: boolean;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wishlist_switch_web_api_wishlist_switch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwitchedOut"];
                 };
             };
             /** @description Validation Error */

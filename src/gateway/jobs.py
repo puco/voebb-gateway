@@ -50,6 +50,8 @@ KIND_ICONS = {
     "scan_games": "gamepad-2",
     "return_check": "package-check",
     "canary": "activity",
+    "find_editions": "search",
+    "check_series": "search-check",
 }
 
 

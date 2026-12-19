@@ -19,8 +19,8 @@ export type BookVersion = S["VersionOut"];
 export type BookCard = S["BookCardOut"];
 export type Discover = S["DiscoverOut"];
 export type FollowedAuthor = S["FollowedAuthorOut"];
-export type Pick = S["PickIn"];
-export type BulkOut = S["BulkOut"];
+export type Pick = S["FindPickIn"];
+export type BulkOut = S["FindBulkOut"];
 export type WishAdded = S["WishAddedOut"];
 export type ReadDateOut = S["ReadDateOut"];
 

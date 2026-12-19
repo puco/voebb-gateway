@@ -316,7 +316,7 @@ class ReadDateOut(BaseModel):
     text: str = Field(description="'read in March 2025' style, translated ('' = no date)")
 
 
-class PickIn(BaseModel):
+class FindPickIn(BaseModel):
     id: str = ""
     isbn: str = ""
     title: str = ""
@@ -325,14 +325,14 @@ class PickIn(BaseModel):
     no: str = ""
 
 
-class BulkIn(BaseModel):
+class FindBulkIn(BaseModel):
     reader: str = ""
     kind: Literal["item", "book"] = "item"
     do: Literal["wish", "read"] = "wish"
-    picks: list[PickIn] = Field(max_length=200)
+    picks: list[FindPickIn] = Field(max_length=200)
 
 
-class BulkOut(WishAddedOut):
+class FindBulkOut(WishAddedOut):
     marked: int = Field(0, description="Marked as read (do=read)")
 
 
@@ -848,10 +848,10 @@ async def book_wish(
     return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
 
 
-@router.post("/find/bulk", response_model=BulkOut, dependencies=[CSRF])
+@router.post("/find/bulk", response_model=FindBulkOut, dependencies=[CSRF])
 async def bulk(
-    request: Request, user: User, service: Service, runner: Runner, body: BulkIn
-) -> BulkOut:
+    request: Request, user: User, service: Service, runner: Runner, body: FindBulkIn
+) -> FindBulkOut:
     """Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
     (``kind=book``: placeholders, looked up one by one in the background, at most
     ``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only)."""
@@ -870,12 +870,12 @@ async def bulk(
                     title=p["title"],
                     author=p["author"],
                 )
-        return BulkOut(added=0, skipped=0, capped=0, marked=marked)
+        return FindBulkOut(added=0, skipped=0, capped=0, marked=marked)
     have = {e.item_id for e in await service.wishlist(name)}
     added, skipped, capped = await add_wishes(service, name, picks, body.kind, have)
     if pending := [e for e in added if e.pending]:
         runner.run(_resolve_in_turn(_discovery(request), pending), name="resolve-wishes")
-    return BulkOut(added=len(added), skipped=skipped, capped=capped)
+    return FindBulkOut(added=len(added), skipped=skipped, capped=capped)
 
 
 # ------------------------------------------------------------- read marks

@@ -1,28 +1,41 @@
 {
+ "Add a title": "Titel hinzufügen",
+ "Add a title here, or with the heart in Search.": "Füge hier einen Titel hinzu oder mit dem Herz in der Suche.",
  "Add to the wishlist": "Auf die Merkliste",
+ "Add {n} title": [
+  "{n} Titel hinzufügen",
+  "{n} Titel hinzufügen"
+ ],
+ "As added": "Wie hinzugefügt",
  "At your libraries": "In deinen Bibliotheken",
  "At your libraries.": "In deinen Bibliotheken.",
+ "Availability": "Verfügbarkeit",
  "Bring it back after all": "Doch zurückbringen",
  "Can {who}'s loans be renewed?": "Kann {who} verlängern?",
  "Change": "Wechseln",
  "Check VÖBB ({n} volumes at most)": "Im VÖBB prüfen (höchstens {n} Bände)",
+ "Check VÖBB: {series}": "Im VÖBB prüfen: {series}",
  "Check the return": "Rückgabe prüfen",
  "Check the wishlist": "Merkliste prüfen",
  "Check wishes at {site}": "Wünsche prüfen: {site}",
+ "Checking VÖBB…": "VÖBB wird gefragt…",
  "Choose library": "Bibliothek wählen",
  "Dark": "Dunkel",
  "Find a game": "Spiel suchen",
  "Follow {series}": "{series} folgen",
+ "Followed series": "Verfolgte Reihen",
  "From other libraries": "Aus anderen Bibliotheken",
  "From the stacks (ask at the desk)": "Aus dem Magazin (an der Theke fragen)",
  "Games index and watch list": "Spieleverzeichnis und Beobachtungsliste",
  "How many next volumes to watch.": "Wie viele nächste Bände beobachtet werden.",
+ "ISBN": "ISBN",
  "Include lent": "Auch ausgeliehene",
  "It stays home": "Bleibt zu Hause",
  "Jobs": "Aufträge",
  "Lent out": "Ausgeliehen",
  "Light": "Hell",
  "Look": "Aussehen",
+ "Look for the book: {title}": "Nach dem Buch suchen: {title}",
  "Looks like this series is read in order - turn that on in Follow.": "Diese Reihe wird wohl der Reihe nach gelesen - das lässt sich unter Folgen einschalten.",
  "No copies in VÖBB.": "Keine Exemplare im VÖBB.",
  "No games in the index yet.": "Noch keine Spiele im Verzeichnis.",
@@ -37,6 +50,8 @@
  "Nothing running.": "Nichts läuft gerade.",
  "Nothing to pick up here.": "Hier ist nichts abzuholen.",
  "Nothing to return here.": "Hier ist nichts zurückzugeben.",
+ "One per line: an ISBN, or title; author": "Einer pro Zeile: eine ISBN oder Titel; Autor",
+ "One title": "Ein Titel",
  "Only the next volumes matter; later ones wait.": "Nur die nächsten Bände zählen, spätere warten.",
  "Open a series from a title (its series tag) and follow it.": "Öffne eine Reihe über einen Titel (sein Reihen-Etikett) und folge ihr.",
  "Open in VÖBB": "Im VÖBB öffnen",
@@ -66,6 +81,7 @@
  "Return check": "Rückgabe-Kontrolle",
  "Returned everything? Check that VÖBB booked it back.": "Alles zurückgegeben? Prüfen, ob VÖBB es zurückgebucht hat.",
  "Search the VÖBB catalogue.": "Im VÖBB-Katalog suchen.",
+ "Several at once": "Mehrere auf einmal",
  "Show more": "Mehr zeigen",
  "Stop watching": "Nicht mehr beobachten",
  "Swipe right: into the bag · swipe left: renew": "Nach rechts wischen: in die Tasche · nach links: verlängern",
@@ -73,6 +89,7 @@
  "Tell me about new volumes": "Neue Bände melden",
  "Tell me when it is on the shelf": "Melden, wenn es im Regal steht",
  "The card has expired.": "Der Ausweis ist abgelaufen.",
+ "The gateway looks each title up in VÖBB in the background and keeps watching it - also when the library does not have it yet.": "Das Gateway sucht jeden Titel im Hintergrund im VÖBB und behält ihn im Blick - auch wenn die Bibliothek ihn noch nicht hat.",
  "The index fills from library scans.": "Das Verzeichnis füllt sich durch Bibliotheks-Scans.",
  "The series you follow": "Reihen, denen du folgst",
  "Title, author, ISBN ...": "Titel, Autor, ISBN ...",
@@ -160,6 +177,10 @@
   "{n} ausgeliehen oder anderswo",
   "{n} ausgeliehen oder anderswo"
  ],
+ "{n} more left out: at most {max} at once.": [
+  "{n} weiterer ausgelassen: höchstens {max} auf einmal.",
+  "{n} weitere ausgelassen: höchstens {max} auf einmal."
+ ],
  "{n} more next time.": [
   "{n} weiterer beim nächsten Mal.",
   "{n} weitere beim nächsten Mal."
@@ -219,6 +240,10 @@
  "{n} title added.": [
   "{n} Titel hinzugefügt.",
   "{n} Titel hinzugefügt."
+ ],
+ "{n} volume checked": [
+  "{n} Band geprüft",
+  "{n} Bände geprüft"
  ],
  "{n} waiting": [
   "{n} wartet",

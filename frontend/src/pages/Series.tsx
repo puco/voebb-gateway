@@ -1,16 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { api, post } from "../api/client";
-import { followedDetailQuery, followedQuery, seriesQuery } from "../api/queries";
-import type { Follow, FollowIn, FollowedVolume, Series, Volume, WishAdded } from "../api/types";
-import { useReader } from "../hooks/reader";
+import { post } from "../api/client";
+import { followedDetailQuery, followedQuery } from "../api/queries";
+import type { Follow, FollowIn, FollowedVolume, Volume, WishAdded } from "../api/types";
+import { seriesFullQuery, useAddWish, useStartJob } from "../api/wishlist";
+import { readerName, useReader } from "../hooks/reader";
 import { useI18n } from "../i18n";
+import { useJobs } from "../jobs/JobsProvider";
+import { isActive } from "../jobs/model";
+import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
 import { Empty, Notice, Section, Stamp, TopBar } from "../ui/Page";
 import { ReaderPicker } from "../ui/ReaderPicker";
 import { Sheet } from "../ui/Sheet";
-import { shortBranch } from "./Wishlist";
+import { groupBySub, seriesCheckJob, volumeTag } from "./seriesModel";
+import { shortBranch, ShortNames, useShortName } from "./Wishlist";
+import "../styles/series.css";
 
 export type SeriesSearch = { name?: string; author?: string };
 
@@ -26,15 +32,51 @@ export function SeriesPage() {
   return params.name ? <OneSeries name={params.name} author={params.author ?? ""} /> : <FollowedList />;
 }
 
-/** No series picked: the ones the reader follows, each with its next volume. */
+const VOLUMES_NOTE =
+  "Volumes come from the German National Library and Open Library (free); loans are marked from your cards. Checking VÖBB costs about 5 requests per volume.";
+
+/** "Another series": name + author, like the old page's form (no request until it opens). */
+function SeriesFind({ first }: { first?: boolean }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [author, setAuthor] = useState("");
+  return (
+    <section className="series-find">
+      <Section title={first ? t("Series") : t("Another series")} />
+      <form
+        className="series-find-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) void navigate({ to: "/series", search: { name: name.trim(), author: author.trim() || undefined } });
+        }}
+      >
+        <label className="search-field series-name">
+          <Icon name="library-big" size={17} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Series, e.g. Die drei !!!")} required />
+        </label>
+        <label className="search-field series-author">
+          <Icon name="users" size={16} />
+          <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t("Author")} />
+        </label>
+        <button className="btn primary">{t("Show volumes")}</button>
+      </form>
+      {first ? <p className="muted small pad">{t(VOLUMES_NOTE)}</p> : null}
+    </section>
+  );
+}
+
+/** No series picked: the ones the reader follows, each with its next volume; a search. */
 function FollowedList() {
   const { t } = useI18n();
   const { reader } = useReader();
   const { data, isPending, error } = useQuery(followedQuery(reader));
   return (
-    <>
+    <div className="series-page">
       <TopBar title={t("Series")} back icon="list-ordered" />
       <ReaderPicker />
+      <SeriesFind first />
+      <Section title={t("Followed series")} />
       {error ? <Notice tone="bad">{error.message}</Notice> : null}
       {isPending ? <div className="skeleton" style={{ height: 160, margin: 16 }} /> : null}
       {data && !data.series.length ? (
@@ -42,7 +84,7 @@ function FollowedList() {
           <p className="muted small">{t("Open a series from a title (its series tag) and follow it.")}</p>
         </Empty>
       ) : null}
-      <ul className="sheet-list">
+      <ul className="sheet-list followed-list">
         {data?.series.map((s) => (
           <li key={s.follow.series_key}>
             <Link to="/series" search={{ name: s.follow.name, author: s.follow.author || undefined }} className="row">
@@ -67,7 +109,7 @@ function FollowedList() {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -101,21 +143,106 @@ function VolumeStatus({ status, branches }: { status: string; branches: string[]
   }
 }
 
+/** One volume's state in a few words with a coloured dot (old page: vol_status). */
+function VolumeAvail({ v }: { v: Volume }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const shortBranch = useShortName();
+  const due = v.earliest_due ? i18n.date(v.earliest_due) : "?";
+  const tone =
+    v.status === "at_your_libraries"
+      ? "ok"
+      : ["on_loan", "elsewhere", "all_lent"].includes(v.status)
+        ? "warn"
+        : v.status === "not_in_voebb"
+          ? "bad"
+          : "muted";
+  let text: string;
+  if (v.status === "on_loan") text = t("on loan ({person}), due {date}", { person: v.on_loan_by, date: due });
+  else if (v.status === "at_your_libraries") text = t("on the shelf:") + " " + v.mine.map(shortBranch).join(", ");
+  else if (v.status === "elsewhere")
+    text =
+      t("only at other libraries:") +
+      " " +
+      v.branches.slice(0, 3).map(shortBranch).join(", ") +
+      (v.branches.length > 3 ? ` +${v.branches.length - 3}` : "");
+  else if (v.status === "all_lent")
+    text = t("all copies lent") + (v.earliest_due ? " · " + t("back from {date}", { date: due }) : "");
+  else if (v.status === "not_in_voebb") text = t("not in VÖBB");
+  else text = t("not checked yet");
+  return (
+    <span className={"avail " + tone}>
+      <span className={"dot dot-" + tone} />
+      <span className="txt">{text}</span>
+    </span>
+  );
+}
+
+function bookHref(v: Volume): string {
+  return "/app/book?" + new URLSearchParams({ isbn: v.isbn, title: v.title, author: v.author });
+}
+
+/** The volume's title: its VÖBB record when known, else the book page (all versions). */
+function VolumeLink({ v, className, children }: { v: Volume; className?: string; children: React.ReactNode }) {
+  return v.item_id ? (
+    <Link to="/item/$id" params={{ id: v.item_id }} className={className} viewTransition>
+      {children}
+    </Link>
+  ) : (
+    <a href={bookHref(v)} className={className}>
+      {children}
+    </a>
+  );
+}
+
+/** ♡ for one volume: its record, or the book looked up in the background. */
+function VolumeWish({ v, series, full }: { v: Volume; series: string; full?: boolean }) {
+  const { t } = useI18n();
+  const { reader, readers } = useReader();
+  const add = useAddWish();
+  const on = v.wished || add.isSuccess;
+  return (
+    <button
+      type="button"
+      className={"btn small vol-wish" + (on ? " on" : "") + (full ? " full" : "")}
+      disabled={on || add.isPending}
+      aria-pressed={on}
+      title={add.error?.message}
+      onClick={() =>
+        add.mutate({
+          item_id: v.item_id || undefined,
+          reader,
+          isbn: v.isbn,
+          title: v.title,
+          author: v.author,
+          series: v.series || series,
+          number: v.number,
+        })
+      }
+    >
+      <Icon name="heart" size={15} />
+      <span className="lbl">{on ? t("Wished") : t("Wishlist")}</span>
+      {full && readers.length > 1 ? <span className="for"> · {readerName(readers, reader)}</span> : null}
+    </button>
+  );
+}
+
 function OneSeries({ name, author }: { name: string; author: string }) {
-  const { t, nt } = useI18n();
+  const i18n = useI18n();
+  const { t, nt } = i18n;
   const qc = useQueryClient();
-  const { reader } = useReader();
-  const query = seriesQuery(name, author, reader);
-  const { data, error, isPending } = useQuery(query);
+  const { reader, readers } = useReader();
+  const { jobs } = useJobs();
+  const checkJob = seriesCheckJob(jobs, name, reader);
+  const checked = checkJob?.state === "done";
+  const { data, error, isPending } = useQuery(seriesFullQuery(name, author, reader, checked));
   const followed = useQuery({
     ...followedDetailQuery(data?.follow?.series_key ?? "", reader),
     enabled: !!data?.follow,
   });
   const [settings, setSettings] = useState(false);
-  const check = useMutation({
-    mutationFn: () => api<Series>(`/series?${new URLSearchParams({ name, author, reader, check: "true" })}`),
-    onSuccess: (fresh) => qc.setQueryData(query.queryKey, fresh),
-  });
+  const check = useStartJob<{ series: string; author: string; reader: string }>("/series/check");
+  const checking = check.isPending || (checkJob && isActive(checkJob));
   const wishAll = useMutation<WishAdded, Error, void>({
     mutationFn: () => post<WishAdded>("/series/wish-all", { series: name, author, reader }),
     onSettled: () => {
@@ -126,113 +253,209 @@ function OneSeries({ name, author }: { name: string; author: string }) {
   // in-order states (next, after N, watched) come from the follow, when there is one
   const states = new Map<string, FollowedVolume>();
   for (const v of followed.data?.volumes ?? []) states.set(`${v.number}|${v.title}`, v);
-  const groups = groupBySub(data?.volumes ?? []);
+  const volumes = data?.volumes ?? [];
+  const groups = groupBySub(volumes);
+  const next = volumes.find((v) => v.next);
+  const person = readerName(readers, reader);
+  const read = volumes.filter((v) => v.read).length;
+  const title = data?.series ?? name;
   return (
-    <>
-      <TopBar title={data?.series ?? name} back icon="list-ordered" sub={author ? <span className="fresh">{author}</span> : null}>
-        <button className={"btn small" + (data?.follow ? " soft" : "")} onClick={() => setSettings(true)} disabled={!data}>
-          <Icon name={data?.follow ? "bell-ring" : "plus"} size={15} /> {data?.follow ? t("Following") : t("Follow")}
-        </button>
-      </TopBar>
-      <ReaderPicker />
-      {error ? <Notice tone="bad">{error.message}</Notice> : null}
-      {isPending ? <div className="skeleton" style={{ height: 240, margin: 16 }} /> : null}
-      {data ? (
-        <div className="series-actions pad">
-          <button className="btn small primary" disabled={!data.wish_all || wishAll.isPending} onClick={() => wishAll.mutate()}>
-            <Icon name="heart" size={15} /> {nt("Wish {n} unread", "Wish all {n} unread", data.wish_all)}
+    <ShortNames.Provider value={data?.short ?? {}}>
+      <div className="series-page">
+        <TopBar
+          title={title}
+          back
+          icon="library-big"
+          sub={
+            data ? (
+              <span className="series-sub">
+                {[
+                  author,
+                  nt("{n} volume", "{n} volumes", volumes.length),
+                  data.preferred.length ? t("Your libraries: {branches}", { branches: data.preferred.map((b) => data.short[b] ?? shortBranch(b)).join(", ") }) : "",
+                  read ? t("{person} read {n} of {total}", { person, n: read, total: volumes.length }) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : author ? (
+              <span className="fresh">{author}</span>
+            ) : null
+          }
+        >
+          <button className={"btn small" + (data?.follow ? " soft" : "")} onClick={() => setSettings(true)} disabled={!data}>
+            <Icon name={data?.follow ? "bell-ring" : "plus"} size={15} /> {data?.follow ? t("Following") : t("Follow")}
           </button>
-          {data.unchecked ? (
-            <button className="btn small" disabled={check.isPending} onClick={() => check.mutate()}>
-              <Icon name={check.isPending ? "loader" : "search-check"} size={15} className={check.isPending ? "spinning" : ""} />{" "}
-              {t("Check VÖBB ({n} volumes at most)", { n: Math.min(data.unchecked, data.cap) })}
+        </TopBar>
+        <ReaderPicker />
+        {error ? <Notice tone="bad">{error.message}</Notice> : null}
+        {isPending ? <div className="skeleton" style={{ height: 240, margin: 16 }} /> : null}
+        {data ? (
+          <div className="series-actions pad">
+            {data.wish_all ? (
+              <button
+                className="btn small primary"
+                disabled={wishAll.isPending}
+                onClick={() => wishAll.mutate()}
+                title={t(
+                  "Adds them to the wishlist of {person}, in reading order. Volumes not checked in VÖBB yet are looked up in the background.",
+                  { person },
+                )}
+              >
+                <Icon name="heart" size={15} />{" "}
+                {data.wish_all_left
+                  ? nt("Wish the next {n} unread volume", "Wish the next {n} unread volumes", data.wish_all)
+                  : nt("Wish {n} unread volume", "Wish all {n} unread volumes", data.wish_all)}
+              </button>
+            ) : null}
+            {wishAll.data ? (
+              <p className="small ok">
+                {nt("{n} title added.", "{n} titles added.", wishAll.data.added)}
+                {wishAll.data.capped ? " " + nt("{n} more next time.", "{n} more next time.", wishAll.data.capped) : ""}
+              </p>
+            ) : null}
+            {followed.data?.suggest_in_order && !data.follow?.in_order ? (
+              <p className="small muted">{t("Looks like this series is read in order - turn that on in Follow.")}</p>
+            ) : null}
+          </div>
+        ) : null}
+        {next ? <NextVolume v={next} series={title} person={person} /> : null}
+        {data && (data.unchecked || checking) ? (
+          <div className="series-check pad">
+            <button
+              className="btn small"
+              disabled={!!checking}
+              onClick={() => check.mutate({ series: name, author, reader })}
+            >
+              <Icon name={checking ? "loader" : "search-check"} size={15} className={checking ? "spinning" : ""} />{" "}
+              {checking ? t("Checking VÖBB…") : nt("Check VÖBB for {n} volume", "Check VÖBB for {n} volumes", Math.min(data.unchecked, data.cap))}
             </button>
-          ) : null}
-          {wishAll.data ? (
-            <p className="small ok">
-              {nt("{n} title added.", "{n} titles added.", wishAll.data.added)}
-              {wishAll.data.capped ? " " + nt("{n} more next time.", "{n} more next time.", wishAll.data.capped) : ""}
-            </p>
-          ) : null}
-          {followed.data?.suggest_in_order && !data.follow?.in_order ? (
-            <p className="small muted">{t("Looks like this series is read in order - turn that on in Follow.")}</p>
-          ) : null}
-        </div>
-      ) : null}
-      {data && !data.volumes.length ? <Empty icon="list-ordered" title={t("No volumes found for this series.")} /> : null}
-      {groups.map(([sub, vols]) => (
-        <section key={sub || "main"}>
-          {groups.length > 1 || sub ? <Section title={sub || data?.series || name} /> : null}
-          <ul className="sheet-list volumes">
-            {vols.map((v) => (
-              <VolumeRow key={v.index} v={v} state={states.get(`${v.number}|${v.title}`)} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      {data ? (
-        <FollowSheet
-          open={settings}
-          onClose={() => setSettings(false)}
-          series={data.series || name}
-          author={author}
-          follow={data.follow ?? null}
-        />
-      ) : null}
-    </>
+            <span className="muted small">{t(VOLUMES_NOTE)}</span>
+            {check.error ? <span className="bad small">{check.error.message}</span> : null}
+            {checkJob?.state === "failed" ? <span className="bad small">{checkJob.error}</span> : null}
+          </div>
+        ) : null}
+        {data && !volumes.length ? (
+          <Empty icon="list-ordered" title={t("No volumes found for this series.")}>
+            <p className="muted small">{t("No volumes found. Try the exact series name or add the author.")}</p>
+          </Empty>
+        ) : null}
+        {groups.map(([sub, vols]) => (
+          <section key={sub || "main"} className="vol-group">
+            {groups.length > 1 || sub ? (
+              <Section title={sub || title} right={nt("{n} volume", "{n} volumes", vols.length)} />
+            ) : null}
+            <ul className="sheet-list volumes">
+              {vols.map((v) => (
+                <VolumeRow key={v.index} v={v} series={title} state={states.get(`${v.number}|${v.title}`)} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        {data ? <SeriesFind /> : null}
+        {data ? (
+          <FollowSheet
+            open={settings}
+            onClose={() => setSettings(false)}
+            series={data.series || name}
+            author={author}
+            follow={data.follow ?? null}
+          />
+        ) : null}
+      </div>
+    </ShortNames.Provider>
   );
 }
 
-function groupBySub(volumes: Volume[]): [string, Volume[]][] {
-  const out = new Map<string, Volume[]>();
-  for (const v of volumes) out.set(v.series, [...(out.get(v.series) ?? []), v]);
-  return [...out];
+/** The reader's next volume, large: cover, where it is, ♡ and "Plan a visit". */
+function NextVolume({ v, series, person }: { v: Volume; series: string; person: string }) {
+  const { t } = useI18n();
+  const visit = v.status === "at_your_libraries" ? v.mine[0] : undefined;
+  return (
+    <section className="next-vol">
+      <VolumeLink v={v} className="next-cov">
+        <Cover cover={v.isbn || null} className="cover next-cover" />
+      </VolumeLink>
+      <div className="next-text">
+        <span className="kicker">
+          {t("Next for {person}", { person })}
+          {v.series ? " · " + v.series : ""}
+          {v.number !== null ? " · " + t("vol. {n}", { n: v.number }) : ""}
+        </span>
+        <VolumeLink v={v} className="next-title">
+          {v.title}
+        </VolumeLink>
+        <VolumeAvail v={v} />
+      </div>
+      <div className="next-acts">
+        {v.wished ? <Stamp tone="ink">{t("Wished")}</Stamp> : <VolumeWish v={v} series={series} full />}
+        {visit ? (
+          <Link to="/visit" search={{ branch: visit }} className="btn small" title={visit}>
+            <Icon name="map-pin" size={15} /> <span className="lbl">{t("Plan a visit")}</span>
+          </Link>
+        ) : null}
+      </div>
+    </section>
+  );
 }
 
 /** A volume with its tag: read / next / after N / wished, and where it stands. */
-function VolumeRow({ v, state }: { v: Volume; state?: FollowedVolume }) {
+function VolumeRow({ v, series, state }: { v: Volume; series: string; state?: FollowedVolume }) {
   const { t } = useI18n();
-  const next = state ? state.next : v.next;
-  const after = state?.after;
-  const tag = v.read
-    ? ["read", t("read")]
-    : next
-      ? ["next", t("next")]
-      : after
-        ? ["after", t("after {n}", { n: after })]
-        : null;
-  const body = (
-    <>
-      <span className={"vol-no" + (tag ? " " + tag[0] : "")}>{v.number ?? "–"}</span>
-      <span className="row-text">
-        <span className="row-title">{v.title}</span>
-        <span className="row-sub">
-          {tag ? <span className={"vol-tag " + tag[0]}>{tag[1]}</span> : null}
-          {v.wished ? (
-            <span className="brand">
-              <Icon name="heart" size={12} /> {t("wished")}
-            </span>
-          ) : null}
-          {state?.watched ? (
-            <span className="muted">
-              <Icon name="eye" size={12} /> {t("watched")}
-            </span>
-          ) : null}
-          <VolumeStatus status={v.status} branches={v.branches} />
-          {v.on_loan_by ? <span className="muted">{v.on_loan_by}</span> : null}
+  const tag = volumeTag(v, state);
+  const label = tag
+    ? tag.kind === "after"
+      ? t("after {n}", { n: tag.after })
+      : { read: t("read"), next: t("next"), on_loan: t("On loan"), wished: t("Wished") }[tag.kind]
+    : "";
+  const canWish = v.status !== "on_loan" && !v.read && !v.wished && !(state ? state.next : v.next);
+  const tagEl = tag ? (
+    <span className={"vol-tag " + tag.kind}>{v.on_loan_by && tag.kind === "on_loan" ? `${label} · ${v.on_loan_by}` : label}</span>
+  ) : null;
+  const watched = state?.watched ? (
+    <span className="muted vol-watched">
+      <Icon name="eye" size={12} /> {t("watched")}
+    </span>
+  ) : null;
+  return (
+    <li className={"row vol st-" + v.status + (v.read ? " dim" : "") + ((state ? state.next : v.next) ? " is-next" : "")}>
+      <span className={"vol-no" + (tag && tag.kind !== "wished" && tag.kind !== "on_loan" ? " " + tag.kind : "")}>
+        {v.number ?? "–"}
+      </span>
+      <VolumeLink v={v} className="vol-cov">
+        <Cover cover={v.isbn || null} />
+      </VolumeLink>
+      <span className="row-text vol-text">
+        <VolumeLink v={v} className="row-title vol-title">
+          {v.title}
+        </VolumeLink>
+        {v.editions.length ? (
+          <span className="vol-eds small">
+            {t("Also at VÖBB:")}{" "}
+            {v.editions.map((o, i) => (
+              <span key={o.item_id}>
+                <Link to="/item/$id" params={{ id: o.item_id }} title={o.title} className={o.available ? "ok" : ""}>
+                  {o.media_type || t("Book")}
+                </Link>
+                {i < v.editions.length - 1 ? ", " : ""}
+              </span>
+            ))}
+          </span>
+        ) : null}
+        <span className="row-sub vol-m">
+          {tagEl}
+          {watched}
+          <VolumeAvail v={v} />
         </span>
       </span>
-    </>
-  );
-  return (
-    <li className={"row" + (v.read ? " dim" : "")}>
-      {v.item_id ? (
-        <Link to="/item/$id" params={{ id: v.item_id }} className="row-main" viewTransition>
-          {body}
-        </Link>
-      ) : (
-        <div className="row-main">{body}</div>
-      )}
+      <span className="vol-d vol-stamp">
+        {tagEl}
+        {watched}
+      </span>
+      <span className="vol-d vol-avail">
+        <VolumeAvail v={v} />
+      </span>
+      <span className="vol-acts">{canWish ? <VolumeWish v={v} series={series} /> : null}</span>
     </li>
   );
 }
@@ -320,3 +543,4 @@ function FollowSheet({
     </Sheet>
   );
 }
+
