@@ -1570,7 +1570,7 @@ def spa_openapi(app: FastAPI) -> dict[str, Any]:
     routes = [
         r
         for r in app.routes
-        if getattr(r, "original_router", None) is router
+        if getattr(getattr(r, "original_router", None), "prefix", "").startswith(PREFIX)
         or getattr(r, "path", "").startswith(PREFIX)
     ]
     return get_openapi(
@@ -1588,11 +1588,9 @@ async def openapi(request: Request, user: User) -> dict[str, Any]:
     return request.app.state.spa_openapi
 
 
-from .spa_api_loans import router as loans_router  # noqa: E402 - needs the names above
-
-router.include_router(loans_router)  # shell + Loans page
-
-
 def install_spa_api(app: FastAPI) -> None:
     """Mount /web/api (only with the web app: it needs its session)."""
+    from .spa_api_loans import router as loans_router  # local: it imports this module
+
     app.include_router(router)
+    app.include_router(loans_router)  # shell + Loans page

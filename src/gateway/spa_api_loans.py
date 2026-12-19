@@ -9,26 +9,26 @@
 * ``POST /loans/read``, ``/loans/returned``, ``/loans/returned/skip-all``: the ✓ Read
   toggle and the answers to "who read it?" (like ``/web/read``, ``/web/returned``).
 
-Included into ``spa_api.router`` (same prefix, auth and CSRF header).
+Mounted next to ``spa_api.router`` by ``install_spa_api`` (same prefix, auth and CSRF header).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .i18n import LANGUAGES
 from .pickup import is_preferred
 from .places import short_name
 from .readlog import mark_key
-from .spa_api import CSRF, Service, User, _cover_keys
+from .spa_api import CSRF, PREFIX, Service, User, _cover_keys
 from .version import build_info
 from .viewmodels import load_people, loan_key, readlog
-from .web import LANG_COOKIE, _mark_read, _me
+from .web import LANG_COOKIE, _mark_read, _me, use_language
 
-router = APIRouter()
+router = APIRouter(prefix=PREFIX, tags=["spa"], dependencies=[Depends(use_language)])
 
 
 class TrafficOut(BaseModel):
