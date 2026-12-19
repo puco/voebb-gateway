@@ -56,6 +56,14 @@ to read one card. So:
 | `POST /web/api/loans/refresh` | job `refresh_loans`: read every card again (~9 requests each). Body optional `{"origin": "/app/loans"}`. Joins a running refresh (also the web page's) | ~9/card |
 | `GET /web/api/visit?branch=` | the Visit page: `return` (loans to bring back, `kept` = stay home, `extra` = other libraries' loans packed anyway, `bag` in packing order, `renew_results`, packed/total/percent, fees), `find` (everyone's wishes at this site: shelf by shelf mark, magazin, lent, unknown, `elsewhere`, `oldest`, the site's "Check now" `job`), `pickup` (cards with items ready + pickup code, orders placed here, waiting reservations). Without `branch`: `sites` to choose from (loans, overdue, wishes on the shelf, km) | SWR |
 | `POST /web/api/renew` | job `renew`. Body `{"card": "anna", "barcodes": ["…"] \| null, "dry_run": true}`; `null` = every loan, `[]` = 422. `dry_run=false` needs `VOEBB_ALLOW_RENEW` for the card (403 before any job). Never retried; the same request while queued/running joins it. Result: `{dry_run, renewed, results: [{barcode, title, success, due_date, message}]}` | open the loans + renew (login if the session expired) |
+| `GET /web/api/visit/sites?reader=` | the libraries to choose from with opening state, today's hours, service desk now/next, notice, address + lat/lon, loans/overdue/wishes on the shelf, km; `fee` (return-transport fee) | 0 |
+| `GET /web/api/visit/more?branch=&reader=` | the rest of the old trip page: `library` (hours, desk, notice, address), `choices` (site picker), `other` (every loan from other libraries), `needs_service`, `service_loans`, `expired_cards`, `sections`, `short_names`, `orders` (Magazin orders placed for this site), `renew_pending`, `fee` | 0 |
+| `POST /web/api/visit/renew` | job `renew` (`args.visit`): renew everything that stays home at `branch`, once per card (`VOEBB_ALLOW_RENEW` per card; others come back with the reason). Renewed loans stay home, refused ones go back to "to pack" (the old `/web/trip/renew`). 409 if nothing stays home | ~4/card |
+| `GET /web/api/order?item_id=&account=&branch=` | the Magazin order **preview**: `order_magazin(dry_run=True)` from the cache (item, Magazin copy, pickup branch, expected fee, cards with `allowed`/`orders_today`/`max_orders`). 409 with the reason if it cannot be ordered | 0 |
+| `POST /web/api/order` | job `order`. Body `{item_id, account, branch, dry_run: false}`; `dry_run` true (the default) = 422. 403 before any job when ordering is off for the card (`VOEBB_ALLOW_ORDER`) or the daily cap is reached. The final POST is sent once, never retried; result `{verified, title, pickup, account, text}` | ~12 |
+| `GET /web/api/games/index?platform=&q=&branch=&all=` | the games index (docs/GAMES.md): cards with copies by library, cover/IGDB cover, wished_by; scanned branches (`scanned_at`, `games`, `error`); platforms; counts | 0 |
+| `GET /web/api/games/live?q=` | "Missing a game?": live catalogue search for games (cached like `/search`) | 1-2 |
+| `POST /web/api/games/refresh` | job `scan_games` for `branch` (`""` = the stalest), once a day per branch; refused scans fail with "Not rescanned: …" | ~1/page |
 | `GET /web/api/openapi.json` | OpenAPI of these routes only (session auth) | 0 |
 
 The bag and "stays home" toggles, "Check now" and the rest stay on the form routes of the web
@@ -112,6 +120,9 @@ A job is one action on VÖBB for someone, tracked from click to result:
 | `order` | planned (Magazin orders) | – | – | `package` |
 | `scan_games` | planned (games rescan) | – | – | `gamepad-2` |
 | `canary` | `POST /web/api/status/canary` | `canary` | `ok`, `skipped`, `error`, `at` (a failed check fails the job) | `activity` |
+| `renew` | `POST /web/api/renew`; `POST /web/api/visit/renew` | `renew:<card>:<check\|renew>:<hash>`; `visit-renew:<site>` | see Routes (visit: + `text`) | `refresh-ccw` |
+| `order` | `POST /web/api/order` | `order:<card>:<item_id>` | `verified`, `title`, `pickup`, `account`, `text` | `package` |
+| `scan_games` | `POST /web/api/games/refresh` | `games:<branch>` | `branch`, `games`, `removed`, `text` | `gamepad-2` |
 
 **Rules (gateway.jobs.JobRunner)**
 

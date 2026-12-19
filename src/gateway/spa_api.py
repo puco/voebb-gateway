@@ -1595,3 +1595,6 @@ def install_spa_api(app: FastAPI) -> None:
     from .spa_api_household import router as household  # imports this module
 
     app.include_router(household)
+    from . import spa_api_visit  # visit, order, games (it imports this module)
+
+    app.include_router(spa_api_visit.router)

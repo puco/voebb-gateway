@@ -1,0 +1,58 @@
+/* Games: the index as cards (cover tile, places), the libraries aside. Phones: one column;
+ * >= 1024 px: toolbar, a grid of cards and the libraries on the right like the old page. */
+
+.gm-toolbar { display: flex; gap: 8px; align-items: center; margin: 4px 14px 0; }
+.gm-toolbar .search-field { flex: 1; margin: 0; }
+.gm-branch { flex: none; height: 44px; max-width: 45%; padding: 0 10px; border-radius: 10px; border: 1px solid var(--paper-line); background: var(--paper-card); color: var(--ink); font: inherit; font-weight: 600; font-size: .88rem; }
+.gm-chips { padding-top: 8px; }
+.gm-sep { flex: none; width: 1px; margin: 4px 2px; background: var(--paper-line); }
+.gm-pdot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-faint); }
+.gm-pdot.switch { background: #e60012; } .gm-pdot.ps { background: #0070d1; } .gm-pdot.xbox { background: #107c10; }
+
+.gm-grid { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 4px 14px 14px; }
+.gm-card { display: flex; gap: 12px; padding: 10px; border-radius: var(--radius); background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a, 0 3px 10px #28241d0d; }
+.gm-card.is-off .gm-tile { filter: saturate(.35); opacity: .8; }
+.gm-tile { position: relative; flex: none; display: grid; place-items: center; width: 70px; height: 96px; border-radius: 5px; overflow: hidden; color: #fff8; background: linear-gradient(160deg, #6b6355, #3a352d); }
+.gm-tile.switch { background: linear-gradient(160deg, #e60012, #a5000d); }
+.gm-tile.ps { background: linear-gradient(160deg, #0070d1, #003f7a); }
+.gm-tile.xbox { background: linear-gradient(160deg, #1d9a1d, #0b5d0b); }
+.gm-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gm-badge { position: absolute; top: 4px; left: 4px; z-index: 1; padding: 0 4px; border-radius: 3px; font: 700 9px/14px var(--font-ui); letter-spacing: .04em; text-transform: uppercase; color: #fff; background: #0006; }
+.gm-badge.switch { background: #e60012; } .gm-badge.ps { background: #0070d1; } .gm-badge.xbox { background: #107c10; }
+.gm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gm-top { display: flex; align-items: flex-start; gap: 2px; }
+.gm-title { flex: 1; min-width: 0; font-weight: 700; color: var(--ink); text-decoration: none; line-height: 1.3; padding-top: 6px; }
+.gm-top .icon-btn { flex: none; width: 2rem; height: 2rem; }
+.gm-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.gm-places { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: .8rem; }
+.gm-places li { display: flex; align-items: baseline; gap: 6px; }
+.gm-places li > span:last-child { flex: 1 1 auto; min-width: 0; }
+.gm-places .dot { align-self: center; }
+.gm-places li.off { color: var(--ink-muted); }
+.gm-places .dot { background: var(--paper-line); }
+.gm-places .dot.gm-ok { background: var(--ok); }
+
+.gm-missing { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 4px 14px 12px; padding: 12px 14px; border-radius: var(--radius); border: 1.5px dashed var(--paper-line); color: var(--ink-muted); }
+.gm-missing b { color: var(--ink); }
+.gm-missing p { margin: 2px 0 0; }
+.gm-live { margin-bottom: 12px; }
+.gm-hit { align-items: flex-start; }
+.gm-hit > svg { margin-top: 4px; }
+.gm-aside { margin-top: 8px; }
+.gm-lib b { font-size: .92rem; }
+.gm-lib .row-sub { font-size: .76rem; }
+
+@media (min-width: 1024px) {
+  .gm-page .topbar-title { font-size: 1.6rem; }
+  .gm-toolbar { margin-top: 8px; }
+  .gm-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 18px; align-items: start; padding: 0 14px; }
+  .gm-grid { grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 14px; padding: 6px 0 14px; }
+  .gm-missing { margin: 4px 0 14px; }
+  .gm-live { border-radius: var(--radius); overflow: hidden; background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a; }
+  .gm-live .sec { border-top: 0; }
+  .gm-aside { position: sticky; top: 72px; margin-top: 6px; border-radius: var(--radius); overflow: hidden; background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a, 0 3px 10px #28241d0d; padding-bottom: 6px; }
+  .gm-aside .sec:first-child { border-top: 0; }
+  .gm-aside .sheet-list { border: 0; }
+  .gm-aside .row { min-height: 48px; }
+  .gm-tile { width: 76px; height: 104px; }
+}

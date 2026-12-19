@@ -171,6 +171,7 @@ WISHES = [  # (person, item id, available branches the poller last saw)
     ("ben", "AK90000205", []),
     ("ben", "AK90000304", [KIJUBI]),  # the audiobook CD, not the book
     ("lea", "AK90000104", [TUCHOLSKY]),
+    ("ben", "AK90000401", [KIJUBI]),  # a Magazin copy there: Find offers the free order
 ]
 # Reading (docs/READERS.md): (reader, title, author, isbn no., read on)
 READ = [

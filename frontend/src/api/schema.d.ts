@@ -87,6 +87,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/games/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Games Index
+         * @description The games index like the old page (0 requests): one card per title and console with
+         *     every place, the shelf marks and due dates from cached item pages, covers, who wishes
+         *     it; the indexed libraries with their last scan.
+         */
+        get: operations["games_index_web_api_games_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/games/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Games Live
+         * @description "Search VÖBB": one catalogue search for console games (cached, about 3-9 requests)
+         *     plus the item pages of the first 3 hits (2 requests each, cached).
+         */
+        get: operations["games_live_web_api_games_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/games/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Games Refresh
+         * @description Rescan one library's games (the one scanned longest ago without ``branch``) as job
+         *     ``scan_games``: at most once a day per library; the budget is checked first.
+         */
+        post: operations["games_refresh_web_api_games_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/games/unwatch": {
         parameters: {
             query?: never;
@@ -263,6 +327,35 @@ export interface paths {
          *     (also the web page's "Refresh").
          */
         post: operations["loans_refresh_web_api_loans_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Order Preview
+         * @description The dry run of a free Magazin order (to the pickup shelf of the copy's own library):
+         *     the copy, where it waits, the expected fee, the cards and the guards. Cached data
+         *     only - no VÖBB request. 409 with the reason when it cannot be ordered.
+         */
+        get: operations["order_preview_web_api_order_get"];
+        put?: never;
+        /**
+         * Order Place
+         * @description Place the order as job ``order``: one VÖBB order flow (about 12 requests), the final
+         *     step sent once and never retried. Needs ``dry_run: false`` (422 otherwise),
+         *     VOEBB_ALLOW_ORDER for the card and the daily cap (403 otherwise); the service checks
+         *     the guards again before anything reaches VÖBB.
+         */
+        post: operations["order_place_web_api_order_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -794,6 +887,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web/api/visit/more": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit More
+         * @description The rest of the visit page for ``branch`` (cached data, 0 requests).
+         */
+        get: operations["visit_more_web_api_visit_more_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web/api/visit/not-on-shelf": {
         parameters: {
             query?: never;
@@ -809,6 +922,29 @@ export interface paths {
          *     (2 requests) - the answer says where the nearest other copy is on the shelf.
          */
         post: operations["not_on_shelf_web_api_visit_not_on_shelf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Visit Renew
+         * @description "Renew all" of the loans that stay home on this trip, as a ``renew`` job: one VÖBB
+         *     renewal per card (only cards with VOEBB_ALLOW_RENEW), sent once. Renewed loans stay
+         *     home; the others go back to the ones to return, with VÖBB's reason. Same trip state
+         *     and locks as the old visit page.
+         */
+        post: operations["visit_renew_web_api_visit_renew_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -834,6 +970,27 @@ export interface paths {
          *     1 login per card); joins a running check for the site.
          */
         post: operations["return_check_web_api_visit_return_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/visit/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visit Sites View
+         * @description Choose a library: sites with loans or a favourite library, nearest first, with
+         *     today's hours and the service desk (bundled data, cached loans: 0 requests).
+         */
+        get: operations["visit_sites_view_web_api_visit_sites_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1166,6 +1323,15 @@ export interface components {
              */
             orders_today: number;
         };
+        /** ChoiceOut */
+        ChoiceOut: {
+            /** Branch */
+            branch: string;
+            /** Fav */
+            fav: boolean;
+            /** Label */
+            label: string;
+        };
         /** CopyOut */
         CopyOut: {
             /** Available */
@@ -1436,6 +1602,83 @@ export interface components {
             /** Watched */
             watched: boolean;
         };
+        /** GameBranchOut */
+        GameBranchOut: {
+            /** Branch */
+            branch: string;
+            /** Error */
+            error?: string | null;
+            /**
+             * Games
+             * @default 0
+             */
+            games: number;
+            /** Scanned At */
+            scanned_at?: number | null;
+            /** Short */
+            short: string;
+        };
+        /** GameCardOut */
+        GameCardOut: {
+            /** Available At */
+            available_at: string[];
+            /**
+             * Cover
+             * @description Key for /web/cover/{key} (IGDB)
+             */
+            cover?: string | null;
+            /** Ean */
+            ean: string;
+            /**
+             * Ean Cover
+             * @description /web/game-cover/{ean} has an image
+             * @default false
+             */
+            ean_cover: boolean;
+            /**
+             * Item Id
+             * @description The record to link / wish (one that is on a shelf)
+             */
+            item_id: string;
+            /** Item Ids */
+            item_ids: string[];
+            /** Places */
+            places: components["schemas"]["GamePlaceOut"][];
+            /** Platform */
+            platform: string;
+            /** Platform Label */
+            platform_label: string;
+            /** Title */
+            title: string;
+            /**
+             * Wished By
+             * @description Readers with one of its records on the wishlist
+             */
+            wished_by: string[];
+            /** Year */
+            year: string;
+        };
+        /** GameCopyOut */
+        GameCopyOut: {
+            /** Available */
+            available?: boolean | null;
+            /** Branch */
+            branch: string;
+            /** Due */
+            due?: string | null;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Shelf Mark
+             * @default
+             */
+            shelf_mark: string;
+            /** Short */
+            short: string;
+        };
         /** GameOut */
         GameOut: {
             /** Available At */
@@ -1460,12 +1703,68 @@ export interface components {
             /** Year */
             year: string;
         };
+        /** GamePlaceOut */
+        GamePlaceOut: {
+            /** Available */
+            available?: boolean | null;
+            /** Branch */
+            branch: string;
+            /**
+             * Copies
+             * @description From cached item pages ([] = none cached)
+             */
+            copies: components["schemas"]["GameCopyOut"][];
+            /** Item Id */
+            item_id: string;
+            /** Short */
+            short: string;
+        };
+        /**
+         * GamesIndexOut
+         * @description The old games page: the index filtered by platform, library, shelf and title.
+         */
+        GamesIndexOut: {
+            /** Branch */
+            branch: string;
+            /**
+             * Branches
+             * @description Every indexed library (scan state)
+             */
+            branches: components["schemas"]["GameBranchOut"][];
+            /** Games */
+            games: components["schemas"]["GameCardOut"][];
+            /** Igdb Credit */
+            igdb_credit: boolean;
+            /**
+             * N Games
+             * @description Games of the platform(s) in the whole index
+             */
+            n_games: number;
+            /** N Shelf */
+            n_shelf: number;
+            /** Platform */
+            platform: string;
+            /**
+             * Platforms
+             * @description The configured consoles
+             */
+            platforms: components["schemas"]["PlatformOut"][];
+        };
         /** GamesOut */
         GamesOut: {
             /** Games */
             games: components["schemas"]["GameOut"][];
             /** Platform */
             platform: string;
+        };
+        /** GamesRefreshIn */
+        GamesRefreshIn: {
+            /**
+             * Branch
+             * @description '' = the library scanned longest ago
+             * @default
+             */
+            branch: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1843,6 +2142,37 @@ export interface components {
             /** Week */
             week: components["schemas"]["DayHoursOut"][];
         };
+        /** LiveGameOut */
+        LiveGameOut: {
+            /**
+             * Availability
+             * @default
+             */
+            availability: string;
+            /** Available */
+            available?: boolean | null;
+            /**
+             * Copies
+             * @description For the first hits only
+             */
+            copies?: components["schemas"]["GameCopyOut"][] | null;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Platform
+             * @default
+             */
+            platform: string;
+            /** Title */
+            title: string;
+        };
+        /** LiveGamesOut */
+        LiveGamesOut: {
+            /** Hits */
+            hits: components["schemas"]["LiveGameOut"][];
+            /** Q */
+            q: string;
+        };
         /** LoanCountsOut */
         LoanCountsOut: {
             /** Bag */
@@ -1999,6 +2329,147 @@ export interface components {
             /** Marked */
             marked: boolean;
         };
+        /** OrderCardOut */
+        OrderCardOut: {
+            /**
+             * Allowed
+             * @description VOEBB_ALLOW_ORDER for this card
+             */
+            allowed: boolean;
+            /** Display Name */
+            display_name: string;
+            /** Name */
+            name: string;
+        };
+        /** OrderCopyOut */
+        OrderCopyOut: {
+            /** Branch */
+            branch: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+            /**
+             * Shelf Mark
+             * @default
+             */
+            shelf_mark: string;
+            /** Short */
+            short: string;
+        };
+        /** OrderIn */
+        OrderIn: {
+            /** Account */
+            account: string;
+            /**
+             * Branch
+             * @description The plan's ``pickup``
+             * @default
+             */
+            branch: string;
+            /**
+             * Dry Run
+             * @description Must be false: a real order (GET /order previews)
+             * @default true
+             */
+            dry_run: boolean;
+            /** Item Id */
+            item_id: string;
+        };
+        /**
+         * OrderInfoOut
+         * @description An order placed through the gateway for pickup at this site (last days).
+         */
+        OrderInfoOut: {
+            /** Account */
+            account: string;
+            /** At */
+            at: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Magazin */
+            magazin: boolean;
+            /**
+             * Media
+             * @default
+             */
+            media: string;
+            /** Title */
+            title: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * OrderPlanOut
+         * @description The dry run of a Magazin order: nothing was sent to VÖBB.
+         */
+        OrderPlanOut: {
+            /**
+             * Account
+             * @description The card it would be ordered on
+             */
+            account: string;
+            /**
+             * Allowed
+             * @description Ordering is switched on for that card
+             */
+            allowed: boolean;
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /** Cards */
+            cards: components["schemas"]["OrderCardOut"][];
+            copy: components["schemas"]["OrderCopyOut"];
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+            /** Expected Fee */
+            expected_fee: number;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /** Item Id */
+            item_id: string;
+            /** Limit Reached */
+            limit_reached: boolean;
+            /** Max Orders */
+            max_orders: number;
+            /**
+             * Media
+             * @default
+             */
+            media: string;
+            /** Orders Today */
+            orders_today: number;
+            /**
+             * Pickup
+             * @description Where it waits (send this as ``branch`` to place it)
+             */
+            pickup: string;
+            /** Pickup Short */
+            pickup_short: string;
+            /** Title */
+            title: string;
+            /**
+             * Wishers
+             * @description Display names of the readers who wish it
+             */
+            wishers: string[];
+        };
         /** OrderedOut */
         OrderedOut: {
             /** At */
@@ -2077,6 +2548,13 @@ export interface components {
              * @description Shelf mark ('' when only the library is known)
              */
             mark: string;
+        };
+        /** PlatformOut */
+        PlatformOut: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
         };
         /** ReadDateIn */
         ReadDateIn: {
@@ -2206,6 +2684,11 @@ export interface components {
             message: string;
             /** Ok */
             ok: boolean;
+        };
+        /** RenewVisitIn */
+        RenewVisitIn: {
+            /** Branch */
+            branch: string;
         };
         /** ReturnCheckOut */
         ReturnCheckOut: {
@@ -2392,6 +2875,89 @@ export interface components {
              */
             warning: string;
         };
+        /** SiteInfoOut */
+        SiteInfoOut: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Branch */
+            branch: string;
+            /**
+             * Desk
+             * @description Service desk today when it differs from the hours
+             * @default
+             */
+            desk: string;
+            /**
+             * Fav
+             * @description One of the reader's preferred libraries
+             */
+            fav: boolean;
+            /** Km */
+            km?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /** Loans */
+            loans: number;
+            /** Lon */
+            lon?: number | null;
+            /**
+             * No Desk
+             * @description Open today but without a service desk
+             * @default false
+             */
+            no_desk: boolean;
+            /**
+             * Notice
+             * @description The library's current notice (VÖBB directory)
+             * @default
+             */
+            notice: string;
+            /**
+             * Open Now
+             * @default false
+             */
+            open_now: boolean;
+            /**
+             * Open State
+             * @description 'Open until 19:00' / 'Closed, opens Tue 10:00'
+             * @default
+             */
+            open_state: string;
+            /** Overdue */
+            overdue: number;
+            /**
+             * Service
+             * @description 'Service until 18:00' / 'No service now - next ...'
+             * @default
+             */
+            service: string;
+            /**
+             * Service Now
+             * @default false
+             */
+            service_now: boolean;
+            /**
+             * Shelf
+             * @description Wishes on the shelf there (cached item pages)
+             */
+            shelf: number;
+            /** Site */
+            site: string;
+            /**
+             * Title
+             * @description What to call it: the site, else the branch's short name
+             */
+            title: string;
+            /**
+             * Today
+             * @description Today's opening hours ('' = closed or unknown)
+             * @default
+             */
+            today: string;
+        };
         /** SiteOut */
         SiteOut: {
             /** Branch */
@@ -2557,6 +3123,137 @@ export interface components {
             type: string;
         };
         /**
+         * VisitLibraryOut
+         * @description A library (branch) as the visit page heads it: hours today, service desk, address.
+         */
+        VisitLibraryOut: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Branch */
+            branch: string;
+            /**
+             * Desk
+             * @description Service desk today when it differs from the hours
+             * @default
+             */
+            desk: string;
+            /**
+             * Fav
+             * @description One of the reader's preferred libraries
+             */
+            fav: boolean;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /**
+             * No Desk
+             * @description Open today but without a service desk
+             * @default false
+             */
+            no_desk: boolean;
+            /**
+             * Notice
+             * @description The library's current notice (VÖBB directory)
+             * @default
+             */
+            notice: string;
+            /**
+             * Open Now
+             * @default false
+             */
+            open_now: boolean;
+            /**
+             * Open State
+             * @description 'Open until 19:00' / 'Closed, opens Tue 10:00'
+             * @default
+             */
+            open_state: string;
+            /**
+             * Service
+             * @description 'Service until 18:00' / 'No service now - next ...'
+             * @default
+             */
+            service: string;
+            /**
+             * Service Now
+             * @default false
+             */
+            service_now: boolean;
+            /** Site */
+            site: string;
+            /**
+             * Title
+             * @description What to call it: the site, else the branch's short name
+             */
+            title: string;
+            /**
+             * Today
+             * @description Today's opening hours ('' = closed or unknown)
+             * @default
+             */
+            today: string;
+        };
+        /**
+         * VisitMoreOut
+         * @description The visit page besides ``GET /visit``: the library, the site picker, every loan from
+         *     other libraries (they can be packed here for a fee) and the notes.
+         */
+        VisitMoreOut: {
+            /**
+             * Choices
+             * @description Sites with loans, the chosen one, favourites
+             */
+            choices: components["schemas"]["ChoiceOut"][];
+            /**
+             * Expired Cards
+             * @description Display names of cards that expired
+             */
+            expired_cards: string[];
+            /** Fee */
+            fee: number;
+            library: components["schemas"]["VisitLibraryOut"];
+            /**
+             * Needs Service
+             * @description Keys of loans that need the service desk
+             */
+            needs_service: string[];
+            /** Orders */
+            orders: components["schemas"]["OrderInfoOut"][];
+            /**
+             * Other
+             * @description Loans from other libraries, by due date
+             */
+            other: components["schemas"]["LoanOut"][];
+            /**
+             * Renew Pending
+             * @description Loans staying home that are not renewed yet
+             */
+            renew_pending: number;
+            /**
+             * Sections
+             * @description Copy branch -> section tag (AGB / KiJuBi)
+             */
+            sections: {
+                [key: string]: string;
+            };
+            /**
+             * Service Loans
+             * @description Titles to return here (or packed) that need the service desk
+             */
+            service_loans: string[];
+            /**
+             * Short Names
+             * @description Loan library -> its short name
+             */
+            short_names: {
+                [key: string]: string;
+            };
+        };
+        /**
          * VisitOut
          * @description The Visit page; without a branch only ``sites`` (choose a library).
          */
@@ -2578,6 +3275,16 @@ export interface components {
              * @default []
              */
             sites: components["schemas"]["SiteOut"][];
+        };
+        /** VisitSitesOut */
+        VisitSitesOut: {
+            /**
+             * Fee
+             * @description Return-transport fee per loan from another library
+             */
+            fee: number;
+            /** Sites */
+            sites: components["schemas"]["SiteInfoOut"][];
         };
         /** VolumeOut */
         VolumeOut: {
@@ -3003,6 +3710,106 @@ export interface operations {
             };
         };
     };
+    games_index_web_api_games_index_get: {
+        parameters: {
+            query?: {
+                platform?: string;
+                q?: string;
+                branch?: string;
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesIndexOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    games_live_web_api_games_live_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGamesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    games_refresh_web_api_games_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GamesRefreshIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     unwatch_game_web_api_games_unwatch_post: {
         parameters: {
             query?: never;
@@ -3301,6 +4108,76 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["RefreshIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_preview_web_api_order_get: {
+        parameters: {
+            query: {
+                item_id: string;
+                /** @description A card or a reader ('' = default card) */
+                account?: string;
+                /** @description The visit's branch: the copy nearest to it */
+                branch?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_place_web_api_order_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
             };
         };
         responses: {
@@ -4206,6 +5083,39 @@ export interface operations {
             };
         };
     };
+    visit_more_web_api_visit_more_get: {
+        parameters: {
+            query: {
+                /** @description A branch of the site */
+                branch: string;
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitMoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     not_on_shelf_web_api_visit_not_on_shelf_post: {
         parameters: {
             query?: never;
@@ -4228,6 +5138,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShelfMissOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visit_renew_web_api_visit_renew_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewVisitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
             /** @description Validation Error */
@@ -4294,6 +5239,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    visit_sites_view_web_api_visit_sites_get: {
+        parameters: {
+            query?: {
+                reader?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitSitesOut"];
                 };
             };
             /** @description Validation Error */

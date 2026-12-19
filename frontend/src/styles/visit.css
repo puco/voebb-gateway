@@ -1,0 +1,191 @@
+/* Visit area: choose a library, the visit (Return / Find / Pick up), the Magazin order.
+ * Phones keep the binding design (docs/DESIGN.pen, app.css); >= 1024 px follows the old web
+ * app's desktop visit page (src/gateway/static/css/visit.css): paper cards, two columns. */
+
+.vs-dk { display: none; }
+.vs-open { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 .35rem; font-size: .82rem; color: var(--ink-muted); }
+.vs-open b { font-weight: 650; }
+.vs-open.ok b { color: var(--ok); }
+.vs-open.bad b { color: var(--bad); }
+.vs-open .dot.ok { background: var(--ok); }
+.vs-open .dot.bad { background: var(--bad); }
+.vs-desk { font-weight: 500; }
+.vs-desk.warn { color: var(--warn); }
+.vs-fav { color: var(--warn); margin-left: 4px; vertical-align: -2px; }
+.vs-site { text-decoration: none; color: inherit; }
+.vs-site .row-text { gap: 3px; }
+.vs-chips { gap: 4px 6px; }
+.vs-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 999px; background: var(--paper-sunk); color: var(--ink); font-size: .76rem; font-weight: 600; line-height: 1.5rem; }
+.vs-chip.ok { color: var(--ok); }
+.vs-chip.bad { background: var(--bad-soft); color: var(--bad); }
+.vs-chip.warn { background: var(--warn-soft); color: var(--warn); }
+.vs-foot { line-height: 1.3; }
+.vs-all { display: flex; align-items: center; gap: 12px; margin: 12px 14px 4px; padding: 10px 14px; border-radius: var(--radius); background: var(--paper-card); color: var(--ink); text-decoration: none; box-shadow: 0 1px 2px #28241d1a; }
+.vs-all .row-text b { font-size: .92rem; }
+
+/* the visit header: the title is a site picker (a select laid over it) */
+.vs-pick { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.vs-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+.vs-sub { display: inline; }
+.vs-addr { display: none; }
+.vs-addr a { color: var(--brand); }
+
+.vs-notes { display: flex; flex-direction: column; gap: 6px; margin: 0 14px 10px; }
+.vs-note { margin: 0; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--paper-card); font-size: .84rem; box-shadow: inset 3px 0 0 var(--paper-line), 0 1px 2px #28241d14; }
+.vs-note.warn { box-shadow: inset 3px 0 0 var(--warn), 0 1px 2px #28241d14; }
+.vs-note.bad { box-shadow: inset 3px 0 0 var(--bad), 0 1px 2px #28241d14; color: var(--bad); }
+.vs-note summary, p.vs-note { display: flex; align-items: center; gap: 7px; }
+.vs-note summary { cursor: pointer; list-style: none; }
+.vs-note summary::-webkit-details-marker { display: none; }
+.vs-note svg { flex: none; color: var(--ink-muted); }
+.vs-note.warn svg { color: var(--warn); }
+.vs-nt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vs-note[open] .vs-nt { white-space: normal; }
+.vs-note p { margin: 6px 0 2px 21px; color: var(--ink-muted); }
+
+.vs-sort { height: 1.7rem; border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: .78rem; font-weight: 650; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.vs-clear { margin-left: auto; }
+.vs-failed { font-weight: 600; }
+.sig.big { font-size: 13px; padding: 1px 7px; }
+.vs-empty { padding: 18px 14px; text-align: center; margin: 0; }
+.vs-empty .stamp { margin-bottom: 6px; }
+.vs-note-text { margin: 0; padding: 6px 14px; }
+
+/* Find */
+.vs-findhead { padding-top: 2px; }
+.vs-meter { margin: -2px 14px 10px; }
+.vs-findgroup .sec svg { vertical-align: -1px; }
+.vs-wish { align-items: flex-start; }
+.vs-wish .cover { margin-top: 2px; }
+.vs-where { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
+.vs-section { display: inline-flex; align-items: center; height: 1.2rem; padding: 0 .45rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--paper-sunk); color: var(--ink-muted); }
+.vs-wish .series-tag { align-self: flex-start; }
+.vs-wish.is-lent { opacity: .75; }
+.vs-wish .icon-btn, .vs-order { align-self: center; }
+.vs-order { position: relative; z-index: 1; text-decoration: none; }
+.vs-findfoot a { font-weight: 600; }
+
+/* Pick up */
+.vs-pickup { padding: 0 14px; }
+.vs-pickup-intro { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
+.vs-pickup-intro svg { flex: none; margin-top: 2px; }
+.vs-pickup-sum { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--brand); }
+.vs-pickup-sum b { color: var(--ink); }
+.vs-code { display: flex; align-items: flex-start; gap: 12px; padding: 14px; margin-bottom: 10px; }
+.vs-codebox { flex: none; display: flex; flex-direction: column; align-items: center; padding: 4px 10px 5px; border: 2px dashed var(--ink); border-radius: 6px; line-height: 1.1; }
+.vs-codebox span { font: 700 .62rem var(--font-stamp); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.vs-codebox b { font: 600 1.3rem/1.15 var(--font-mono); white-space: nowrap; }
+.vs-code-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vs-code-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vs-who { padding: 0 7px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: .78rem; font-weight: 700; }
+.vs-pickup-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 40px 18px; max-width: 26rem; margin: 0 auto; }
+.vs-pickup-empty .stamp { margin-bottom: 8px; font-size: 14px; line-height: 22px; }
+.vs-pickup-empty .btn { margin-top: 6px; }
+
+/* cards (paper) and rows shared by both layouts */
+.vs-card { background: var(--paper-card); border-radius: var(--radius); box-shadow: 0 1px 2px #28241d1a, 0 3px 10px #28241d0d; overflow: hidden; }
+.vs-flush { padding: 0; margin-bottom: 10px; }
+.vs-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px; border-bottom: 1px solid var(--paper-line); }
+.vs-head .sec-label { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.vs-subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; background: var(--paper-sunk); border-top: 1px solid var(--paper-line); border-bottom: 1px solid var(--paper-line); }
+.vs-subhead .sec-label { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.vs-rows { list-style: none; margin: 0; padding: 0; }
+.vs-row { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 14px; min-height: 60px; border-top: 1px solid var(--paper-line); }
+.vs-row:first-child { border-top: 0; }
+.vs-row.renewed .row-title { color: var(--ok); }
+.vs-row .stamp { flex: none; }
+.vs-keep { color: var(--ink-muted); }
+.vs-keep:hover, .vs-tick:hover { border-color: var(--brand); color: var(--brand); }
+.tick.on.vs-tick:hover { color: var(--on-brand); }
+
+/* Magazin order */
+.vo-page { padding-bottom: 20px; }
+.vo-sheet { margin: 6px 14px; padding: 16px 16px 18px; }
+.vo-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.vo-head h2 { margin-right: auto; font-size: 1.15rem; }
+.vo-item { display: flex; gap: 14px; margin-bottom: 14px; }
+.vo-title { font-size: 1.05rem; }
+.vo-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 2px; }
+.vo-facts { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: var(--paper-sunk); font-size: .87rem; }
+.vo-facts dt { display: flex; align-items: center; gap: 6px; color: var(--ink-muted); }
+.vo-facts dd { margin: 0 0 4px; font-weight: 650; }
+.vo-cards { display: flex; flex-direction: column; gap: 7px; margin: 0 0 10px; padding: 0; border: 0; }
+.vo-cards legend { margin-bottom: 7px; padding: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.vo-card { display: flex; align-items: center; gap: 10px; min-height: 2.9rem; padding: 0 14px; border-radius: 8px; border: 1.5px solid var(--paper-line); background: var(--paper-card); cursor: pointer; }
+.vo-card input { width: 1.1rem; height: 1.1rem; accent-color: var(--brand); }
+.vo-card span { margin-left: auto; text-align: right; }
+.vo-card:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.vo-card.off:has(input:checked) { border-color: var(--bad); background: var(--bad-soft); }
+.vo-card.off b { color: var(--ink-muted); }
+.vo-sheet .notice { margin: 8px 0; }
+.vo-actions { display: flex; gap: 8px; margin-top: 12px; }
+.vo-actions .btn { flex: 1; height: 2.8rem; }
+
+/* ------------------------------------------------------------------ desktop */
+@media (min-width: 1024px) {
+  .vs-ph.vs-ph { display: none; }
+  .vs-dk { display: block; }
+  .vs-addr { display: inline; }
+
+  /* choose a library: a grid of cards */
+  .vs-choose .vs-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 14px; margin: 6px 14px 0; background: transparent; border: 0; }
+  .vs-sites > li { list-style: none; }
+  .vs-site { align-items: flex-start; height: 100%; padding: 16px 18px; border: 0; border-radius: var(--radius); box-shadow: 0 1px 2px #28241d1a, 0 3px 10px #28241d0d; }
+  .vs-site .row-icon { margin-top: 3px; }
+  .vs-site-name { font-size: 1.2rem; }
+  .vs-site .vs-open { font-size: .88rem; }
+  .vs-site .vs-chip { line-height: 1.7rem; font-size: .8rem; padding: 0 10px; }
+  .vs-site:hover .vs-chev { color: var(--brand); transform: translateX(3px); }
+  .vs-chev { transition: transform var(--t-fast) var(--ease); margin-top: 4px; }
+  .vs-km { display: none; }
+  .vs-all { margin: 14px 14px 4px; }
+
+  .vs-visit .topbar-title { font-size: 1.6rem; }
+  .vs-tabs { margin: 6px 14px 14px; }
+  .vs-tabs button { height: 40px; font-size: .95rem; }
+
+  /* Return: bag bar, then still to pack | in the bag + stays home */
+  .vs-bagbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 14px 10px; padding: 8px 10px; border-radius: var(--radius); background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a; }
+  .vs-badge { display: inline-flex; align-items: center; gap: 6px; height: 2.5rem; padding: 0 14px 0 6px; border-radius: 999px; background: var(--paper-sunk); font-size: .9rem; white-space: nowrap; }
+  .vs-badge b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .vs-badge:not(:has(.vs-bag-icon)) { padding-left: 12px; }
+  .vs-badge.some { background: var(--brand-soft); }
+  .vs-badge.done { background: var(--ok-soft); }
+  .vs-bag-icon { display: inline-grid; place-items: center; width: 1.95rem; height: 1.95rem; border-radius: 50%; background: var(--brand-soft); color: var(--brand); }
+  .vs-badge.done .vs-bag-icon { background: var(--ok); color: var(--paper-card); }
+  .vs-pending { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .vs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin: 0 14px; }
+  .vs-side { display: flex; flex-direction: column; gap: 16px; }
+  .vs-keepfoot { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--paper-line); }
+  .vs-keepfoot .muted { flex: 1; }
+  .vs-hint { margin: 0 4px; display: flex; align-items: center; gap: 5px; }
+  .vs-check { margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a; }
+  .vs-check .sec { border-top: 0; }
+  .vs-check .pad { padding: 6px 14px 12px; }
+  .vs-row .cover { width: 34px; height: 48px; }
+  .vs-row:hover { background: color-mix(in srgb, var(--paper-sunk) 45%, var(--paper-card)); }
+  .vs-notes { margin: 0 14px 12px; }
+
+  /* Find and Pick up: wide paper sheets */
+  .vs-findgroup { margin: 0 14px 14px; border-radius: var(--radius); overflow: hidden; background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a; }
+  .vs-findgroup .sec { border-top: 0; padding: 9px 14px; }
+  .vs-findgroup .sheet-list { border: 0; }
+  .vs-findgroup .vs-note-text { border-bottom: 1px solid var(--paper-line); padding: 8px 14px; }
+  .vs-wish { padding: 10px 14px; }
+  .vs-findhead { margin: 0 14px 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--paper-card); box-shadow: 0 1px 2px #28241d1a; }
+  .vs-pickup { padding: 0 14px; }
+  .vs-codebox b { font-size: 1.6rem; }
+
+  .vo-page { max-width: 36rem; margin: 0 auto; }
+  .vo-facts { grid-template-columns: auto 1fr; gap: 6px 16px; }
+  .vo-facts dd { margin: 0; }
+  .vo-actions { justify-content: flex-end; }
+  .vo-actions .btn { flex: none; min-width: 7rem; height: 2.6rem; }
+}
+
+@media (max-width: 1023px) {
+  .vs-order { width: 2.25rem; padding: 0; }
+  .vs-order-lbl { display: none; }
+  .vs-pick { overflow: hidden; }
+  .vs-visit .topbar-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

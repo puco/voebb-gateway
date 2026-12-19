@@ -5,7 +5,8 @@ import { GamesPage } from "../pages/Games";
 import { SearchPage, validateSearchSearch } from "../pages/Search";
 import { SeriesPage, validateSeriesSearch } from "../pages/Series";
 import { ItemPage } from "../pages/Item";
-import { validateVisitSearch, VisitPage } from "../pages/Visit";
+import { PickupRedirect, validateVisitSearch, VisitPage } from "../pages/Visit";
+import { OrderPage, validateOrderSearch } from "../pages/Order";
 import { WishlistPage } from "../pages/Wishlist";
 import { ReadingPage, validateReadingSearch } from "../pages/Reading";
 import { ReadersPage } from "../pages/Readers";
@@ -50,9 +51,11 @@ const readers = createRoute({ getParentRoute: () => root, path: "/readers", comp
 const cards = createRoute({ getParentRoute: () => root, path: "/cards", component: CardsPage });
 const libraries = createRoute({ getParentRoute: () => root, path: "/libraries", component: LibrariesPage });
 const status = createRoute({ getParentRoute: () => root, path: "/status", component: StatusPage });
+const pickup = createRoute({ getParentRoute: () => root, path: "/pickup", component: PickupRedirect });
+const order = createRoute({ getParentRoute: () => root, path: "/order", component: OrderPage, validateSearch: validateOrderSearch });
 const more = createRoute({ getParentRoute: () => root, path: "/more", component: MorePage });
 
-export const routeTree = root.addChildren([index, loans, visit, item, wishlist, search, series, games, more, reading, readers, cards, libraries, status]);
+export const routeTree = root.addChildren([index, loans, visit, item, wishlist, search, series, games, more, reading, readers, cards, libraries, status, pickup, order]);
 
 export const router = createRouter({
   routeTree,
