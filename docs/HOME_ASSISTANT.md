@@ -75,12 +75,12 @@ routes below select the default reader, or the reader named by `?reader=<id>`.
 |---|---|
 | `GET /api/v1/readers/<reader>/followed-series` | `count`, `as_of` and `series[]` with `follow`, `next_volume`, `status` and `suggest_in_order`. It reads cached VÖBB availability. `?refresh=true` permits bounded live checks |
 | `GET /api/v1/readers/<reader>/followed-series/<key>` | all known volumes with read, next, watched and after states, plus the pickup run and unnumbered volume keys. Uses the discovery lookups cap |
-| `POST /api/v1/readers/<reader>/followed-series` | set `series` and optionally `language`, `in_order`, `watch_ahead`, `notify_shelf`, `notify_new`, `author` and `dnb_series_ids`. Posting the same series updates the supplied settings |
-| `DELETE /api/v1/readers/<reader>/followed-series/<key>` | remove the subscription by the returned `follow.series_key` |
+| `POST /api/v1/readers/<reader>/followed-series` | set `series` and optionally `language`, `in_order`, `watch_ahead`, `notify_shelf`, `notify_new`, `author` and `dnb_series_ids`. The body defaults to `"dry_run":true`. Send `"dry_run":false` to create the subscription or apply the supplied settings |
+| `DELETE /api/v1/readers/<reader>/followed-series/<key>` | use the returned `follow.series_key`. The query defaults to `dry_run=true` and previews a removal. Send `?dry_run=false` to remove it |
 
 Each route also accepts `/api/v1/followed-series` and, where applicable, `/<key>`. If there
 is a next volume, `status` is its availability, such as `at_your_libraries` or `not_checked`.
-Otherwise the status is `no_volumes`, `no_numbered_unread` or `complete`.
+Otherwise the status is `no_volumes`, `on_loan`, `no_numbered_unread` or `complete`.
 
 ### Games watch list
 
@@ -118,7 +118,7 @@ so an automation can notify that person's phone; with several cards the title na
 | `series_new_volume` | a new DNB volume enters the reader's watch window after the first scan | `reader`, `account`, `display_name`, `series`, `series_key`, `sub_series`, `volume`, `volume_key` |
 | `ordered` | an order was placed | `item_id`, `fee` |
 | `loans_returned` | a read of a card (poll, refresh, any live account read) finds loans gone since the last read: returned and registered by the library. Once per read, only when something went | `titles[]` |
-| `return_check_result` | the one scheduled follow-up after the return branch opens | `branch`, `job_id`, `initial_job_id`, `booked_late[]`, `still_missing[]`, `unverified[]`, `refresh_errors` |
+| `return_check_result` | a scheduled follow-up verifies loans or finishes its attempts | `branch`, `job_id`, `initial_job_id`, `booked_late[]`, `still_missing[]`, `unverified[]`, `refresh_errors`, `refresh_warnings`, `recheck_at` |
 | `canary_failed` | the daily page check (`VOEBB_CANARY_ENABLED`, docs/TRAFFIC_POLICY.md) could not parse VÖBB's pages | – (the error is the message) |
 
 For both series alerts, `title` is the volume title, `account` is the reader id, and

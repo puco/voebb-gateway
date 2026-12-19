@@ -11,6 +11,7 @@ anything gets blocked it is your library card / IP. These rules are enforced in 
 |---|---|---|
 | Concurrency | 1 request at a time, globally; a person's request (not background) waiting for the slot goes before waiting background requests, and a background request still waiting out the gap gives way to it. The gap applies to whoever goes first. | – |
 | Loan covers (exact-edition matching, background) | ≤ 20 requests/day; images never from voebb.de (docs/COVERS.md) | `VOEBB_COVERS_VOEBB_DAILY_REQUESTS` |
+| Followed series shelf poll (background) | ≤ 30 HTTP requests/day, including redirects and retries, within the background share | `VOEBB_SERIES_POLL_DAILY_REQUESTS` |
 | Gap between requests | 2.5 s + 0–1 s jitter | `VOEBB_MIN_INTERVAL_SECONDS`, `VOEBB_JITTER_SECONDS` |
 | Daily budget (Berlin midnight reset) | 300 HTTP hits. Each redirect uses its own slot and gap. | `VOEBB_DAILY_BUDGET` |
 | Background share (poller, wishlist) | 70 % of budget | `VOEBB_BACKGROUND_SHARE` |
@@ -28,6 +29,7 @@ When limited, the gateway serves **stale cache with a warning** (up to 7 days) i
 |---|---|---|
 | Account (loans, counters) | 12 h, expired after a renew | changes mostly when *you* act |
 | Search results | 1 h | catalogue changes slowly |
+| Followed volume with no catalogue match | 7 days (`VOEBB_SERIES_NO_MATCH_DAYS`) | catalogue misses recheck less often than holdings |
 | Item availability | 30 min | changes on check-in |
 
 ## Expected daily footprint (estimate - measure via `/api/v1/status`)

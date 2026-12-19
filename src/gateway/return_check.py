@@ -5,9 +5,10 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from datetime import time as wall_time
 from typing import TYPE_CHECKING, Any
 
-from voebb import Loan, TrafficLimited, VoebbError
+from voebb import Account, Loan, TrafficLimited, VoebbError
 from voebb.throttle import BERLIN
 
 from .directory import next_opening_day
@@ -16,10 +17,11 @@ from .places import Places, same_site, site_key
 from .visit import loan_key, trip_bag, trip_keep
 
 if TYPE_CHECKING:
-    from .service import VoebbService
+    from .service import Fetched, VoebbService
 
 KIND = "return_check"
 ACCOUNT_REQUESTS = 9  # login + loans page for a card without a reusable session
+MAX_RECHECK_ATTEMPTS = 3
 
 
 @dataclass
@@ -106,6 +108,7 @@ async def start_return_check(
     plan = await _snapshot(service, branch)
 
     async def work(job: Job) -> None:
+        await _recover_claim(service, jobs, site)
         await _run(service, branch, site, plan, job)
 
     return await jobs.submit(
@@ -123,53 +126,148 @@ async def last_return_check(service: VoebbService, branch: str) -> dict[str, Any
     return saved["result"] if saved else None
 
 
-async def queue_due_return_check(service: VoebbService, jobs: JobRunner) -> Job | None:
-    site = await service.store.return_check_due(time.time())
-    if not site:
-        return None
-    key = f"{KIND}:{site}"
-    if (job := jobs.get(key)) and job.running:
-        return job
+async def return_check_status(service: VoebbService, jobs: JobRunner, branch: str) -> dict:
+    site = site_key(branch)
     saved = await service.store.return_check_get(site)
-    if not saved or not saved["pending"]:
-        return None
-    pending = saved["pending"]
-    branch = pending["branch"]
-
-    async def work(job: Job) -> None:
-        plan = ReturnPlan("recheck", pending["loans"], [], [], [])
-        await _run(service, branch, site, plan, job, initial_job_id=pending["initial_job_id"])
-
-    return await jobs.submit(
-        KIND,
-        work,
-        key=key,
-        total=len(service.settings.account_configs),
-        args={"branch": branch, "initial_job_id": pending["initial_job_id"]},
-        background=True,
+    result = saved["result"] if saved else None
+    manual = jobs.get(f"{KIND}:{site}")
+    if manual and manual.running:
+        return {"job": manual.row(), "result": result}
+    claim = saved["pending"].get("claim") if saved else None
+    followup = jobs.get(claim) if claim else None
+    if followup is None and result:
+        followup = await jobs.find(result["job_id"])
+    job = max(
+        (j for j in (manual, followup) if j),
+        key=lambda j: (j.running, j.finished_at or j.created_at),
+        default=None,
     )
+    return {"job": job.row() if job else None, "result": result}
 
 
-async def _read_cards(service: VoebbService, job: Job) -> tuple[dict, dict, dict]:
-    from .service import ActionNotAllowed
+async def queue_due_return_check(service: VoebbService, jobs: JobRunner) -> Job | None:
+    for site in await service.store.return_checks_claimed():
+        await _recover_claim(service, jobs, site)
+    if site := await service.store.return_check_due(time.time()):
+        return await _queue_recheck(service, jobs, site)
+    return None
 
-    names = list(service.settings.account_configs)
+
+async def _queue_recheck(service: VoebbService, jobs: JobRunner, site: str) -> Job | None:
+    async with service.trip_lock(site):
+        saved = await service.store.return_check_get(site)
+        if not saved or saved["recheck_at"] is None or saved["recheck_at"] > time.time():
+            return None
+        pending = saved["pending"]
+        if not pending:
+            await service.store.return_check_put(site, saved["result"], {}, None)
+            return None
+        attempt = pending.get("attempts", 0) + 1
+        initial = pending["initial_job_id"]
+        branch = pending["branch"]
+        queued_plan = ReturnPlan("recheck", pending["loans"], [], [], [])
+        key = f"{KIND}_followup:{site}:{initial}:{attempt}"
+        # Claim before queuing. The job key lets recovery find the outcome after a restart,
+        # including a crash between committing this claim and submitting the job.
+        await service.store.return_check_put(
+            site, saved["result"], {**pending, "attempts": attempt, "claim": key}, None
+        )
+
+        async def work(job: Job) -> None:
+            async with service.trip_lock(site):
+                current = await service.store.return_check_get(site)
+                pending = current["pending"] if current else {}
+                if pending.get("claim") != key:
+                    return
+                plan = ReturnPlan("recheck", pending["loans"], [], [], [])
+            job.total = len(_card_names(service, plan))
+            await _run(service, branch, site, plan, job, followup=pending)
+
+        return await jobs.submit(
+            KIND,
+            work,
+            key=key,
+            total=len(_card_names(service, queued_plan)),
+            args={"branch": branch, "initial_job_id": initial},
+            background=True,
+        )
+
+
+async def _recover_claim(service: VoebbService, jobs: JobRunner, site: str) -> None:
+    async with service.trip_lock(site):
+        saved = await service.store.return_check_get(site)
+        pending = saved["pending"] if saved else {}
+        if not (key := pending.get("claim")):
+            return
+        job = jobs.get(key)
+        row = job.row() if job else await service.store.job_by_key(key)
+        if row and row["state"] in ("queued", "running"):
+            return
+        result = {**saved["result"], "recheck_at": None}
+        if row and row["state"] == "cancelled":
+            result["recheck_error"] = "Scheduled return check was cancelled"
+            waiting = {}
+        else:
+            result["recheck_error"] = (
+                row["error"] if row and row["error"] else "Scheduled job was interrupted"
+            )
+            waiting = _retry(service, result, pending, pending["loans"])
+        await service.store.return_check_put(site, result, waiting, result["recheck_at"])
+        service.changed(f"return_check:{site}")
+
+
+def _card_names(service: VoebbService, plan: ReturnPlan) -> list[str]:
+    needed = {row["account"] for row in plan.expected}
+    return [
+        name
+        for name in service.settings.account_configs
+        if plan.basis != "recheck" or name in needed
+    ]
+
+
+async def _read_cards(
+    service: VoebbService, job: Job, names: list[str]
+) -> tuple[
+    dict[str, list[dict[str, Any]]], dict[str, float], dict[str, str], dict[str, str], set[str]
+]:
+    from .service import ActionNotAllowed, CacheMiss
+
+    def record(name: str, fetched: Fetched[Account]) -> None:
+        loans = fetched.data.loans
+        current[name] = [_row(name, loan) for loan in loans]
+        checked[name] = fetched.fetched_at.timestamp()
+        count = fetched.data.summary.loans
+        if count is not None and count != len(loans):
+            warnings[name] = (
+                f"The account overview reports {count} loans and the loans page lists {len(loans)}"
+            )
+            if count > len(loans):
+                incomplete.add(name)
+
     current: dict[str, list[dict[str, Any]]] = {}
     checked: dict[str, float] = {}
     errors: dict[str, str] = {}
-    try:
-        service.throttle.check(ACCOUNT_REQUESTS * len(names))
-    except TrafficLimited as err:
-        return current, checked, dict.fromkeys(names, str(err))
+    warnings: dict[str, str] = {}
+    incomplete: set[str] = set()
+    remaining = []
     for name in names:
         try:
-            fetched = await service.account(name, require_live=True)
-            current[name] = [_row(name, loan) for loan in fetched.data.loans]
-            checked[name] = fetched.fetched_at.timestamp()
+            record(name, await service.account(name, require_live=True, cache_only=True))
+            await job.step()
+        except CacheMiss:
+            remaining.append(name)
+    for i, name in enumerate(remaining):
+        try:
+            if i == 0:
+                service.throttle.check(ACCOUNT_REQUESTS * len(remaining))
+            record(name, await service.account(name, require_live=True))
+        except TrafficLimited as err:
+            errors.update(dict.fromkeys(remaining[i:], str(err)))
+            break
         except (VoebbError, ActionNotAllowed) as err:
             errors[name] = str(err)
         await job.step()
-    return current, checked, errors
+    return current, checked, errors, warnings, incomplete
 
 
 async def _run(
@@ -179,9 +277,12 @@ async def _run(
     plan: ReturnPlan,
     job: Job,
     *,
-    initial_job_id: str | None = None,
+    followup: dict[str, Any] | None = None,
 ) -> None:
-    current, checked, errors = await _read_cards(service, job)
+    initial_job_id = followup["initial_job_id"] if followup else None
+    current, checked, errors, warnings, incomplete = await _read_cards(
+        service, job, _card_names(service, plan)
+    )
     live = {_identity(row): row for card in current.values() for row in card}
     expected = {_identity(row): row for row in plan.expected}
     excluded = {_identity(row): row for row in plan.excluded}
@@ -195,6 +296,8 @@ async def _run(
             unverified.append(row)
         elif key in live:
             still.append(live[key])
+        elif account in incomplete:
+            unverified.append(row)
         else:
             booked.append(
                 {
@@ -210,6 +313,7 @@ async def _run(
         "basis": plan.basis,
         "checked_at_by_card": checked,
         "refresh_errors": errors,
+        "refresh_warnings": warnings,
         "missing_baseline": plan.missing_baseline,
         "unmatched_bag_keys": plan.unmatched_bag_keys,
         "booked": booked,
@@ -219,17 +323,21 @@ async def _run(
         "recheck_at": None,
         "recheck_error": None,
     }
-    pending = {}
-    if initial_job_id is None:
-        pending = await _schedule(service, site, result, job.created_at)
-    await service.store.return_check_put(site, result, pending, result["recheck_at"])
+    async with service.trip_lock(site):
+        if followup:
+            pending = _retry(service, result, followup, unverified) if unverified else {}
+        else:
+            pending = await _schedule(service, site, result, job.created_at)
+        await service.store.return_check_put(
+            site, result, pending, None if pending.get("claim") else result["recheck_at"]
+        )
     service.changed(f"return_check:{site}")
     job.result = result
     if errors:
         job.error = "Fresh account data unavailable for " + ", ".join(errors)
     elif plan.missing_baseline or plan.unmatched_bag_keys:
         job.error = "Some loans could not be matched to the return plan"
-    if initial_job_id is not None:
+    if followup and (booked or still or not pending):
         await _notify_recheck(service, result)
 
 
@@ -242,29 +350,50 @@ async def _schedule(
     waiting = {
         _identity(row): row for row in previous.get("loans", []) if _identity(row) not in returned
     }
-    recheck_at = saved["recheck_at"] if waiting else None
-    waiting.update((_identity(row), row) for row in result["still_on_loan"])
+    continued = bool(waiting)
+    waiting.update((_identity(row), row) for row in result["still_on_loan"] + result["unverified"])
     if not waiting:
         return {}
-    branch = previous["branch"] if recheck_at is not None else result["branch"]
-    initial_job_id = previous["initial_job_id"] if recheck_at is not None else result["job_id"]
-    if recheck_at is None:
-        places = service.places or Places(service.settings, service.store)
-        when = next_opening_day(
-            places.branch(branch) or {},
-            datetime.fromtimestamp(requested_at, BERLIN),
-            timedelta(minutes=service.settings.return_check_delay_minutes),
+    if continued:
+        result["recheck_at"] = (
+            saved["result"].get("recheck_at") if previous.get("claim") else saved["recheck_at"]
         )
-        if when is None:
-            result["recheck_error"] = "No reliable opening hours for this branch"
-            return {}
-        recheck_at = when.timestamp()
-    result["recheck_at"] = recheck_at
+        return {**previous, "loans": list(waiting.values())}
+    if not _set_recheck_time(service, result, result["branch"], requested_at):
+        return {}
     return {
-        "branch": branch,
+        "branch": result["branch"],
         "loans": list(waiting.values()),
-        "initial_job_id": initial_job_id,
+        "initial_job_id": result["job_id"],
     }
+
+
+def _set_recheck_time(
+    service: VoebbService, result: dict, branch: str, after: float, *, next_day: bool = False
+) -> bool:
+    places = service.places or Places(service.settings, service.store)
+    now = datetime.fromtimestamp(after, BERLIN)
+    if next_day:
+        now = datetime.combine(now.date(), wall_time.max, BERLIN)
+    when = next_opening_day(
+        places.branch(branch) or {},
+        now,
+        timedelta(minutes=service.settings.return_check_delay_minutes),
+    )
+    if when is None:
+        result["recheck_error"] = "No reliable opening hours for this branch"
+        return False
+    result["recheck_at"] = when.timestamp()
+    return True
+
+
+def _retry(service: VoebbService, result: dict, pending: dict, loans: list[dict]) -> dict:
+    if pending["attempts"] >= MAX_RECHECK_ATTEMPTS:
+        result["recheck_error"] = "Scheduled return check reached its attempt limit"
+        return {}
+    if not _set_recheck_time(service, result, pending["branch"], time.time(), next_day=True):
+        return {}
+    return {**pending, "loans": loans, "claim": None}
 
 
 async def _notify_recheck(service: VoebbService, result: dict[str, Any]) -> None:
@@ -279,6 +408,8 @@ async def _notify_recheck(service: VoebbService, result: dict[str, Any]) -> None
         "still_missing": still,
         "unverified": unverified,
         "refresh_errors": result["refresh_errors"],
+        "refresh_warnings": result["refresh_warnings"],
+        "recheck_at": result["recheck_at"],
     }
     await service.store.event("return_check_result", **payload)
     lines = []

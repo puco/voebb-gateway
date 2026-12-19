@@ -118,9 +118,10 @@ the returns trolley. VÖBB's captured holdings tables have no copy barcode, so c
 with identical branch, location and shelf mark share the hint.
 
 Report a miss with `POST /api/v1/visit/not-on-shelf` and the JSON fields `reader`,
-`record_id` and the copy's `branch`. The miss belongs to that reader and expires after
-`VOEBB_SHELF_MISS_MINUTES` (120). The first report forces one interactive item-page refresh
-(about two requests); repeats within the window reuse the cache. The response includes
+`record_id` and the copy's known VÖBB `branch`. The first report checks the item
+interactively (about two requests) or reuses a successful read from the previous two
+minutes, shared across branches and readers. A successful check records the reader's
+miss for `VOEBB_SHELF_MISS_MINUTES` (120). Failed checks can be retried. The response includes
 `copies`, `checked_at`, `source`, `warning` and the next on-shelf option (`next_branch`,
 `next_copy`). Preferred branches come first, then branches with known distances from the
 reported branch, then branches by name. Copies with an active miss for the reader carry
@@ -141,15 +142,20 @@ classify the loans as `booked`, `still_on_loan`, `not_part_of_check` or `unverif
 pages show outstanding loans, so a return is confirmed by its disappearance.
 `booked_at` is null until a VÖBB source supplies the booking timestamp.
 
-The gateway preflights the budget for all cards and honors the two-minute refresh
-guard. `refresh_errors`, `missing_baseline` and `unmatched_bag_keys` explain checks that
-could only be completed in part. With an empty bag, returns already absent from
+The gateway can use a fresh account read from the last two minutes and preflights
+the budget for cards it still needs to read. A count mismatch on a readable loans page
+appears in `refresh_warnings`. If the page lists fewer loans than the count, absent
+loans remain unverified. `refresh_errors`, `missing_baseline` and `unmatched_bag_keys`
+explain other incomplete checks. With an empty bag, returns already absent from
 the last snapshot cannot be attributed to this visit.
 
-If a loan is still outstanding, the poller runs one follow-up during the next opening
+If a loan is still outstanding or unverified, the poller queues a follow-up during the next opening
 day, `VOEBB_RETURN_CHECK_DELAY_MINUTES` after opening (15 by default, shortened when
 the opening span is shorter). It uses the bundled hours and cached VÖBB special
 hours, honors regular Berlin public holidays where the schedule says `PH off`, and
 reports `recheck_error` if it cannot determine an opening day. Follow-ups are stored
-in SQLite and use the background budget. The `return_check_result` event and notification
-report `booked_late`, `still_missing` and `unverified` loans.
+in SQLite and use the background budget. An unsuccessful check moves unverified
+loans to the next opening day for up to three follow-up attempts. Cancelling a queued
+follow-up stops it. A manual check takes its own bag snapshot. The
+`return_check_result` event and notification report `booked_late`, `still_missing`
+and `unverified` loans when an attempt verifies loans or finishes the follow-up.

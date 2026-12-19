@@ -98,6 +98,8 @@ def volume_number(book: BookInfo) -> int | None:
         and (found := _SERIES_NUMBER.fullmatch(book.series_number.strip()))
     ):
         return int(found.group(1))
+    if part := parse_series_title(book.title):
+        return part.number
     for pattern in _TITLE_NUMBERS:
         if found := pattern.search(f" {book.title} "):
             return int(found.group(1))
@@ -105,17 +107,34 @@ def volume_number(book: BookInfo) -> int | None:
 
 
 def in_series(book: BookInfo, want: str) -> bool:
-    """The record belongs to the series asked for (series field, else the title)."""
-    key = sub_series_key(want)
-    if not key:
-        return False
-    in_title = f" {key} " in _words(book.title)
+    """The record names the series or a continuation in a statement or numbered title."""
+    return _sub_series(book, sub_series_key(want)) is not None
+
+
+def linked_series_book(book: BookInfo, series: str, ids: list[str]) -> BookInfo:
+    """A matching DNB series link also establishes membership for translated names."""
+    if (
+        set(ids).intersection(book.series_ids)
+        and not PUBLISHER_SERIES.search(book.series)
+        and not in_series(book, series)
+    ):
+        return replace(book, series=series)
+    return book
+
+
+def _sub_series(book: BookInfo, want: str) -> str | None:
     if book.series and not PUBLISHER_SERIES.search(book.series):
-        series = sub_series_key(book.series)
-        return series == key or (
-            series.startswith(key + " ") and len(_SEGMENT.split(book.series)) > 1
-        )
-    return in_title
+        name = book.series.strip()
+    elif part := parse_series_title(book.title):
+        name = part.series
+    else:
+        return None
+    segments = _SEGMENT.split(name)
+    if want and any(
+        sub_series_key(" - ".join(segments[:i])) == want for i in range(1, len(segments) + 1)
+    ):
+        return name
+    return None
 
 
 SPIN_OFF = re.compile(
@@ -132,17 +151,6 @@ def _edition_rank(book: BookInfo, language: str = "") -> tuple:
         book.language not in ("", "ger"),
         -(book.year or 0),
     )
-
-
-def _sub_series(book: BookInfo, want: str) -> tuple[str, str]:
-    """(key, name) of the series a record is numbered in: its own series field when that is
-    the series asked for or a continuation of it ("Woodwalkers - die Rückkehr" has its own
-    volumes 1, 2, 3 ...), else the series asked for."""
-    if book.series and not PUBLISHER_SERIES.search(book.series):
-        key = sub_series_key(book.series)
-        if key.startswith(sub_series_key(want) + " ") and len(_SEGMENT.split(book.series)) > 1:
-            return key, book.series.strip()
-    return sub_series_key(want), ""
 
 
 def volume_title(title: str, prefixes: set[str] | list[str]) -> str:
@@ -170,23 +178,23 @@ def group_volumes(
     in the order it appeared, each sorted by number. Records without a number are kept at
     the end of their series (max 10 in all, by year)."""
     want = sub_series_key(series)
-    picked = [b for b in books if in_series(b, series) and not SPIN_OFF.search(b.title)]
     subs: dict[str, str] = {want: ""}  # key -> display name
     first_year: dict[str, int] = {want: 0}
-    for book in picked:
-        key, name = _sub_series(book, series)
-        subs.setdefault(key, name)
-        first_year[key] = min(first_year.get(key, 9999), book.year or 9999)
-    prefixes = sorted(subs, key=len, reverse=True)
     by_number: dict[tuple[str, int], list[BookInfo]] = {}
     unnumbered: dict[str, list[BookInfo]] = {}
-    for book in picked:
-        key, _ = _sub_series(book, series)
+    for book in books:
+        name = _sub_series(book, want)
+        if name is None or SPIN_OFF.search(book.title):
+            continue
+        key = sub_series_key(name)
+        subs.setdefault(key, name)
+        first_year[key] = min(first_year.get(key, 9999), book.year or 9999)
         number = volume_number(book)
         if number is None:
             unnumbered.setdefault(key, []).append(book)
         else:
             by_number.setdefault((key, number), []).append(book)
+    prefixes = sorted(subs, key=len, reverse=True)
     order = sorted(subs, key=lambda k: (k != want, first_year.get(k, 9999), k))
     numbered: dict[str, list[Volume]] = {key: [] for key in order}
     seen: set[str] = set()
@@ -204,7 +212,7 @@ def group_volumes(
         for own, editions in sorted(
             loose_editions.items(), key=lambda entry: min(b.year or 9999 for b in entry[1])
         ):
-            if own in seen or (limit is not None and loose >= 10):
+            if own in seen or loose >= 10:
                 continue
             seen.add(own)
             loose += 1
@@ -439,11 +447,14 @@ def series_progress(
     groups: dict[str, list[FollowedVolume]] = {}
     for volume in numbered:
         groups.setdefault(sub_series_key(volume.series or series), []).append(volume)
-    main_unread = [v for v in groups.get(main, []) if not v.read]
+    unread_groups = {
+        group: [v for v in group_volumes if not v.read and v.status != "on_loan"]
+        for group, group_volumes in groups.items()
+    }
+    main_unread = unread_groups.get(main, [])
 
     if in_order:
-        for group, volumes_in_group in groups.items():
-            unread = [v for v in volumes_in_group if not v.read]
+        for group, unread in unread_groups.items():
             if not unread:
                 continue
             if group.startswith(main + " ") and main_unread:
@@ -458,9 +469,10 @@ def series_progress(
                 volume.after = prerequisite.number
         next_volume = next((v for v in numbered if v.next), None)
     else:
-        for volume in states:
-            volume.watched = not volume.read
-        next_volume = min((v for v in numbered if not v.read), key=lambda v: v.number, default=None)
+        for unread in unread_groups.values():
+            for volume in unread:
+                volume.watched = True
+        next_volume = next((unread[0] for unread in unread_groups.values() if unread), None)
         if next_volume:
             next_volume.next = True
 

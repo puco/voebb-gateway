@@ -17,7 +17,7 @@ from voebb import Copy, Loan
 from voebb.session import item_url
 
 from .pickup import is_magazin
-from .places import _key, same_site, site_key
+from .places import Places, _key, same_branch, same_site, short_name, site_key
 from .series import parse_series_title
 
 if TYPE_CHECKING:
@@ -61,6 +61,24 @@ def _copy_place(copy: Copy) -> str:
 
 def miss_key(reader: str, item_id: str, branch: str) -> str:
     return f"shelf_miss:{reader}:{item_id}:{_key(branch)}"
+
+
+async def shelf_branch(
+    service: VoebbService, branch: str, places: Places, copies: Sequence[Copy]
+) -> str:
+    """Resolve a holdings branch against known names, without refreshing the directory."""
+    known = {_key(name): name for name in [*places.branches, *(copy.branch for copy in copies)]}
+    if name := known.get(_key(branch)):
+        return name
+    aliases = [name for name in known.values() if same_branch(branch, short_name(name))]
+    if len(aliases) == 1:
+        return aliases[0]
+    if cached := await service.cached_branch_directory():
+        for info in cached[0]:
+            full = f"{info.district}: {info.name}" if info.district else info.name
+            if same_branch(branch, full):
+                return full
+    raise ValueError("give a known VÖBB branch where you looked for the item")
 
 
 async def record_shelf_returns(
