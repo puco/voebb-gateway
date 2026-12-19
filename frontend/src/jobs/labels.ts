@@ -27,6 +27,8 @@ export function jobTitle(job: Job, { t, nt }: I18n): string {
       return t("Update the games list");
     case "return_check":
       return t("Return check");
+    case "canary":
+      return t("Check VÖBB pages now");
     default:
       return job.kind;
   }
@@ -65,6 +67,8 @@ export function jobLine(job: Job, i18n: I18n): string {
         .filter(Boolean)
         .join(" · ");
     }
+    case "canary":
+      return r.ok ? t("Daily check passed.") : r.skipped ? `${t("skipped")} (${str(r.error)})` : str(r.error) || t("done");
     case "check_wishes":
       return num(r.new) ? nt("{n} new on the shelf", "{n} new on the shelf", num(r.new)) : t("nothing new");
     default:

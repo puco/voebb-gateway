@@ -61,6 +61,24 @@ to read one card. So:
 The bag and "stays home" toggles, "Check now" and the rest stay on the form routes of the web
 app (`POST /web/trip/bag`, `/web/trip/check`, ...) until they get JSON routes here.
 
+### Household pages (`spa_api_household.py`)
+
+Reading, Household, Cards, Libraries and Status (SPA `/app/reading`, `/readers`, `/cards`,
+`/libraries`, `/status`). Local data only, except the two jobs.
+
+| Route | What | VÖBB |
+|---|---|---|
+| `GET /web/api/reading?reader=` | returned loans waiting for "who read it?" (`pending`, with the card's `readers`), the reader's `marks` (newest read first, `read_on` + `read_on_text`), `borrowed` (what went back from their cards) | 0 |
+| `POST /web/api/reading/mark` · `/unmark` · `/date` | ✓ Read `{reader, item_id, isbn, title, author}` → `{key, marked}`; undo `{reader, key}`; when it was read `{reader, key, read_on}` (YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026; `""` clears; 422 with a message otherwise) | 0 |
+| `POST /web/api/reading/returned` · `/returned/skip-all` | who read a returned loan `{card, key, reader}` (`reader: ""` = nobody); dismiss all | 0 |
+| `GET /web/api/readers`, `POST /web/api/readers` | the household (readers with cards, login, `me`, libraries, wishes, follows, `deletable`; `cards`, `can_link`); add `{name, cards}` | 0 |
+| `POST /web/api/readers/{id}` · `/{id}/me` · `/{id}/unlink` · `/{id}/delete` | save `{name, cards}`; link to this login; unlink; delete (not a card's own reader: 422) - each answers the household | 0 |
+| `GET /web/api/cards` | each card: validity, counters, pickup code, `allow_renew` / `allow_order`, `stale`, `orders_today` / `max_orders`; never a card number or password | SWR |
+| `POST /web/api/cards/{card}/refresh` | job `refresh_loans` for one card (key `loans:<card>`) | ~9 |
+| `GET /web/api/libraries?reader=` | every branch nearest first: open now / `state`, today, desk hours, the week, announced special hours, notices, features, ★ for the reader's libraries, `home` | 0 |
+| `GET /web/api/status` | budget today and 14 days, breaker, latency, daily page check, card cache ages, background work, recent events, build, `canary_job` | 0 |
+| `POST /web/api/status/canary` | job `canary` (key `canary`): the daily page check now | ~5 |
+
 ### TypeScript types
 
 Every route has a Pydantic response model. Generate the SPA's types from
@@ -93,6 +111,7 @@ A job is one action on VÖBB for someone, tracked from click to result:
 | `renew` | `POST /web/api/renew` | `renew:<card>:<check\|renew>:<hash>` | see Routes | `refresh-ccw` |
 | `order` | planned (Magazin orders) | – | – | `package` |
 | `scan_games` | planned (games rescan) | – | – | `gamepad-2` |
+| `canary` | `POST /web/api/status/canary` | `canary` | `ok`, `skipped`, `error`, `at` (a failed check fails the job) | `activity` |
 
 **Rules (gateway.jobs.JobRunner)**
 

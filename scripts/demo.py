@@ -172,6 +172,16 @@ WISHES = [  # (person, item id, available branches the poller last saw)
     ("ben", "AK90000304", [KIJUBI]),  # the audiobook CD, not the book
     ("lea", "AK90000104", [TUCHOLSKY]),
 ]
+# Reading (docs/READERS.md): (reader, title, author, isbn no., read on)
+READ = [
+    ("anna", "Der Nordwind : Roman", "Lena Morgenroth", 24, f"{TODAY.year - 1}-11"),
+    ("anna", "Gemüse aus dem Balkongarten", "Marta Kornfeld", 22, ""),
+    ("ben", f"{SERIES}. - 3. Die Flaschenpost", "Clara Sonnberg", 13, str(TODAY.year)),
+]
+RETURNED = [  # went back from a card, nobody said who read it yet: (card, title, author, isbn no.)
+    ("anna", "Die Spur im Schnee : Kriminalroman", "Jonas Feldhaus", 21),
+    ("lea", "Hallo, kleiner Fuchs", "Hanna Blum", 23),
+]
 # fmt: on
 
 
@@ -483,6 +493,8 @@ def demo_settings(data_dir: Path, port: int) -> Settings:
         openlibrary_enabled=False,
         covers_voebb_daily_requests=0,
         new_releases_enabled=False,
+        canary_query="Feldhaus",  # "Check VÖBB pages now" on Status works on the demo data
+        canary_item="AK90000101",
     )
 
 
@@ -542,6 +554,7 @@ async def seed(settings: Settings) -> None:
             await service.store.game_scan_finished(scope, hits=len(rows), complete=True)
         await service.store.author_follow("anna", "Lena Morgenroth")
         await service.store.author_follow("ben", "Clara Sonnberg")
+        await _seed_reading(service, accounts)
         await service.store.event("wishlist_available", account="anna", item_id="AK90000101")
         await service.store.event("wishlist_available", account="lea", item_id="AK90000104")
         anna = accounts["anna"].data.loans
@@ -551,6 +564,34 @@ async def seed(settings: Settings) -> None:
         await covers.prefetch_images([loan for f in accounts.values() for loan in f.data.loans])
     finally:
         await service.store.close()
+
+
+async def _seed_reading(service, accounts) -> None:
+    """Read marks, returned loans waiting for "who read it?" and Mia, a reader without a
+    card of her own (Household, Reading)."""
+    for reader, title, author, n, read_on in READ:
+        isbn = isbn13(n)
+        await service.store.read_mark(reader, isbn, isbn=isbn, title=title, author=author)
+        if read_on:
+            await service.store.set_read_on(reader, isbn, read_on)
+    for card in {r[0] for r in RETURNED}:
+        now = [
+            {"barcode": x.barcode, "title": x.title, "author": x.author,
+             "media_type": x.media_type, "library": x.library}
+            for x in accounts[card].data.loans
+        ]  # fmt: skip
+        gone = [
+            {"title": t, "author": a, "media_type": "Buch", "library": WASSERTURM}
+            for c, t, a, _n in RETURNED
+            if c == card
+        ]
+        await service.store.history_record(card, now + gone)
+        await service.store.history_record(card, now)  # the extra ones went back
+        for c, t, a, n in RETURNED:
+            if c == card:
+                await service.store.history_link(f"{t}|{a}", isbn13(n))
+    await service.load_readers()
+    await service.reader_create("Mia", ["lea"])
 
 
 def main() -> None:

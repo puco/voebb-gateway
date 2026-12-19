@@ -1,6 +1,34 @@
 {
  "components": {
   "schemas": {
+   "BackgroundJobOut": {
+    "properties": {
+     "last": {
+      "title": "Last",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tone": {
+      "title": "Tone",
+      "type": "string"
+     },
+     "when": {
+      "title": "When",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "when",
+     "last",
+     "tone"
+    ],
+    "title": "BackgroundJobOut",
+    "type": "object"
+   },
    "BagIn": {
     "properties": {
      "branch": {
@@ -68,6 +96,65 @@
     "title": "BagOut",
     "type": "object"
    },
+   "BorrowedOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "card_name": {
+      "title": "Card Name",
+      "type": "string"
+     },
+     "cover": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "returned_at": {
+      "title": "Returned At",
+      "type": "number"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "card_name",
+     "title",
+     "author",
+     "isbn",
+     "item_id",
+     "media_type",
+     "returned_at"
+    ],
+    "title": "BorrowedOut",
+    "type": "object"
+   },
    "BranchIn": {
     "properties": {
      "branch": {
@@ -85,6 +172,91 @@
      "branch"
     ],
     "title": "BranchIn",
+    "type": "object"
+   },
+   "BuildOut": {
+    "properties": {
+     "built_text": {
+      "title": "Built Text",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label",
+     "url",
+     "built_text"
+    ],
+    "title": "BuildOut",
+    "type": "object"
+   },
+   "CanaryOut": {
+    "properties": {
+     "at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "At"
+     },
+     "error": {
+      "default": "",
+      "title": "Error",
+      "type": "string"
+     },
+     "ok": {
+      "default": false,
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "skipped": {
+      "default": false,
+      "title": "Skipped",
+      "type": "boolean"
+     }
+    },
+    "title": "CanaryOut",
+    "type": "object"
+   },
+   "CardCacheOut": {
+    "properties": {
+     "age_minutes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Age Minutes"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "display_name",
+     "age_minutes"
+    ],
+    "title": "CardCacheOut",
     "type": "object"
    },
    "CardLoansOut": {
@@ -188,6 +360,24 @@
     "title": "CardLoansOut",
     "type": "object"
    },
+   "CardNameOut": {
+    "properties": {
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "display_name"
+    ],
+    "title": "CardNameOut",
+    "type": "object"
+   },
    "CardOut": {
     "properties": {
      "allow_order": {
@@ -227,6 +417,161 @@
      "preferred_branches"
     ],
     "title": "CardOut",
+    "type": "object"
+   },
+   "CardRefreshIn": {
+    "properties": {
+     "origin": {
+      "default": "",
+      "title": "Origin",
+      "type": "string"
+     }
+    },
+    "title": "CardRefreshIn",
+    "type": "object"
+   },
+   "CardStatusOut": {
+    "properties": {
+     "allow_order": {
+      "default": false,
+      "title": "Allow Order",
+      "type": "boolean"
+     },
+     "allow_renew": {
+      "default": false,
+      "title": "Allow Renew",
+      "type": "boolean"
+     },
+     "as_of": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "As Of"
+     },
+     "card_expired": {
+      "default": false,
+      "title": "Card Expired",
+      "type": "boolean"
+     },
+     "card_expires_soon": {
+      "default": false,
+      "title": "Card Expires Soon",
+      "type": "boolean"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The card could not be read at all",
+      "title": "Error"
+     },
+     "loans": {
+      "default": 0,
+      "description": "Loans on the card",
+      "title": "Loans",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "refreshing": {
+      "default": false,
+      "description": "A background read of this card is running",
+      "title": "Refreshing",
+      "type": "boolean"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "enum": [
+         "live",
+         "cache",
+         "stale"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "stale": {
+      "default": false,
+      "description": "Older data: VÖBB could not be asked just now",
+      "title": "Stale",
+      "type": "boolean"
+     },
+     "summary": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SummaryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "warning": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Warning"
+     }
+    },
+    "required": [
+     "name",
+     "display_name"
+    ],
+    "title": "CardStatusOut",
+    "type": "object"
+   },
+   "CardsOut": {
+    "properties": {
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardStatusOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "max_orders": {
+      "title": "Max Orders",
+      "type": "integer"
+     },
+     "orders_today": {
+      "description": "Orders placed today (whole household)",
+      "title": "Orders Today",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "cards",
+     "orders_today",
+     "max_orders"
+    ],
+    "title": "CardsOut",
     "type": "object"
    },
    "CopyOut": {
@@ -285,6 +630,137 @@
      "branch"
     ],
     "title": "CopyOut",
+    "type": "object"
+   },
+   "DayHoursOut": {
+    "properties": {
+     "day": {
+      "description": "Short weekday name",
+      "title": "Day",
+      "type": "string"
+     },
+     "desk": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Service desk hours where they differ; '' = no service desk",
+      "title": "Desk"
+     },
+     "hours": {
+      "description": "'10:00–19:00', '' = closed",
+      "title": "Hours",
+      "type": "string"
+     },
+     "today": {
+      "default": false,
+      "title": "Today",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "day",
+     "hours"
+    ],
+    "title": "DayHoursOut",
+    "type": "object"
+   },
+   "DayRequestsOut": {
+    "properties": {
+     "background": {
+      "title": "Background",
+      "type": "integer"
+     },
+     "bg_pct": {
+      "title": "Bg Pct",
+      "type": "number"
+     },
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "fg_pct": {
+      "title": "Fg Pct",
+      "type": "number"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "requests": {
+      "title": "Requests",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "label",
+     "date",
+     "requests",
+     "background",
+     "fg_pct",
+     "bg_pct"
+    ],
+    "title": "DayRequestsOut",
+    "type": "object"
+   },
+   "EventOut": {
+    "properties": {
+     "account": {
+      "title": "Account",
+      "type": "string"
+     },
+     "account_name": {
+      "title": "Account Name",
+      "type": "string"
+     },
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "tone": {
+      "title": "Tone",
+      "type": "string"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "number"
+     }
+    },
+    "required": [
+     "ts",
+     "kind",
+     "account",
+     "account_name",
+     "detail",
+     "tone"
+    ],
+    "title": "EventOut",
+    "type": "object"
+   },
+   "FeatureOut": {
+    "properties": {
+     "mark": {
+      "title": "Mark",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "mark"
+    ],
+    "title": "FeatureOut",
     "type": "object"
    },
    "FeaturesOut": {
@@ -882,6 +1358,132 @@
     "title": "HitOut",
     "type": "object"
    },
+   "HouseholdOut": {
+    "properties": {
+     "can_link": {
+      "description": "Logged in (not the home network): 'This is me' works",
+      "title": "Can Link",
+      "type": "boolean"
+     },
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/CardNameOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "created": {
+      "default": "",
+      "description": "Id of the reader just added",
+      "title": "Created",
+      "type": "string"
+     },
+     "default_card": {
+      "description": "Display name of the default card",
+      "title": "Default Card",
+      "type": "string"
+     },
+     "my_reader": {
+      "title": "My Reader",
+      "type": "string"
+     },
+     "readers": {
+      "items": {
+       "$ref": "#/components/schemas/HouseholdReaderOut"
+      },
+      "title": "Readers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "readers",
+     "cards",
+     "default_card",
+     "my_reader",
+     "can_link"
+    ],
+    "title": "HouseholdOut",
+    "type": "object"
+   },
+   "HouseholdReaderOut": {
+    "properties": {
+     "branches": {
+      "description": "Short names of the reader's libraries",
+      "items": {
+       "type": "string"
+      },
+      "title": "Branches",
+      "type": "array"
+     },
+     "cards": {
+      "description": "Card names; the first sets libraries and alerts",
+      "items": {
+       "type": "string"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "deletable": {
+      "description": "Not a card's own reader",
+      "title": "Deletable",
+      "type": "boolean"
+     },
+     "follows": {
+      "description": "Followed authors",
+      "items": {
+       "type": "string"
+      },
+      "title": "Follows",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "linked": {
+      "description": "A login is linked",
+      "title": "Linked",
+      "type": "boolean"
+     },
+     "login_name": {
+      "title": "Login Name",
+      "type": "string"
+     },
+     "me": {
+      "description": "Linked to the login using the app",
+      "title": "Me",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tone": {
+      "description": "Avatar colour 0-5, stable per reader",
+      "title": "Tone",
+      "type": "integer"
+     },
+     "wishes": {
+      "title": "Wishes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "cards",
+     "linked",
+     "login_name",
+     "me",
+     "branches",
+     "wishes",
+     "follows",
+     "tone",
+     "deletable"
+    ],
+    "title": "HouseholdReaderOut",
+    "type": "object"
+   },
    "ItemCopyOut": {
     "properties": {
      "branch": {
@@ -1231,6 +1833,251 @@
     "title": "KeepOut",
     "type": "object"
    },
+   "LibrariesOut": {
+    "properties": {
+     "directory": {
+      "description": "Hours from voebb.de (else OpenStreetMap)",
+      "title": "Directory",
+      "type": "boolean"
+     },
+     "home": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Home"
+     },
+     "libraries": {
+      "description": "Nearest first",
+      "items": {
+       "$ref": "#/components/schemas/LibraryOut"
+      },
+      "title": "Libraries",
+      "type": "array"
+     },
+     "now": {
+      "format": "date-time",
+      "title": "Now",
+      "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "reader_name": {
+      "title": "Reader Name",
+      "type": "string"
+     },
+     "weekday": {
+      "title": "Weekday",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "libraries",
+     "home",
+     "directory",
+     "reader",
+     "reader_name",
+     "now",
+     "weekday"
+    ],
+    "title": "LibrariesOut",
+    "type": "object"
+   },
+   "LibraryOut": {
+    "properties": {
+     "address": {
+      "title": "Address",
+      "type": "string"
+     },
+     "closed_on_holidays": {
+      "title": "Closed On Holidays",
+      "type": "boolean"
+     },
+     "closed_today": {
+      "title": "Closed Today",
+      "type": "boolean"
+     },
+     "distance": {
+      "title": "Distance",
+      "type": "string"
+     },
+     "fav": {
+      "description": "One of the reader's libraries",
+      "title": "Fav",
+      "type": "boolean"
+     },
+     "features": {
+      "items": {
+       "$ref": "#/components/schemas/FeatureOut"
+      },
+      "title": "Features",
+      "type": "array"
+     },
+     "hours_checked": {
+      "title": "Hours Checked",
+      "type": "string"
+     },
+     "hours_source": {
+      "title": "Hours Source",
+      "type": "string"
+     },
+     "hours_text": {
+      "description": "Raw hours when they could not be read as a week",
+      "title": "Hours Text",
+      "type": "string"
+     },
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Km"
+     },
+     "known": {
+      "description": "Opening hours known",
+      "title": "Known",
+      "type": "boolean"
+     },
+     "lat": {
+      "title": "Lat",
+      "type": "number"
+     },
+     "lon": {
+      "title": "Lon",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "no_return_box": {
+      "title": "No Return Box",
+      "type": "boolean"
+     },
+     "notice": {
+      "title": "Notice",
+      "type": "string"
+     },
+     "open_now": {
+      "title": "Open Now",
+      "type": "boolean"
+     },
+     "phone": {
+      "title": "Phone",
+      "type": "string"
+     },
+     "return_box": {
+      "title": "Return Box",
+      "type": "string"
+     },
+     "self_service": {
+      "description": "Open, but nobody at the desk now",
+      "title": "Self Service",
+      "type": "boolean"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     },
+     "special_from": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Special hours announced from",
+      "title": "Special From"
+     },
+     "state": {
+      "description": "'Open until 19:00' / 'opens Mon 10:00' / 'Closed'",
+      "title": "State",
+      "type": "string"
+     },
+     "status": {
+      "description": "Longer form for the map: 'Closed, opens Mon 10:00'",
+      "title": "Status",
+      "type": "string"
+     },
+     "today": {
+      "description": "Today's opening hours",
+      "title": "Today",
+      "type": "string"
+     },
+     "today_desk": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Today's desk hours where they differ",
+      "title": "Today Desk"
+     },
+     "upcoming": {
+      "items": {
+       "$ref": "#/components/schemas/UpcomingOut"
+      },
+      "title": "Upcoming",
+      "type": "array"
+     },
+     "week": {
+      "items": {
+       "$ref": "#/components/schemas/DayHoursOut"
+      },
+      "title": "Week",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "short",
+     "address",
+     "lat",
+     "lon",
+     "km",
+     "distance",
+     "fav",
+     "known",
+     "open_now",
+     "state",
+     "status",
+     "today",
+     "closed_today",
+     "self_service",
+     "week",
+     "upcoming",
+     "hours_text",
+     "notice",
+     "closed_on_holidays",
+     "return_box",
+     "no_return_box",
+     "phone",
+     "features",
+     "hours_checked",
+     "hours_source"
+    ],
+    "title": "LibraryOut",
+    "type": "object"
+   },
    "LoanCountsOut": {
     "properties": {
      "bag": {
@@ -1431,6 +2278,146 @@
     "title": "LoansOut",
     "type": "object"
    },
+   "MarkIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "MarkIn",
+    "type": "object"
+   },
+   "MarkKeyIn": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "MarkKeyIn",
+    "type": "object"
+   },
+   "MarkOut": {
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "cover": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "marked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Marked At"
+     },
+     "marked_by": {
+      "title": "Marked By",
+      "type": "string"
+     },
+     "read_on": {
+      "description": "YYYY-MM-DD, YYYY-MM, YYYY or ''",
+      "title": "Read On",
+      "type": "string"
+     },
+     "read_on_text": {
+      "description": "'12 Mar 2026' / 'Mar 2026' / '2026'",
+      "title": "Read On Text",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "title",
+     "author",
+     "isbn",
+     "item_id",
+     "marked_at",
+     "marked_by",
+     "read_on",
+     "read_on_text"
+    ],
+    "title": "MarkOut",
+    "type": "object"
+   },
+   "MarkedOut": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "marked": {
+      "title": "Marked",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "key",
+     "marked"
+    ],
+    "title": "MarkedOut",
+    "type": "object"
+   },
    "OrderedOut": {
     "properties": {
      "at": {
@@ -1472,6 +2459,87 @@
      "at"
     ],
     "title": "OrderedOut",
+    "type": "object"
+   },
+   "PendingOut": {
+    "description": "A returned loan waiting for \"who read it?\".",
+    "properties": {
+     "author": {
+      "title": "Author",
+      "type": "string"
+     },
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "card_name": {
+      "title": "Card Name",
+      "type": "string"
+     },
+     "cover": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover"
+     },
+     "isbn": {
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "title": "Item Id",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "media_type": {
+      "title": "Media Type",
+      "type": "string"
+     },
+     "readers": {
+      "description": "The card's readers (one button each)",
+      "items": {
+       "type": "string"
+      },
+      "title": "Readers",
+      "type": "array"
+     },
+     "returned_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Returned At"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "card_name",
+     "key",
+     "title",
+     "author",
+     "isbn",
+     "item_id",
+     "media_type",
+     "returned_at",
+     "readers"
+    ],
+    "title": "PendingOut",
     "type": "object"
    },
    "PickupOut": {
@@ -1523,6 +2591,30 @@
     "title": "PlaceOut",
     "type": "object"
    },
+   "ReadDateIn": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "read_on": {
+      "default": "",
+      "description": "YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026; '' clears",
+      "title": "Read On",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "ReadDateIn",
+    "type": "object"
+   },
    "ReadOut": {
     "properties": {
      "exact": {
@@ -1557,6 +2649,27 @@
      "exact"
     ],
     "title": "ReadOut",
+    "type": "object"
+   },
+   "ReaderAddIn": {
+    "properties": {
+     "cards": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "ReaderAddIn",
     "type": "object"
    },
    "ReaderIn": {
@@ -1601,6 +2714,55 @@
      "linked"
     ],
     "title": "ReaderOut",
+    "type": "object"
+   },
+   "ReadingOut": {
+    "properties": {
+     "borrowed": {
+      "description": "Went back from the reader's cards",
+      "items": {
+       "$ref": "#/components/schemas/BorrowedOut"
+      },
+      "title": "Borrowed",
+      "type": "array"
+     },
+     "marks": {
+      "description": "Newest read first, undated last",
+      "items": {
+       "$ref": "#/components/schemas/MarkOut"
+      },
+      "title": "Marks",
+      "type": "array"
+     },
+     "pending": {
+      "items": {
+       "$ref": "#/components/schemas/PendingOut"
+      },
+      "title": "Pending",
+      "type": "array"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     },
+     "reader_name": {
+      "title": "Reader Name",
+      "type": "string"
+     },
+     "several_cards": {
+      "title": "Several Cards",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "reader",
+     "reader_name",
+     "pending",
+     "marks",
+     "borrowed",
+     "several_cards"
+    ],
+    "title": "ReadingOut",
     "type": "object"
    },
    "ReadyOut": {
@@ -1810,6 +2972,30 @@
      "extra_fees"
     ],
     "title": "ReturnOut",
+    "type": "object"
+   },
+   "ReturnedIn": {
+    "properties": {
+     "card": {
+      "title": "Card",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "description": "Who read it; '' = nobody",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "card",
+     "key"
+    ],
+    "title": "ReturnedIn",
     "type": "object"
    },
    "SearchOut": {
@@ -2126,6 +3312,197 @@
     "title": "SiteOut",
     "type": "object"
    },
+   "StatusOut": {
+    "properties": {
+     "background_limit": {
+      "title": "Background Limit",
+      "type": "integer"
+     },
+     "background_used": {
+      "title": "Background Used",
+      "type": "integer"
+     },
+     "budget": {
+      "title": "Budget",
+      "type": "integer"
+     },
+     "build": {
+      "$ref": "#/components/schemas/BuildOut"
+     },
+     "canary": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CanaryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "canary_job": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The last 'Check now' of this process"
+     },
+     "cards_cached": {
+      "items": {
+       "$ref": "#/components/schemas/CardCacheOut"
+      },
+      "title": "Cards Cached",
+      "type": "array"
+     },
+     "circuit_open": {
+      "title": "Circuit Open",
+      "type": "boolean"
+     },
+     "days": {
+      "description": "Last 14 days, today last",
+      "items": {
+       "$ref": "#/components/schemas/DayRequestsOut"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/EventOut"
+      },
+      "title": "Events",
+      "type": "array"
+     },
+     "failures": {
+      "title": "Failures",
+      "type": "integer"
+     },
+     "headline": {
+      "title": "Headline",
+      "type": "string"
+     },
+     "interactive": {
+      "title": "Interactive",
+      "type": "integer"
+     },
+     "jobs": {
+      "description": "Background work that is switched on",
+      "items": {
+       "$ref": "#/components/schemas/BackgroundJobOut"
+      },
+      "title": "Jobs",
+      "type": "array"
+     },
+     "last_request_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Request At"
+     },
+     "latency_median": {
+      "title": "Latency Median",
+      "type": "string"
+     },
+     "latency_p95": {
+      "title": "Latency P95",
+      "type": "string"
+     },
+     "latency_samples": {
+      "title": "Latency Samples",
+      "type": "integer"
+     },
+     "max_h": {
+      "title": "Max H",
+      "type": "integer"
+     },
+     "notifications": {
+      "title": "Notifications",
+      "type": "boolean"
+     },
+     "pause_min": {
+      "title": "Pause Min",
+      "type": "integer"
+     },
+     "paused_until": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paused Until"
+     },
+     "remaining": {
+      "title": "Remaining",
+      "type": "integer"
+     },
+     "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+     },
+     "threshold": {
+      "title": "Threshold",
+      "type": "integer"
+     },
+     "tone": {
+      "description": "ok | warn | bad",
+      "title": "Tone",
+      "type": "string"
+     },
+     "uptime": {
+      "title": "Uptime",
+      "type": "string"
+     },
+     "used": {
+      "title": "Used",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "headline",
+     "tone",
+     "used",
+     "budget",
+     "remaining",
+     "interactive",
+     "background_used",
+     "background_limit",
+     "circuit_open",
+     "paused_until",
+     "failures",
+     "threshold",
+     "pause_min",
+     "max_h",
+     "last_request_at",
+     "latency_median",
+     "latency_p95",
+     "latency_samples",
+     "days",
+     "jobs",
+     "notifications",
+     "events",
+     "canary",
+     "cards_cached",
+     "uptime",
+     "started_at",
+     "build"
+    ],
+    "title": "StatusOut",
+    "type": "object"
+   },
    "SummaryOut": {
     "properties": {
      "card_valid_until": {
@@ -2216,6 +3593,34 @@
      "key"
     ],
     "title": "UnfollowIn",
+    "type": "object"
+   },
+   "UpcomingOut": {
+    "properties": {
+     "regular": {
+      "description": "Regular hours again (else: special hours)",
+      "title": "Regular",
+      "type": "boolean"
+     },
+     "starts": {
+      "format": "date",
+      "title": "Starts",
+      "type": "string"
+     },
+     "week": {
+      "items": {
+       "$ref": "#/components/schemas/DayHoursOut"
+      },
+      "title": "Week",
+      "type": "array"
+     }
+    },
+    "required": [
+     "starts",
+     "regular",
+     "week"
+    ],
+    "title": "UpcomingOut",
     "type": "object"
    },
    "UserOut": {
@@ -2972,6 +4377,98 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/web/api/cards": {
+   "get": {
+    "description": "Each card: validity, counters, pickup code, the renew/order switches (cache; an\nexpired card is read again in the background). Never the card number or password.",
+    "operationId": "cards_web_api_cards_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CardsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Cards",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/cards/{card}/refresh": {
+   "post": {
+    "description": "Read one card from VÖBB again (~9 requests) as a job; joins a running one.",
+    "operationId": "card_refresh_web_api_cards__card__refresh_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "card",
+      "required": true,
+      "schema": {
+       "title": "Card",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/CardRefreshIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Card Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/events": {
    "get": {
     "description": "The event stream (docs/SPA_API.md \"Event stream\"): ``job`` (a job row), ``invalidate``\n(``{\"keys\": [...]}``) and ``reset`` (refetch everything). Resumes after\n``Last-Event-ID``. A ``: ping`` comment keeps idle connections open.",
@@ -3488,6 +4985,50 @@
     ]
    }
   },
+  "/web/api/libraries": {
+   "get": {
+    "description": "Every VÖBB branch by distance from home, opening and service-desk hours (today, the\nweek, announced special hours), notices, the reader's libraries (★). Bundled data and\nthe weekly directory - no request.",
+    "operationId": "libraries_web_api_libraries_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LibrariesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Libraries",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
   "/web/api/loans": {
    "get": {
     "description": "Every card's loans (cache; an expired card is refreshed in the background).",
@@ -3566,6 +5107,612 @@
      }
     },
     "summary": "Loans Refresh",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/readers": {
+   "get": {
+    "description": "The household: readers, their cards, linked logins, libraries, wishes, follows.",
+    "operationId": "readers_web_api_readers_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Readers",
+    "tags": [
+     "spa"
+    ]
+   },
+   "post": {
+    "operationId": "reader_add_web_api_readers_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReaderAddIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reader Add",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/readers/{reader}": {
+   "post": {
+    "description": "Name and cards (in order: the first card sets libraries and alerts).",
+    "operationId": "reader_save_web_api_readers__reader__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "reader",
+      "required": true,
+      "schema": {
+       "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReaderAddIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reader Save",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/readers/{reader}/delete": {
+   "post": {
+    "description": "Removes the reader with their wishes and read marks (not a card's own reader).",
+    "operationId": "reader_delete_web_api_readers__reader__delete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "reader",
+      "required": true,
+      "schema": {
+       "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reader Delete",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/readers/{reader}/me": {
+   "post": {
+    "description": "Link this reader to the login (a login links to one reader).",
+    "operationId": "reader_me_web_api_readers__reader__me_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "reader",
+      "required": true,
+      "schema": {
+       "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reader Me",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/readers/{reader}/unlink": {
+   "post": {
+    "operationId": "reader_unlink_web_api_readers__reader__unlink_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "reader",
+      "required": true,
+      "schema": {
+       "title": "Reader",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HouseholdOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reader Unlink",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading": {
+   "get": {
+    "description": "Returned loans waiting for \"who read it?\", what the reader read (with dates) and\nwhat went back from their cards. No VÖBB request.",
+    "operationId": "reading_web_api_reading_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reader",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Reader",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadingOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/date": {
+   "post": {
+    "description": "When a book was read (day, month or year; empty clears it). 422 with a translated\nmessage for what is not a date or lies in the future.",
+    "operationId": "reading_date_web_api_reading_date_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadDateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Date",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/mark": {
+   "post": {
+    "description": "✓ Read for a reader (local, no request). ``marked`` is False if it already was.",
+    "operationId": "reading_mark_web_api_reading_mark_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarkedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Mark",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/returned": {
+   "post": {
+    "description": "A returned loan: who read it (becomes their read mark), or nobody (``reader=''``).",
+    "operationId": "reading_returned_web_api_reading_returned_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReturnedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reading Returned Web Api Reading Returned Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Returned",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/returned/skip-all": {
+   "post": {
+    "operationId": "reading_skip_all_web_api_reading_returned_skip_all_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "title": "Response Reading Skip All Web Api Reading Returned Skip All Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Skip All",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/unmark": {
+   "post": {
+    "operationId": "reading_unmark_web_api_reading_unmark_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MarkKeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "boolean"
+         },
+         "title": "Response Reading Unmark Web Api Reading Unmark Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Unmark",
     "tags": [
      "spa"
     ]
@@ -4043,6 +6190,72 @@
      }
     },
     "summary": "Session",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/status": {
+   "get": {
+    "description": "Traffic budget (today and 14 days), circuit breaker, voebb.de latency, the daily\npage check, cache ages, background work, recent events, the build. No request.",
+    "operationId": "status_web_api_status_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatusOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Status",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/status/canary": {
+   "post": {
+    "description": "Check VÖBB pages now: one search and one item page (~5 requests), as a job.",
+    "operationId": "status_canary_web_api_status_canary_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Status Canary",
     "tags": [
      "spa"
     ]
