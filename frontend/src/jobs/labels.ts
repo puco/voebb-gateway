@@ -22,9 +22,9 @@ export function jobTitle(job: Job, { t, nt }: I18n): string {
         ? t("Check wishes at {site}", { site: str(a.site) || str(a.branch) })
         : t("Check the wishlist");
     case "order":
-      return t("Order");
+      return str(a.title) ? t("Order · {title}", { title: str(a.title) }) : t("Order");
     case "scan_games":
-      return t("Update the games list");
+      return str(a.short) ? t("Rescan games · {library}", { library: str(a.short) }) : t("Update the games list");
     case "return_check":
       return t("Return check");
     default:
@@ -50,7 +50,11 @@ export function jobLine(job: Job, i18n: I18n): string {
       if (fresh) parts.push(nt("{n} new", "{n} new", fresh));
       return parts.join(" · ") || t("no changes");
     }
+    case "order":
+    case "scan_games":
+      return str(r.text) || t("done");
     case "renew": {
+      if (str(r.text)) return str(r.text);
       const results = Array.isArray(r.results) ? (r.results as { success?: boolean }[]) : [];
       if (r.dry_run) {
         const ok = results.filter((x) => x.success).length;

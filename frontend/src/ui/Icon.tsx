@@ -4,7 +4,8 @@ import {
   Dices, ExternalLink, Gamepad2, Heart, History, Hourglass, House, Info, Languages, LayoutGrid,
   LibraryBig, List, ListPlus, Loader, LogOut, MapPin, Menu, Moon, Package, Plus, RefreshCcw,
   RotateCw, Search, SearchCheck, SearchX, Settings, ShoppingBag, Sun, Ticket, Trash2,
-  TriangleAlert, Undo2, Users, X, PackageCheck, Eye, EyeOff, ListOrdered, Gamepad, SlidersHorizontal, type LucideIcon,
+  TriangleAlert, Undo2, Users, X, PackageCheck, Eye, EyeOff, ListOrdered, Gamepad, SlidersHorizontal,
+  ChevronDown, Map as MapIcon, Star, Globe, type LucideIcon,
 } from "lucide-react";
 
 /** Every icon the app uses, by its lucide name (job rows send `icon` names). */
@@ -23,6 +24,7 @@ export const ICONS: Record<string, LucideIcon> = {
   "triangle-alert": TriangleAlert, "undo-2": Undo2, users: Users, x: X,
   "package-check": PackageCheck, eye: Eye, "eye-off": EyeOff, "list-ordered": ListOrdered,
   gamepad: Gamepad, "sliders-horizontal": SlidersHorizontal,
+  "chevron-down": ChevronDown, map: MapIcon, star: Star, globe: Globe,
 };
 
 export function Icon({
