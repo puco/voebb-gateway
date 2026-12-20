@@ -47,7 +47,10 @@ export function OrderPage() {
   const fee = (n: number) =>
     new Intl.NumberFormat(i18n.lang === "en" ? "en-IE" : i18n.lang, { style: "currency", currency: "EUR" }).format(n);
   const chosen = plan?.cards.find((c) => c.name === plan.account);
-  const blocked = !plan || !!error || !plan.allowed || plan.limit_reached || isFetching;
+  const orderedMine = plan?.ordered_today.filter((o) => o.account === plan.account) ?? [];
+  const blocked = !plan || !!error || !plan.allowed || plan.limit_reached || isFetching || orderedMine.length > 0;
+  const clock = (at: number) =>
+    new Date(at * 1000).toLocaleTimeString(i18n.lang === "en" ? "en-GB" : i18n.lang, { hour: "2-digit", minute: "2-digit" });
   const result = job?.result as { verified?: boolean; text?: string } | undefined;
   return (
     <div className="vo-page">
@@ -123,6 +126,17 @@ export function OrderPage() {
               {plan.limit_reached ? " " + t("The daily limit of {n} orders is reached.", { n: plan.max_orders }) : null}
             </Notice>
           ) : null}
+          {!job
+            ? plan.ordered_today.map((o) => (
+                <Notice key={o.account + o.at} tone={o.account === plan.account ? "warn" : "info"} icon="package">
+                  {t("Already ordered today ({who}, {time}) - it will wait on the pickup shelf at {place}.", {
+                    who: o.display_name,
+                    time: clock(o.at),
+                    place: o.pickup_short,
+                  })}
+                </Notice>
+              ))
+            : null}
           <p className="muted small">{t("This places a real order at VÖBB (about 12 requests). It is sent once and never repeated automatically.")}</p>
           {job ? (
             <Notice

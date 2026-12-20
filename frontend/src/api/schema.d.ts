@@ -3541,6 +3541,11 @@ export interface components {
              * @default
              */
             media: string;
+            /**
+             * Ordered Today
+             * @description This record was already ordered today (a card orders it at most once a day)
+             */
+            ordered_today: components["schemas"]["OrderedTodayOut"][];
             /** Orders Today */
             orders_today: number;
             /**
@@ -3583,6 +3588,25 @@ export interface components {
             title: string;
             /** Verified */
             verified: boolean;
+        };
+        /** OrderedTodayOut */
+        OrderedTodayOut: {
+            /** Account */
+            account: string;
+            /**
+             * At
+             * @description When it was ordered (epoch seconds)
+             */
+            at: number;
+            /** Display Name */
+            display_name: string;
+            /** Pickup Short */
+            pickup_short: string;
+            /**
+             * State
+             * @description ordered | order_pending | order_unknown
+             */
+            state: string;
         };
         /**
          * PendingOut

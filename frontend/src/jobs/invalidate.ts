@@ -50,6 +50,8 @@ export function queriesAfter(job: Job): QueryKey[] {
       return [["visit"], ["wishlist"]];
     case "scan_games":
       return [["games"]];
+    case "order":
+      return [["order"], ["visit"], ["wishlist"], ["cards"], ["loans"]];
     default:
       return [["loans"], ["visit"], ["wishlist"]];
   }

@@ -1210,6 +1210,17 @@ class Store:
             row = await cur.fetchone()
         return int(row[0]) if row else 0
 
+    async def orders_of_item(self, since: float, item_id: str) -> list[dict[str, Any]]:
+        """Orders of one record since ``since`` (placed, pending or unverified), oldest first."""
+        async with self.db.execute(
+            "SELECT ts, kind, payload FROM events "
+            "WHERE ts >= ? AND kind IN ('order_pending', 'order_unknown', 'ordered') "
+            "AND json_extract(payload, '$.item_id') = ? ORDER BY id",
+            (since, item_id),
+        ) as cur:
+            rows = await cur.fetchall()
+        return [{"ts": r["ts"], "kind": r["kind"], **json.loads(r["payload"])} for r in rows]
+
     async def reserve_order(self, since: float, limit: int, **payload: Any) -> int | None:
         """Atomically reserve capacity and exclude another order for this card and record."""
         encoded = json.dumps(to_jsonable_python(payload))

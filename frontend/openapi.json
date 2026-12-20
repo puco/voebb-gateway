@@ -4232,6 +4232,14 @@
       "title": "Media",
       "type": "string"
      },
+     "ordered_today": {
+      "description": "This record was already ordered today (a card orders it at most once a day)",
+      "items": {
+       "$ref": "#/components/schemas/OrderedTodayOut"
+      },
+      "title": "Ordered Today",
+      "type": "array"
+     },
      "orders_today": {
       "title": "Orders Today",
       "type": "integer"
@@ -4271,7 +4279,8 @@
      "orders_today",
      "max_orders",
      "limit_reached",
-     "cards"
+     "cards",
+     "ordered_today"
     ],
     "title": "OrderPlanOut",
     "type": "object"
@@ -4317,6 +4326,41 @@
      "at"
     ],
     "title": "OrderedOut",
+    "type": "object"
+   },
+   "OrderedTodayOut": {
+    "properties": {
+     "account": {
+      "title": "Account",
+      "type": "string"
+     },
+     "at": {
+      "description": "When it was ordered (epoch seconds)",
+      "title": "At",
+      "type": "number"
+     },
+     "display_name": {
+      "title": "Display Name",
+      "type": "string"
+     },
+     "pickup_short": {
+      "title": "Pickup Short",
+      "type": "string"
+     },
+     "state": {
+      "description": "ordered | order_pending | order_unknown",
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "account",
+     "display_name",
+     "at",
+     "pickup_short",
+     "state"
+    ],
+    "title": "OrderedTodayOut",
     "type": "object"
    },
    "PendingOut": {

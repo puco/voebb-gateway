@@ -46,6 +46,7 @@ from voebb import (
     ItemDetail,
     Loan,
     NotSupportedYet,
+    OrderPreview,
     RenewResult,
     SearchResult,
     Throttle,
@@ -289,7 +290,18 @@ class DemoClient:
         raise NotSupportedYet("reading reservations is not implemented yet (ROADMAP M4)")
 
     async def order(self, item_id, pickup_branch, *, confirm=False):
-        raise NotSupportedYet("placing orders is not implemented yet (ROADMAP M4)")
+        """Like VÖBB's order form: the preview offers the pickup places, the final step
+        reports the order as placed. Nothing leaves the demo (start it with --allow-order)."""
+        self.throttle.charge(13 if confirm else 9)
+        _id, title, *_rest = _record(item_id)
+        return OrderPreview(
+            item_id,
+            title,
+            pickup_branch,
+            pickup_options=(AGB, KIJUBI, WASSERTURM),
+            placed=confirm,
+            message="Ihre Bestellung wurde ausgeführt." if confirm else "",
+        )
 
     async def renew(self, barcodes=None, *, check_only=False):
         """Like VÖBB: loans renewed twice already are refused, the others get 4 more weeks."""
@@ -470,7 +482,7 @@ class DemoCovers:
 # ------------------------------------------------------------------ wiring
 
 
-def demo_settings(data_dir: Path, port: int) -> Settings:
+def demo_settings(data_dir: Path, port: int, allow_order: bool = False) -> Settings:
     for key in [k for k in os.environ if k.startswith("VOEBB_")]:
         del os.environ[key]  # never pick up a real card from the shell
     env = {}
@@ -500,6 +512,7 @@ def demo_settings(data_dir: Path, port: int) -> Settings:
         new_releases_enabled=False,
         canary_query="Feldhaus",  # "Check VÖBB pages now" on Status works on the demo data
         canary_item="AK90000101",
+        allow_order=allow_order,  # demo orders are fake (DemoClient.order)
     )
 
 
@@ -618,13 +631,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--port", type=int, default=8097)
     parser.add_argument("--data-dir", type=Path, help="default: a fresh temporary directory")
+    parser.add_argument(
+        "--allow-order", action="store_true", help="let the order button place (fake) orders"
+    )
     args = parser.parse_args()
     data_dir = args.data_dir or Path(tempfile.mkdtemp(prefix="voebb-demo-"))
     data_dir.mkdir(parents=True, exist_ok=True)
     for old in ("gateway.sqlite3", "gateway.sqlite3-wal", "gateway.sqlite3-shm", "throttle.json"):
         (data_dir / old).unlink(missing_ok=True)
     shutil.rmtree(data_dir / "covers", ignore_errors=True)
-    settings = demo_settings(data_dir, args.port)
+    settings = demo_settings(data_dir, args.port, args.allow_order)
     asyncio.run(seed(settings))
     service, discovery, covers = build(settings)
     app = create_app(settings, service=service, discovery=discovery, covers=covers)

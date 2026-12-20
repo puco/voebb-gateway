@@ -153,6 +153,15 @@ def test_order_is_a_job_sent_once(api):
     assert calls == [("AK3", AGB, True)]  # the final step, once
     more = api.get("/web/api/visit/more", params={"branch": KIJUBI}).json()
     assert [o["item_id"] for o in more["orders"]] == ["AK3"] and more["orders"][0]["magazin"]
+    plan = api.get("/web/api/order", params={"item_id": "AK3", "account": "anna"}).json()
+    assert plan["orders_today"] == 1
+    assert [(o["account"], o["state"]) for o in plan["ordered_today"]] == [("anna", "ordered")]
+    assert (
+        api.get("/web/api/order", params={"item_id": "AK9", "account": "anna"})
+        .json()
+        .get("ordered_today", [])
+        == []
+    )
     again = _wait(api, api.post("/web/api/order", json=body).json()["id"])
     assert again["state"] == "failed" and calls == [("AK3", AGB, True)]  # no repeat that day
 

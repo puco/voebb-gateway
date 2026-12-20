@@ -7,6 +7,7 @@
   "Pridať {n} tituly",
   "Pridať {n} titulov"
  ],
+ "Already ordered today ({who}, {time}) - it will wait on the pickup shelf at {place}.": "Dnes už objednané ({who}, {time}) – bude čakať v regáli na vyzdvihnutie v {place}.",
  "As added": "Ako pridané",
  "At your libraries": "V tvojich knižniciach",
  "At your libraries.": "V tvojich knižniciach.",

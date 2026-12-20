@@ -6,6 +6,7 @@
   "{n} Titel hinzufügen",
   "{n} Titel hinzufügen"
  ],
+ "Already ordered today ({who}, {time}) - it will wait on the pickup shelf at {place}.": "Heute schon bestellt ({who}, {time}) – es wartet im Abholregal in {place}.",
  "As added": "Wie hinzugefügt",
  "At your libraries": "In deinen Bibliotheken",
  "At your libraries.": "In deinen Bibliotheken.",

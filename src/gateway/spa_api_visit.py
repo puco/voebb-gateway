@@ -153,6 +153,14 @@ class OrderCardOut(BaseModel):
     allowed: bool = Field(description="VOEBB_ALLOW_ORDER for this card")
 
 
+class OrderedTodayOut(BaseModel):
+    account: str
+    display_name: str
+    at: float = Field(description="When it was ordered (epoch seconds)")
+    pickup_short: str
+    state: str = Field(description="ordered | order_pending | order_unknown")
+
+
 class OrderPlanOut(BaseModel):
     """The dry run of a Magazin order: nothing was sent to VÖBB."""
 
@@ -173,6 +181,9 @@ class OrderPlanOut(BaseModel):
     max_orders: int
     limit_reached: bool
     cards: list[OrderCardOut]
+    ordered_today: list[OrderedTodayOut] = Field(
+        description="This record was already ordered today (a card orders it at most once a day)"
+    )
 
     model_config = {"populate_by_name": True}
 
@@ -563,6 +574,16 @@ async def _plan(service: VoebbService, item_id: str, account: str, branch: str) 
                 allowed=service.settings.allow_order_for(n),
             )
             for n in service.account_names
+        ],
+        ordered_today=[
+            OrderedTodayOut(
+                account=o.get("account", ""),
+                display_name=service.display_name(o.get("account", "")),
+                at=o["ts"],
+                pickup_short=short_name(o.get("pickup", "")),
+                state=o["kind"],
+            )
+            for o in await service.item_orders_today(plan["item_id"])
         ],
     )
 

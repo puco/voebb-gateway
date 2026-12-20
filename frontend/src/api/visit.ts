@@ -45,6 +45,7 @@ export const orderPlanQuery = (itemId: string, account: string, branch: string) 
     queryFn: () => api<OrderPlan>("/order" + qs({ item_id: itemId, account, branch })),
     enabled: !!itemId,
     retry: false,
+    staleTime: 0, // cached data only, no VÖBB request: always show today's orders
     placeholderData: (prev) => prev,
   });
 

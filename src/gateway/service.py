@@ -1035,6 +1035,10 @@ class VoebbService:
     async def orders_today(self) -> int:
         return await self.store.order_count(self._order_day_start())
 
+    async def item_orders_today(self, item_id: str) -> list[dict[str, Any]]:
+        """Today's orders of one record (any card): placed, pending or unverified."""
+        return await self.store.orders_of_item(self._order_day_start(), item_id)
+
     async def _order_account(
         self, name: str, title: str, *, dry_run: bool, cache_only: bool = False
     ) -> Account | None:
