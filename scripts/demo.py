@@ -39,6 +39,7 @@ from gateway.app import build_service, create_app
 from gateway.config import Settings
 from gateway.covers import CoverService
 from gateway.discovery import DiscoveryService
+from gateway.games import in_scope
 from voebb import (
     Account,
     AccountSummary,
@@ -162,6 +163,15 @@ GAMES = [  # (scope as in the search dropdown, item id, on the shelf there)
     ("ZLB Kinder- und Jugendbibliothek", "AK90000403", False),
     ("ZLB Zentral- und Landesbibliothek", "AK90000402", False),
 ]
+# The search box's library dropdown: one entry per district branch, the ZLB houses
+# spelled differently (as on voebb.de)
+SCOPES = [
+    "Überall suchen",
+    "Bibliotheksbestand",
+    *sorted({c[0] for row in CATALOGUE for c in row[6] if not c[0].startswith("ZLB")}),
+    "ZLB Kinder- und Jugendbibliothek",
+    "ZLB Zentral- und Landesbibliothek",
+]
 
 WISHES = [  # (person, item id, available branches the poller last saw)
     ("anna", "AK90000101", [WASSERTURM]),
@@ -229,17 +239,24 @@ class DemoClient:
 
     async def search_scopes(self) -> list[str]:
         """The search box's library dropdown ("At my libraries" searches per branch)."""
-        return sorted({c[0] for row in CATALOGUE for c in row[6]})
+        return list(SCOPES)
 
-    async def search(self, query, formats=None, limit=20, *, scope=""):
-        self.throttle.charge(3)
+    def _hits(self, query, formats, scope) -> list[SearchResult]:
+        """The catalogue rows matching the query words, only the chosen formats and, with
+        a scope, only records with a copy there (availability then refers to it)."""
         words = [w for w in query.casefold().replace(".", " ").split() if len(w) > 2]
+        media_wanted = {f.value for f in formats or []}
         hits = []
         for item_id, title, author, year, media, isbn_no, copies in CATALOGUE:
+            if media_wanted and media not in media_wanted:
+                continue
+            here = [c for c in copies if not scope or in_scope(c[0], scope)]
+            if not here:
+                continue
             text = f"{title} {author}".casefold()
             score = sum(w in text for w in words)
             if words and score >= max(1, (len(words) + 1) // 2):
-                available = any(c[2] for c in copies if not scope or c[0] == scope)
+                available = any(c[2] for c in here)
                 hits.append((score, item_id, title, author, year, media, isbn_no, available))
         hits.sort(key=lambda h: -h[0])
         return [
@@ -255,10 +272,18 @@ class DemoClient:
                 isbn=isbn13(isbn_no),
                 url=f"https://voebb.example.org/item/{item_id}",
             )
-            for i, (_s, item_id, title, author, year, media, isbn_no, available) in enumerate(
-                hits[:limit]
-            )
+            for i, (_s, item_id, title, author, year, media, isbn_no, available) in enumerate(hits)
         ]
+
+    async def search(self, query, formats=None, limit=20, *, scope=""):
+        self.throttle.charge(3 + 2 * bool(formats))
+        return self._hits(query, formats, scope)[:limit]
+
+    async def search_counted(self, query, formats=None, limit=20, *, scope="", max_pages=1):
+        """search() plus the hit count, as the games scan reads it (one result page here)."""
+        self.throttle.charge(3 + 2 * bool(formats))
+        hits = self._hits(query, formats, scope)
+        return hits[:limit], len(hits)
 
     async def get_item(self, item_id: str) -> ItemDetail:
         self.throttle.charge(2)
