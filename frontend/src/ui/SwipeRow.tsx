@@ -101,13 +101,13 @@ export function SwipeRow({
     <div className={"swipe " + className} ref={node}>
       {shown ? (
         <div
-          className={`swipe-track tone-${shown.refused ? "line" : shown.tone} ${dx > 0 ? "from-left" : "from-right"}${isArmed ? " armed" : ""}`}
+          className={`swipe-track tone-${shown.refused ? "line refused" : shown.tone} ${dx > 0 ? "from-left" : "from-right"}${isArmed ? " armed" : ""}`}
           aria-hidden="true"
         >
           <span className="swipe-label">
             <Icon name={shown.refused ? "ban" : shown.icon} size={20} />
             <span>
-              <b>{shown.refused ? shown.label : shown.label}</b>
+              <b>{shown.label}</b>
               <small>{shown.refused ?? shown.sub}</small>
             </span>
           </span>
