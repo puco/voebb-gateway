@@ -23,7 +23,6 @@ from pydantic import BaseModel, Field
 from voebb import TrafficLimited, VoebbError
 
 from . import hours
-from .directory import branch_status
 from .games import group_titles, platform_label
 from .i18n import gettext as _
 from .i18n import ngettext, translate_generated
@@ -46,8 +45,8 @@ from .spa_api import (
 )
 from .viewmodels import (
     LOAN_SORTS,
+    branch_today,
     due_group,
-    hours_status,
     load_people,
     loan_key,
     recent_orders,
@@ -55,10 +54,9 @@ from .viewmodels import (
     trip_keep,
     trip_keep_put,
     visit_sites,
-    weeks,
     wishes_at,
 )
-from .web import _covers, _game_covers, _games, _live_games, _places, _service_text, use_language
+from .web import _covers, _game_covers, _games, _live_games, _places, use_language
 
 router = APIRouter(prefix=PREFIX, tags=["spa"], dependencies=[Depends(use_language)])
 
@@ -281,22 +279,7 @@ def _reader(service: VoebbService, reader: str) -> str:
 def _library(request: Request, service: VoebbService, branch: str, reader: str) -> VisitLibraryOut:
     place = _places(request).branch(branch) or {}
     now = datetime.now(hours.BERLIN)
-    day = now.weekday()
-    week, staffed = weeks(place, now)
-    state = branch_status(place, week, now) if week else None
-    desk_state = branch_status(place, staffed, now, desk=True) if staffed else None
-    today = desk = ""
-    no_desk = False
-    if week and week.days[day]:  # like the old page: no "Today" line on a closed day
-        today = hours.span_text(week.days[day])
-        differs = hours.service_differs(week, staffed, day)
-        if differs is not None:
-            no_desk = not differs
-            desk = (
-                _("service {hours}", hours=hours.span_text(differs))
-                if differs
-                else _("no service desk")
-            )
+    state = branch_today(place, now)
     site = site_of(branch)
     return VisitLibraryOut(
         branch=branch,
@@ -306,13 +289,13 @@ def _library(request: Request, service: VoebbService, branch: str, reader: str) 
         address=place.get("address", "") or "",
         lat=place.get("lat"),
         lon=place.get("lon"),
-        open_state=hours_status(state, day) if state else "",
-        open_now=bool(state and state.open_now),
-        today=today,
-        desk=desk,
-        no_desk=no_desk,
-        service=_service_text(desk_state, day) if desk_state else "",
-        service_now=bool(desk_state and desk_state.open_now),
+        open_state=state["open_state"],
+        open_now=state["open_now"],
+        today=state["today"],
+        desk=state["desk"],
+        no_desk=state["no_desk"],
+        service=state["service"],
+        service_now=bool(state["service"]) and state["service_now"],
         notice=place.get("notice", "") or "",
     )
 

@@ -172,6 +172,13 @@
 .fp-ways-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; }
 .fp-ways-for select { font: inherit; }
 .fp-ways-list { margin: 6px 0; padding-left: 20px; font-size: .88rem; display: grid; gap: 6px; }
+.fp-way-hours { margin-top: 2px; font-size: .8rem; }
+.fp-way-hours .ok { color: var(--ok); font-weight: 600; }
+.fp-way-hours .warn { color: var(--warn); }
+.fp-ways-desk { display: flex; gap: 6px; align-items: baseline; margin: 6px 0; color: var(--ink-muted); }
+.fp-ways-map { margin: 10px 0 6px; }
+.fp-ways-map .hh-map.fp-map { height: 320px; min-height: 0; border-radius: var(--radius); }
+.fp-ways-map p { margin: 4px 0 0; }
 
 .fp-ed-group { padding: 6px 14px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
 .fp-ed.this { background: var(--brand-soft); }

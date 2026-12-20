@@ -7,6 +7,15 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Where to fetch it, and when
+
+When a title is only at other libraries, the item page's **Ways to get it** now says how far
+each library is, whether it is open now and its hours today, and puts those libraries on a
+map. Games, Tonies and other special items only go over the service desk, so for them the
+desk hours lead ("No service now - next Mon 13:00") and a library that is open without staff
+is flagged instead of sending you there for nothing. The section opens by itself when none of
+the reader's libraries has a copy. The item API gains `needs_service`, `places` and `home`.
+
 ## [0.4.0] - 2026-12-20
 
 ### The new app

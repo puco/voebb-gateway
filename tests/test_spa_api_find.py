@@ -63,6 +63,10 @@ def test_item_has_where_copies_options_and_read(api):  # noqa: F811
     assert body["libraries"] == 1 and body["where"]["any"]
     assert body["visit_branch"] == copy["branch"] and body["magazin"] == ""
     assert body["card"] == "anna" and isinstance(body["options"], list)
+    assert body["needs_service"] is False and body["home"] is None
+    assert {p["name"] for p in body["places"]} == {o["pickup_branch"] for o in body["options"]} - {
+        ""
+    }
     assert body["as_of_text"]
     magazin = api.get("/web/api/item/AK3").json()
     assert magazin["magazin"] and magazin["copies"][0]["kind"] == "magazin"
@@ -144,3 +148,47 @@ def test_openapi_has_the_find_routes(api):  # noqa: F811
         "/web/api/authors",
     } <= set(paths)
     assert "/web/api/find/bulk" not in paths  # Search and Discover use /wishlist/bulk
+
+
+def test_item_places_tell_distance_hours_and_the_service_desk(tmp_path):
+    from datetime import datetime
+
+    from gateway import hours
+    from gateway.pickup import PickupOption
+    from gateway.places import Places
+    from gateway.spa_api_find import _option_places
+
+    from .test_web import web_settings
+
+    tower, far = "Pankow: Bibliothek am Wasserturm", "Mitte: Bibliothek am Luisenbad"
+    branches = {
+        tower: {
+            "lat": 52.53,
+            "lon": 13.41,
+            "address": "Prenzlauer Allee 227",
+            "hours": "Mo-Fr 08:00-22:00",
+            "staffed": "Mo-Fr 13:00-18:00",
+        },
+        far: {"lat": 52.55, "lon": 13.37, "hours": "Mo-Fr 10:00-19:00"},
+    }
+    settings = web_settings(tmp_path).model_copy(update={"home_coords": "52.52,13.40"})
+    places = Places(settings, None, branches=branches)  # type: ignore[arg-type]
+
+    def walk(branch: str) -> PickupOption:
+        return PickupOption("walk_in", branch, branch, 0.0, 0.0, True, "now", False)
+
+    options = [walk(far), walk(tower), PickupOption("home_delivery", "", far, 3.5, 0, 1, "", 1)]
+    monday_10 = datetime(2026, 12, 14, 10, 0, tzinfo=hours.BERLIN)
+
+    game = _option_places(places, options, ["Wasserturm"], True, monday_10)
+    assert [p.name for p in game] == [tower, far]  # nearest first, home delivery has none
+    first = game[0]
+    assert first.fav and first.distance and first.km is not None and first.lat == 52.53
+    assert first.open_now and first.today == "08:00–22:00" and first.desk == "service 13:00–18:00"
+    assert not first.service_now and first.service.startswith("No service now")
+    assert not first.usable_now  # open, but a game needs the desk
+    assert game[1].open_now and game[1].service_now and game[1].usable_now  # staffed = open
+    assert game[1].service == "" and game[1].desk == ""
+
+    book = _option_places(places, options, [], False, monday_10)
+    assert book[0].usable_now and not book[0].fav  # self-service is fine for a book

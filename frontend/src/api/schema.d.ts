@@ -2531,6 +2531,8 @@ export interface components {
             full_title: string;
             /** Game */
             game: boolean;
+            /** Home */
+            home: number[] | null;
             /** Isbn */
             isbn: string;
             /** Item Id */
@@ -2554,10 +2556,20 @@ export interface components {
             marked_on: string;
             /** Media Type */
             media_type: string;
+            /**
+             * Needs Service
+             * @description Lent only at the service desk (games, Tonies...)
+             */
+            needs_service: boolean;
             /** Number */
             number: number | null;
             /** Options */
             options: components["schemas"]["OptionOut"][];
+            /**
+             * Places
+             * @description The libraries the options name, nearest first
+             */
+            places: components["schemas"]["ItemPlaceOut"][];
             /** Platform */
             platform: string;
             /**
@@ -2590,6 +2602,77 @@ export interface components {
             wished_by: string[];
             /** Year */
             year: string;
+        };
+        /**
+         * ItemPlaceOut
+         * @description A library one of the ways to get the title sends you to: distance, today's hours
+         *     and the service desk (games, Tonies and other special items only go over the desk).
+         */
+        ItemPlaceOut: {
+            /** Address */
+            address: string;
+            /**
+             * Desk
+             * @description Service desk today when it differs from the hours
+             */
+            desk: string;
+            /**
+             * Distance
+             * @description '1.2 km' ('' = unknown)
+             */
+            distance: string;
+            /**
+             * Fav
+             * @description One of the reader's libraries
+             */
+            fav: boolean;
+            /** Km */
+            km: number | null;
+            /**
+             * Known
+             * @description Opening hours known
+             */
+            known: boolean;
+            /** Lat */
+            lat: number | null;
+            /** Lon */
+            lon: number | null;
+            /** Name */
+            name: string;
+            /**
+             * No Desk
+             * @description Open today but without a service desk
+             */
+            no_desk: boolean;
+            /** Open Now */
+            open_now: boolean;
+            /**
+             * Open State
+             * @description 'Open until 19:00' / 'Closed, opens Tue 10:00'
+             */
+            open_state: string;
+            /**
+             * Service
+             * @description 'Service until 18:00' / 'No service now - next ...'
+             */
+            service: string;
+            /**
+             * Service Now
+             * @description Staffed now (= open when no separate desk hours)
+             */
+            service_now: boolean;
+            /** Short */
+            short: string;
+            /**
+             * Today
+             * @description Today's opening hours ('' = closed or unknown)
+             */
+            today: string;
+            /**
+             * Usable Now
+             * @description You can get this title there now (desk for games)
+             */
+            usable_now: boolean;
         };
         /**
          * JobOut

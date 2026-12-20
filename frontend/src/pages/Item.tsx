@@ -12,7 +12,9 @@ import { ReaderPicker } from "../ui/ReaderPicker";
 import { SeriesTag } from "../ui/SeriesTag";
 import { branchLabel, copiesShown, kmText, whereTone } from "./findLogic";
 import { ReadDate, ReadNotes, ReadStamps, ReadToggle, WishButton } from "./findParts";
+import { LibraryMap, type MapPin } from "./LibraryMap";
 import "../styles/find.css";
+import "../styles/household.css";
 
 const KIND_TONE: Record<string, string> = { ok: "ok", magazin: "brand", lent: "warn", off: "ink" };
 
@@ -261,16 +263,42 @@ const KIND_LABEL: Record<string, string> = {
   home_delivery: "home delivery",
 };
 
-/** Ways to get it (the pickup planner) for a card, with VÖBB's fees. */
+type ItemPlace = FindItem["places"][number];
+
+/** Ways to get it (the pickup planner) for a card, with VÖBB's fees; per library its
+ * distance, today's hours and - for games, Tonies and the like - the service desk, and a
+ * map of those libraries. Open by default when none of the reader's libraries has it. */
 function Ways({ item, setCard }: { item: FindItem; setCard: (c: string) => void }) {
   const { t, nt } = useI18n();
   const cards = useCards();
   const session = useSession();
+  const [open, setOpen] = useState(() => item.where.any && !item.where.mine.length);
+  const [picked, setPicked] = useState("");
+  const byName = new Map(item.places.map((p) => [p.name, p]));
+  const pins: MapPin[] = item.places
+    .filter((p) => p.lat !== null && p.lat !== undefined && p.lon !== null && p.lon !== undefined)
+    .map((p) => ({
+      name: p.name,
+      short: p.short,
+      lat: p.lat as number,
+      lon: p.lon as number,
+      fav: p.fav,
+      open_now: p.usable_now,
+      status: p.open_state || t("hours unknown"),
+      today: [p.today, p.desk].filter(Boolean).join(" · "),
+      distance: p.distance,
+      address: p.address,
+      lines: item.needs_service && p.service ? [p.service] : [],
+    }));
   return (
     <section className="fp-ways">
-      <details>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
-          <span className="fp-sec-label">{t("Ways to get it")}</span> <span className="muted">{nt("{n} option", "{n} options", item.options.length)}</span>
+          <span className="fp-sec-label">{t("Ways to get it")}</span>{" "}
+          <span className="muted">
+            {nt("{n} option", "{n} options", item.options.length)}
+            {item.places.length ? " · " + nt("{n} library", "{n} libraries", item.places.length) : ""}
+          </span>
         </summary>
         <div className="fp-ways-for">
           <label className="muted">
@@ -287,26 +315,79 @@ function Ways({ item, setCard }: { item: FindItem; setCard: (c: string) => void 
             {t("All libraries by distance")}
           </a>
         </div>
+        {item.needs_service ? (
+          <p className="fp-ways-desk small">
+            <Icon name="info" size={14} />{" "}
+            {t("Games, Tonies and other special items are lent only at the service desk, not at the self-service machines.")}
+          </p>
+        ) : null}
         <ol className="fp-ways-list">
-          {item.options.map((o, n) => (
-            <li key={o.kind + o.pickup_branch + n}>
-              <b>{t(KIND_LABEL[o.kind] ?? o.kind)}</b> · {o.pickup_branch ? o.pickup_branch.replace(/^[^:]+:\s*/, "") : t("home")} ·{" "}
-              {o.fee === 0 ? t("free") : `${o.fee.toFixed(2).replace(".", ",")} €`} · {o.expected}
-              {o.needs_order ? (
-                <>
-                  {" "}
-                  <a className="fp-link" href={orderUrl(item.item_id, item.card, o.pickup_branch)}>
-                    {t("Order")}
-                  </a>
-                </>
-              ) : null}
-              {o.note ? <div className="muted small">{o.note}</div> : null}
-            </li>
-          ))}
+          {item.options.map((o, n) => {
+            const place = byName.get(o.pickup_branch);
+            return (
+              <li key={o.kind + o.pickup_branch + n}>
+                <b>{t(KIND_LABEL[o.kind] ?? o.kind)}</b> ·{" "}
+                {place?.lat != null && open ? (
+                  <button type="button" className="fp-link" onClick={() => setPicked(place.name)} title={t("Show on the map")}>
+                    {place.fav ? "★ " : ""}
+                    {place.short}
+                  </button>
+                ) : o.pickup_branch ? (
+                  (place?.fav ? "★ " : "") + (place?.short ?? o.pickup_branch.replace(/^[^:]+:\s*/, ""))
+                ) : (
+                  t("home")
+                )}
+                {place?.distance ? <span className="muted"> · {place.distance}</span> : null} ·{" "}
+                {o.fee === 0 ? t("free") : `${o.fee.toFixed(2).replace(".", ",")} €`} · {o.expected}
+                {o.needs_order ? (
+                  <>
+                    {" "}
+                    <a className="fp-link" href={orderUrl(item.item_id, item.card, o.pickup_branch)}>
+                      {t("Order")}
+                    </a>
+                  </>
+                ) : null}
+                {place ? <PlaceHours place={place} desk={item.needs_service} /> : null}
+                {o.note ? <div className="muted small">{o.note}</div> : null}
+              </li>
+            );
+          })}
           {!item.options.length ? <li className="muted">{t("No lendable copy known.")}</li> : null}
         </ol>
+        {open && pins.length ? (
+          <div className="fp-ways-map">
+            <LibraryMap rows={pins} home={item.home} selected={picked} onSelect={setPicked} className="fp-map" />
+            <p className="muted small">
+              {item.needs_service
+                ? t("Teal = service desk staffed now, grey = not now, ★ = your libraries.")
+                : t("Teal = open now, grey = closed, ★ = your libraries.")}
+            </p>
+          </div>
+        ) : null}
         <p className="muted small">{t("VÖBB charges order fees even if the item is never collected.")}</p>
       </details>
     </section>
+  );
+}
+
+/** "Service until 18:00 · today 08:00–22:00 · service 13:00–18:00": the service desk
+ * first when the title needs it, else the opening state. */
+function PlaceHours({ place, desk }: { place: ItemPlace; desk: boolean }) {
+  const { t } = useI18n();
+  if (!place.known) return <div className="fp-way-hours muted small">{t("hours unknown")}</div>;
+  const lead = desk && place.service ? place.service : place.open_state;
+  const today = place.today ? t("today {hours}", { hours: place.today }) : t("closed today");
+  return (
+    <div className="fp-way-hours small">
+      <span className={place.usable_now ? "ok" : "muted"}>{lead}</span>
+      <span className="muted">
+        {" "}
+        · {today}
+        {place.desk ? ` · ${place.desk}` : ""}
+      </span>
+      {desk && place.open_now && !place.service_now ? (
+        <div className="warn">{t("Open now, but nobody at the desk: you cannot borrow it until the service desk opens.")}</div>
+      ) : null}
+    </div>
   );
 }

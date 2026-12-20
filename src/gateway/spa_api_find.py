@@ -20,17 +20,18 @@ from voebb import Format, TrafficLimited, VoebbError
 from voebb.client import PAGE_SIZE
 from voebb.parsers import split_platform
 
+from . import hours
 from .discovery import is_print
 from .games import platform_label
 from .i18n import gettext as _
 from .i18n import translate_generated
-from .pickup import BranchSplit, plan_pickup, split_available
-from .places import short_name
+from .pickup import BranchSplit, is_preferred, plan_pickup, split_available
+from .places import needs_service, short_name
 from .readlog import ReadLog, is_game
 from .series import SERIES_MEDIA, first_author, parse_series_title
 from .service import VoebbService
 from .spa_api import CSRF, Runner, Service, User, WishAddedOut
-from .viewmodels import BULK_DISCOVER_MAX, add_wishes, copy_rows, readlog
+from .viewmodels import BULK_DISCOVER_MAX, add_wishes, branch_today, copy_rows, readlog
 from .web import (
     BOOK_ITEM_CHECKS,
     BOOK_LANGUAGES,
@@ -42,6 +43,7 @@ from .web import (
     _places,
     _resolve_soon,
     _shelf_search,
+    km_text,
 )
 
 log = logging.getLogger(__name__)
@@ -159,6 +161,29 @@ class OptionOut(BaseModel):
     needs_order: bool
 
 
+class ItemPlaceOut(BaseModel):
+    """A library one of the ways to get the title sends you to: distance, today's hours
+    and the service desk (games, Tonies and other special items only go over the desk)."""
+
+    name: str
+    short: str
+    address: str
+    lat: float | None
+    lon: float | None
+    km: float | None
+    distance: str = Field(description="'1.2 km' ('' = unknown)")
+    fav: bool = Field(description="One of the reader's libraries")
+    known: bool = Field(description="Opening hours known")
+    open_now: bool
+    open_state: str = Field(description="'Open until 19:00' / 'Closed, opens Tue 10:00'")
+    today: str = Field(description="Today's opening hours ('' = closed or unknown)")
+    desk: str = Field(description="Service desk today when it differs from the hours")
+    no_desk: bool = Field(description="Open today but without a service desk")
+    service: str = Field(description="'Service until 18:00' / 'No service now - next ...'")
+    service_now: bool = Field(description="Staffed now (= open when no separate desk hours)")
+    usable_now: bool = Field(description="You can get this title there now (desk for games)")
+
+
 class ItemOut(BaseModel):
     item_id: str
     title: str
@@ -183,6 +208,9 @@ class ItemOut(BaseModel):
     visit_branch: str = Field(description="'Plan a visit': nearest library with it on the shelf")
     card: str = Field(description="The card the ways to get it are planned for")
     options: list[OptionOut]
+    needs_service: bool = Field(description="Lent only at the service desk (games, Tonies...)")
+    places: list[ItemPlaceOut] = Field(description="The libraries the options name, nearest first")
+    home: list[float] | None
     wished_by: list[str]
     read: list[FindReadOut]
     marked: str
@@ -557,6 +585,9 @@ async def item(
             )
             for o in options
         ],
+        needs_service=needs_service(detail.media_type),
+        places=_option_places(places, options, preferred, needs_service(detail.media_type)),
+        home=list(places.home) if places.home else None,
         wished_by=sorted(
             {e.account for e in await service.wishlist("all") if e.item_id == detail.item_id}
         ),
@@ -566,6 +597,38 @@ async def item(
         as_of=fetched.fetched_at,
         as_of_text=translate_generated(fetched.describe()),
     )
+
+
+def _option_places(
+    places: Any,
+    options: list[Any],
+    preferred: list[str],
+    desk_only: bool,
+    now: datetime | None = None,
+) -> list[ItemPlaceOut]:
+    """One row per library the options send you to (pickup branch), nearest first."""
+    now = now or datetime.now(hours.BERLIN)
+    out = []
+    for name in dict.fromkeys(o.pickup_branch for o in options if o.pickup_branch):
+        place = places.branch(name) or {}
+        state = branch_today(place, now)
+        km = places.km(name)
+        out.append(
+            ItemPlaceOut(
+                name=name,
+                short=short_name(name),
+                address=place.get("address", "") or "",
+                lat=place.get("lat"),
+                lon=place.get("lon"),
+                km=km,
+                distance=km_text(km),
+                fav=is_preferred(name, preferred),
+                **state,
+                usable_now=state["service_now"] if desk_only else state["open_now"],
+            )
+        )
+    out.sort(key=lambda p: (p.km is None, p.km or 0.0, p.name))
+    return out
 
 
 # -------------------------------------------------------------------- book

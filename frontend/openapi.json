@@ -2543,6 +2543,20 @@
       "title": "Game",
       "type": "boolean"
      },
+     "home": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Home"
+     },
      "isbn": {
       "title": "Isbn",
       "type": "string"
@@ -2574,6 +2588,11 @@
       "title": "Media Type",
       "type": "string"
      },
+     "needs_service": {
+      "description": "Lent only at the service desk (games, Tonies...)",
+      "title": "Needs Service",
+      "type": "boolean"
+     },
      "number": {
       "anyOf": [
        {
@@ -2590,6 +2609,14 @@
        "$ref": "#/components/schemas/OptionOut"
       },
       "title": "Options",
+      "type": "array"
+     },
+     "places": {
+      "description": "The libraries the options name, nearest first",
+      "items": {
+       "$ref": "#/components/schemas/ItemPlaceOut"
+      },
+      "title": "Places",
       "type": "array"
      },
      "platform": {
@@ -2676,6 +2703,9 @@
      "visit_branch",
      "card",
      "options",
+     "needs_service",
+     "places",
+     "home",
      "wished_by",
      "read",
      "marked",
@@ -2684,6 +2714,131 @@
      "as_of_text"
     ],
     "title": "ItemOut",
+    "type": "object"
+   },
+   "ItemPlaceOut": {
+    "description": "A library one of the ways to get the title sends you to: distance, today's hours\nand the service desk (games, Tonies and other special items only go over the desk).",
+    "properties": {
+     "address": {
+      "title": "Address",
+      "type": "string"
+     },
+     "desk": {
+      "description": "Service desk today when it differs from the hours",
+      "title": "Desk",
+      "type": "string"
+     },
+     "distance": {
+      "description": "'1.2 km' ('' = unknown)",
+      "title": "Distance",
+      "type": "string"
+     },
+     "fav": {
+      "description": "One of the reader's libraries",
+      "title": "Fav",
+      "type": "boolean"
+     },
+     "km": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Km"
+     },
+     "known": {
+      "description": "Opening hours known",
+      "title": "Known",
+      "type": "boolean"
+     },
+     "lat": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lat"
+     },
+     "lon": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lon"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "no_desk": {
+      "description": "Open today but without a service desk",
+      "title": "No Desk",
+      "type": "boolean"
+     },
+     "open_now": {
+      "title": "Open Now",
+      "type": "boolean"
+     },
+     "open_state": {
+      "description": "'Open until 19:00' / 'Closed, opens Tue 10:00'",
+      "title": "Open State",
+      "type": "string"
+     },
+     "service": {
+      "description": "'Service until 18:00' / 'No service now - next ...'",
+      "title": "Service",
+      "type": "string"
+     },
+     "service_now": {
+      "description": "Staffed now (= open when no separate desk hours)",
+      "title": "Service Now",
+      "type": "boolean"
+     },
+     "short": {
+      "title": "Short",
+      "type": "string"
+     },
+     "today": {
+      "description": "Today's opening hours ('' = closed or unknown)",
+      "title": "Today",
+      "type": "string"
+     },
+     "usable_now": {
+      "description": "You can get this title there now (desk for games)",
+      "title": "Usable Now",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name",
+     "short",
+     "address",
+     "lat",
+     "lon",
+     "km",
+     "distance",
+     "fav",
+     "known",
+     "open_now",
+     "open_state",
+     "today",
+     "desk",
+     "no_desk",
+     "service",
+     "service_now",
+     "usable_now"
+    ],
+    "title": "ItemPlaceOut",
     "type": "object"
    },
    "JobOut": {

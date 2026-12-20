@@ -12,6 +12,11 @@ declare global {
   }
 }
 
+/** What a pin needs: a libraries row, or a library one of an item's ways sends you to.
+ * ``open_now`` colours the pin (teal); ``lines`` are extra popup lines. */
+export type MapPin = Pick<Library, "name" | "short" | "lat" | "lon" | "open_now" | "fav" | "status"> &
+  Partial<Pick<Library, "today" | "self_service" | "distance" | "address">> & { lines?: string[] };
+
 let loading: Promise<L> | null = null;
 
 function loadLeaflet(): Promise<L> {
@@ -29,16 +34,21 @@ function loadLeaflet(): Promise<L> {
   return loading;
 }
 
+// one pin alone would zoom to street level
+const FIT = { padding: [30, 30], maxZoom: 15 };
+
 export function LibraryMap({
   rows,
   home,
   selected,
   onSelect,
+  className = "",
 }: {
-  rows: Library[];
+  rows: MapPin[];
   home: number[] | null | undefined;
   selected?: string;
   onSelect?: (name: string) => void;
+  className?: string;
 }) {
   const { t } = useI18n();
   const el = useRef<HTMLDivElement>(null);
@@ -82,7 +92,7 @@ export function LibraryMap({
   }, []);
 
   // pins follow the rows (filters); runs again once the map exists
-  const key = rows.map((r) => r.name + r.open_now + r.fav).join("|");
+  const key = rows.map((r) => r.name + r.open_now + r.fav + (r.lines ?? []).join()).join("|");
   useEffect(() => {
     let gone = false;
     void loadLeaflet().then((Lf) => {
@@ -111,6 +121,7 @@ export function LibraryMap({
         line("div", lib.name, "muted small");
         line("div", lib.status, lib.open_now ? "ok" : "muted");
         if (lib.today) line("div", `${t("Today")}: ${lib.today}`, "small");
+        for (const extra of lib.lines ?? []) line("div", extra, "small");
         if (lib.self_service) line("div", t("self-service now - get in with your library card"), "warn small");
         if (lib.distance || lib.address) line("div", [lib.distance, lib.address].filter(Boolean).join(" · "), "muted small");
         mk.bindPopup(box).bindTooltip((lib.fav ? "★ " : "") + lib.short, { direction: "right" });
@@ -128,7 +139,7 @@ export function LibraryMap({
         markers.current.set("\u0000home", mk);
       }
       bounds.current = all;
-      if (all.length && el.current?.offsetWidth) m.fitBounds(all, { padding: [30, 30] });
+      if (all.length && el.current?.offsetWidth) m.fitBounds(all, FIT);
     });
     return () => {
       gone = true;
@@ -153,11 +164,11 @@ export function LibraryMap({
       const m = map.current;
       if (!m || !node.offsetWidth) return;
       m.invalidateSize();
-      if (bounds.current.length) m.fitBounds(bounds.current, { padding: [30, 30] });
+      if (bounds.current.length) m.fitBounds(bounds.current, FIT);
     });
     watch.observe(node);
     return () => watch.disconnect();
   }, []);
 
-  return <div ref={el} className="hh-map" role="img" aria-label={t("Map of the VÖBB libraries")} />;
+  return <div ref={el} className={"hh-map " + className} role="img" aria-label={t("Map of the VÖBB libraries")} />;
 }

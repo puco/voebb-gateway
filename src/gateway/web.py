@@ -111,6 +111,7 @@ from .viewmodels import packing as _packing
 from .viewmodels import readlog as _readlog
 from .viewmodels import series_marks as _series_marks
 from .viewmodels import series_order as _series_order
+from .viewmodels import service_text as _service_text
 from .viewmodels import trip_keep as _trip_keep
 from .viewmodels import trip_keep_put as _trip_keep_put
 from .viewmodels import volume_no as _volume_no
@@ -832,18 +833,6 @@ def _upcoming(place: dict, now: datetime) -> list[dict]:
                 }
             )
     return out
-
-
-def _service_text(state: hours.Status, weekday: int) -> str:
-    """'Service until 18:00' / 'No service now - next Mon 13:00'."""
-    if state.open_now and state.until:
-        return _("Service until {time}", time=f"{state.until:%H:%M}")
-    if state.next_time is not None and state.next_day is not None:
-        when = f"{state.next_time:%H:%M}"
-        if state.next_day != weekday:
-            when = f"{_day_names()[state.next_day]} {when}"
-        return _("No service now - next {when}", when=when)
-    return _("No service")
 
 
 def _jobs(request: Request) -> JobRunner:

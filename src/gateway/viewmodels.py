@@ -477,6 +477,51 @@ def hours_status(state: hours.Status | None, weekday: int) -> str:
     return _("Closed")
 
 
+def service_text(state: hours.Status, weekday: int) -> str:
+    """'Service until 18:00' / 'No service now - next Mon 13:00'."""
+    if state.open_now and state.until:
+        return _("Service until {time}", time=f"{state.until:%H:%M}")
+    if state.next_time is not None and state.next_day is not None:
+        when = f"{state.next_time:%H:%M}"
+        if state.next_day != weekday:
+            when = f"{day_names()[state.next_day]} {when}"
+        return _("No service now - next {when}", when=when)
+    return _("No service")
+
+
+def branch_today(place: dict, now: datetime) -> dict[str, Any]:
+    """A library's hours as the visit page and the item page head it: state now, today's
+    opening hours, the service desk today (when it differs) and whether it is staffed now.
+    ``today``/``desk`` stay empty on a closed day or when the hours are unknown."""
+    day = now.weekday()
+    week, staffed = weeks(place, now)
+    state = branch_status(place, week, now) if week else None
+    desk_state = branch_status(place, staffed, now, desk=True) if staffed else None
+    today = desk = ""
+    no_desk = False
+    if week and week.days[day]:
+        today = hours.span_text(week.days[day])
+        differs = hours.service_differs(week, staffed, day)
+        if differs is not None:
+            no_desk = not differs
+            desk = (
+                _("service {hours}", hours=hours.span_text(differs))
+                if differs
+                else _("no service desk")
+            )
+    return {
+        "known": week is not None,
+        "open_state": hours_status(state, day) if state else "",
+        "open_now": bool(state and state.open_now),
+        "today": today,
+        "desk": desk,
+        "no_desk": no_desk,
+        "service": service_text(desk_state, day) if desk_state else "",
+        # no separate desk hours: staffed whenever open
+        "service_now": bool(desk_state.open_now) if desk_state else bool(state and state.open_now),
+    }
+
+
 def weeks(place: dict, now: datetime) -> tuple[hours.Week | None, hours.Week | None]:
     """Opening and service-desk weeks in force on ``now``'s date (announced special hours
     from VÖBB's directory win over the regular week)."""
