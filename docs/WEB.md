@@ -1,5 +1,15 @@
 # Web app (household dashboard)
 
+**Since 0.4.0 `https://<your-host>/` opens the new app at `/app/`** (React, built into the
+image; source in `frontend/`, its JSON API in [SPA_API.md](SPA_API.md)). It has every page of
+the app described below, on phones (tab bar, swipe rows) and big screens (sidebar, "/"
+palette), and can be installed on a phone's home screen from `/app/`. It uses the same
+login: the session cookie of `/web`, so nothing changes in Pocket ID. The old server-rendered
+pages below stay at `/web/` for now; a phone that installed them keeps opening `/web/` until
+the app is installed again from `/app/`.
+
+## The server-rendered app at /web
+
 `https://<your-host>/web/` (English / Deutsch / Slovenčina, works on phones) - loans of every card with cover thumbnails ([COVERS.md](COVERS.md)), renewals (check first, then confirm),
 catalogue search with per-branch availability and pickup plan, **Discover** (book search in
 DNB / Open Library with a per-book "Check VÖBB", similar books, followed authors), **Series**,

@@ -228,7 +228,7 @@ def create_app(
     @app.get("/", include_in_schema=False)
     async def root() -> Response:
         if settings.web_enabled:
-            return RedirectResponse("/web/", 303)
+            return RedirectResponse("/app/", 303)  # the new app; the old one stays at /web/
         return JSONResponse({"error": "not_found"}, 404)
 
     @app.get("/favicon.ico", include_in_schema=False)

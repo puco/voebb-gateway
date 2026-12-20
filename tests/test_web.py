@@ -169,7 +169,7 @@ def test_web_is_off_without_oidc(tmp_path):
 
 
 def test_pages_redirect_to_login(web):
-    assert web.get("/").headers["location"] == "/web/"
+    assert web.get("/").headers["location"] == "/app/"  # the new app (its data needs the login)
     r = web.get("/web/search", params={"q": "kafka"})
     assert r.status_code == 303
     assert r.headers["location"] == "/web/login?next=/web/search%3Fq%3Dkafka"

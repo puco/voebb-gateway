@@ -7,6 +7,25 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+### The new app
+
+0.4.0 replaces the household's web app. **`/` now opens a new app at `/app`** that does
+everything the old pages did, on the phone and on a big screen: a sidebar with a "/" palette
+on the desktop, a tab bar and rows to swipe on the phone (right into the bag, left to renew).
+Longer VÖBB work such as refreshing every card, checking renewals or the wishlist, rescanning
+games or placing an order now runs as a job you can watch, leave and come back to: it
+survives a reload, and the person's click always goes before the background checks. The old
+pages stay at `/web` for now.
+
+**Series and games get followed, not just listed.** A reader can follow a series and is told
+when the next volume is on the shelf of their libraries, or when a new one appears, using only
+the series data in the VÖBB and DNB records. A short watch list does the same for the few console and board
+games the household is after. Home Assistant gets sensors for both, and alerts go to the
+phone of the person they are for. After a library visit, the **return check** makes sure the
+return machine really booked every book.
+
 ### Added
 
 - Home Assistant package: sensors for followed series and watched games, a return-check command, alerts routed to each person's phone with "Open in VÖBB" and "Check again" buttons.
@@ -25,6 +44,7 @@ see [docs/RELEASING.md](docs/RELEASING.md).
 - A JSON API with a live event stream for the new web app (docs/SPA_API.md). Refreshing all cards, "Check now" on the Visit and Wishlist pages and renewals through it are tracked as jobs that survive a reload; one runs at a time, in the order they were asked for.
 
 ### Changed
+- `/` opens the new app at `/app` instead of `/web`; the old pages stay at `/web`. A phone that installed the old app keeps opening `/web` until the app is installed again from `/app`.
 - VÖBB item details include the catalogue's series statements, audience and language labels.
 - Series: a continuation such as "Woodwalkers - die Rückkehr", numbered from 1 again, is shown as its own group after the main series instead of being mixed into it, and a volume no longer shows up twice when one record repeats the series name in its title. Volume numbers missing from the metadata are taken from VÖBB's titles.
 - A click no longer waits behind the background checks: when both wait for the next request to VÖBB, the person's request goes first. The pause between requests and the daily budget stay as they were.
@@ -181,7 +201,8 @@ item pages, wishlist with availability alerts, trip planning with the bag, picku
 Magazin orders, discovery and series, games index, PWA with offline mode, MCP server for
 Claude and REST API for Home Assistant, all behind one polite throttle.
 
-[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/puco/voebb-gateway/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/puco/voebb-gateway/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/puco/voebb-gateway/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/puco/voebb-gateway/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/puco/voebb-gateway/compare/v0.1.0...v0.2.0

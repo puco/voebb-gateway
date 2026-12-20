@@ -24,7 +24,7 @@ each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
-**For the household (web app at `/web`)**
+**For the household (web app at `/`: the app at `/app`, the old pages still at `/web`)**
 
 - **Loans for several cards**: one list for the whole family, grouped into Overdue / This week
   / Later, each loan tagged with its card, with covers, due dates, stamps (CAN'T RENEW, IN THE
@@ -152,7 +152,8 @@ No library card needed, and no request leaves your machine:
 
 ```bash
 uv sync
-uv run python scripts/demo.py            # http://localhost:8097/web/
+npm --prefix frontend ci && npm --prefix frontend run build   # the new app (Node 24)
+uv run python scripts/demo.py            # http://localhost:8097/ (old pages: /web/)
 ```
 
 The demo invents a household (Anna, Ben, Lea) with loans, wishes, a half-packed bag and
