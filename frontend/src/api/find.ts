@@ -18,7 +18,7 @@ export type BookVersion = S["VersionOut"];
 export type BookCard = S["BookCardOut"];
 export type Discover = S["DiscoverOut"];
 export type FollowedAuthor = S["FollowedAuthorOut"];
-export type Pick = S["FindPickIn"];
+export type Pick = S["PickIn"];
 export type WishAdded = S["WishAddedOut"];
 
 export type SearchArgs = { q: string; format: string; shelf: boolean; pages: number; reader: string };
@@ -67,7 +67,7 @@ export const wishBook = (body: { reader: string; isbn: string; title: string; au
   post<WishAdded>("/book/wish", body);
 
 export const bulk = (body: { reader: string; kind: "item" | "book"; picks: Pick[] }) =>
-  post<WishAdded>("/find/bulk", body);
+  post<WishAdded>("/wishlist/bulk", body);
 
 export const followAuthor = (reader: string, name: string) => post<FollowedAuthor>("/authors", { reader, name });
 

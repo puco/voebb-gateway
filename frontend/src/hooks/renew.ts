@@ -1,8 +1,10 @@
 /** Swipe-left renewals: loans swiped within 3 s become one Renew job per card (one VÖBB
  * login). Until that job has finished, the rows say RENEWING. */
 import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Job, Loan } from "../api/types";
+import { post } from "../api/client";
 import type { RenewVars } from "../api/mutations";
 import { useJobs } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
@@ -64,4 +66,17 @@ export function useRenewQueue() {
   for (const b of batches) if (b.job && activeIds.has(b.job)) for (const x of b.barcodes) renewingSet.add(x);
   const renewing = (loan: Loan) => !!loan.barcode && renewingSet.has(loan.barcode);
   return { add, renewing };
+}
+
+/** Ask VÖBB which of a card's loans can be renewed (2 requests, a job), then show the answer. */
+export function useStartRenewCheck() {
+  const { track } = useJobs();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: (card: string) => post<Job>("/renew", { card, barcodes: null, dry_run: true }),
+    onSuccess: (job, card) => {
+      track(job);
+      void navigate({ to: "/renew", search: { card, job: job.id } });
+    },
+  });
 }

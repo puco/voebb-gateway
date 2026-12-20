@@ -40,7 +40,6 @@ from .web import (
     _more_cost,
     _page_of,
     _places,
-    _resolve_in_turn,
     _resolve_soon,
     _shelf_search,
 )
@@ -285,21 +284,6 @@ class BookWishIn(BaseModel):
     author: str = ""
     series: str = ""
     number: int | None = None
-
-
-class FindPickIn(BaseModel):
-    id: str = ""
-    isbn: str = ""
-    title: str = ""
-    author: str = ""
-    series: str = ""
-    no: str = ""
-
-
-class FindBulkIn(BaseModel):
-    reader: str = ""
-    kind: Literal["item", "book"] = "item"
-    picks: list[FindPickIn] = Field(max_length=200)
 
 
 # ------------------------------------------------------------------ helpers
@@ -811,20 +795,4 @@ async def book_wish(
     added, skipped, capped = await add_wishes(service, name, [pick], "book", have)
     if added:
         runner.run(_resolve_soon(_discovery(request), added[0]), name="resolve-wish")
-    return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
-
-
-@router.post("/find/bulk", response_model=WishAddedOut, dependencies=[CSRF])
-async def bulk(
-    request: Request, user: User, service: Service, runner: Runner, body: FindBulkIn
-) -> WishAddedOut:
-    """Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
-    (``kind=book``: placeholders, looked up one by one in the background, at most
-    ``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``."""
-    name = service.resolve_reader(body.reader)
-    picks = [p.model_dump() for p in body.picks]
-    have = {e.item_id for e in await service.wishlist(name)}
-    added, skipped, capped = await add_wishes(service, name, picks, body.kind, have)
-    if pending := [e for e in added if e.pending]:
-        runner.run(_resolve_in_turn(_discovery(request), pending), name="resolve-wishes")
     return WishAddedOut(added=len(added), skipped=skipped, capped=capped)

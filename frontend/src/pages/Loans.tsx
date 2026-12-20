@@ -13,7 +13,7 @@ import { loansQuery } from "../api/queries";
 import type { Job, Loan } from "../api/types";
 import { useDesktop } from "../hooks/desktop";
 import { useFlash } from "../hooks/flash";
-import { useRenewQueue } from "../hooks/renew";
+import { useRenewQueue, useStartRenewCheck } from "../hooks/renew";
 import { useCards, useSession } from "../hooks/session";
 import { useI18n } from "../i18n";
 import { useJob } from "../jobs/JobsProvider";
@@ -35,7 +35,6 @@ import {
   type LoanFilters,
   type LoanSort,
 } from "./loansFilter";
-import { useStartRenewCheck } from "./Renew";
 import "../styles/loans.css";
 
 const VIEW_KEY = "voebb-loans-view";

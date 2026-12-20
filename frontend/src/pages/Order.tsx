@@ -10,7 +10,12 @@ import { Icon } from "../ui/Icon";
 import { Notice, Stamp, TopBar } from "../ui/Page";
 import "../styles/visit.css";
 
-export type OrderSearch = { item_id?: string; account?: string; branch?: string; next?: "find" | "wishlist" };
+export type OrderSearch = { item_id?: string; account?: string; branch?: string; next?: string };
+
+/** An in-app path to go back to ("/app/item/AK1"), never another site ("//evil", "https:"). */
+export function isAppPath(v: unknown): v is string {
+  return typeof v === "string" && /^\/app\/[^/\\]/.test(v) && !v.includes("//");
+}
 
 export function validateOrderSearch(s: Record<string, unknown>): OrderSearch {
   const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -18,7 +23,7 @@ export function validateOrderSearch(s: Record<string, unknown>): OrderSearch {
     item_id: str(s.item_id),
     account: str(s.account),
     branch: str(s.branch),
-    next: s.next === "find" || s.next === "wishlist" ? s.next : undefined,
+    next: s.next === "find" || s.next === "wishlist" || isAppPath(s.next) ? s.next : undefined,
   };
 }
 
@@ -42,6 +47,7 @@ export function OrderPage() {
   const running = place.isPending || (!!job && isActive(job));
   const back = () => {
     if (window.history.length > 1) router.history.back();
+    else if (isAppPath(search.next)) router.history.push(search.next);
     else void navigate(search.next === "find" && search.branch ? { to: "/visit", search: { branch: search.branch, tab: "find" } } : { to: "/wishlist" });
   };
   const fee = (n: number) =>

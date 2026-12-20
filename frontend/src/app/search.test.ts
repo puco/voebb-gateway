@@ -54,3 +54,15 @@ describe("search params in the URL", () => {
     expect([false, 0, "0", "no", "", undefined].map(flag)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
   });
 });
+
+describe("order page: where Back goes", () => {
+  it("accepts in-app paths only", async () => {
+    const { isAppPath, validateOrderSearch } = await import("../pages/Order");
+    expect(isAppPath("/app/item/AK1")).toBe(true);
+    expect(isAppPath("/app/wishlist")).toBe(true);
+    for (const bad of ["//evil.example", "/app//evil", "https://x", "/web/", "/app/", "\\app\\x", undefined, 5])
+      expect(isAppPath(bad)).toBe(false);
+    expect(validateOrderSearch({ item_id: "AK1", next: "/app/item/AK1" }).next).toBe("/app/item/AK1");
+    expect(validateOrderSearch({ item_id: "AK1", next: "https://x" }).next).toBeUndefined();
+  });
+});

@@ -1321,37 +1321,6 @@
     "title": "FeaturesOut",
     "type": "object"
    },
-   "FindBulkIn": {
-    "properties": {
-     "kind": {
-      "default": "item",
-      "enum": [
-       "item",
-       "book"
-      ],
-      "title": "Kind",
-      "type": "string"
-     },
-     "picks": {
-      "items": {
-       "$ref": "#/components/schemas/FindPickIn"
-      },
-      "maxItems": 200,
-      "title": "Picks",
-      "type": "array"
-     },
-     "reader": {
-      "default": "",
-      "title": "Reader",
-      "type": "string"
-     }
-    },
-    "required": [
-     "picks"
-    ],
-    "title": "FindBulkIn",
-    "type": "object"
-   },
    "FindOut": {
     "properties": {
      "elsewhere": {
@@ -1423,42 +1392,6 @@
      "oldest"
     ],
     "title": "FindOut",
-    "type": "object"
-   },
-   "FindPickIn": {
-    "properties": {
-     "author": {
-      "default": "",
-      "title": "Author",
-      "type": "string"
-     },
-     "id": {
-      "default": "",
-      "title": "Id",
-      "type": "string"
-     },
-     "isbn": {
-      "default": "",
-      "title": "Isbn",
-      "type": "string"
-     },
-     "no": {
-      "default": "",
-      "title": "No",
-      "type": "string"
-     },
-     "series": {
-      "default": "",
-      "title": "Series",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "title": "FindPickIn",
     "type": "object"
    },
    "FindReadOut": {
@@ -7558,60 +7491,6 @@
      }
     },
     "summary": "Events",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/find/bulk": {
-   "post": {
-    "description": "Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover\n(``kind=book``: placeholders, looked up one by one in the background, at most\n``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``.",
-    "operationId": "bulk_web_api_find_bulk_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FindBulkIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/WishAddedOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Bulk",
     "tags": [
      "spa"
     ]

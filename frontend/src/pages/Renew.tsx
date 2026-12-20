@@ -15,6 +15,7 @@ import { loansQuery } from "../api/queries";
 import type { Job, Loan } from "../api/types";
 import { useSession } from "../hooks/session";
 import { useI18n } from "../i18n";
+import { useStartRenewCheck } from "../hooks/renew";
 import { useJobs } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
 import { jobLine, jobTitle } from "../jobs/labels";
@@ -39,19 +40,6 @@ function resultsOf(job: Job | undefined): Result[] {
 }
 
 const OLD_DUES = "voebb-renew-old:";
-
-/** Ask VÖBB which of a card's loans can be renewed (2 requests, a job), then show the answer. */
-export function useStartRenewCheck() {
-  const { track } = useJobs();
-  const navigate = useNavigate();
-  return useMutation({
-    mutationFn: (card: string) => post<Job>("/renew", { card, barcodes: null, dry_run: true }),
-    onSuccess: (job, card) => {
-      track(job);
-      void navigate({ to: "/renew", search: { card, job: job.id } });
-    },
-  });
-}
 
 /** A job by id: from the live jobs list, else read once (and while it runs). */
 function useJobById(id: string | undefined): Job | undefined {

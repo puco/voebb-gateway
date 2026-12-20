@@ -169,28 +169,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/web/api/find/bulk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Bulk
-         * @description Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
-         *     (``kind=book``: placeholders, looked up one by one in the background, at most
-         *     ``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``.
-         */
-        post: operations["bulk_web_api_find_bulk_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/web/api/games/index": {
         parameters: {
             query?: never;
@@ -1987,22 +1965,6 @@ export interface components {
             /** Max Orders Per Day */
             max_orders_per_day: number;
         };
-        /** FindBulkIn */
-        FindBulkIn: {
-            /**
-             * Kind
-             * @default item
-             * @enum {string}
-             */
-            kind: "item" | "book";
-            /** Picks */
-            picks: components["schemas"]["FindPickIn"][];
-            /**
-             * Reader
-             * @default
-             */
-            reader: string;
-        };
         /** FindOut */
         FindOut: {
             /**
@@ -2034,39 +1996,6 @@ export interface components {
              * @description Never checked
              */
             unknown: components["schemas"]["WishAtOut"][];
-        };
-        /** FindPickIn */
-        FindPickIn: {
-            /**
-             * Author
-             * @default
-             */
-            author: string;
-            /**
-             * Id
-             * @default
-             */
-            id: string;
-            /**
-             * Isbn
-             * @default
-             */
-            isbn: string;
-            /**
-             * No
-             * @default
-             */
-            no: string;
-            /**
-             * Series
-             * @default
-             */
-            series: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
         };
         /** FindReadOut */
         FindReadOut: {
@@ -5072,41 +5001,6 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    bulk_web_api_find_bulk_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FindBulkIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WishAddedOut"];
                 };
             };
             /** @description Validation Error */

@@ -91,7 +91,7 @@ Wishlist).
 | `POST /web/api/reading/returned` | `{card, key, reader}`: who read a returned loan (becomes their read mark); `reader: ""` = nobody → `{reader, key}` (the mark's key, `""` for nobody); 404 for an unknown loan | 0 |
 | `POST /web/api/reading/returned/skip-all` | nobody read any of the waiting ones → `{skipped}` | 0 |
 
-`/web/api/find/bulk` and `/web/api/wishlist/bulk` only add wishes; ticked results are marked
+`/web/api/wishlist/bulk` (Search, Discover and the wishlist's typed list) only adds wishes; ticked results are marked
 as read with `mark-many`.
 
 ### Household pages (`spa_api_household.py`)

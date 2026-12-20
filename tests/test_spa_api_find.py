@@ -114,13 +114,13 @@ def test_book_wish_is_a_placeholder_looked_up_in_the_background(api):  # noqa: F
 
 def test_bulk_wishes(api):  # noqa: F811
     picks = [{"id": "AK1", "title": "Eins"}, {"id": "AK2", "title": "Zwei"}, {"id": ""}]
-    r = api.post("/web/api/find/bulk", json={"reader": "anna", "kind": "item", "picks": picks})
+    r = api.post("/web/api/wishlist/bulk", json={"reader": "anna", "kind": "item", "picks": picks})
     assert r.json() == {"added": 2, "skipped": 1, "capped": 0}
-    again = api.post("/web/api/find/bulk", json={"reader": "anna", "picks": picks[:1]})
+    again = api.post("/web/api/wishlist/bulk", json={"reader": "anna", "picks": picks[:1]})
     assert again.json()["skipped"] == 1
     books = [{"isbn": "", "title": f"Buch {n}", "author": "A"} for n in range(25)]
     capped = api.post(
-        "/web/api/find/bulk", json={"reader": "martin", "kind": "book", "picks": books}
+        "/web/api/wishlist/bulk", json={"reader": "martin", "kind": "book", "picks": books}
     ).json()
     assert capped["added"] == 20 and capped["capped"] == 5
 
@@ -128,7 +128,6 @@ def test_bulk_wishes(api):  # noqa: F811
 def test_find_writes_need_csrf(api):  # noqa: F811
     api.headers.pop("X-CSRF-Token")
     for path, body in (
-        ("/web/api/find/bulk", {"picks": []}),
         ("/web/api/book/wish", {"title": "x"}),
         ("/web/api/authors", {"name": "x"}),
     ):
@@ -143,5 +142,5 @@ def test_openapi_has_the_find_routes(api):  # noqa: F811
         "/web/api/book",
         "/web/api/discover",
         "/web/api/authors",
-        "/web/api/find/bulk",
     } <= set(paths)
+    assert "/web/api/find/bulk" not in paths  # Search and Discover use /wishlist/bulk
