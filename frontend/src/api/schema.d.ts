@@ -191,26 +191,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/web/api/games": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Games
-         * @description The games index (0 requests): one entry per title and platform, on the shelf first.
-         */
-        get: operations["games_web_api_games_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/web/api/games/index": {
         parameters: {
             query?: never;
@@ -2525,30 +2505,6 @@ export interface components {
             /** Short */
             short: string;
         };
-        /** GameOut */
-        GameOut: {
-            /** Available At */
-            available_at: string[];
-            /** Ean */
-            ean: string;
-            /** Item Id */
-            item_id: string;
-            /**
-             * Places
-             * @description Per library: short, available, ...
-             */
-            places: {
-                [key: string]: unknown;
-            }[];
-            /** Platform */
-            platform: string;
-            /** Platform Label */
-            platform_label: string;
-            /** Title */
-            title: string;
-            /** Year */
-            year: string;
-        };
         /** GamePlaceOut */
         GamePlaceOut: {
             /** Available */
@@ -2595,13 +2551,6 @@ export interface components {
              * @description The configured consoles
              */
             platforms: components["schemas"]["PlatformOut"][];
-        };
-        /** GamesOut */
-        GamesOut: {
-            /** Games */
-            games: components["schemas"]["GameOut"][];
-            /** Platform */
-            platform: string;
         };
         /** GamesRefreshIn */
         GamesRefreshIn: {
@@ -5331,40 +5280,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindBulkOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    games_web_api_games_get: {
-        parameters: {
-            query?: {
-                platform?: string;
-                q?: string;
-                branch?: string;
-                all?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GamesOut"];
                 };
             };
             /** @description Validation Error */

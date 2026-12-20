@@ -27,7 +27,6 @@ from pydantic import BaseModel, Field
 from pydantic_core import to_jsonable_python
 
 from .events import EventBus, parse_last_event_id
-from .games import group_titles
 from .i18n import LANGUAGES
 from .jobs import Job, JobNotCancellable, JobNotFound, JobRunner, kind_icon
 from .places import same_site, site_key, site_of
@@ -53,7 +52,6 @@ from .web import (
     LoginRequired,
     _covers,
     _csrf_token,
-    _games,
     _places,
     current_user,
     request_language,
@@ -351,22 +349,6 @@ class WishAddedOut(BaseModel):
     added: int
     skipped: int = Field(description="Already on the wishlist")
     capped: int = Field(description="Left out: at most this many lookups at once")
-
-
-class GameOut(BaseModel):
-    title: str
-    platform: str
-    platform_label: str
-    year: str
-    ean: str
-    item_id: str
-    available_at: list[str]
-    places: list[dict[str, Any]] = Field(description="Per library: short, available, ...")
-
-
-class GamesOut(BaseModel):
-    games: list[GameOut]
-    platform: str
 
 
 class WatchedGameOut(BaseModel):
@@ -883,26 +865,6 @@ async def renew(
 
 
 # ------------------------------------------------------------------- games
-
-
-@router.get("/games", response_model=GamesOut)
-async def games(
-    request: Request,
-    user: User,
-    platform: str = "",
-    q: str = "",
-    branch: str = "",
-    all: bool = False,
-) -> GamesOut:
-    """The games index (0 requests): one entry per title and platform, on the shelf first."""
-    index = await _games(request).list_games(
-        platform, available_only=not all, branch=branch, query=" ".join(q.split())[:80]
-    )
-    titles = group_titles(index["games"])
-    return GamesOut(
-        games=[GameOut(**{k: g[k] for k in GameOut.model_fields}) for g in titles],
-        platform=platform,
-    )
 
 
 def _watched_out(g: dict[str, Any]) -> WatchedGameOut:
