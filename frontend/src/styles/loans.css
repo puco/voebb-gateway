@@ -69,6 +69,31 @@
 .rd-who select { height: 1.9rem; border-radius: 999px; border: 1px solid var(--paper-line); background: var(--paper-card); color: var(--ink); font: inherit; font-size: .82rem; padding: 0 .6rem; }
 .rd-who .icon-btn { width: 1.9rem; height: 1.9rem; }
 @media (max-width: 1023px) { .returned .rd-who { flex-basis: 100%; padding-left: 46px; } }
+/* the count: a highlighter mark, like the web app's "new" notes */
+.returned-count {
+  flex: none; display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .4rem; border-radius: 999px;
+  background: var(--mark-bg); color: var(--mark-fg); font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+/* phones: one line that opens on tap (desktops show the rows) */
+.returned-toggle {
+  flex: 1; min-width: 0; min-height: 2.2rem; display: flex; align-items: center; gap: 8px; padding: 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.returned-toggle .sec-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.returned-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+.returned-covers { flex: none; display: flex; margin-left: auto; padding-left: 4px; }
+.returned-covers .cover { width: 22px; height: 32px; margin-left: -9px; border-radius: 2px; box-shadow: 0 0 0 2px var(--paper-card); }
+.returned-covers .cover:first-child { margin-left: 0; }
+.returned-covers .cover-none svg { width: 11px; height: 11px; }
+.returned-chev { flex: none; margin-left: auto; color: var(--ink-muted); transition: transform var(--t) var(--ease); }
+.returned-covers + .returned-chev { margin-left: 2px; }
+.returned-toggle[aria-expanded="true"] .returned-chev { transform: rotate(180deg); }
+.returned.folded .paper-head { padding-block: 7px; }
+@media (max-width: 1023px) {
+  .returned .paper-head { gap: 4px; padding-right: 8px; }
+  .returned:not(.folded) .returned-toggle { gap: 6px; }
+  .returned .paper-head .btn { padding-inline: .45rem; }
+}
 
 /* -------------------------------------------------------------- read tick */
 .read-tick {
