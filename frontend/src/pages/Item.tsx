@@ -9,7 +9,7 @@ import { Cover, mediaIcon } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
 import { Notice, Section, Stamp, TopBar } from "../ui/Page";
 import { ReaderPicker } from "../ui/ReaderPicker";
-import { SeriesTag } from "./Wishlist";
+import { SeriesTag } from "../ui/SeriesTag";
 import { branchLabel, copiesShown, kmText, whereTone } from "./findLogic";
 import { ReadDate, ReadNotes, ReadStamps, ReadToggle, WishButton } from "./findParts";
 import "../styles/find.css";

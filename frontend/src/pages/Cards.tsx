@@ -1,10 +1,10 @@
 /** Library cards: validity, counters, pickup code, the renew / order switches; refresh one
  * card or all (jobs), the renew check. Never a card number or password (hard rule 8). */
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { cardsQuery, useStartJob, type CardStatus, type CardsStatus } from "../api/household";
+import { cardsQuery, type CardStatus, type CardsStatus } from "../api/household";
 import type { Job } from "../api/types";
 import { useI18n } from "../i18n";
-import { useJob } from "../jobs/JobsProvider";
+import { useJob, useStartJob } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
 import { Icon } from "../ui/Icon";
 import { Empty, Notice, Stamp, TopBar } from "../ui/Page";

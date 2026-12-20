@@ -16,6 +16,7 @@ import { ReadersPage } from "../pages/Readers";
 import { CardsPage } from "../pages/Cards";
 import { LibrariesPage } from "../pages/Libraries";
 import { StatusPage } from "../pages/Status";
+import { parseSearch, stringifySearch } from "./search";
 import { Shell } from "./Shell";
 
 const root = createRootRoute({ component: Shell });
@@ -69,6 +70,8 @@ export const router = createRouter({
   defaultPreload: "intent",
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
+  parseSearch,
+  stringifySearch,
 });
 
 declare module "@tanstack/react-router" {

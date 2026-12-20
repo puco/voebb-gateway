@@ -2,7 +2,7 @@
  * Query keys: ["search", …], ["item", id, …], ["item", "book", …] (the book page sits under
  * "item" so WishHeart's invalidation reaches it), ["discover", …]. */
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
-import { api, post } from "./client";
+import { api, post, qs } from "./client";
 import type { components } from "./schema";
 
 type S = components["schemas"];
@@ -10,7 +10,6 @@ export type FindHit = S["HitOut"];
 export type FindSearch = S["SearchOut"];
 export type FindItem = S["ItemOut"];
 export type FindCopy = S["ItemCopyOut"];
-export type FindOption = S["OptionOut"];
 export type Where = S["WhereOut"];
 export type BranchRef = S["BranchOut"];
 export type ReadHit = S["FindReadOut"];
@@ -23,13 +22,6 @@ export type Pick = S["FindPickIn"];
 export type BulkOut = S["FindBulkOut"];
 export type WishAdded = S["WishAddedOut"];
 export type ReadDateOut = S["ReadDateOut"];
-
-const qs = (params: Record<string, string | number | boolean | undefined>) => {
-  const u = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "" && v !== false) u.set(k, String(v));
-  const s = u.toString();
-  return s ? "?" + s : "";
-};
 
 export type SearchArgs = { q: string; format: string; shelf: boolean; pages: number; reader: string };
 

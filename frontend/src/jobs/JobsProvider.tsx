@@ -1,7 +1,7 @@
 /** Jobs for the whole app: the event stream, the jobs list in the query cache, the dock and
  * the sheet. Pages start jobs through `useJobs().track(job)` (the 202 answer) - the dock
  * shows it at once, the stream keeps it current. */
-import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, post } from "../api/client";
 import type { Job } from "../api/types";
@@ -28,6 +28,15 @@ export function useJobs(): Ctx {
   const ctx = useContext(JobsContext);
   if (!ctx) throw new Error("useJobs outside JobsProvider");
   return ctx;
+}
+
+/** POST to a route that starts a job; the job goes into the dock at once. */
+export function useStartJob<V = unknown>(path: string) {
+  const qc = useQueryClient();
+  return useMutation<Job, Error, V>({
+    mutationFn: (v: V) => post<Job>(path, v),
+    onSuccess: (job) => qc.setQueryData<Job[]>(jobsKey, (list) => upsertJob(list, job)),
+  });
 }
 
 /** The newest job with this key (e.g. the site's "Check now"), live. */

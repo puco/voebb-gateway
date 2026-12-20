@@ -475,7 +475,7 @@ def test_series_spends_no_voebb_requests_and_can_be_followed(api):
 
 
 def test_games_index_is_empty_without_a_scan(api):
-    assert api.get("/web/api/games").json()["games"] == []
+    assert api.get("/web/api/games/index").json()["games"] == []
     assert api.get("/web/api/games/watch").json()["games"] == []
 
 

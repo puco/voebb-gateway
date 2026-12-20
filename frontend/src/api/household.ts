@@ -1,17 +1,13 @@
 /** Household area: Reading, Household (readers), Cards, Libraries, Status - queries,
  * writes and the pure helpers the pages filter and sort with (household.test.ts). */
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api, post } from "./client";
+import { api, post, qs } from "./client";
 import type { components } from "./schema";
-import type { Job } from "./types";
-import { jobsKey } from "../jobs/JobsProvider";
-import { upsertJob } from "../jobs/model";
 
 type S = components["schemas"];
 export type Reading = S["ReadingOut"];
 export type Mark = S["MarkOut"];
 export type Pending = S["PendingOut"];
-export type Borrowed = S["BorrowedOut"];
 export type Household = S["HouseholdOut"];
 export type HouseholdReader = S["HouseholdReaderOut"];
 export type CardsStatus = S["CardsOut"];
@@ -20,12 +16,6 @@ export type Libraries = S["LibrariesOut"];
 export type Library = S["LibraryOut"];
 export type DayHours = S["DayHoursOut"];
 export type Status = S["StatusOut"];
-
-const qs = (params: Record<string, string>) => {
-  const u = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
-  const s = u.toString();
-  return s ? "?" + s : "";
-};
 
 export const readingQuery = (reader: string) =>
   queryOptions({
@@ -159,14 +149,6 @@ export function toggleCard(all: string[], picked: string[], card: string): strin
 }
 
 // -------------------------------------------------------------------- cards
-
-export function useStartJob(path: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body?: unknown) => post<Job>(path, body),
-    onSuccess: (job: Job) => qc.setQueryData<Job[]>(jobsKey, (list) => upsertJob(list, job)),
-  });
-}
 
 // ---------------------------------------------------------------- libraries
 

@@ -2,25 +2,14 @@
  * for the book, check VÖBB for a series) go into the dock at once; plain writes update the
  * wishlist optimistically where the row would otherwise sit there for a round trip. */
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { jobsKey } from "../jobs/JobsProvider";
-import { upsertJob } from "../jobs/model";
-import { api, post } from "./client";
+import { api, post, qs } from "./client";
 import type { components } from "./schema";
-import type { Job, Series, WishAdded, Wishlist } from "./types";
+import type { Series, WishAdded, Wishlist } from "./types";
 
 type S = components["schemas"];
-export type WishFormat = S["WishFormatOut"];
-export type Edition = S["EditionOut"];
 export type WishPick = S["PickIn"];
 export type BulkOut = S["BulkOut"];
 export type BookWish = Partial<S["WishBookIn"]> & { reader: string };
-
-const qs = (params: Record<string, string | boolean | undefined>) => {
-  const u = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v) u.set(k, String(v));
-  const s = u.toString();
-  return s ? "?" + s : "";
-};
 
 export const wishlistKey = ["wishlist"] as const;
 
@@ -40,15 +29,6 @@ export const seriesFullQuery = (name: string, author: string, reader: string, ch
 
 function afterWishChange(qc: QueryClient) {
   for (const key of ["wishlist", "series", "search", "item", "visit"]) void qc.invalidateQueries({ queryKey: [key] });
-}
-
-/** A job's 202 answer goes into the dock at once. */
-export function useStartJob<V>(path: string) {
-  const qc = useQueryClient();
-  return useMutation<Job, Error, V>({
-    mutationFn: (v) => post<Job>(path, v),
-    onSuccess: (job) => qc.setQueryData<Job[]>(jobsKey, (list) => upsertJob(list, job)),
-  });
 }
 
 export function useRemoveWish() {

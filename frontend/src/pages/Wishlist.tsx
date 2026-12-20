@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Job, Reader, Wish } from "../api/types";
 import {
   parsePick,
   useAddWish,
   useBulkWish,
   useRemoveWish,
-  useStartJob,
   useSwitchEdition,
   wishlistFullQuery,
   type BulkOut,
@@ -15,11 +14,14 @@ import {
 import { useFlash } from "../hooks/flash";
 import { readerName, useReader } from "../hooks/reader";
 import { useI18n, type I18n } from "../i18n";
-import { useJob, useJobs } from "../jobs/JobsProvider";
+import { useJob, useJobs, useStartJob } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
+import { agoText } from "../ui/ago";
+import { ShortNames, useShortName } from "../ui/branches";
 import { Cover, mediaIcon } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
 import { Chip, Empty, Notice, Stamp, TopBar } from "../ui/Page";
+import { SeriesTag } from "../ui/SeriesTag";
 import { Sheet } from "../ui/Sheet";
 import { SwipeRow } from "../ui/SwipeRow";
 import {
@@ -215,15 +217,6 @@ export function WishlistPage() {
 
 const job = (j: Job | undefined) => (j && (isActive(j) || recentlyFinished(j)) ? j : undefined);
 const wishKey = (w: Wish) => w.reader + "|" + w.item_id;
-
-export function agoText(ts: number, { t, nt }: Pick<I18n, "t" | "nt">): string {
-  const mins = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
-  if (mins < 2) return t("just now");
-  if (mins < 60) return nt("{n} minute ago", "{n} minutes ago", mins);
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return nt("{n} hour ago", "{n} hours ago", hours);
-  return nt("{n} day ago", "{n} days ago", Math.round(hours / 24));
-}
 
 /** "Check now" and what it did (old page: the sheet above the list). */
 function CheckPanel({
@@ -672,25 +665,3 @@ export function bulkText(r: BulkOut, person: string, nt: I18n["nt"]): string {
   return text;
 }
 
-export function shortBranch(branch: string): string {
-  return branch.replace(/^[^:]+:\s*/, "");
-}
-
-/** The server's short library names ("Wasserturm", "KiJuBi") for the page's data. */
-export const ShortNames = createContext<Record<string, string>>({});
-
-export function useShortName(): (branch: string) => string {
-  const names = useContext(ShortNames);
-  return (branch) => names[branch] ?? shortBranch(branch);
-}
-
-/** A series tag: "Woodwalkers 3" → the series page. States (read, next ...) come from the
- * series page; here it is only the link. */
-export function SeriesTag({ name, author, number }: { name: string; author?: string; number?: number | null }) {
-  return (
-    <Link to="/series" search={{ name, author: author || undefined }} className="series-tag">
-      <Icon name="list-ordered" size={12} /> {name}
-      {number !== null && number !== undefined ? ` ${number}` : ""}
-    </Link>
-  );
-}

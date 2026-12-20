@@ -1,11 +1,12 @@
 /** Find area: the parts with branches (URL params, availability tone, selection, copies,
  * distances), kept pure for the tests. */
 import type { BookCard, BranchRef, FindCopy, FindHit, Pick, Where } from "../api/find";
+import { flag } from "../app/search";
 
 export type View = "list" | "cards";
 export type SearchParams = { q?: string; format?: string; shelf?: boolean; view?: View; pages?: number };
 
-/** A search param as text: the router reads "9783…" (an ISBN) as a number. */
+/** A search param as text (a number too, from a link that put one in the search object). */
 export function text(v: unknown): string | undefined {
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
   return typeof v === "string" && v.trim() ? v : undefined;
@@ -16,7 +17,7 @@ export function validateSearchSearch(s: Record<string, unknown>): SearchParams {
   return {
     q: text(s.q),
     format: typeof s.format === "string" && /^[a-z_]+$/.test(s.format) ? s.format : undefined,
-    shelf: s.shelf === true || s.shelf === "1" || s.shelf === 1 ? true : undefined,
+    shelf: flag(s.shelf),
     view: s.view === "cards" || s.view === "list" ? s.view : undefined,
     pages: Number.isInteger(pages) && pages > 1 ? Math.min(pages, 10) : undefined,
   };

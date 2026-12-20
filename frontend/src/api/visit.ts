@@ -1,30 +1,19 @@
 /** Visit area (Visit, Order, Games): queries, writes and the bits of logic the pages share
  * (src/gateway/spa_api_visit.py). */
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, post } from "./client";
+import { queryOptions } from "@tanstack/react-query";
+import { api, qs } from "./client";
 import type { components } from "./schema";
-import type { Job, Loan } from "./types";
-import { jobsKey } from "../jobs/JobsProvider";
-import { upsertJob } from "../jobs/model";
+import type { Loan } from "./types";
 
 type S = components["schemas"];
 export type Library = S["VisitLibraryOut"];
-export type SiteInfo = S["SiteInfoOut"];
 export type VisitSites = S["VisitSitesOut"];
 export type VisitMore = S["VisitMoreOut"];
-export type OrderInfo = S["OrderInfoOut"];
 export type OrderPlan = S["OrderPlanOut"];
 export type GamesIndex = S["GamesIndexOut"];
 export type GameCard = S["GameCardOut"];
 export type GameCopy = S["GameCopyOut"];
 export type LiveGames = S["LiveGamesOut"];
-
-const qs = (params: Record<string, string | boolean | undefined>) => {
-  const u = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "" && v !== false) u.set(k, String(v));
-  const s = u.toString();
-  return s ? "?" + s : "";
-};
 
 export const visitSitesQuery = (reader: string) =>
   queryOptions({
@@ -64,15 +53,6 @@ export const gamesLiveQuery = (q: string, enabled: boolean) =>
     staleTime: 10 * 60_000,
     retry: false,
   });
-
-/** A POST that answers 202 with a job: the job goes into the dock at once. */
-export function useStartJob<V>(path: string) {
-  const qc = useQueryClient();
-  return useMutation<Job, Error, V>({
-    mutationFn: (v: V) => post<Job>(path, v),
-    onSuccess: (job) => qc.setQueryData<Job[]>(jobsKey, (list) => upsertJob(list, job)),
-  });
-}
 
 // ------------------------------------------------------------- the Return tab
 

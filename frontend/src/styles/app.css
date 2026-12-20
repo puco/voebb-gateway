@@ -327,6 +327,13 @@ input.field:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0
 .swipe-label small { display: block; font-size: .72rem; opacity: .85; }
 .swipe-track svg { transition: transform 140ms var(--ease); }
 .swipe-track.armed svg { transform: scale(1.15); }
+/* a refused direction only opens the rubber band's width (swipe.RUBBER, 120 px): the
+ * reason wraps into that strip instead of hiding behind the row */
+.swipe-track.refused { padding: 0 8px; }
+.swipe-track.refused .swipe-label { max-width: 104px; gap: 0; }
+.swipe-track.refused .swipe-label svg { display: none; }
+.swipe-track.refused .swipe-label b { font-size: .78rem; }
+.swipe-track.refused .swipe-label small { font-size: .66rem; line-height: 1.2; }
 
 /* --------------------------------------------------------- pull to refresh */
 .ptr { display: grid; place-items: center; overflow: hidden; color: var(--brand); }

@@ -2210,62 +2210,6 @@
     "title": "GameCopyOut",
     "type": "object"
    },
-   "GameOut": {
-    "properties": {
-     "available_at": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Available At",
-      "type": "array"
-     },
-     "ean": {
-      "title": "Ean",
-      "type": "string"
-     },
-     "item_id": {
-      "title": "Item Id",
-      "type": "string"
-     },
-     "places": {
-      "description": "Per library: short, available, ...",
-      "items": {
-       "additionalProperties": true,
-       "type": "object"
-      },
-      "title": "Places",
-      "type": "array"
-     },
-     "platform": {
-      "title": "Platform",
-      "type": "string"
-     },
-     "platform_label": {
-      "title": "Platform Label",
-      "type": "string"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     },
-     "year": {
-      "title": "Year",
-      "type": "string"
-     }
-    },
-    "required": [
-     "title",
-     "platform",
-     "platform_label",
-     "year",
-     "ean",
-     "item_id",
-     "available_at",
-     "places"
-    ],
-    "title": "GameOut",
-    "type": "object"
-   },
    "GamePlaceOut": {
     "properties": {
      "available": {
@@ -2368,27 +2312,6 @@
      "igdb_credit"
     ],
     "title": "GamesIndexOut",
-    "type": "object"
-   },
-   "GamesOut": {
-    "properties": {
-     "games": {
-      "items": {
-       "$ref": "#/components/schemas/GameOut"
-      },
-      "title": "Games",
-      "type": "array"
-     },
-     "platform": {
-      "title": "Platform",
-      "type": "string"
-     }
-    },
-    "required": [
-     "games",
-     "platform"
-    ],
-    "title": "GamesOut",
     "type": "object"
    },
    "GamesRefreshIn": {
@@ -7887,80 +7810,6 @@
      }
     },
     "summary": "Bulk",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/games": {
-   "get": {
-    "description": "The games index (0 requests): one entry per title and platform, on the shelf first.",
-    "operationId": "games_web_api_games_get",
-    "parameters": [
-     {
-      "in": "query",
-      "name": "platform",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Platform",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "q",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Q",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "branch",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "Branch",
-       "type": "string"
-      }
-     },
-     {
-      "in": "query",
-      "name": "all",
-      "required": false,
-      "schema": {
-       "default": false,
-       "title": "All",
-       "type": "boolean"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/GamesOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Games",
     "tags": [
      "spa"
     ]
