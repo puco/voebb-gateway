@@ -22,6 +22,14 @@ export function setCsrf(token: string, refresh?: () => Promise<string>): void {
 
 export const BASE = "/web/api";
 
+/** "?a=1&b=x" of the params that are set (undefined, "" and false are left out). */
+export function qs(params: Record<string, string | number | boolean | undefined>): string {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "" && v !== false) u.set(k, String(v));
+  const s = u.toString();
+  return s ? "?" + s : "";
+}
+
 export function loginUrl(): string {
   const here = window.location.pathname + window.location.search;
   return `/web/login?next=${encodeURIComponent(here.startsWith("/app") ? here : "/app/")}`;

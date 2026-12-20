@@ -2,9 +2,9 @@
  * latency and the daily page check, 14 days of requests, background work, recent events,
  * the build. "Check VÖBB pages now" is a job (~5 requests). */
 import { useQuery } from "@tanstack/react-query";
-import { leftTone, pct, statusQuery, useStartJob, type Status } from "../api/household";
+import { leftTone, pct, statusQuery, type Status } from "../api/household";
 import { useI18n } from "../i18n";
-import { useJob } from "../jobs/JobsProvider";
+import { useJob, useStartJob } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
 import { Icon } from "../ui/Icon";
 import { Notice, Stamp, TopBar } from "../ui/Page";

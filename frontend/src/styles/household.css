@@ -233,8 +233,6 @@
 
 /* =========================================================== desktop >= 1024 */
 @media (min-width: 1024px) {
-  /* wide content (the shell gives the main column 1180 px at this size; until then this) */
-  .main:has(.hh-page) { max-width: 1180px; }
   .hh-page { padding: 0 14px 24px; }
   .hh-page .topbar { padding: 18px 0 10px; }
   .hh-page .topbar-title { font-size: 1.6rem; }

@@ -3,7 +3,6 @@ import {
   BookCheck, Calendar, IdCard, Globe, Map as MapIcon, Pencil, Phone, ShieldCheck, Star, UserPlus, User,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import type { I18n } from "../i18n";
 import { Icon } from "../ui/Icon";
 
@@ -40,7 +39,3 @@ export function whenText(i18n: I18n, when: number | string | null | undefined): 
   return `${ddmm(i18n, ts)} ${i18n.time(ts)}`;
 }
 
-/** A paper card (the web app's deckled sheet) for desktop grids and phone blocks. */
-export function Paper({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <section className={"hh-paper " + className}>{children}</section>;
-}

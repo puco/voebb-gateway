@@ -8,19 +8,19 @@ import {
   gamesLiveQuery,
   platformBadge,
   platformKind,
-  useStartJob,
   type GameCard,
   type GameCopy,
 } from "../api/visit";
 import { useReader } from "../hooks/reader";
 import { useI18n, type I18n } from "../i18n";
-import { useJobs } from "../jobs/JobsProvider";
+import { useJobs, useStartJob } from "../jobs/JobsProvider";
 import { isActive } from "../jobs/model";
 import { Icon } from "../ui/Icon";
 import { Chip, Empty, Notice, Section, Stamp, TopBar } from "../ui/Page";
 import { ReaderPicker } from "../ui/ReaderPicker";
 import { WishHeart } from "../ui/WishHeart";
-import { shortBranch } from "./Wishlist";
+import { agoText } from "../ui/ago";
+import { shortBranch } from "../ui/branches";
 import "../styles/games.css";
 
 /** The games index (from library scans, 0 requests): filters, covers, where each copy
@@ -270,13 +270,6 @@ function ScanRow({ branch, short, scannedAt, games, error }: { branch: string; s
       </button>
     </li>
   );
-}
-
-function agoText(ts: number, { t, nt }: I18n): string {
-  const mins = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
-  if (mins < 60) return nt("{n} minute ago", "{n} minutes ago", mins);
-  if (mins < 48 * 60) return nt("{n} hour ago", "{n} hours ago", Math.floor(mins / 60));
-  return mins ? nt("{n} day ago", "{n} days ago", Math.floor(mins / 1440)) : t("just now");
 }
 
 function Places({ copies }: { copies: GameCopy[] }) {

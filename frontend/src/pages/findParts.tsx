@@ -2,7 +2,7 @@
  * toggle, where a title is on the shelf, wish buttons, card covers, select mode. */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { bulk, markRead, refetchFind, setReadDate, wishBook, type Pick, type ReadHit, type Where } from "../api/find";
 import { useReader } from "../hooks/reader";
 import { useI18n } from "../i18n";
@@ -11,20 +11,6 @@ import { Icon } from "../ui/Icon";
 import { Stamp } from "../ui/Page";
 import { WishHeart, type WishTarget } from "../ui/WishHeart";
 import { allOrNone, branchLabel, whereTone } from "./findLogic";
-
-const DESKTOP = "(min-width: 1024px)";
-
-/** True at the desktop width (the wide layout; phones keep the binding phone design). */
-export function useDesktop(): boolean {
-  return useSyncExternalStore(
-    (fn) => {
-      const m = window.matchMedia?.(DESKTOP);
-      m?.addEventListener("change", fn);
-      return () => m?.removeEventListener("change", fn);
-    },
-    () => window.matchMedia?.(DESKTOP).matches ?? false,
-  );
-}
 
 /** Runs ``reset`` (state setters) while rendering when ``value`` changed - React's way to
  * adjust state to a new prop, without an effect. */

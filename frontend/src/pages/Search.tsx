@@ -9,13 +9,12 @@ import { Cover, mediaIcon } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
 import { Chip, Empty, Notice, Stamp, TopBar } from "../ui/Page";
 import { ReaderPicker } from "../ui/ReaderPicker";
-import { SeriesTag } from "./Wishlist";
+import { SeriesTag } from "../ui/SeriesTag";
 import { hitPick, pickable, pickKey, toggled, validateSearchSearch, type SearchParams, type View } from "./findLogic";
 import { BulkBar, CardCover, ReadStamps, ReadToggle, SelectToggle, WhereLine, WishButton, useOnChange, useToast } from "./findParts";
 import "../styles/find.css";
 
 export { validateSearchSearch };
-export type SearchSearch = SearchParams;
 
 /** The common formats as chips (label, icon); the rest go in "More formats". */
 const CHIPS: Record<string, [string, string]> = {
