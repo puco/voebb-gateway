@@ -94,8 +94,12 @@ jobs:
 
       - name: Smoke test - starts, answers /healthz, Docker reports healthy
         run: |
+          # the web part (and with it /app) needs a login setup; no-login is fine on localhost
           docker run -d --name smoke -e VOEBB_API_TOKEN=$(openssl rand -hex 32) \
-            -e VOEBB_POLLER_ENABLED=false -p 8080:8080 voebb-gateway:smoke
+            -e VOEBB_POLLER_ENABLED=false -e VOEBB_WEB_NO_LOGIN=true \
+            -e VOEBB_WEB_PUBLIC_URL=http://localhost:8080 \
+            -e VOEBB_WEB_SESSION_SECRET=$(openssl rand -hex 32) \
+            -p 8080:8080 voebb-gateway:smoke
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:8080/healthz && break
             sleep 1
@@ -103,6 +107,7 @@ jobs:
           curl -sf http://127.0.0.1:8080/healthz
           curl -sf http://127.0.0.1:8080/version | grep -q "${{ github.sha }}"
           curl -sf http://127.0.0.1:8080/app/ | grep -q 'id="root"'  # the SPA is in the image
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/)" = http://127.0.0.1:8080/app/
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/status)" = 401
           docker logs smoke
           docker rm -f smoke
