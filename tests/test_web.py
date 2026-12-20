@@ -672,7 +672,9 @@ def test_wishlist_from_discover_finds_the_voebb_record(web):
             break
         time.sleep(0.05)
     assert "/web/item/AK03318824?account=anna" in page
-    assert "looking it up" not in page
+    # the first view after the POST also shows the flash "... - looking it up in VÖBB.";
+    # a fresh view has only the rows
+    assert "looking it up" not in web.get("/web/wishlist").text
     assert web.fakes["martin"].calls.get("search") == 1  # one catalogue search
     assert web.fakes["martin"].calls.get("item") == 1  # one availability check
 
