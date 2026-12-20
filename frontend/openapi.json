@@ -549,16 +549,6 @@
    },
    "BulkIn": {
     "properties": {
-     "do": {
-      "default": "wish",
-      "description": "Add to the wishlist / mark read",
-      "enum": [
-       "wish",
-       "read"
-      ],
-      "title": "Do",
-      "type": "string"
-     },
      "kind": {
       "default": "item",
       "description": "item: catalogue records (Search); book: placeholders (Discover)",
@@ -587,37 +577,6 @@
      "picks"
     ],
     "title": "BulkIn",
-    "type": "object"
-   },
-   "BulkOut": {
-    "properties": {
-     "added": {
-      "title": "Added",
-      "type": "integer"
-     },
-     "capped": {
-      "description": "Left out: at most this many lookups at once",
-      "title": "Capped",
-      "type": "integer"
-     },
-     "marked": {
-      "default": 0,
-      "description": "do=read: titles marked as read",
-      "title": "Marked",
-      "type": "integer"
-     },
-     "skipped": {
-      "description": "Already on the wishlist",
-      "title": "Skipped",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "added",
-     "skipped",
-     "capped"
-    ],
-    "title": "BulkOut",
     "type": "object"
    },
    "CanaryOut": {
@@ -1364,15 +1323,6 @@
    },
    "FindBulkIn": {
     "properties": {
-     "do": {
-      "default": "wish",
-      "enum": [
-       "wish",
-       "read"
-      ],
-      "title": "Do",
-      "type": "string"
-     },
      "kind": {
       "default": "item",
       "enum": [
@@ -1400,37 +1350,6 @@
      "picks"
     ],
     "title": "FindBulkIn",
-    "type": "object"
-   },
-   "FindBulkOut": {
-    "properties": {
-     "added": {
-      "title": "Added",
-      "type": "integer"
-     },
-     "capped": {
-      "description": "Left out: at most this many lookups at once",
-      "title": "Capped",
-      "type": "integer"
-     },
-     "marked": {
-      "default": 0,
-      "description": "Marked as read (do=read)",
-      "title": "Marked",
-      "type": "integer"
-     },
-     "skipped": {
-      "description": "Already on the wishlist",
-      "title": "Skipped",
-      "type": "integer"
-     }
-    },
-    "required": [
-     "added",
-     "skipped",
-     "capped"
-    ],
-    "title": "FindBulkOut",
     "type": "object"
    },
    "FindOut": {
@@ -1540,67 +1459,6 @@
      }
     },
     "title": "FindPickIn",
-    "type": "object"
-   },
-   "FindReadDateIn": {
-    "properties": {
-     "key": {
-      "title": "Key",
-      "type": "string"
-     },
-     "read_on": {
-      "default": "",
-      "description": "YYYY-MM-DD, YYYY-MM or YYYY; '' clears it",
-      "title": "Read On",
-      "type": "string"
-     },
-     "reader": {
-      "default": "",
-      "title": "Reader",
-      "type": "string"
-     }
-    },
-    "required": [
-     "key"
-    ],
-    "title": "FindReadDateIn",
-    "type": "object"
-   },
-   "FindReadIn": {
-    "properties": {
-     "author": {
-      "default": "",
-      "title": "Author",
-      "type": "string"
-     },
-     "isbn": {
-      "default": "",
-      "title": "Isbn",
-      "type": "string"
-     },
-     "item_id": {
-      "default": "",
-      "title": "Item Id",
-      "type": "string"
-     },
-     "reader": {
-      "default": "",
-      "title": "Reader",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     },
-     "undo": {
-      "default": "",
-      "description": "Key of the mark to take back",
-      "title": "Undo",
-      "type": "string"
-     }
-    },
-    "title": "FindReadIn",
     "type": "object"
    },
    "FindReadOut": {
@@ -3595,7 +3453,7 @@
      "returned": {
       "description": "Returned loans: who read them? (newest)",
       "items": {
-       "$ref": "#/components/schemas/ReturnedOut"
+       "$ref": "#/components/schemas/PendingOut"
       },
       "title": "Returned",
       "type": "array"
@@ -3743,59 +3601,6 @@
     "title": "LoanOut",
     "type": "object"
    },
-   "LoanReadIn": {
-    "properties": {
-     "author": {
-      "default": "",
-      "title": "Author",
-      "type": "string"
-     },
-     "isbn": {
-      "default": "",
-      "title": "Isbn",
-      "type": "string"
-     },
-     "item_id": {
-      "default": "",
-      "title": "Item Id",
-      "type": "string"
-     },
-     "reader": {
-      "title": "Reader",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     },
-     "undo": {
-      "default": "",
-      "description": "The mark's key: remove it instead",
-      "title": "Undo",
-      "type": "string"
-     }
-    },
-    "required": [
-     "reader"
-    ],
-    "title": "LoanReadIn",
-    "type": "object"
-   },
-   "LoanReadOut": {
-    "properties": {
-     "marked": {
-      "description": "The mark's key ('' after undo)",
-      "title": "Marked",
-      "type": "string"
-     }
-    },
-    "required": [
-     "marked"
-    ],
-    "title": "LoanReadOut",
-    "type": "object"
-   },
    "LoansOut": {
     "properties": {
      "cards": {
@@ -3836,55 +3641,6 @@
      "next_due"
     ],
     "title": "LoansOut",
-    "type": "object"
-   },
-   "MarkIn": {
-    "properties": {
-     "author": {
-      "default": "",
-      "title": "Author",
-      "type": "string"
-     },
-     "isbn": {
-      "default": "",
-      "title": "Isbn",
-      "type": "string"
-     },
-     "item_id": {
-      "default": "",
-      "title": "Item Id",
-      "type": "string"
-     },
-     "reader": {
-      "default": "",
-      "title": "Reader",
-      "type": "string"
-     },
-     "title": {
-      "default": "",
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "title": "MarkIn",
-    "type": "object"
-   },
-   "MarkKeyIn": {
-    "properties": {
-     "key": {
-      "title": "Key",
-      "type": "string"
-     },
-     "reader": {
-      "default": "",
-      "title": "Reader",
-      "type": "string"
-     }
-    },
-    "required": [
-     "key"
-    ],
-    "title": "MarkKeyIn",
     "type": "object"
    },
    "MarkOut": {
@@ -3937,7 +3693,7 @@
       "type": "string"
      },
      "read_on_text": {
-      "description": "'12 Mar 2026' / 'Mar 2026' / '2026'",
+      "description": "'12 Mar 2026' / 'Mar 2026' / '2026' ('' = no date)",
       "title": "Read On Text",
       "type": "string"
      },
@@ -3958,24 +3714,6 @@
      "read_on_text"
     ],
     "title": "MarkOut",
-    "type": "object"
-   },
-   "MarkedOut": {
-    "properties": {
-     "key": {
-      "title": "Key",
-      "type": "string"
-     },
-     "marked": {
-      "title": "Marked",
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "key",
-     "marked"
-    ],
-    "title": "MarkedOut",
     "type": "object"
    },
    "OptionOut": {
@@ -4362,7 +4100,7 @@
       "type": "string"
      },
      "readers": {
-      "description": "The card's readers (one button each)",
+      "description": "The card's readers: asked first, one button each",
       "items": {
        "type": "string"
       },
@@ -4515,6 +4253,33 @@
     "title": "PlatformOut",
     "type": "object"
    },
+   "ReadBookIn": {
+    "description": "A book to mark: the catalogue record, the ISBN or the title (author optional).",
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "ReadBookIn",
+    "type": "object"
+   },
    "ReadDateIn": {
     "properties": {
      "key": {
@@ -4539,42 +4304,115 @@
     "title": "ReadDateIn",
     "type": "object"
    },
-   "ReadDateOut": {
+   "ReadKeyIn": {
     "properties": {
      "key": {
       "title": "Key",
       "type": "string"
      },
-     "read_on": {
-      "title": "Read On",
-      "type": "string"
-     },
-     "text": {
-      "description": "'read in March 2025' style, translated ('' = no date)",
-      "title": "Text",
+     "reader": {
+      "default": "",
+      "title": "Reader",
       "type": "string"
      }
     },
     "required": [
-     "key",
-     "read_on",
-     "text"
+     "key"
     ],
-    "title": "ReadDateOut",
+    "title": "ReadKeyIn",
+    "type": "object"
+   },
+   "ReadMarkIn": {
+    "properties": {
+     "author": {
+      "default": "",
+      "title": "Author",
+      "type": "string"
+     },
+     "isbn": {
+      "default": "",
+      "title": "Isbn",
+      "type": "string"
+     },
+     "item_id": {
+      "default": "",
+      "title": "Item Id",
+      "type": "string"
+     },
+     "reader": {
+      "default": "",
+      "description": "Reader id or name; '' = the default reader",
+      "title": "Reader",
+      "type": "string"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "ReadMarkIn",
     "type": "object"
    },
    "ReadMarkOut": {
     "properties": {
-     "marked": {
-      "description": "The mark's key ('' after undo)",
-      "title": "Marked",
+     "added": {
+      "description": "False if the reader had marked it already",
+      "title": "Added",
+      "type": "boolean"
+     },
+     "key": {
+      "description": "The mark's key (unmark / date it with this)",
+      "title": "Key",
       "type": "string"
+     },
+     "reader": {
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reader",
+     "key",
+     "added"
+    ],
+    "title": "ReadMarkOut",
+    "type": "object"
+   },
+   "ReadMarksIn": {
+    "properties": {
+     "books": {
+      "items": {
+       "$ref": "#/components/schemas/ReadBookIn"
+      },
+      "maxItems": 200,
+      "title": "Books",
+      "type": "array"
+     },
+     "reader": {
+      "default": "",
+      "title": "Reader",
+      "type": "string"
+     }
+    },
+    "required": [
+     "books"
+    ],
+    "title": "ReadMarksIn",
+    "type": "object"
+   },
+   "ReadMarksOut": {
+    "properties": {
+     "marked": {
+      "description": "Newly marked (books without id, ISBN or title are skipped)",
+      "title": "Marked",
+      "type": "integer"
      }
     },
     "required": [
      "marked"
     ],
-    "title": "ReadMarkOut",
+    "title": "ReadMarksOut",
     "type": "object"
    },
    "ReaderAddIn": {
@@ -4915,12 +4753,21 @@
    },
    "ReturnedAnswerOut": {
     "properties": {
-     "marked": {
-      "default": "",
-      "title": "Marked",
+     "key": {
+      "description": "Key of the reader's new read mark ('' = nobody)",
+      "title": "Key",
+      "type": "string"
+     },
+     "reader": {
+      "description": "'' = nobody read it",
+      "title": "Reader",
       "type": "string"
      }
     },
+    "required": [
+     "reader",
+     "key"
+    ],
     "title": "ReturnedAnswerOut",
     "type": "object"
    },
@@ -4931,6 +4778,7 @@
       "type": "string"
      },
      "key": {
+      "description": "The returned loan's key (PendingOut.key)",
       "title": "Key",
       "type": "string"
      },
@@ -4946,65 +4794,6 @@
      "key"
     ],
     "title": "ReturnedIn",
-    "type": "object"
-   },
-   "ReturnedOut": {
-    "properties": {
-     "author": {
-      "title": "Author",
-      "type": "string"
-     },
-     "card": {
-      "title": "Card",
-      "type": "string"
-     },
-     "isbn": {
-      "title": "Isbn",
-      "type": "string"
-     },
-     "key": {
-      "title": "Key",
-      "type": "string"
-     },
-     "media_type": {
-      "title": "Media Type",
-      "type": "string"
-     },
-     "readers": {
-      "description": "The card's readers: asked first",
-      "items": {
-       "type": "string"
-      },
-      "title": "Readers",
-      "type": "array"
-     },
-     "returned_at": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Returned At"
-     },
-     "title": {
-      "title": "Title",
-      "type": "string"
-     }
-    },
-    "required": [
-     "card",
-     "key",
-     "title",
-     "author",
-     "media_type",
-     "isbn",
-     "returned_at",
-     "readers"
-    ],
-    "title": "ReturnedOut",
     "type": "object"
    },
    "SearchOut": {
@@ -5980,6 +5769,19 @@
      "key"
     ],
     "title": "UnfollowIn",
+    "type": "object"
+   },
+   "UnmarkOut": {
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "UnmarkOut",
     "type": "object"
    },
    "UpcomingOut": {
@@ -7796,7 +7598,7 @@
   },
   "/web/api/find/bulk": {
    "post": {
-    "description": "Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover\n(``kind=book``: placeholders, looked up one by one in the background, at most\n``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only).",
+    "description": "Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover\n(``kind=book``: placeholders, looked up one by one in the background, at most\n``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``.",
     "operationId": "bulk_web_api_find_bulk_post",
     "parameters": [
      {
@@ -7825,7 +7627,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/FindBulkOut"
+         "$ref": "#/components/schemas/WishAddedOut"
         }
        }
       },
@@ -8613,60 +8415,6 @@
     ]
    }
   },
-  "/web/api/loans/read": {
-   "post": {
-    "description": "✓ Read for a reader, or ``undo`` their mark (no VÖBB request).",
-    "operationId": "loans_read_web_api_loans_read_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/LoanReadIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/LoanReadOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Loans Read",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
   "/web/api/loans/refresh": {
    "post": {
     "description": "Read every card from VÖBB again (~9 requests each) as a job; joins a running one\n(also the web page's \"Refresh\").",
@@ -8723,104 +8471,6 @@
      }
     },
     "summary": "Loans Refresh",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/loans/returned": {
-   "post": {
-    "description": "A returned loan: who read it (marked as read for them), or nobody.",
-    "operationId": "loans_returned_web_api_loans_returned_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ReturnedIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ReturnedAnswerOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Loans Returned",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/loans/returned/skip-all": {
-   "post": {
-    "description": "Nobody read any of the waiting returned loans.",
-    "operationId": "loans_returned_skip_all_web_api_loans_returned_skip_all_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/SkippedOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Loans Returned Skip All",
     "tags": [
      "spa"
     ]
@@ -8940,114 +8590,6 @@
      }
     },
     "summary": "Order Place",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/read": {
-   "post": {
-    "description": "✓ Read for a reader (Search, item, book, Discover), or ``undo`` a mark. Local only.",
-    "operationId": "read_mark_web_api_read_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FindReadIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ReadMarkOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Read Mark",
-    "tags": [
-     "spa"
-    ]
-   }
-  },
-  "/web/api/read/date": {
-   "post": {
-    "description": "When a marked book was read (day, month or year; '' clears it). 422 with the\nreason for a date that is not one or lies in the future.",
-    "operationId": "read_date_web_api_read_date_post",
-    "parameters": [
-     {
-      "in": "header",
-      "name": "x-csrf-token",
-      "required": false,
-      "schema": {
-       "default": "",
-       "title": "X-Csrf-Token",
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/FindReadDateIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ReadDateOut"
-        }
-       }
-      },
-      "description": "Successful Response"
-     },
-     "422": {
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      },
-      "description": "Validation Error"
-     }
-    },
-    "summary": "Read Date",
     "tags": [
      "spa"
     ]
@@ -9393,7 +8935,7 @@
   },
   "/web/api/reading/date": {
    "post": {
-    "description": "When a book was read (day, month or year; empty clears it). 422 with a translated\nmessage for what is not a date or lies in the future.",
+    "description": "When a book was read (day, month or year; empty clears it), parsed like the web\napp's date field. 404 for an unknown mark, 422 with a translated message for what is\nnot a date or lies in the future.",
     "operationId": "reading_date_web_api_reading_date_post",
     "parameters": [
      {
@@ -9447,7 +8989,7 @@
   },
   "/web/api/reading/mark": {
    "post": {
-    "description": "✓ Read for a reader (local, no request). ``marked`` is False if it already was.",
+    "description": "✓ Read for a reader, by record, ISBN or title (422 without any of them).",
     "operationId": "reading_mark_web_api_reading_mark_post",
     "parameters": [
      {
@@ -9465,7 +9007,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/MarkIn"
+        "$ref": "#/components/schemas/ReadMarkIn"
        }
       }
      },
@@ -9476,7 +9018,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/MarkedOut"
+         "$ref": "#/components/schemas/ReadMarkOut"
         }
        }
       },
@@ -9494,6 +9036,60 @@
      }
     },
     "summary": "Reading Mark",
+    "tags": [
+     "spa"
+    ]
+   }
+  },
+  "/web/api/reading/mark-many": {
+   "post": {
+    "description": "Ticked results of Search / Discover marked as read (no cap: local only).",
+    "operationId": "reading_mark_many_web_api_reading_mark_many_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "x-csrf-token",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "X-Csrf-Token",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadMarksIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadMarksOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reading Mark Many",
     "tags": [
      "spa"
     ]
@@ -9530,9 +9126,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Reading Returned Web Api Reading Returned Post",
-         "type": "object"
+         "$ref": "#/components/schemas/ReturnedAnswerOut"
         }
        }
       },
@@ -9557,6 +9151,7 @@
   },
   "/web/api/reading/returned/skip-all": {
    "post": {
+    "description": "Nobody read any of the waiting returned loans.",
     "operationId": "reading_skip_all_web_api_reading_returned_skip_all_post",
     "parameters": [
      {
@@ -9575,11 +9170,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": {
-          "type": "integer"
-         },
-         "title": "Response Reading Skip All Web Api Reading Returned Skip All Post",
-         "type": "object"
+         "$ref": "#/components/schemas/SkippedOut"
         }
        }
       },
@@ -9621,7 +9212,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/MarkKeyIn"
+        "$ref": "#/components/schemas/ReadKeyIn"
        }
       }
      },
@@ -9632,11 +9223,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": {
-          "type": "boolean"
-         },
-         "title": "Response Reading Unmark Web Api Reading Unmark Post",
-         "type": "object"
+         "$ref": "#/components/schemas/UnmarkOut"
         }
        }
       },
@@ -10950,7 +10537,7 @@
   },
   "/web/api/wishlist/bulk": {
    "post": {
-    "description": "Several titles at once (ticked Search results: ``kind=item``, no request; Discover\nresults or a typed list: ``kind=book``, placeholders looked up one after the other in\nthe background, at most BULK_DISCOVER_MAX per call). ``do=read`` marks them as read\ninstead (local only).",
+    "description": "Several titles at once (ticked Search results: ``kind=item``, no request; Discover\nresults or a typed list: ``kind=book``, placeholders looked up one after the other in\nthe background, at most BULK_DISCOVER_MAX per call). Marking them as read:\n``POST /reading/mark-many``.",
     "operationId": "wishlist_bulk_web_api_wishlist_bulk_post",
     "parameters": [
      {
@@ -10979,7 +10566,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/BulkOut"
+         "$ref": "#/components/schemas/WishAddedOut"
         }
        }
       },

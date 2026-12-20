@@ -1,6 +1,6 @@
 """SPA API of the find area (docs/SPA_API.md): Search, item page, book page, Discover,
-followed authors, read marks, bulk wishes. Included by ``spa_api.router`` (same prefix,
-session auth, CSRF header on writes).
+followed authors, bulk wishes. Included by ``spa_api.router`` (same prefix, session auth,
+CSRF header on writes). The ✓ Read buttons write through spa_api_reading.py.
 
 Same data and rules as the web pages (gateway.web: ``search``, ``item``, ``book``,
 ``discover``): the "At my libraries" search scoped per preferred branch (capped), cached
@@ -26,7 +26,7 @@ from .i18n import gettext as _
 from .i18n import translate_generated
 from .pickup import BranchSplit, plan_pickup, split_available
 from .places import short_name
-from .readlog import ReadLog, is_game, mark_key
+from .readlog import ReadLog, is_game
 from .series import SERIES_MEDIA, first_author, parse_series_title
 from .service import VoebbService
 from .spa_api import CSRF, Runner, Service, User, WishAddedOut
@@ -37,16 +37,12 @@ from .web import (
     MAIN_FORMATS,
     _cached_splits,
     _discovery,
-    _mark_read,
-    _me,
     _more_cost,
     _page_of,
     _places,
     _resolve_in_turn,
     _resolve_soon,
     _shelf_search,
-    parse_read_on,
-    read_on_text,
 )
 
 log = logging.getLogger(__name__)
@@ -291,31 +287,6 @@ class BookWishIn(BaseModel):
     number: int | None = None
 
 
-class FindReadIn(BaseModel):
-    reader: str = ""
-    item_id: str = ""
-    isbn: str = ""
-    title: str = ""
-    author: str = ""
-    undo: str = Field("", description="Key of the mark to take back")
-
-
-class ReadMarkOut(BaseModel):
-    marked: str = Field(description="The mark's key ('' after undo)")
-
-
-class FindReadDateIn(BaseModel):
-    reader: str = ""
-    key: str
-    read_on: str = Field("", description="YYYY-MM-DD, YYYY-MM or YYYY; '' clears it")
-
-
-class ReadDateOut(BaseModel):
-    key: str
-    read_on: str
-    text: str = Field(description="'read in March 2025' style, translated ('' = no date)")
-
-
 class FindPickIn(BaseModel):
     id: str = ""
     isbn: str = ""
@@ -328,12 +299,7 @@ class FindPickIn(BaseModel):
 class FindBulkIn(BaseModel):
     reader: str = ""
     kind: Literal["item", "book"] = "item"
-    do: Literal["wish", "read"] = "wish"
     picks: list[FindPickIn] = Field(max_length=200)
-
-
-class FindBulkOut(WishAddedOut):
-    marked: int = Field(0, description="Marked as read (do=read)")
 
 
 # ------------------------------------------------------------------ helpers
@@ -848,62 +814,17 @@ async def book_wish(
     return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
 
 
-@router.post("/find/bulk", response_model=FindBulkOut, dependencies=[CSRF])
+@router.post("/find/bulk", response_model=WishAddedOut, dependencies=[CSRF])
 async def bulk(
     request: Request, user: User, service: Service, runner: Runner, body: FindBulkIn
-) -> FindBulkOut:
+) -> WishAddedOut:
     """Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
     (``kind=book``: placeholders, looked up one by one in the background, at most
-    ``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only)."""
+    ``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``."""
     name = service.resolve_reader(body.reader)
     picks = [p.model_dump() for p in body.picks]
-    if body.do == "read":
-        marked = 0
-        for p in picks:
-            if p["id"] or p["isbn"] or p["title"]:
-                marked += await _mark_read(
-                    service,
-                    name,
-                    _me(request),
-                    item_id=p["id"],
-                    isbn=p["isbn"],
-                    title=p["title"],
-                    author=p["author"],
-                )
-        return FindBulkOut(added=0, skipped=0, capped=0, marked=marked)
     have = {e.item_id for e in await service.wishlist(name)}
     added, skipped, capped = await add_wishes(service, name, picks, body.kind, have)
     if pending := [e for e in added if e.pending]:
         runner.run(_resolve_in_turn(_discovery(request), pending), name="resolve-wishes")
-    return FindBulkOut(added=len(added), skipped=skipped, capped=capped)
-
-
-# ------------------------------------------------------------- read marks
-
-
-@router.post("/read", response_model=ReadMarkOut, dependencies=[CSRF])
-async def read_mark(
-    request: Request, user: User, service: Service, body: FindReadIn
-) -> ReadMarkOut:
-    """✓ Read for a reader (Search, item, book, Discover), or ``undo`` a mark. Local only."""
-    name = service.resolve_reader(body.reader)
-    if body.undo:
-        await service.store.read_unmark(name, body.undo)
-        return ReadMarkOut(marked="")
-    book = {"item_id": body.item_id, "isbn": body.isbn, "title": body.title, "author": body.author}
-    if not (body.item_id or body.isbn or body.title):
-        raise ValueError(_("Give an ISBN or a title."))
-    await _mark_read(service, name, _me(request), **book)
-    return ReadMarkOut(marked=mark_key(**{k: v.strip()[:300] for k, v in book.items()}))
-
-
-@router.post("/read/date", response_model=ReadDateOut, dependencies=[CSRF])
-async def read_date(user: User, service: Service, body: FindReadDateIn) -> ReadDateOut:
-    """When a marked book was read (day, month or year; '' clears it). 422 with the
-    reason for a date that is not one or lies in the future."""
-    name = service.resolve_reader(body.reader)
-    if not any(m["key"] == body.key for m in await service.store.read_marks(name)):
-        raise ValueError(_("No such book found."))
-    value = parse_read_on(body.read_on)
-    await service.store.set_read_on(name, body.key, value)
-    return ReadDateOut(key=body.key, read_on=value, text=read_on_text(value) if value else "")
+    return WishAddedOut(added=len(added), skipped=skipped, capped=capped)

@@ -1,6 +1,6 @@
-"""SPA API for the household pages (docs/SPA_API.md): Reading, Household (readers), Cards,
-Libraries and Status - the JSON side of /web/reading, /web/readers, /web/cards,
-/web/libraries and /web/status.
+"""SPA API for the household pages (docs/SPA_API.md): Household (readers), Cards, Libraries
+and Status - the JSON side of /web/readers, /web/cards, /web/libraries and /web/status.
+The Reading page's routes are in spa_api_reading.py.
 
 Everything here is local data (store, settings, bundled branch data) except two jobs:
 refreshing one card (~9 VÖBB requests) and the daily page check (~5). No credentials ever
@@ -25,7 +25,6 @@ from .i18n import translate_generated
 from .jobs import Job
 from .pickup import is_preferred
 from .places import short_name
-from .readlog import borrowed_before, mark_key
 from .service import VoebbService
 from .spa_api import (
     CSRF,
@@ -40,241 +39,24 @@ from .spa_api import (
     job_out,
 )
 from .version import build_info
-from .viewmodels import _cached_loans, history, hours_status, load_people, weeks
+from .viewmodels import _cached_loans, hours_status, load_people, weeks
 from .web import (
     FEATURE_ICONS,
     _day_names,
-    _me,
     _places,
-    _read_sort,
     _status_view,
     _upcoming,
     _who,
     km_text,
-    parse_read_on,
-    read_on_text,
     use_language,
 )
 
 router = APIRouter(prefix=PREFIX, tags=["spa"], dependencies=[Depends(use_language)])
 
 
-def _cover(isbn: str | None) -> str | None:
-    return isbn or None
-
-
 def _reader(request: Request, service: VoebbService, reader: str) -> str:
     """The reader a page is about: the one asked for, else the web app's "For" choice."""
     return service.resolve_reader(reader) if reader else _who(request, service)
-
-
-# =================================================================== reading
-
-
-class PendingOut(BaseModel):
-    """A returned loan waiting for "who read it?"."""
-
-    card: str
-    card_name: str
-    key: str
-    title: str
-    author: str
-    isbn: str
-    item_id: str
-    media_type: str
-    returned_at: float | None
-    cover: str | None = None
-    readers: list[str] = Field(description="The card's readers (one button each)")
-
-
-class MarkOut(BaseModel):
-    key: str
-    title: str
-    author: str
-    isbn: str
-    item_id: str
-    marked_at: float | None
-    marked_by: str
-    read_on: str = Field(description="YYYY-MM-DD, YYYY-MM, YYYY or ''")
-    read_on_text: str = Field(description="'12 Mar 2026' / 'Mar 2026' / '2026'")
-    cover: str | None = None
-
-
-class BorrowedOut(BaseModel):
-    card: str
-    card_name: str
-    title: str
-    author: str
-    isbn: str
-    item_id: str
-    media_type: str
-    returned_at: float
-    cover: str | None = None
-
-
-class ReadingOut(BaseModel):
-    reader: str
-    reader_name: str
-    pending: list[PendingOut]
-    marks: list[MarkOut] = Field(description="Newest read first, undated last")
-    borrowed: list[BorrowedOut] = Field(description="Went back from the reader's cards")
-    several_cards: bool
-
-
-class MarkIn(BaseModel):
-    reader: str = ""
-    item_id: str = ""
-    isbn: str = ""
-    title: str = ""
-    author: str = ""
-
-
-class MarkKeyIn(BaseModel):
-    reader: str = ""
-    key: str
-
-
-class ReadDateIn(MarkKeyIn):
-    read_on: str = Field("", description="YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026; '' clears")
-
-
-class ReturnedIn(BaseModel):
-    card: str
-    key: str
-    reader: str = Field("", description="Who read it; '' = nobody")
-
-
-class MarkedOut(BaseModel):
-    key: str
-    marked: bool
-
-
-def _mark_out(m: dict[str, Any]) -> MarkOut:
-    return MarkOut(
-        key=m["key"],
-        title=m.get("title") or "",
-        author=m.get("author") or "",
-        isbn=m.get("isbn") or "",
-        item_id=m.get("item_id") or "",
-        marked_at=m.get("marked_at"),
-        marked_by=m.get("marked_by") or "",
-        read_on=m.get("read_on") or "",
-        read_on_text=read_on_text(m.get("read_on") or "") if m.get("read_on") else "",
-        cover=_cover(m.get("isbn")),
-    )
-
-
-@router.get("/reading", response_model=ReadingOut)
-async def reading(request: Request, user: User, service: Service, reader: str = "") -> ReadingOut:
-    """Returned loans waiting for "who read it?", what the reader read (with dates) and
-    what went back from their cards. No VÖBB request."""
-    shown = _reader(request, service, reader)
-    pending = [
-        PendingOut(
-            card=row["account"],
-            card_name=service.display_name(row["account"]),
-            key=row["key"],
-            title=row["title"],
-            author=row.get("author") or "",
-            isbn=row.get("isbn") or "",
-            item_id=row.get("item_id") or "",
-            media_type=row.get("media_type") or "",
-            returned_at=row.get("returned_at"),
-            cover=_cover(row.get("isbn")),
-            readers=service.card_readers(row["account"]),
-        )
-        for row in await service.store.returned_pending()  # games are left out there
-    ]
-    cards = service.readers_by_id[shown].cards if shown in service.readers_by_id else ()
-    borrowed = [
-        BorrowedOut(
-            card=b["account"],
-            card_name=service.display_name(b["account"]),
-            title=b["title"],
-            author=b.get("author") or "",
-            isbn=b.get("isbn") or "",
-            item_id=b.get("item_id") or "",
-            media_type=b.get("media_type") or "",
-            returned_at=b["returned_at"],
-            cover=_cover(b.get("isbn")),
-        )
-        for b in borrowed_before(await history(service), list(cards))
-    ]
-    return ReadingOut(
-        reader=shown,
-        reader_name=service.display_name(shown),
-        pending=pending,
-        marks=[_mark_out(m) for m in _read_sort(await service.store.read_marks(shown))],
-        borrowed=borrowed,
-        several_cards=len(cards) > 1,
-    )
-
-
-@router.post("/reading/mark", response_model=MarkedOut, dependencies=[CSRF])
-async def reading_mark(request: Request, user: User, service: Service, body: MarkIn) -> MarkedOut:
-    """✓ Read for a reader (local, no request). ``marked`` is False if it already was."""
-    if not (body.item_id or body.isbn or body.title):
-        raise ValueError(_("No such book found."))
-    name = service.resolve_reader(body.reader)
-    book = {
-        k: v.strip()[:300]
-        for k, v in body.model_dump(include={"item_id", "isbn", "title", "author"}).items()
-    }
-    key = mark_key(**book)
-    marked = await service.store.read_mark(name, key, marked_by=_me(request), **book)
-    return MarkedOut(key=key, marked=bool(marked))
-
-
-@router.post("/reading/unmark", dependencies=[CSRF])
-async def reading_unmark(user: User, service: Service, body: MarkKeyIn) -> dict[str, bool]:
-    name = service.resolve_reader(body.reader)
-    return {"removed": bool(await service.store.read_unmark(name, body.key))}
-
-
-@router.post("/reading/date", response_model=MarkOut, dependencies=[CSRF])
-async def reading_date(user: User, service: Service, body: ReadDateIn) -> MarkOut:
-    """When a book was read (day, month or year; empty clears it). 422 with a translated
-    message for what is not a date or lies in the future."""
-    name = service.resolve_reader(body.reader)
-    found = [m for m in await service.store.read_marks(name) if m["key"] == body.key]
-    if not found:
-        raise ValueError(_("No such book found."))
-    value = parse_read_on(body.read_on)
-    await service.store.set_read_on(name, body.key, value)
-    return _mark_out({**found[0], "read_on": value})
-
-
-@router.post("/reading/returned", dependencies=[CSRF])
-async def reading_returned(
-    request: Request, user: User, service: Service, body: ReturnedIn
-) -> dict[str, Any]:
-    """A returned loan: who read it (becomes their read mark), or nobody (``reader=''``)."""
-    row = await service.store.history_row(body.card, body.key)
-    if row is None:
-        raise ValueError(_("No such book found."))
-    if not body.reader:
-        await service.store.history_review(body.card, body.key, "skip")
-        return {"reader": "", "key": ""}
-    name = service.resolve_reader(body.reader)
-    book = {
-        "item_id": row.get("item_id") or "",
-        "isbn": row.get("isbn") or "",
-        "title": row["title"],
-        "author": row.get("author") or "",
-    }
-    book = {k: v.strip()[:300] for k, v in book.items()}
-    key = mark_key(**book)
-    await service.store.read_mark(name, key, marked_by=_me(request), **book)
-    await service.store.history_review(body.card, body.key, "read")
-    return {"reader": name, "key": key}
-
-
-@router.post("/reading/returned/skip-all", dependencies=[CSRF])
-async def reading_skip_all(user: User, service: Service) -> dict[str, int]:
-    rows = await service.store.returned_pending(limit=1000)
-    for row in rows:
-        await service.store.history_review(row["account"], row["key"], "skip")
-    return {"skipped": len(rows)}
 
 
 # ================================================================= household

@@ -1,6 +1,6 @@
-"""SPA API of the household pages (gateway/spa_api_household.py): Reading, Household,
-Cards, Libraries, Status - JSON twins of /web/reading, /web/readers, /web/cards,
-/web/libraries and /web/status."""
+"""SPA API of the household pages (gateway/spa_api_household.py): Household, Cards,
+Libraries, Status - JSON twins of /web/readers, /web/cards, /web/libraries and
+/web/status. Reading: test_spa_api_reading.py."""
 
 from __future__ import annotations
 
@@ -12,89 +12,8 @@ def _store(api):  # noqa: F811
     return api.app.state.service.store
 
 
-# ------------------------------------------------------------------- reading
-
-
-def test_reading_marks_dates_and_unmarks(api):  # noqa: F811
-    r = api.post(
-        "/web/api/reading/mark",
-        json={"reader": "anna", "title": "Der Process", "author": "Franz Kafka", "isbn": ""},
-    )
-    assert r.status_code == 200 and r.json()["marked"]
-    key = r.json()["key"]
-    again = api.post(
-        "/web/api/reading/mark",
-        json={"reader": "anna", "title": "Der Process", "author": "Franz Kafka"},
-    )
-    assert again.status_code == 200 and not again.json()["marked"]  # it already was
-    body = api.get("/web/api/reading", params={"reader": "anna"}).json()
-    assert body["reader"] == "anna" and body["reader_name"]
-    [mark] = [m for m in body["marks"] if m["key"] == key]
-    assert mark["title"] == "Der Process" and mark["marked_by"] == "Mama" and mark["read_on"] == ""
-
-    r = api.post("/web/api/reading/date", json={"reader": "anna", "key": key, "read_on": "3.2025"})
-    assert r.status_code == 200 and r.json()["read_on"] == "2025-03"
-    assert r.json()["read_on_text"] == "Mar 2025"
-    bad = api.post("/web/api/reading/date", json={"reader": "anna", "key": key, "read_on": "soon"})
-    assert bad.status_code == 422 and "not a date" in bad.json()["detail"]
-    future = api.post(
-        "/web/api/reading/date", json={"reader": "anna", "key": key, "read_on": "2999"}
-    )
-    assert future.status_code == 422 and "future" in future.json()["detail"]
-    cleared = api.post("/web/api/reading/date", json={"reader": "anna", "key": key})
-    assert cleared.json()["read_on"] == ""
-    unknown = api.post("/web/api/reading/date", json={"reader": "anna", "key": "nope"})
-    assert unknown.status_code == 422
-
-    r = api.post("/web/api/reading/unmark", json={"reader": "anna", "key": key})
-    assert r.json() == {"removed": True}
-    assert not api.get("/web/api/reading", params={"reader": "anna"}).json()["marks"]
-    assert api.post("/web/api/reading/mark", json={"reader": "anna"}).status_code == 422
-
-
-def test_reading_marks_are_newest_read_first(api):  # noqa: F811
-    for title, read_on in (("Old", "2020"), ("Undated", ""), ("New", "2025-06-01")):
-        key = api.post("/web/api/reading/mark", json={"reader": "anna", "title": title}).json()
-        if read_on:
-            api.post(
-                "/web/api/reading/date",
-                json={"reader": "anna", "key": key["key"], "read_on": read_on},
-            )
-    marks = api.get("/web/api/reading", params={"reader": "anna"}).json()["marks"]
-    assert [m["title"] for m in marks] == ["New", "Old", "Undated"]
-
-
-def test_returned_loans_who_read_them_and_borrowed_before(api):  # noqa: F811
-    api.get("/web/api/loans")  # both cards' loans land in the history
-    store = _store(api)
-    api.portal.call(store.history_record, "anna", [])  # all of Anna's loans went back
-    body = api.get("/web/api/reading", params={"reader": "anna"}).json()
-    pending = body["pending"]
-    assert pending and {p["card"] for p in pending} == {"anna"}
-    assert pending[0]["readers"] == ["anna"] and pending[0]["card_name"]
-    assert body["borrowed"] and {b["card"] for b in body["borrowed"]} == {"anna"}
-    assert api.get("/web/api/reading", params={"reader": "martin"}).json()["borrowed"] == []
-
-    first, second = pending[0], pending[1]
-    r = api.post(
-        "/web/api/reading/returned",
-        json={"card": "anna", "key": first["key"], "reader": "anna"},
-    )
-    assert r.status_code == 200 and r.json()["reader"] == "anna"
-    api.post("/web/api/reading/returned", json={"card": "anna", "key": second["key"]})
-    body = api.get("/web/api/reading", params={"reader": "anna"}).json()
-    assert len(body["pending"]) == len(pending) - 2
-    assert [m["title"] for m in body["marks"]] == [first["title"]]
-    r = api.post("/web/api/reading/returned", json={"card": "anna", "key": "gone"})
-    assert r.status_code == 422
-    r = api.post("/web/api/reading/returned/skip-all")
-    assert r.json()["skipped"] == len(pending) - 2
-    assert api.get("/web/api/reading").json()["pending"] == []
-
-
-def test_reading_writes_need_csrf(api):  # noqa: F811
+def test_household_writes_need_csrf(api):  # noqa: F811
     api.headers.pop("X-CSRF-Token")
-    assert api.post("/web/api/reading/mark", json={"title": "X"}).status_code == 403
     assert api.post("/web/api/readers", json={"name": "X"}).status_code == 403
     assert api.post("/web/api/status/canary").status_code == 403
 
@@ -229,5 +148,5 @@ def test_status_numbers_and_the_canary_job(api):  # noqa: F811
 
 def test_new_routes_are_in_the_spa_schema(api):  # noqa: F811
     paths = api.get("/web/api/openapi.json").json()["paths"]
-    for path in ("/reading", "/readers", "/cards", "/libraries", "/status", "/status/canary"):
+    for path in ("/readers", "/cards", "/libraries", "/status", "/status/canary"):
         assert "/web/api" + path in paths

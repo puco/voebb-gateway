@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { bookHref, readingQuery, useReadingWrites, whoButtons, type Mark, type Pending } from "../api/household";
+import { bookHref, readingQuery, useReadingWrites, whoButtons, type Mark, type Pending } from "../api/reading";
 import { ApiError } from "../api/client";
 import { readerName, useReader } from "../hooks/reader";
 import { useI18n } from "../i18n";

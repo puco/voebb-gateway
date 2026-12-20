@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Job, Reader, Wish } from "../api/types";
+import type { Job, Reader, Wish, WishAdded } from "../api/types";
 import {
   parsePick,
   useAddWish,
@@ -10,7 +10,6 @@ import {
   useStartJob,
   useSwitchEdition,
   wishlistFullQuery,
-  type BulkOut,
 } from "../api/wishlist";
 import { useFlash } from "../hooks/flash";
 import { readerName, useReader } from "../hooks/reader";
@@ -665,7 +664,7 @@ function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-export function bulkText(r: BulkOut, person: string, nt: I18n["nt"]): string {
+export function bulkText(r: WishAdded, person: string, nt: I18n["nt"]): string {
   let text = nt("{n} title added to {person}'s wishlist.", "{n} titles added to {person}'s wishlist.", r.added, { person });
   if (r.skipped) text += " " + nt("{n} was already on it.", "{n} were already on it.", r.skipped);
   if (r.capped) text += " " + nt("{n} more left out: at most {max} at once.", "{n} more left out: at most {max} at once.", r.capped, { max: 20 });

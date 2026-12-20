@@ -7,7 +7,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { NAV_FIND } from "../app/nav";
 import { NavAnchor } from "../ui/NavAnchor";
 import { useCallback, useMemo, useState } from "react";
-import { loanExtrasQuery, useReturnedAnswer, useSkipAllReturned, type LoanExtra, type Returned } from "../api/loans";
+import { loanExtrasQuery, type LoanExtra } from "../api/loans";
+import { useReturnedAnswer, useSkipAllReturned, type Pending } from "../api/reading";
 import { loansQuery } from "../api/queries";
 import type { Job, Loan } from "../api/types";
 import { useDesktop } from "../hooks/desktop";
@@ -507,7 +508,7 @@ const RETURNED_SHOWN = 3;
 
 /** Returned loans: who read them? The card's readers first, someone else, or nobody (the
  * web app asks this on its Reading page; Loans links there). */
-function ReturnedPanel({ rows }: { rows: Returned[] }) {
+function ReturnedPanel({ rows }: { rows: Pending[] }) {
   const { t, nt } = useI18n();
   const session = useSession();
   const answer = useReturnedAnswer();
