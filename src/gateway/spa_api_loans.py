@@ -5,16 +5,14 @@
   the web app and the app stay in one language.
 * ``GET /loans/extras``: what the Loans rows show next to ``GET /loans`` - short branch
   names with the ★ of the card's preferred branches, "read before", the read marks per
-  reader, and returned loans waiting for "who read it?". No VÖBB request.
-* ``POST /loans/read``, ``/loans/returned``, ``/loans/returned/skip-all``: the ✓ Read
-  toggle and the answers to "who read it?" (like ``/web/read``, ``/web/returned``).
+  reader, and returned loans waiting for "who read it?". No VÖBB request. The ✓ Read
+  toggle and the answers to "who read it?" write through ``/reading/...``
+  (spa_api_reading.py), like everywhere else in the app.
 
 Mounted next to ``spa_api.router`` by ``install_spa_api`` (same prefix, auth and CSRF header).
 """
 
 from __future__ import annotations
-
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -22,11 +20,12 @@ from pydantic import BaseModel, Field
 from .i18n import LANGUAGES
 from .pickup import is_preferred
 from .places import short_name
-from .readlog import mark_key
+from .readlog import is_game
 from .spa_api import CSRF, PREFIX, Service, User, _cover_keys
+from .spa_api_reading import PendingOut, pending_returned
 from .version import build_info
 from .viewmodels import load_people, loan_key, readlog
-from .web import LANG_COOKIE, _mark_read, _me, use_language
+from .web import LANG_COOKIE, use_language
 
 router = APIRouter(prefix=PREFIX, tags=["spa"], dependencies=[Depends(use_language)])
 
@@ -68,53 +67,9 @@ class LoanExtraOut(BaseModel):
     isbn: str = ""
 
 
-class ReturnedOut(BaseModel):
-    card: str
-    key: str
-    title: str
-    author: str
-    media_type: str
-    isbn: str
-    returned_at: float | None
-    readers: list[str] = Field(description="The card's readers: asked first")
-
-
 class LoanExtrasOut(BaseModel):
     loans: list[LoanExtraOut]
-    returned: list[ReturnedOut] = Field(description="Returned loans: who read them? (newest)")
-
-
-class LoanReadIn(BaseModel):
-    reader: str
-    isbn: str = ""
-    item_id: str = ""
-    title: str = ""
-    author: str = ""
-    undo: str = Field("", description="The mark's key: remove it instead")
-
-
-class LoanReadOut(BaseModel):
-    marked: str = Field(description="The mark's key ('' after undo)")
-
-
-class ReturnedIn(BaseModel):
-    card: str
-    key: str
-    reader: str = Field("", description="Who read it; '' = nobody")
-
-
-class ReturnedAnswerOut(BaseModel):
-    marked: str = ""
-
-
-class SkippedOut(BaseModel):
-    skipped: int
-
-
-def is_game(media: str) -> bool:
-    """Games are played, not read (like the web app's media_name and store._GAME_SQL)."""
-    m = (media or "").lower()
-    return "konsole" in m or ("spiel" in m and "hörspiel" not in m)
+    returned: list[PendingOut] = Field(description="Returned loans: who read them? (newest)")
 
 
 @router.get("/shell", response_model=ShellOut)
@@ -182,72 +137,4 @@ async def loans_extras(request: Request, user: User, service: Service) -> LoanEx
                 isbn=isbn,
             )
         )
-    returned = [
-        ReturnedOut(
-            card=row["account"],
-            key=row["key"],
-            title=row["title"],
-            author=row.get("author") or "",
-            media_type=row.get("media_type") or "",
-            isbn=row.get("isbn") or "",
-            returned_at=row.get("returned_at"),
-            readers=service.card_readers(row["account"]),
-        )
-        for row in await service.store.returned_pending()
-    ]
-    return LoanExtrasOut(loans=out, returned=returned)
-
-
-@router.post("/loans/read", response_model=LoanReadOut, dependencies=[CSRF])
-async def loans_read(
-    request: Request, user: User, service: Service, body: LoanReadIn
-) -> LoanReadOut:
-    """✓ Read for a reader, or ``undo`` their mark (no VÖBB request)."""
-    name = service.resolve_reader(body.reader)
-    if body.undo:
-        await service.store.read_unmark(name, body.undo)
-        return LoanReadOut(marked="")
-    book: dict[str, Any] = {
-        "item_id": body.item_id,
-        "isbn": body.isbn,
-        "title": body.title,
-        "author": body.author,
-    }
-    if not any(book.values()):
-        raise HTTPException(422, "nothing to mark")
-    await _mark_read(service, name, _me(request), **book)
-    return LoanReadOut(marked=mark_key(**{k: v.strip()[:300] for k, v in book.items()}))
-
-
-@router.post("/loans/returned", response_model=ReturnedAnswerOut, dependencies=[CSRF])
-async def loans_returned(
-    request: Request, user: User, service: Service, body: ReturnedIn
-) -> ReturnedAnswerOut:
-    """A returned loan: who read it (marked as read for them), or nobody."""
-    row = await service.store.history_row(body.card, body.key)
-    if row is None:
-        raise HTTPException(404, "no such returned loan")
-    marked = ""
-    if body.reader:
-        name = service.resolve_reader(body.reader)
-        book = {
-            "item_id": row.get("item_id") or "",
-            "isbn": row.get("isbn") or "",
-            "title": row["title"],
-            "author": row.get("author") or "",
-        }
-        await _mark_read(service, name, _me(request), **book)
-        marked = mark_key(**{k: v.strip()[:300] for k, v in book.items()})
-        await service.store.history_review(body.card, body.key, "read")
-    else:
-        await service.store.history_review(body.card, body.key, "skip")
-    return ReturnedAnswerOut(marked=marked)
-
-
-@router.post("/loans/returned/skip-all", response_model=SkippedOut, dependencies=[CSRF])
-async def loans_returned_skip_all(user: User, service: Service) -> SkippedOut:
-    """Nobody read any of the waiting returned loans."""
-    rows = await service.store.returned_pending(limit=1000)
-    for row in rows:
-        await service.store.history_review(row["account"], row["key"], "skip")
-    return SkippedOut(skipped=len(rows))
+    return LoanExtrasOut(loans=out, returned=await pending_returned(service))

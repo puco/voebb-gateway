@@ -1,45 +1,6 @@
-import {
-  bookHref,
-  filterLibraries,
-  firstSelected,
-  leftTone,
-  pct,
-  shortHours,
-  sortMarks,
-  toggleCard,
-  whoButtons,
-  type Library,
-  type Mark,
-  type Pending,
-} from "./household";
+import { filterLibraries, firstSelected, leftTone, pct, shortHours, toggleCard, type Library } from "./household";
 
-const mark = (key: string, read_on: string, marked_at: number): Mark => ({
-  key, read_on, marked_at, title: key, author: "", isbn: "", item_id: "", marked_by: "", read_on_text: "",
-});
 const lib = (name: string, open_now: boolean, fav: boolean) => ({ name, open_now, fav }) as Library;
-
-describe("reading", () => {
-  it("sorts newest read first, a month before its days' undated, undated last by marking", () => {
-    const sorted = sortMarks([
-      mark("undated-old", "", 1),
-      mark("2024", "2024", 5),
-      mark("2025-03", "2025-03", 2),
-      mark("undated-new", "", 9),
-      mark("2025-03-12", "2025-03-12", 3),
-    ]);
-    expect(sorted.map((m) => m.key)).toEqual(["2025-03-12", "2025-03", "2024", "undated-new", "undated-old"]);
-  });
-  it("offers the card's readers first, the rest as someone else", () => {
-    const p = { readers: ["lea", "mia"] } as Pending;
-    expect(whoButtons(p, ["anna", "lea", "mia"], "anna")).toEqual({ first: ["lea", "mia"], others: ["anna"] });
-    const nobody = { readers: [] as string[] } as Pending;
-    expect(whoButtons(nobody, ["anna", "ben"], "ben")).toEqual({ first: ["ben"], others: ["anna"] });
-  });
-  it("links a book to its record, else the book page", () => {
-    expect(bookHref({ item_id: "AK1", isbn: "978", title: "T", author: "" })).toBe("/app/item/AK1");
-    expect(bookHref({ item_id: "", isbn: "978", title: "Der Process", author: "" })).toBe("/app/book?isbn=978&title=Der+Process");
-  });
-});
 
 describe("household", () => {
   it("keeps picked cards in the household's order (the first sets the libraries)", () => {

@@ -8,7 +8,6 @@ import type { Series, WishAdded, Wishlist } from "./types";
 
 type S = components["schemas"];
 export type WishPick = S["PickIn"];
-export type BulkOut = S["BulkOut"];
 export type BookWish = Partial<S["WishBookIn"]> & { reader: string };
 
 export const wishlistKey = ["wishlist"] as const;
@@ -97,8 +96,8 @@ export function useAddWish() {
 /** Several titles at once (Search: records; Discover or a typed list: books). */
 export function useBulkWish() {
   const qc = useQueryClient();
-  return useMutation<BulkOut, Error, { reader: string; kind: "item" | "book"; do?: "wish" | "read"; picks: WishPick[] }>({
-    mutationFn: (v) => post<BulkOut>("/wishlist/bulk", v),
+  return useMutation<WishAdded, Error, { reader: string; kind: "item" | "book"; picks: WishPick[] }>({
+    mutationFn: (v) => post<WishAdded>("/wishlist/bulk", v),
     onSettled: () => afterWishChange(qc),
   });
 }

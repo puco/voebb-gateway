@@ -182,7 +182,7 @@ export interface paths {
          * Bulk
          * @description Ticked results of Search (``kind=item``: catalogue ids, no request) or Discover
          *     (``kind=book``: placeholders, looked up one by one in the background, at most
-         *     ``bulk_max``) onto the wishlist, or (``do=read``) marked as read (local only).
+         *     ``bulk_max``) onto the wishlist. Marking them as read: ``POST /reading/mark-many``.
          */
         post: operations["bulk_web_api_find_bulk_post"];
         delete?: never;
@@ -459,26 +459,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/web/api/loans/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Loans Read
-         * @description ✓ Read for a reader, or ``undo`` their mark (no VÖBB request).
-         */
-        post: operations["loans_read_web_api_loans_read_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/web/api/loans/refresh": {
         parameters: {
             query?: never;
@@ -494,46 +474,6 @@ export interface paths {
          *     (also the web page's "Refresh").
          */
         post: operations["loans_refresh_web_api_loans_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/web/api/loans/returned": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Loans Returned
-         * @description A returned loan: who read it (marked as read for them), or nobody.
-         */
-        post: operations["loans_returned_web_api_loans_returned_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/web/api/loans/returned/skip-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Loans Returned Skip All
-         * @description Nobody read any of the waiting returned loans.
-         */
-        post: operations["loans_returned_skip_all_web_api_loans_returned_skip_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -563,47 +503,6 @@ export interface paths {
          *     the guards again before anything reaches VÖBB.
          */
         post: operations["order_place_web_api_order_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/web/api/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Read Mark
-         * @description ✓ Read for a reader (Search, item, book, Discover), or ``undo`` a mark. Local only.
-         */
-        post: operations["read_mark_web_api_read_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/web/api/read/date": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Read Date
-         * @description When a marked book was read (day, month or year; '' clears it). 422 with the
-         *     reason for a date that is not one or lies in the future.
-         */
-        post: operations["read_date_web_api_read_date_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -740,8 +639,9 @@ export interface paths {
         put?: never;
         /**
          * Reading Date
-         * @description When a book was read (day, month or year; empty clears it). 422 with a translated
-         *     message for what is not a date or lies in the future.
+         * @description When a book was read (day, month or year; empty clears it), parsed like the web
+         *     app's date field. 404 for an unknown mark, 422 with a translated message for what is
+         *     not a date or lies in the future.
          */
         post: operations["reading_date_web_api_reading_date_post"];
         delete?: never;
@@ -761,9 +661,29 @@ export interface paths {
         put?: never;
         /**
          * Reading Mark
-         * @description ✓ Read for a reader (local, no request). ``marked`` is False if it already was.
+         * @description ✓ Read for a reader, by record, ISBN or title (422 without any of them).
          */
         post: operations["reading_mark_web_api_reading_mark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web/api/reading/mark-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reading Mark Many
+         * @description Ticked results of Search / Discover marked as read (no cap: local only).
+         */
+        post: operations["reading_mark_many_web_api_reading_mark_many_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -799,7 +719,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reading Skip All */
+        /**
+         * Reading Skip All
+         * @description Nobody read any of the waiting returned loans.
+         */
         post: operations["reading_skip_all_web_api_reading_returned_skip_all_post"];
         delete?: never;
         options?: never;
@@ -1351,8 +1274,8 @@ export interface paths {
          * Wishlist Bulk
          * @description Several titles at once (ticked Search results: ``kind=item``, no request; Discover
          *     results or a typed list: ``kind=book``, placeholders looked up one after the other in
-         *     the background, at most BULK_DISCOVER_MAX per call). ``do=read`` marks them as read
-         *     instead (local only).
+         *     the background, at most BULK_DISCOVER_MAX per call). Marking them as read:
+         *     ``POST /reading/mark-many``.
          */
         post: operations["wishlist_bulk_web_api_wishlist_bulk_post"];
         delete?: never;
@@ -1701,13 +1624,6 @@ export interface components {
         /** BulkIn */
         BulkIn: {
             /**
-             * Do
-             * @description Add to the wishlist / mark read
-             * @default wish
-             * @enum {string}
-             */
-            do: "wish" | "read";
-            /**
              * Kind
              * @description item: catalogue records (Search); book: placeholders (Discover)
              * @default item
@@ -1721,27 +1637,6 @@ export interface components {
              * @default
              */
             reader: string;
-        };
-        /** BulkOut */
-        BulkOut: {
-            /** Added */
-            added: number;
-            /**
-             * Capped
-             * @description Left out: at most this many lookups at once
-             */
-            capped: number;
-            /**
-             * Marked
-             * @description do=read: titles marked as read
-             * @default 0
-             */
-            marked: number;
-            /**
-             * Skipped
-             * @description Already on the wishlist
-             */
-            skipped: number;
         };
         /** CanaryOut */
         CanaryOut: {
@@ -2095,12 +1990,6 @@ export interface components {
         /** FindBulkIn */
         FindBulkIn: {
             /**
-             * Do
-             * @default wish
-             * @enum {string}
-             */
-            do: "wish" | "read";
-            /**
              * Kind
              * @default item
              * @enum {string}
@@ -2113,27 +2002,6 @@ export interface components {
              * @default
              */
             reader: string;
-        };
-        /** FindBulkOut */
-        FindBulkOut: {
-            /** Added */
-            added: number;
-            /**
-             * Capped
-             * @description Left out: at most this many lookups at once
-             */
-            capped: number;
-            /**
-             * Marked
-             * @description Marked as read (do=read)
-             * @default 0
-             */
-            marked: number;
-            /**
-             * Skipped
-             * @description Already on the wishlist
-             */
-            skipped: number;
         };
         /** FindOut */
         FindOut: {
@@ -2199,56 +2067,6 @@ export interface components {
              * @default
              */
             title: string;
-        };
-        /** FindReadDateIn */
-        FindReadDateIn: {
-            /** Key */
-            key: string;
-            /**
-             * Read On
-             * @description YYYY-MM-DD, YYYY-MM or YYYY; '' clears it
-             * @default
-             */
-            read_on: string;
-            /**
-             * Reader
-             * @default
-             */
-            reader: string;
-        };
-        /** FindReadIn */
-        FindReadIn: {
-            /**
-             * Author
-             * @default
-             */
-            author: string;
-            /**
-             * Isbn
-             * @default
-             */
-            isbn: string;
-            /**
-             * Item Id
-             * @default
-             */
-            item_id: string;
-            /**
-             * Reader
-             * @default
-             */
-            reader: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /**
-             * Undo
-             * @description Key of the mark to take back
-             * @default
-             */
-            undo: string;
         };
         /** FindReadOut */
         FindReadOut: {
@@ -3144,7 +2962,7 @@ export interface components {
              * Returned
              * @description Returned loans: who read them? (newest)
              */
-            returned: components["schemas"]["ReturnedOut"][];
+            returned: components["schemas"]["PendingOut"][];
         };
         /** LoanOut */
         LoanOut: {
@@ -3206,45 +3024,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** LoanReadIn */
-        LoanReadIn: {
-            /**
-             * Author
-             * @default
-             */
-            author: string;
-            /**
-             * Isbn
-             * @default
-             */
-            isbn: string;
-            /**
-             * Item Id
-             * @default
-             */
-            item_id: string;
-            /** Reader */
-            reader: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-            /**
-             * Undo
-             * @description The mark's key: remove it instead
-             * @default
-             */
-            undo: string;
-        };
-        /** LoanReadOut */
-        LoanReadOut: {
-            /**
-             * Marked
-             * @description The mark's key ('' after undo)
-             */
-            marked: string;
-        };
         /** LoansOut */
         LoansOut: {
             /** Cards */
@@ -3257,44 +3036,6 @@ export interface components {
             loans: components["schemas"]["LoanOut"][];
             /** Next Due */
             next_due: string | null;
-        };
-        /** MarkIn */
-        MarkIn: {
-            /**
-             * Author
-             * @default
-             */
-            author: string;
-            /**
-             * Isbn
-             * @default
-             */
-            isbn: string;
-            /**
-             * Item Id
-             * @default
-             */
-            item_id: string;
-            /**
-             * Reader
-             * @default
-             */
-            reader: string;
-            /**
-             * Title
-             * @default
-             */
-            title: string;
-        };
-        /** MarkKeyIn */
-        MarkKeyIn: {
-            /** Key */
-            key: string;
-            /**
-             * Reader
-             * @default
-             */
-            reader: string;
         };
         /** MarkOut */
         MarkOut: {
@@ -3319,18 +3060,11 @@ export interface components {
             read_on: string;
             /**
              * Read On Text
-             * @description '12 Mar 2026' / 'Mar 2026' / '2026'
+             * @description '12 Mar 2026' / 'Mar 2026' / '2026' ('' = no date)
              */
             read_on_text: string;
             /** Title */
             title: string;
-        };
-        /** MarkedOut */
-        MarkedOut: {
-            /** Key */
-            key: string;
-            /** Marked */
-            marked: boolean;
         };
         /**
          * OptionOut
@@ -3580,7 +3314,7 @@ export interface components {
             media_type: string;
             /**
              * Readers
-             * @description The card's readers (one button each)
+             * @description The card's readers: asked first, one button each
              */
             readers: string[];
             /** Returned At */
@@ -3652,6 +3386,32 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * ReadBookIn
+         * @description A book to mark: the catalogue record, the ISBN or the title (author optional).
+         */
+        ReadBookIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** ReadDateIn */
         ReadDateIn: {
             /** Key */
@@ -3668,25 +3428,77 @@ export interface components {
              */
             reader: string;
         };
-        /** ReadDateOut */
-        ReadDateOut: {
+        /** ReadKeyIn */
+        ReadKeyIn: {
             /** Key */
             key: string;
-            /** Read On */
-            read_on: string;
             /**
-             * Text
-             * @description 'read in March 2025' style, translated ('' = no date)
+             * Reader
+             * @default
              */
-            text: string;
+            reader: string;
+        };
+        /** ReadMarkIn */
+        ReadMarkIn: {
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /**
+             * Isbn
+             * @default
+             */
+            isbn: string;
+            /**
+             * Item Id
+             * @default
+             */
+            item_id: string;
+            /**
+             * Reader
+             * @description Reader id or name; '' = the default reader
+             * @default
+             */
+            reader: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
         };
         /** ReadMarkOut */
         ReadMarkOut: {
             /**
-             * Marked
-             * @description The mark's key ('' after undo)
+             * Added
+             * @description False if the reader had marked it already
              */
-            marked: string;
+            added: boolean;
+            /**
+             * Key
+             * @description The mark's key (unmark / date it with this)
+             */
+            key: string;
+            /** Reader */
+            reader: string;
+        };
+        /** ReadMarksIn */
+        ReadMarksIn: {
+            /** Books */
+            books: components["schemas"]["ReadBookIn"][];
+            /**
+             * Reader
+             * @default
+             */
+            reader: string;
+        };
+        /** ReadMarksOut */
+        ReadMarksOut: {
+            /**
+             * Marked
+             * @description Newly marked (books without id, ISBN or title are skipped)
+             */
+            marked: number;
         };
         /** ReaderAddIn */
         ReaderAddIn: {
@@ -3843,16 +3655,24 @@ export interface components {
         /** ReturnedAnswerOut */
         ReturnedAnswerOut: {
             /**
-             * Marked
-             * @default
+             * Key
+             * @description Key of the reader's new read mark ('' = nobody)
              */
-            marked: string;
+            key: string;
+            /**
+             * Reader
+             * @description '' = nobody read it
+             */
+            reader: string;
         };
         /** ReturnedIn */
         ReturnedIn: {
             /** Card */
             card: string;
-            /** Key */
+            /**
+             * Key
+             * @description The returned loan's key (PendingOut.key)
+             */
             key: string;
             /**
              * Reader
@@ -3860,28 +3680,6 @@ export interface components {
              * @default
              */
             reader: string;
-        };
-        /** ReturnedOut */
-        ReturnedOut: {
-            /** Author */
-            author: string;
-            /** Card */
-            card: string;
-            /** Isbn */
-            isbn: string;
-            /** Key */
-            key: string;
-            /** Media Type */
-            media_type: string;
-            /**
-             * Readers
-             * @description The card's readers: asked first
-             */
-            readers: string[];
-            /** Returned At */
-            returned_at: number | null;
-            /** Title */
-            title: string;
         };
         /** SearchOut */
         SearchOut: {
@@ -4337,6 +4135,11 @@ export interface components {
              * @default
              */
             reader: string;
+        };
+        /** UnmarkOut */
+        UnmarkOut: {
+            /** Removed */
+            removed: boolean;
         };
         /** UpcomingOut */
         UpcomingOut: {
@@ -5303,7 +5106,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FindBulkOut"];
+                    "application/json": components["schemas"]["WishAddedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5759,41 +5562,6 @@ export interface operations {
             };
         };
     };
-    loans_read_web_api_loans_read_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoanReadIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoanReadOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     loans_refresh_web_api_loans_refresh_post: {
         parameters: {
             query?: never;
@@ -5816,72 +5584,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    loans_returned_web_api_loans_returned_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReturnedIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReturnedAnswerOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    loans_returned_skip_all_web_api_loans_returned_skip_all_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SkippedOut"];
                 };
             };
             /** @description Validation Error */
@@ -5952,76 +5654,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_mark_web_api_read_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FindReadIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadMarkOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_date_web_api_read_date_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FindReadDateIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReadDateOut"];
                 };
             };
             /** @description Validation Error */
@@ -6303,7 +5935,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MarkIn"];
+                "application/json": components["schemas"]["ReadMarkIn"];
             };
         };
         responses: {
@@ -6313,7 +5945,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MarkedOut"];
+                    "application/json": components["schemas"]["ReadMarkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reading_mark_many_web_api_reading_mark_many_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-csrf-token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadMarksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadMarksOut"];
                 };
             };
             /** @description Validation Error */
@@ -6348,9 +6015,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ReturnedAnswerOut"];
                 };
             };
             /** @description Validation Error */
@@ -6381,9 +6046,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["SkippedOut"];
                 };
             };
             /** @description Validation Error */
@@ -6408,7 +6071,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MarkKeyIn"];
+                "application/json": components["schemas"]["ReadKeyIn"];
             };
         };
         responses: {
@@ -6418,9 +6081,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: boolean;
-                    };
+                    "application/json": components["schemas"]["UnmarkOut"];
                 };
             };
             /** @description Validation Error */
@@ -7285,7 +6946,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkOut"];
+                    "application/json": components["schemas"]["WishAddedOut"];
                 };
             };
             /** @description Validation Error */

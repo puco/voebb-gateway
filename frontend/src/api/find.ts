@@ -19,9 +19,7 @@ export type BookCard = S["BookCardOut"];
 export type Discover = S["DiscoverOut"];
 export type FollowedAuthor = S["FollowedAuthorOut"];
 export type Pick = S["FindPickIn"];
-export type BulkOut = S["FindBulkOut"];
 export type WishAdded = S["WishAddedOut"];
-export type ReadDateOut = S["ReadDateOut"];
 
 export type SearchArgs = { q: string; format: string; shelf: boolean; pages: number; reader: string };
 
@@ -60,22 +58,16 @@ export const discoverQuery = (d: DiscoverArgs, reader: string) =>
     placeholderData: (prev) => prev,
   });
 
-/** Everything a read mark, a wish or a follow can change in this area. */
+/** Everything a wish or a follow can change in this area (read marks: reading.afterReadMark). */
 export function refetchFind(qc: QueryClient, also: string[] = []): void {
   for (const key of ["search", "item", "discover", ...also]) void qc.invalidateQueries({ queryKey: [key] });
 }
 
-export const markRead = (body: { reader: string; item_id?: string; isbn?: string; title?: string; author?: string; undo?: string }) =>
-  post<{ marked: string }>("/read", body);
-
-export const setReadDate = (body: { reader: string; key: string; read_on: string }) =>
-  post<ReadDateOut>("/read/date", body);
-
 export const wishBook = (body: { reader: string; isbn: string; title: string; author: string }) =>
   post<WishAdded>("/book/wish", body);
 
-export const bulk = (body: { reader: string; kind: "item" | "book"; do: "wish" | "read"; picks: Pick[] }) =>
-  post<BulkOut>("/find/bulk", body);
+export const bulk = (body: { reader: string; kind: "item" | "book"; picks: Pick[] }) =>
+  post<WishAdded>("/find/bulk", body);
 
 export const followAuthor = (reader: string, name: string) => post<FollowedAuthor>("/authors", { reader, name });
 

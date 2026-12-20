@@ -7,7 +7,8 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { NAV_FIND } from "../app/nav";
 import { NavAnchor } from "../ui/NavAnchor";
 import { useCallback, useMemo, useState } from "react";
-import { loanExtrasQuery, useReturnedAnswer, useSkipAllReturned, type LoanExtra, type Returned } from "../api/loans";
+import { loanExtrasQuery, type LoanExtra } from "../api/loans";
+import { useReturnedAnswer, useSkipAllReturned, type Pending } from "../api/reading";
 import { loansQuery } from "../api/queries";
 import type { Job, Loan } from "../api/types";
 import { useDesktop } from "../hooks/desktop";
@@ -506,71 +507,98 @@ function RefreshResult({ job, many, onRetry }: { job: Job; many: boolean; onRetr
 const RETURNED_SHOWN = 3;
 
 /** Returned loans: who read them? The card's readers first, someone else, or nobody (the
- * web app asks this on its Reading page; Loans links there). */
-function ReturnedPanel({ rows }: { rows: Returned[] }) {
+ * web app asks this on its Reading page; Loans links there). Phones get a one-line bar
+ * with the count and the covers that opens on tap, so the loans stay on the first screen;
+ * desktops show the rows at once. */
+function ReturnedPanel({ rows }: { rows: Pending[] }) {
   const { t, nt } = useI18n();
   const session = useSession();
+  const desktop = useDesktop();
+  const [open, setOpen] = useState(false);
+  const shown = desktop || open;
   const answer = useReturnedAnswer();
   const skipAll = useSkipAllReturned();
   const readers = session?.readers ?? [];
   const name = (id: string) => readers.find((r) => r.id === id)?.name ?? id;
   const cardName = (card: string) => session?.cards.find((c) => c.name === card)?.display_name ?? card;
   const { date } = useI18n();
+  const label = (
+    <>
+      <Icon name="undo-2" size={16} />
+      <span className="sec-label">{t("Returned - who read it?")}</span>
+      <span className="returned-count">{rows.length}</span>
+    </>
+  );
   return (
-    <section className="paper returned">
+    <section className={"paper returned" + (shown ? "" : " folded")}>
       <div className="paper-head">
-        <Icon name="undo-2" size={16} />
-        <span className="sec-label">
-          {t("Returned - who read it?")} · {rows.length}
-        </span>
-        <button type="button" className="btn small ghost" onClick={() => skipAll.mutate()} disabled={skipAll.isPending}>
-          {t("Dismiss all")}
-        </button>
-      </div>
-      <ul className="lrows">
-        {rows.slice(0, RETURNED_SHOWN).map((row) => {
-          const others = readers.filter((r) => !row.readers.includes(r.id));
-          const pick = (reader: string) => answer.mutate({ card: row.card, key: row.key, reader });
-          return (
-            <li key={row.card + row.key} className="rd-row">
-              <Cover cover={row.isbn || null} media={row.media_type} className="cover" />
-              <div className="t">
-                <span className="title">{row.title}</span>
-                <span className="sub">
-                  {row.author ? <span>{row.author}</span> : null}
-                  <span>
-                    {t("{card}'s card", { card: cardName(row.card) })}
-                    {row.returned_at
-                      ? " · " + t("returned {date}", { date: date(new Date(row.returned_at * 1000).toISOString()) })
-                      : ""}
-                  </span>
-                </span>
-              </div>
-              <div className="rd-who">
-                {row.readers.map((r) => (
-                  <button key={r} type="button" className="btn small primary" onClick={() => pick(r)}>
-                    <Icon name="check" size={14} /> {name(r)}
-                  </button>
+        {desktop ? (
+          label
+        ) : (
+          <button type="button" className="returned-toggle" aria-expanded={open} aria-controls="returned-rows" onClick={() => setOpen((o) => !o)}>
+            {label}
+            {open ? null : (
+              <span className="returned-covers" aria-hidden="true">
+                {rows.slice(0, 3).map((row) => (
+                  <Cover key={row.card + row.key} cover={row.isbn || null} media={row.media_type} className="cover" />
                 ))}
-                {others.length ? (
-                  <select aria-label={t("someone else…")} value="" onChange={(e) => e.target.value && pick(e.target.value)}>
-                    <option value="">{t("someone else…")}</option>
-                    {others.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                <button type="button" className="icon-btn ring" title={t("Nobody read it")} aria-label={t("Nobody read it")} onClick={() => pick("")}>
-                  <Icon name="x" size={15} />
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {rows.length > RETURNED_SHOWN ? (
+              </span>
+            )}
+            <Icon name="chevron-down" size={18} className="returned-chev" />
+          </button>
+        )}
+        {shown ? (
+          <button type="button" className="btn small ghost" onClick={() => skipAll.mutate()} disabled={skipAll.isPending}>
+            {t("Dismiss all")}
+          </button>
+        ) : null}
+      </div>
+      {shown ? (
+        <ul className="lrows" id="returned-rows">
+          {rows.slice(0, RETURNED_SHOWN).map((row) => {
+            const others = readers.filter((r) => !row.readers.includes(r.id));
+            const pick = (reader: string) => answer.mutate({ card: row.card, key: row.key, reader });
+            return (
+              <li key={row.card + row.key} className="rd-row">
+                <Cover cover={row.isbn || null} media={row.media_type} className="cover" />
+                <div className="t">
+                  <span className="title">{row.title}</span>
+                  <span className="sub">
+                    {row.author ? <span>{row.author}</span> : null}
+                    <span>
+                      {t("{card}'s card", { card: cardName(row.card) })}
+                      {row.returned_at
+                        ? " · " + t("returned {date}", { date: date(new Date(row.returned_at * 1000).toISOString()) })
+                        : ""}
+                    </span>
+                  </span>
+                </div>
+                <div className="rd-who">
+                  {row.readers.map((r) => (
+                    <button key={r} type="button" className="btn small primary" onClick={() => pick(r)}>
+                      <Icon name="check" size={14} /> {name(r)}
+                    </button>
+                  ))}
+                  {others.length ? (
+                    <select aria-label={t("someone else…")} value="" onChange={(e) => e.target.value && pick(e.target.value)}>
+                      <option value="">{t("someone else…")}</option>
+                      {others.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  <button type="button" className="icon-btn ring" title={t("Nobody read it")} aria-label={t("Nobody read it")} onClick={() => pick("")}>
+                    <Icon name="x" size={15} />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {shown && rows.length > RETURNED_SHOWN ? (
         <ReadingLink>{nt("{n} returned book: who read it?", "{n} returned books: who read them?", rows.length - RETURNED_SHOWN)} →</ReadingLink>
       ) : null}
     </section>

@@ -3,7 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { bulk, markRead, refetchFind, setReadDate, wishBook, type Pick, type ReadHit, type Where } from "../api/find";
+import { bulk, refetchFind, wishBook, type Pick, type ReadHit, type Where } from "../api/find";
+import { afterReadMark, markManyRead, markRead, setReadDate, unmarkRead } from "../api/reading";
 import { useReader } from "../hooks/reader";
 import { useI18n } from "../i18n";
 import { mediaIcon } from "../ui/Cover";
@@ -84,6 +85,8 @@ export function ReadNotes({ read }: { read: ReadHit[] }) {
 
 export type BookRef = { item_id?: string; isbn?: string; title?: string; author?: string };
 
+const readBook = (p: Pick) => ({ item_id: p.id ?? "", isbn: p.isbn ?? "", title: p.title ?? "", author: p.author ?? "" });
+
 /** ✓ Read for the "For" reader: pressed = marked; press again to undo. Local only. */
 export function ReadToggle({ book, marked, full = false }: { book: BookRef; marked: string; full?: boolean }) {
   const { t } = useI18n();
@@ -95,11 +98,11 @@ export function ReadToggle({ book, marked, full = false }: { book: BookRef; mark
   const name = readers.find((r) => r.id === reader)?.name ?? reader;
   const toggle = useMutation({
     // the mark as it was on the click (onMutate re-renders before mutationFn runs)
-    mutationFn: (was: string) => (was ? markRead({ reader, undo: was }) : markRead({ reader, ...book })),
+    mutationFn: async (was: string) => (was ? (await unmarkRead({ reader, key: was }), "") : (await markRead({ reader, ...book })).key),
     onMutate: (was: string) => setShown(was ? "" : "pending"),
-    onSuccess: (r) => setShown(r.marked),
+    onSuccess: (key) => setShown(key),
     onError: () => setShown(null),
-    onSettled: () => refetchFind(qc, ["reading"]),
+    onSettled: () => afterReadMark(qc),
   });
   return (
     <button
@@ -132,7 +135,7 @@ export function ReadDate({ markKey, readOn }: { markKey: string; readOn: string 
     mutationFn: () => setReadDate({ reader, key: markKey, read_on: text.trim() }),
     onSuccess: () => {
       setOpen(false);
-      refetchFind(qc, ["reading"]);
+      afterReadMark(qc);
     },
   });
   if (!markKey) return null;
@@ -382,10 +385,14 @@ export function BulkBar({
   const { reader, readers } = useReader();
   const person = readers.find((r) => r.id === reader)?.name ?? reader;
   const run = useMutation({
-    mutationFn: (what: "wish" | "read") => bulk({ reader, kind, do: what, picks: picks() }),
-    onSuccess: (r, what) => {
+    // ✓ Read goes through the read-mark routes like every other ✓; ♡ is a bulk wish
+    mutationFn: async (what: "wish" | "read") =>
+      what === "read"
+        ? { what: "read" as const, ...(await markManyRead({ reader, books: picks().map(readBook) })) }
+        : { what: "wish" as const, ...(await bulk({ reader, kind, picks: picks() })) },
+    onSuccess: (r) => {
       setPicked(new Set());
-      if (what === "read") onDone(nt("{n} title marked as read for {person}.", "{n} titles marked as read for {person}.", r.marked, { person }));
+      if (r.what === "read") onDone(nt("{n} title marked as read for {person}.", "{n} titles marked as read for {person}.", r.marked, { person }));
       else {
         let m = nt("{n} title added to {person}'s wishlist.", "{n} titles added to {person}'s wishlist.", r.added, { person });
         if (r.skipped) m += " " + nt("{n} was already on it.", "{n} were already on it.", r.skipped);
@@ -395,7 +402,7 @@ export function BulkBar({
       }
     },
     onError: (e) => onDone(e.message),
-    onSettled: () => refetchFind(qc, ["wishlist", "reading"]),
+    onSettled: (r) => (r?.what === "read" ? afterReadMark(qc) : refetchFind(qc, ["wishlist"])),
   });
   const n = picked.size;
   const all = keys.length > 0 && keys.every((k) => picked.has(k));

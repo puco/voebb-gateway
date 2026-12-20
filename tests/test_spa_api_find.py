@@ -1,5 +1,5 @@
 """The find area of the SPA API (gateway.spa_api_find): Search, item, book, Discover,
-followed authors, read marks and bulk wishes - the same data and rules as the web pages."""
+followed authors and bulk wishes - the same data and rules as the web pages."""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ def test_search_hits_carry_series_read_wishes_and_formats(api):  # noqa: F811
     assert hit["read"] == [] and hit["marked"] == ""
     api.post("/web/api/wishlist", json={"item_id": hit["item_id"], "reader": "martin"})
     r = api.post(
-        "/web/api/read",
+        "/web/api/reading/mark",
         json={"reader": "martin", "item_id": hit["item_id"], "title": hit["full_title"]},
     )
-    key = r.json()["marked"]
+    key = r.json()["key"]
     assert key
     again = api.get("/web/api/search", params={"q": "Kafka", "reader": "martin"}).json()
     first = again["results"][0]
@@ -33,9 +33,9 @@ def test_search_hits_carry_series_read_wishes_and_formats(api):  # noqa: F811
     # for another reader the ✓ is not pressed
     anna = api.get("/web/api/search", params={"q": "Kafka", "reader": "anna"}).json()
     assert anna["results"][0]["marked"] == ""
-    assert api.post("/web/api/read", json={"reader": "martin", "undo": key}).json() == {
-        "marked": ""
-    }
+    api.post("/web/api/reading/unmark", json={"reader": "martin", "key": key})
+    gone = api.get("/web/api/search", params={"q": "Kafka", "reader": "martin"}).json()
+    assert gone["results"][0]["marked"] == ""
     assert api.get("/web/api/search", params={"q": "K"}).json()["results"] == []
 
 
@@ -66,18 +66,6 @@ def test_item_has_where_copies_options_and_read(api):  # noqa: F811
     assert body["as_of_text"]
     magazin = api.get("/web/api/item/AK3").json()
     assert magazin["magazin"] and magazin["copies"][0]["kind"] == "magazin"
-
-
-def test_read_date_on_a_mark(api):  # noqa: F811
-    key = api.post(
-        "/web/api/read", json={"reader": "anna", "isbn": KAFKA.isbn, "title": "T"}
-    ).json()["marked"]
-    r = api.post("/web/api/read/date", json={"reader": "anna", "key": key, "read_on": "3.2025"})
-    assert r.json() == {"key": key, "read_on": "2025-03", "text": "Mar 2025"}
-    bad = api.post("/web/api/read/date", json={"reader": "anna", "key": key, "read_on": "2999"})
-    assert bad.status_code == 422 and "future" in bad.json()["detail"]
-    unknown = api.post("/web/api/read/date", json={"reader": "anna", "key": "nope"})
-    assert unknown.status_code == 422
 
 
 def test_discover_costs_no_voebb_request_and_lists_follows(api):  # noqa: F811
@@ -124,16 +112,12 @@ def test_book_wish_is_a_placeholder_looked_up_in_the_background(api):  # noqa: F
     assert rows and rows[0]["reader"] == "anna"
 
 
-def test_bulk_wishes_and_read_marks(api):  # noqa: F811
+def test_bulk_wishes(api):  # noqa: F811
     picks = [{"id": "AK1", "title": "Eins"}, {"id": "AK2", "title": "Zwei"}, {"id": ""}]
     r = api.post("/web/api/find/bulk", json={"reader": "anna", "kind": "item", "picks": picks})
-    assert r.json() == {"added": 2, "skipped": 1, "capped": 0, "marked": 0}
+    assert r.json() == {"added": 2, "skipped": 1, "capped": 0}
     again = api.post("/web/api/find/bulk", json={"reader": "anna", "picks": picks[:1]})
     assert again.json()["skipped"] == 1
-    read = api.post(
-        "/web/api/find/bulk", json={"reader": "anna", "do": "read", "picks": picks}
-    ).json()
-    assert read["marked"] == 2
     books = [{"isbn": "", "title": f"Buch {n}", "author": "A"} for n in range(25)]
     capped = api.post(
         "/web/api/find/bulk", json={"reader": "martin", "kind": "book", "picks": books}
@@ -144,11 +128,9 @@ def test_bulk_wishes_and_read_marks(api):  # noqa: F811
 def test_find_writes_need_csrf(api):  # noqa: F811
     api.headers.pop("X-CSRF-Token")
     for path, body in (
-        ("/web/api/read", {"title": "x"}),
         ("/web/api/find/bulk", {"picks": []}),
         ("/web/api/book/wish", {"title": "x"}),
         ("/web/api/authors", {"name": "x"}),
-        ("/web/api/read/date", {"key": "x"}),
     ):
         assert api.post(path, json=body).status_code == 403, path
 
@@ -161,6 +143,5 @@ def test_openapi_has_the_find_routes(api):  # noqa: F811
         "/web/api/book",
         "/web/api/discover",
         "/web/api/authors",
-        "/web/api/read",
         "/web/api/find/bulk",
     } <= set(paths)

@@ -53,8 +53,6 @@ from .viewmodels import (
 from .web import (
     _discovery,
     _game_covers,
-    _mark_read,
-    _me,
     _resolve_in_turn,
     _resolve_soon,
     _wish,
@@ -166,12 +164,7 @@ class BulkIn(BaseModel):
     kind: Literal["item", "book"] = Field(
         "item", description="item: catalogue records (Search); book: placeholders (Discover)"
     )
-    do: Literal["wish", "read"] = Field("wish", description="Add to the wishlist / mark read")
     picks: list[PickIn] = Field(max_length=200)
-
-
-class BulkOut(WishAddedOut):
-    marked: int = Field(0, description="do=read: titles marked as read")
 
 
 class ReaderIn(BaseModel):
@@ -426,14 +419,14 @@ async def wishlist_add_book(
     return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
 
 
-@router.post("/wishlist/bulk", response_model=BulkOut, dependencies=[CSRF])
+@router.post("/wishlist/bulk", response_model=WishAddedOut, dependencies=[CSRF])
 async def wishlist_bulk(
     request: Request, user: User, service: Service, runner: Runner, body: BulkIn
-) -> BulkOut:
+) -> WishAddedOut:
     """Several titles at once (ticked Search results: ``kind=item``, no request; Discover
     results or a typed list: ``kind=book``, placeholders looked up one after the other in
-    the background, at most BULK_DISCOVER_MAX per call). ``do=read`` marks them as read
-    instead (local only)."""
+    the background, at most BULK_DISCOVER_MAX per call). Marking them as read:
+    ``POST /reading/mark-many``."""
     name = service.resolve_reader(body.reader)
     picks = [
         {
@@ -442,25 +435,11 @@ async def wishlist_bulk(
         }
         for p in body.picks
     ]
-    if body.do == "read":
-        marked = 0
-        for p in picks:
-            if p["id"] or p["isbn"] or p["title"]:
-                marked += await _mark_read(
-                    service,
-                    name,
-                    _me(request),
-                    item_id=p["id"],
-                    isbn=p["isbn"],
-                    title=p["title"],
-                    author=p["author"],
-                )
-        return BulkOut(added=0, skipped=0, capped=0, marked=marked)
     have = {e.item_id for e in await service.wishlist(name)}
     added, skipped, capped = await add_wishes(service, name, picks, body.kind, have)
     if pending := [e for e in added if e.pending]:
         runner.run(_resolve_in_turn(_discovery(request), pending), name="resolve-wishes")
-    return BulkOut(added=len(added), skipped=skipped, capped=capped)
+    return WishAddedOut(added=len(added), skipped=skipped, capped=capped)
 
 
 @router.post("/wishlist/remove", dependencies=[CSRF])

@@ -36,7 +36,7 @@ def test_wish_a_book_by_title_is_looked_up_in_the_background(api):  # noqa: F811
     assert row["branches"] == api.app.state.service.reader_branches("anna")
 
 
-def test_bulk_adds_records_and_placeholders_and_marks_read(api, monkeypatch):  # noqa: F811
+def test_bulk_adds_records_and_placeholders(api, monkeypatch):  # noqa: F811
     from gateway import viewmodels
 
     monkeypatch.setattr(viewmodels, "BULK_DISCOVER_MAX", 2)
@@ -50,22 +50,14 @@ def test_bulk_adds_records_and_placeholders_and_marks_read(api, monkeypatch):  #
             "picks": [{"id": "AK1", "title": "Die Verwandlung"}, {"id": "AK2", "title": "Zwei"}],
         },
     )
-    assert r.json() == {"added": 2, "skipped": 0, "capped": 0, "marked": 0}
+    assert r.json() == {"added": 2, "skipped": 0, "capped": 0}
     assert api.fakes["anna"].calls.get("item", 0) == 0  # adding records asks nobody
     picks = [{"title": f"Buch {i}", "author": "X Y", "series": "Reihe", "no": i} for i in range(4)]
     r = api.post("/web/api/wishlist/bulk", json={"reader": "anna", "kind": "book", "picks": picks})
-    assert r.json() == {"added": 2, "skipped": 0, "capped": 2, "marked": 0}
+    assert r.json() == {"added": 2, "skipped": 0, "capped": 2}
     titles = {w["title"]: w for w in _rows(api, "anna")}
     assert {"Buch 0", "Buch 1"} <= set(titles) and "Buch 2" not in titles
     assert titles["Buch 1"]["series"] == "Reihe" and titles["Buch 1"]["number"] == 1
-
-    r = api.post(
-        "/web/api/wishlist/bulk",
-        json={"reader": "anna", "do": "read", "picks": [{"id": "AK1", "title": "Die Verwandlung"}]},
-    )
-    assert r.json()["marked"] == 1
-    read = {w["item_id"]: w["read_by"] for w in _rows(api, "anna")}
-    assert read["AK1"] == ["anna"] and read["AK2"] == []
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@
  * "loan-row") and the cover cards (_loan.html "loan_card"), with the ✓ Read toggle. */
 import { Link } from "@tanstack/react-router";
 import type { LoanExtra } from "../api/loans";
-import { useReadMark } from "../api/loans";
+import { useLoanReadMark } from "../api/reading";
 import type { Loan } from "../api/types";
 import { useReader, readerName } from "../hooks/reader";
 import { useSession } from "../hooks/session";
@@ -33,7 +33,7 @@ export function ReadTick({ loan, extra, full = false }: { loan: Loan; extra?: Lo
   const { t } = useI18n();
   const session = useSession();
   const reader = useReadFor(loan.card);
-  const mark = useReadMark();
+  const mark = useLoanReadMark();
   if (!extra?.readable || !reader) return null;
   const key = extra.marked[reader];
   const who = readerName(session?.readers ?? [], reader);

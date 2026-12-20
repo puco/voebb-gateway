@@ -66,25 +66,41 @@ to read one card. So:
 | `POST /web/api/games/refresh` | job `scan_games` for `branch` (`""` = the stalest), once a day per branch; refused scans fail with "Not rescanned: …" | ~1/page |
 | `GET /web/api/shell` | the rail's footer: today's VÖBB requests (`used`, `budget`, `remaining`, `circuit_open`) and the build (`version`, `short`, `label`) | 0 |
 | `POST /web/api/language` | `{"code": "de"}`: the web app's language cookie (path `/web`, like `/web/lang/{code}`), so `/web` and `/app` stay in one language; 422 for an unknown code | 0 |
-| `GET /web/api/loans/extras` | per loan (`card` + `key`): `branch_short`, `branch_preferred` (★), `readable` (not a game), `read_before`, `marked` (reader id → read mark key), `isbn`; `returned`: returned loans waiting for "who read it?" (`readers` = the card's readers) | 0 (cache) |
-| `POST /web/api/loans/read` | ✓ Read: `{"reader", "isbn", "title", "author"}` marks it, `{"reader", "undo": key}` removes the mark | 0 |
-| `POST /web/api/loans/returned` | `{"card", "key", "reader"}`: who read a returned loan (marked as read for them); `reader: ""` = nobody | 0 |
-| `POST /web/api/loans/returned/skip-all` | nobody read any of the waiting ones | 0 |
+| `GET /web/api/loans/extras` | per loan (`card` + `key`): `branch_short`, `branch_preferred` (★), `readable` (not a game), `read_before`, `marked` (reader id → read mark key), `isbn`; `returned`: returned loans waiting for "who read it?" (the same rows as `GET /web/api/reading`'s `pending`). The ✓ and the answers write through the reading routes below | 0 (cache) |
 | `GET /web/api/openapi.json` | OpenAPI of these routes only (session auth) | 0 |
 
 The bag and "stays home" toggles, "Check now" and the rest stay on the form routes of the web
 app (`POST /web/trip/bag`, `/web/trip/check`, ...) until they get JSON routes here.
 
+### Reading and read marks (`spa_api_reading.py`)
+
+One set of routes for every ✓ Read in the app (Loans and its loan sheet, Search, item, book,
+Discover, ticked results) and the "Returned - who read it?" answers on Loans and Reading.
+Local data only. `reader` is a reader id or name; `""` = the default reader (unknown: 404).
+After a write the SPA refetches every view that shows marks (`afterReadMark` in
+`frontend/src/api/reading.ts`: Loans extras, Reading, item/book, Search, Discover, Series,
+Wishlist).
+
+| Route | Body → answer | VÖBB |
+|---|---|---|
+| `GET /web/api/reading?reader=` | returned loans waiting for "who read it?" (`pending`, with the card's `readers`), the reader's `marks` (newest read first, `read_on` + `read_on_text`), `borrowed` (what went back from their cards); without `reader` the "For" person | 0 |
+| `POST /web/api/reading/mark` | `{reader, item_id, isbn, title, author}` (one of id / ISBN / title, else 422) → `{reader, key, added}` (`added` false if it already was) | 0 |
+| `POST /web/api/reading/mark-many` | ticked results `{reader, books: [{item_id, isbn, title, author}]}` (≤ 200; ones without id / ISBN / title are skipped) → `{marked}` (newly marked) | 0 |
+| `POST /web/api/reading/unmark` | `{reader, key}` → `{removed}` | 0 |
+| `POST /web/api/reading/date` | `{reader, key, read_on}`: YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026, 3.2026 (the web app's parser); `""` clears → the mark (`MarkOut`). 422 with a translated message for what is not a date or lies in the future; 404 for an unknown key | 0 |
+| `POST /web/api/reading/returned` | `{card, key, reader}`: who read a returned loan (becomes their read mark); `reader: ""` = nobody → `{reader, key}` (the mark's key, `""` for nobody); 404 for an unknown loan | 0 |
+| `POST /web/api/reading/returned/skip-all` | nobody read any of the waiting ones → `{skipped}` | 0 |
+
+`/web/api/find/bulk` and `/web/api/wishlist/bulk` only add wishes; ticked results are marked
+as read with `mark-many`.
+
 ### Household pages (`spa_api_household.py`)
 
-Reading, Household, Cards, Libraries and Status (SPA `/app/reading`, `/readers`, `/cards`,
-`/libraries`, `/status`). Local data only, except the two jobs.
+Household, Cards, Libraries and Status (SPA `/readers`, `/cards`, `/libraries`, `/status`).
+Local data only, except the two jobs.
 
 | Route | What | VÖBB |
 |---|---|---|
-| `GET /web/api/reading?reader=` | returned loans waiting for "who read it?" (`pending`, with the card's `readers`), the reader's `marks` (newest read first, `read_on` + `read_on_text`), `borrowed` (what went back from their cards) | 0 |
-| `POST /web/api/reading/mark` · `/unmark` · `/date` | ✓ Read `{reader, item_id, isbn, title, author}` → `{key, marked}`; undo `{reader, key}`; when it was read `{reader, key, read_on}` (YYYY-MM-DD, YYYY-MM, YYYY, 12.3.2026; `""` clears; 422 with a message otherwise) | 0 |
-| `POST /web/api/reading/returned` · `/returned/skip-all` | who read a returned loan `{card, key, reader}` (`reader: ""` = nobody); dismiss all | 0 |
 | `GET /web/api/readers`, `POST /web/api/readers` | the household (readers with cards, login, `me`, libraries, wishes, follows, `deletable`; `cards`, `can_link`); add `{name, cards}` | 0 |
 | `POST /web/api/readers/{id}` · `/{id}/me` · `/{id}/unlink` · `/{id}/delete` | save `{name, cards}`; link to this login; unlink; delete (not a card's own reader: 422) - each answers the household | 0 |
 | `GET /web/api/cards` | each card: validity, counters, pickup code, `allow_renew` / `allow_order`, `stale`, `orders_today` / `max_orders`; never a card number or password | SWR |

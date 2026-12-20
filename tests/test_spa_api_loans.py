@@ -1,9 +1,7 @@
 """SPA API for the shell and the Loans page (src/gateway/spa_api_loans.py): rail footer,
-language switch, read marks and "who read it?" for returned loans."""
+language switch, the Loans page's extras."""
 
 from __future__ import annotations
-
-import asyncio
 
 from .test_spa_api import api  # noqa: F401 - pytest fixture
 
@@ -25,57 +23,15 @@ def test_language_switch_sets_the_web_apps_cookie(api):  # noqa: F811
     api.headers["X-CSRF-Token"] = token
 
 
-def test_loan_extras_branch_and_read_marks(api):  # noqa: F811
+def test_loan_extras_have_branches_and_readability(api):  # noqa: F811
     loans = api.get("/web/api/loans").json()["loans"]
     extras = api.get("/web/api/loans/extras").json()
     assert {(x["card"], x["key"]) for x in extras["loans"]} == {
         (x["card"], x["key"]) for x in loans
     }
     row = next(x for x in extras["loans"] if x["readable"])
-    loan = next(x for x in loans if x["key"] == row["key"] and x["card"] == row["card"])
     assert row["branch_short"] and row["marked"] == {} and not row["read_before"]
-    r = api.post(
-        "/web/api/loans/read",
-        json={"reader": row["card"], "title": loan["title"], "author": loan["author"]},
-    )
-    key = r.json()["marked"]
-    assert r.status_code == 200 and key
-    after = api.get("/web/api/loans/extras").json()["loans"]
-    again = next(x for x in after if x["card"] == row["card"] and x["key"] == row["key"])
-    assert again["marked"] == {row["card"]: key}  # read_before: "has it now" wins, as on /web
-    r = api.post("/web/api/loans/read", json={"reader": row["card"], "undo": key})
-    assert r.json() == {"marked": ""}
-    assert api.post("/web/api/loans/read", json={"reader": row["card"]}).status_code == 422
-
-
-def test_games_cannot_be_read():
-    from gateway.spa_api_loans import is_game
-
-    assert is_game("Konsolenspiel") and is_game("Konventionelles Spiel")
-    assert not is_game("Hörspiel CD") and not is_game("Buch")
-
-
-def test_returned_loans_ask_who_read_them(api):  # noqa: F811
-    api.get("/web/api/loans")
-    store = api.app.state.service.store
-    asyncio.run(store.history_record("anna", []))  # all of Anna's loans are back
-    pending = api.get("/web/api/loans/extras").json()["returned"]
-    assert pending and all(r["card"] == "anna" and r["readers"] == ["anna"] for r in pending)
-    first, second = pending[0], pending[1]
-    r = api.post(
-        "/web/api/loans/returned", json={"card": "anna", "key": first["key"], "reader": "anna"}
-    )
-    assert r.status_code == 200 and r.json()["marked"]
-    api.post("/web/api/loans/returned", json={"card": "anna", "key": second["key"]})
-    left = api.get("/web/api/loans/extras").json()["returned"]
-    assert len(left) == len(pending) - 2
-    marks = asyncio.run(store.read_marks("anna"))
-    assert [m["title"] for m in marks] == [first["title"]] and marks[0]["marked_by"] == "Mama"
-    assert (
-        api.post("/web/api/loans/returned", json={"card": "anna", "key": "nope"}).status_code == 404
-    )
-    assert api.post("/web/api/loans/returned/skip-all").json() == {"skipped": len(left)}
-    assert api.get("/web/api/loans/extras").json()["returned"] == []
+    assert extras["returned"] == []  # read marks and "who read it?": test_spa_api_reading
 
 
 def test_openapi_has_the_shell_and_loans_routes(api):  # noqa: F811
@@ -84,10 +40,9 @@ def test_openapi_has_the_shell_and_loans_routes(api):  # noqa: F811
         "/web/api/shell",
         "/web/api/language",
         "/web/api/loans/extras",
-        "/web/api/loans/read",
-        "/web/api/loans/returned",
-        "/web/api/loans/returned/skip-all",
     } <= set(paths)
+    for old in ("read", "returned", "returned/skip-all"):  # -> /reading/... (test_spa_api_reading)
+        assert f"/web/api/loans/{old}" not in paths
 
 
 def test_the_app_installs_and_works_offline_under_app():
